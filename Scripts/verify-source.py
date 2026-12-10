@@ -82,6 +82,14 @@ for xaml_path in ROOT.rglob("*.xaml"):
     except Exception as exc:
         fail(f"invalid XAML {xaml_path.relative_to(ROOT)}: {exc}")
     xaml_count += 1
+    # A visible button must perform an event/command or be explicitly disabled; avoid decorative dead controls.
+    for element in doc.iter():
+        if element.tag.endswith("}Button"):
+            has_action = ("Click" in element.attrib) or ("Command" in element.attrib)
+            explicitly_disabled = str(element.attrib.get("IsEnabled", "true")).lower() == "false"
+            if not has_action and not explicitly_disabled:
+                label = element.attrib.get("Content", "(no label)")
+                fail(f"active Button lacks a Click/Command or disabled state in {xaml_path.relative_to(ROOT)}: {label}")
     # x:Name collisions in a window/user-control namescope cause WPF compile/runtime errors.
     xaml_names = [element.attrib.get("{" + XAML_NS + "}Name") for element in doc.iter()]
     xaml_names = [name for name in xaml_names if name]
@@ -248,8 +256,10 @@ main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ['WindowState="Maximized"', 'MinWidth="960"', 'MinHeight="600"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
     if token not in main_xaml:
         fail(f"MainWindow layout/error banner missing {token}")
-if "ShowSyncError" not in main_cs or "ConfigureColumns" not in main_cs:
-    fail("MainWindow must expose synchronization errors and configure contextual data columns")
+if "ShowSyncError" not in main_cs or "PageHost" not in main_xaml or "IWorkspaceRecordsPage" not in main_cs:
+    fail("MainWindow must expose synchronization errors and host independent section views")
+if re.search(r'<DataGrid\b[^>]*x:Name="dataGrid"', main_xaml):
+    fail("MainWindow must not contain the former shared generic DataGrid")
 if "_syncHadWarning" not in main_cs or "syncErrorBanner.Visibility = Visibility.Visible" not in main_cs or "Sync_SyncWarning" not in main_cs:
     fail("Optional sync failures must remain visible in the top error banner while other collections sync")
 # Regression checks for the newly requested crash protection, local defaults, and desktop shell.
@@ -337,6 +347,41 @@ invoice = (ROOT / "Domain/InvoicePostingEngine.cs").read_text(encoding="utf-8-si
 for bad in ["double subtotal = MoneyMath.Round", "total = Math.Max(0, MoneyMath.Round", "paid = MoneyMath.Round"]:
     if bad in invoice:
         fail(f"Decimal/double conversion regression: {bad}")
+
+# Independent WPF page architecture and real local PIN gate.
+if 'x:Name="PageHost"' not in main_xaml or 'ContentControl' not in main_xaml:
+    fail("MainWindow must host independently composed WPF pages through ContentControl")
+interface_cs = (ROOT / "Views/Pages/IWorkspaceRecordsPage.cs").read_text(encoding="utf-8-sig")
+if "RecordsGrid" not in interface_cs or "PageHost.Content" not in main_cs:
+    fail("Each record workspace must supply its own DataGrid through the page host")
+page_files = [
+    "DashboardView.xaml", "AccountsView.xaml", "InvoicesView.xaml", "ProductsView.xaml",
+    "StockAdjustmentView.xaml", "JournalView.xaml", "StatisticsView.xaml", "ReportsView.xaml",
+    "SettingsView.xaml", "ServiceOrdersView.xaml", "PrintingCopyingView.xaml", "AIHubView.xaml", "StatusView.xaml",
+]
+for filename in page_files:
+    if not (ROOT / "Views/Pages" / filename).exists():
+        fail(f"independent page missing: {filename}")
+reports = (ROOT / "Views/Pages/ReportsView.xaml").read_text(encoding="utf-8-sig")
+settings = (ROOT / "Views/Pages/SettingsView.xaml").read_text(encoding="utf-8-sig")
+if len(re.findall(r'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|customers|suppliers|warehouse_statement_rep|products_perf|sales_by_product_rep|purchases_by_product_rep|low_stock|cashboxes_banks_rep|expenses_rep|daily_journal_rep|cashflow_rep|debt_aging|daily_summary_rep|balance_sheet)"', reports)) != 18:
+    fail("ReportsView must declare all 18 report categories")
+if len(re.findall(r'Tag="(?:account_profile|personal|language|categories_and_services|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|system|smart_recap|developer)"', settings)) != 15:
+    fail("SettingsView must declare all 15 settings categories")
+pin_xaml = (ROOT / "Views/PinLockWindow.xaml").read_text(encoding="utf-8-sig")
+pin_cs = (ROOT / "Views/PinLockWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["SHA256.Create()", "security.pin.failed", "security.pin.locked_until", "failed >= 5", "TimeSpan.FromSeconds(1)", "changePin"]:
+    if token not in pin_cs:
+        fail(f"PIN lock/change/lockout implementation missing {token}")
+for token in ["txtCurrentPin", "txtConfirmPin", "PreviewKeyDown=\"Window_PreviewKeyDown\""]:
+    if token not in pin_xaml:
+        fail(f"PIN window control/event missing {token}")
+if "PinLockWindow.IsPinEnabled" not in auth_cs or "new PinLockWindow(roomLocal)" not in auth_cs or "new PinLockWindow(localStore)" not in auth_cs:
+    fail("AuthWindow must enforce configured PIN before opening both local and cloud workspaces")
+if "SetMeta(\"ui.darkTheme\"" not in main_cs or "GetMeta(\"ui.darkTheme\"" not in main_cs:
+    fail("Theme preference must persist locally and restore on startup")
+if "ChangePin_Click" not in main_cs or "LockRequested" not in (ROOT / "Views/Pages/SettingsView.xaml.cs").read_text(encoding="utf-8-sig"):
+    fail("Settings must separate PIN setup/change from immediate app lock")
 
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

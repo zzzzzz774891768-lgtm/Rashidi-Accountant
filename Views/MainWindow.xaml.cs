@@ -23,6 +23,7 @@ using Rashidi.Accountant.Windows.Domain;
 using Rashidi.Accountant.Windows.Infrastructure;
 using Rashidi.Accountant.Windows.Models;
 using Rashidi.Accountant.Windows.Services;
+using Rashidi.Accountant.Windows.Views.Pages;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -43,14 +44,23 @@ namespace Rashidi.Accountant.Windows.Views
         private bool _darkTheme;
         private bool _drawerOpen;
         private ObservableCollection<CloudRow> _rows = new ObservableCollection<CloudRow>();
+        private string _activeReportKey = "sales_rep";
+        private DataGrid dataGrid
+        {
+            get
+            {
+                var page = PageHost == null ? null : PageHost.Content as IWorkspaceRecordsPage;
+                return page == null ? null : page.RecordsGrid;
+            }
+        }
 
         public MainWindow(FirebaseSession session, SessionService sessions, CloudSyncService sync, LocalStore local, FirebaseRestClient db)
         {
             InitializeComponent();
             _session = session; _sessions = sessions; _sync = sync; _local = local; _db = db;
             _workspace = new AccountingWorkspaceService(sync);
-            dataGrid.ItemsSource = _rows;
             txtUser.Text = (session.Name ?? session.Email) + " • " + session.RoleLabel;
+            _darkTheme = String.Equals(_local.GetMeta("ui.darkTheme"), "1", StringComparison.Ordinal);
             _sync.SyncCompleted += Sync_SyncCompleted;
             _sync.SyncError += Sync_SyncError;
             _sync.SyncWarning += Sync_SyncWarning;
@@ -58,6 +68,8 @@ namespace Rashidi.Accountant.Windows.Views
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             _timer.Tick += async (s, e) => await TrySyncAsync(false);
             PreviewKeyDown += MainWindow_PreviewKeyDown;
+            Navigate("dashboard");
+            ApplyCurrentTheme();
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -237,9 +249,17 @@ namespace Rashidi.Accountant.Windows.Views
         private void ThemeToggle_Click(object sender, RoutedEventArgs e)
         {
             _darkTheme = !_darkTheme;
-            rootGrid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(2, 6, 23)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            _local.SetMeta("ui.darkTheme", _darkTheme ? "1" : "0");
+            ApplyCurrentTheme();
+        }
+
+        private void ApplyCurrentTheme()
+        {
+            if (rootGrid == null) return;
+            rootGrid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(11, 18, 32)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
             ApplyThemeRecursive(rootGrid);
-            btnTheme.Content = _darkTheme ? "☀ الوضع النهاري" : "◐ الوضع الليلي";
+            if (btnTheme != null) btnTheme.Content = _darkTheme ? "☀ الوضع النهاري" : "◐ الوضع الليلي";
+            if (_darkTheme && PageHost != null) ApplyThemeRecursive(PageHost);
         }
 
         private void ApplyThemeRecursive(DependencyObject parent, bool insideDrawer = false)
@@ -299,75 +319,201 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Navigate(string section)
         {
-            _section = section; txtSearch.Text = ""; txtDateFrom.Text = ""; txtDateTo.Text = "";
+            _section = section ?? "dashboard";
+            txtSearch.Text = ""; txtDateFrom.Text = ""; txtDateTo.Text = "";
             if (cmbTypeFilter != null) cmbTypeFilter.SelectedIndex = 0;
-            UpdateTopNavigation(section);
-            bool invoiceSection = section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "quotations";
-            invoiceSubTabs.Visibility = invoiceSection ? Visibility.Visible : Visibility.Collapsed;
-            if (section == "dashboard")
+            UpdateTopNavigation(_section);
+            invoiceSubTabs.Visibility = Visibility.Collapsed; // Invoice tabs are owned by InvoicesView.
+            DashboardPanel.Visibility = Visibility.Collapsed;
+            StatisticsPanel.Visibility = Visibility.Collapsed;
+            DataPanel.Visibility = Visibility.Visible;
+            var specializedPage = _section == "dashboard" || _section == "statistics" || _section == "aiAssistant" || _section == "systemStatus" || _section == "settings" || _section == "reports" || _section == "serviceOrders" || _section == "printingCopyRecordsV31";
+            WorkspaceToolbar.Visibility = specializedPage ? Visibility.Collapsed : Visibility.Visible;
+            WorkspaceFilters.Visibility = specializedPage ? Visibility.Collapsed : Visibility.Visible;
+
+            switch (_section)
             {
-                DashboardPanel.Visibility = Visibility.Visible; StatisticsPanel.Visibility = Visibility.Collapsed; DataPanel.Visibility = Visibility.Collapsed;
-                LoadDashboardAsync(); return;
-            }
-            if (section == "statistics")
-            {
-                DashboardPanel.Visibility = Visibility.Collapsed; StatisticsPanel.Visibility = Visibility.Visible; DataPanel.Visibility = Visibility.Collapsed;
-                LoadStatisticsAsync(); return;
-            }
-            DashboardPanel.Visibility = Visibility.Collapsed; StatisticsPanel.Visibility = Visibility.Collapsed; DataPanel.Visibility = Visibility.Visible;
-            switch (section)
-            {
+                case "dashboard": _collection = ""; _sectionTitle("الرئيسية", "الوصول السريع إلى الأقسام"); break;
+                case "statistics": _collection = ""; _sectionTitle("الإحصائيات اليومية", "المؤشرات اليومية والفترة"); break;
                 case "sales": _collection = "invoices"; _sectionTitle("فواتير البيع", "فواتير البيع بالتجزئة"); break;
-                case "wholesale": _collection = "invoices"; _sectionTitle("فواتير الجملة", "فواتير sale التي تحمل isWholesaleSaleV31 = true"); break;
-                case "purchases": _collection = "invoices"; _sectionTitle("فواتير الشراء", "kind = purchase"); break;
-                case "returns": _collection = "invoices"; _sectionTitle("مرتجعات البيع", "kind = sale_return — نوع المرتجع المدعوم في المصدر المرجعي"); break;
-                case "quotations": _collection = "quotations"; _sectionTitle("عروض الأسعار", "quotation records — لا ترحّل مخزوناً أو قيوداً حتى التحويل إلى فاتورة"); break;
-                case "accounts": _collection = "accounts"; _sectionTitle("العملاء والموردون والصناديق", "الأرصدة من القيود المتاحة محلياً"); break;
-                case "products": _collection = "products"; _sectionTitle("الأصناف والمخزون", "بحث بالاسم والباركود والفئة"); break;
-                case "stockAdjustment": _collection = "products"; _sectionTitle("التسوية الجردية", "اختر الصنف ثم افتح نموذج التسوية المخزنية المتاح؛ محرك التسوية يرحّل حركة مخزون وقيداً متوازناً."); break;
+                case "wholesale": _collection = "invoices"; _sectionTitle("فواتير الجملة", "فواتير البيع بالجملة"); break;
+                case "purchases": _collection = "invoices"; _sectionTitle("فواتير الشراء", "فواتير الشراء والتوريد"); break;
+                case "returns": _collection = "invoices"; _sectionTitle("المرتجعات", "مرتجعات البيع والشراء المتاحة في المحرك"); break;
+                case "quotations": _collection = "quotations"; _sectionTitle("عروض الأسعار", "عروض الأسعار لا ترحّل مخزوناً قبل التحويل"); break;
+                case "invoices": _collection = "invoices"; _sectionTitle("الفواتير", "البيع والجملة والشراء والمرتجعات والعروض"); break;
+                case "accounts": _collection = "accounts"; _sectionTitle("الحسابات المالية", "الفئات المالية والأرصدة من القيود"); break;
+                case "products": _collection = "products"; _sectionTitle("المنتجات والمخزون", "الأصناف والباركود والكميات والأسعار"); break;
+                case "stockAdjustment": _collection = "products"; _sectionTitle("التسوية الجردية", "التسويات المخزنية السابقة والجديدة"); break;
                 case "warehouses": _collection = "warehouses"; _sectionTitle("المخازن", "المخازن المعرّفة في غرفة المحل"); break;
-                case "transactions": _collection = "transactions"; _sectionTitle("القيود والحركات", "المجموعة الأصلية للقيود والسندات المحاسبية"); break;
-                case "dailyJournalEntries": _collection = "dailyJournalEntries"; _sectionTitle("دفتر اليومية", "تذكيرات وملاحظات لا تنشئ معاملات نقدية أو قيود دفتر أستاذ عند التسديد"); break;
-                case "dailyClosings": _collection = "dailyClosings"; _sectionTitle("الإقفالات اليومية", "سجلات الإقفال اليومية؛ احتفظنا بعملياتها الحساسة محمية حتى اكتمال نقل محرك الإقفال"); break;
-                case "serviceOrders": _collection = "serviceOrders"; _sectionTitle("طلبات البرمجة والصيانة", "سجلات serviceOrders المتزامنة — الاستعراض متاح؛ محرر إنشاء الطلب وتسعيره لم يُنقل بعد."); break;
-                case "printingCopyRecordsV31": _collection = "printingCopyRecordsV31"; _sectionTitle("الطباعة والتصوير", "سجلات printingCopyRecordsV31 — الاستعراض متاح؛ إنشاء عمليات الطباعة اليومية لم يُنقل بعد."); break;
-                case "users": _collection = "users"; _sectionTitle("المستخدمون الفرعيون", "تُعرض الصلاحيات القادمة من قاعدة Firebase"); break;
+                case "transactions": _collection = "transactions"; _sectionTitle("القيود والحركات المزدوجة", "حركات دفتر الأستاذ"); break;
+                case "dailyJournalEntries": _collection = "dailyJournalEntries"; _sectionTitle("دفتر اليومية", "تذكيرات والتزامات يومية"); break;
+                case "dailyClosings": _collection = "dailyClosings"; _sectionTitle("الإقفالات اليومية", "سجلات الإقفال اليومية"); break;
+                case "serviceOrders": _collection = "serviceOrders"; _sectionTitle("طلبات البرمجة والصيانة", "سجلات طلبات الخدمة"); break;
+                case "printingCopyRecordsV31": _collection = "printingCopyRecordsV31"; _sectionTitle("الطباعة والتصوير", "سجلات عمليات الطباعة والتصوير"); break;
+                case "users": _collection = "users"; _sectionTitle("المستخدمون والصلاحيات", "مستخدمو الغرفة السحابية"); break;
                 case "devices": _collection = "devices"; _sectionTitle("الأجهزة المتصلة", "الأجهزة المسجلة في الغرفة السحابية"); break;
-                case "auditLogs": _collection = "auditLogs"; _sectionTitle("سجل التدقيق", "auditLogs"); break;
-                case "annualClosings": _collection = "annualClosings"; _sectionTitle("الأرشيف السنوي", "سجلات الإقفال محفوظة داخل store.annualClosings"); break;
-                case "settings": _collection = "store"; _sectionTitle("إعدادات المحل", "العقد الأصلي store؛ افتح السجل لتحرير JSON بحذر"); break;
-                case "reports": _collection = "invoices"; _sectionTitle("الإحصائيات والتقارير المتاحة", "عرض فواتير الفترة وملخص إجماليها فقط؛ محرك التقارير الـ18 من Android لم يُنقل بالكامل إلى Windows بعد."); break;
+                case "auditLogs": _collection = "auditLogs"; _sectionTitle("سجل التدقيق", "العمليات الإدارية المسجلة"); break;
+                case "annualClosings": _collection = "annualClosings"; _sectionTitle("الأرشيف السنوي", "سجلات الإقفال السنوي"); break;
+                case "settings": _collection = "store"; _sectionTitle("الإعدادات", "إعدادات المحل والحساب المحلي"); break;
+                case "reports": _collection = "transactions"; _sectionTitle("التقارير", "18 تقريراً مالياً ومخزنياً — يحتاج المحرك التحليلي المطابق إلى استكمال"); break;
+                case "aiAssistant": _collection = ""; _sectionTitle("المساعد الذكي", "واجهة المحادثة؛ موصلات المزود غير مفعّلة بعد"); break;
+                case "systemStatus": _collection = ""; _sectionTitle("الحالة والمعلومات", "حالة SQLite والمزامنة والجهاز"); break;
                 default: _collection = "products"; _sectionTitle("البيانات", _collection); break;
             }
-            ConfigureColumns();
-            LoadRows();
-            var invoiceCreate = section == "sales" ? HasPermission("create_sales") || HasPermission("edit_delete_sales") :
-                section == "wholesale" ? HasPermission("manage_wholesale_sales") || HasPermission("create_sales") :
-                section == "purchases" ? HasPermission("create_purchases") || HasPermission("edit_delete_purchases") :
-                section == "returns" ? HasPermission("manage_returns") : false;
-            var canCreateQuotation = section == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"));
-            var canCreateAccount = section == "accounts" && HasPermission("manage_accounts");
-            var canManageJournal = section == "dailyJournalEntries" && HasPermission("manage_daily_journal");
-            btnNew.IsEnabled = (_collection == "products" && section == "products" && HasPermission("manage_products")) || (_collection == "invoices" && invoiceCreate) || canCreateQuotation || canCreateAccount || canManageJournal;
+
+            var page = CreateWorkspacePage(_section);
+            PageHost.Content = page;
+            if (_darkTheme) ApplyThemeRecursive(PageHost);
+            var pageWithGrid = page as IWorkspaceRecordsPage;
+            if (pageWithGrid != null && pageWithGrid.RecordsGrid != null)
+            {
+                pageWithGrid.RecordsGrid.ItemsSource = _rows;
+                pageWithGrid.RecordsGrid.SelectionChanged += DataGrid_SelectionChanged;
+                pageWithGrid.RecordsGrid.MouseDoubleClick += DataGrid_DoubleClick;
+            }
+            WirePageEvents(page);
+            if (_collection.Length > 0) LoadRows();
+            if (page is DashboardView) LoadDashboardAsync();
+            else if (page is StatisticsView) LoadStatisticsAsync();
+            else if (page is StatusView) UpdateStatusPage((StatusView)page);
+
+            var invoiceCreate = _section == "sales" ? HasPermission("create_sales") || HasPermission("edit_delete_sales") :
+                _section == "wholesale" ? HasPermission("manage_wholesale_sales") || HasPermission("create_sales") :
+                _section == "purchases" ? HasPermission("create_purchases") || HasPermission("edit_delete_purchases") :
+                _section == "returns" ? HasPermission("manage_returns") : false;
+            var canCreateQuotation = _section == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"));
+            var canCreateAccount = _section == "accounts" && HasPermission("manage_accounts");
+            var canManageJournal = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal");
+            btnNew.IsEnabled = (_collection == "products" && _section == "products" && HasPermission("manage_products")) || (_collection == "invoices" && invoiceCreate) || canCreateQuotation || canCreateAccount || canManageJournal;
             btnNew.Content = _section == "wholesale" ? "فاتورة جملة جديدة" : _collection == "invoices" ? "فاتورة جديدة" : _collection == "quotations" ? "عرض سعر جديد" : _collection == "accounts" ? "حساب جديد" : _collection == "dailyJournalEntries" ? "قيد يومية جديد" : "إضافة صنف جديد";
-            btnVoucher.Visibility = section == "accounts" ? Visibility.Visible : Visibility.Collapsed;
-            btnStockAdjust.Visibility = (section == "products" || section == "stockAdjustment") && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
-            btnSettleJournal.Visibility = section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
-            btnArchiveJournal.Visibility = section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
-            btnKickDevice.Visibility = !_session.IsLocal && section == "devices" && _session.IsOwner && !_session.IsSubUser ? Visibility.Visible : Visibility.Collapsed;
-            btnArchiveClosing.Visibility = section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
-            btnDeleteClosing.Visibility = section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
-            btnVoucher.IsEnabled = section == "accounts" && HasPermission("add_payments");
-            var ownerSecurityVisible = !_session.IsLocal && section == "settings" && _session.IsOwner && !_session.IsSubUser;
+            btnVoucher.Visibility = _section == "accounts" ? Visibility.Visible : Visibility.Collapsed;
+            btnStockAdjust.Visibility = (_section == "products" || _section == "stockAdjustment") && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
+            btnSettleJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
+            btnArchiveJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
+            btnKickDevice.Visibility = !_session.IsLocal && _section == "devices" && _session.IsOwner && !_session.IsSubUser ? Visibility.Visible : Visibility.Collapsed;
+            btnArchiveClosing.Visibility = _section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
+            btnDeleteClosing.Visibility = _section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
+            btnVoucher.IsEnabled = _section == "accounts" && HasPermission("add_payments");
+            var ownerSecurityVisible = !_session.IsLocal && _section == "settings" && _session.IsOwner && !_session.IsSubUser;
             btnWipe.Visibility = ownerSecurityVisible ? Visibility.Visible : Visibility.Collapsed;
             btnDeleteOwner.Visibility = ownerSecurityVisible ? Visibility.Visible : Visibility.Collapsed;
-            btnEdit.IsEnabled = dataGrid.Items.Count > 0;
+            btnEdit.IsEnabled = dataGrid != null && dataGrid.Items.Count > 0;
             btnDelete.IsEnabled = false;
-            if (_collection == "dailyJournalEntries") txtSectionSubtitle.Text = "دفتر ملاحظات وتذكيرات مستقل: الحفظ والتسديد لا يولدان قيوداً أو حركة صندوق، وفق DailyJournalEntry في Android.";
-            if (_collection == "quotations") txtSectionSubtitle.Text = "عروض الأسعار محفوظة في quotations ولا تؤثر على المخزون أو الحسابات قبل تحويلها لفاتورة.";
-            if (_collection == "invoices") txtSectionSubtitle.Text = "ترحيل محلي ذري: الفاتورة والقيد المزدوج والمخزون ومتوسط التكلفة ثم مزامنة outbox.";
-            if (_collection == "products") txtSectionSubtitle.Text = "بحث بالاسم والباركود والفئة؛ إضافة صنف وتحديث بياناته عبر سجل المنتج.";
+            if (_collection == "dailyJournalEntries") txtSectionSubtitle.Text = "دفتر ملاحظات وتذكيرات مستقل؛ لا ينشئ التسديد قيداً مالياً حسب نموذج Android.";
+            if (_collection == "quotations") txtSectionSubtitle.Text = "عروض الأسعار لا تؤثر على المخزون أو الحسابات قبل التحويل.";
+            if (_collection == "invoices") txtSectionSubtitle.Text = "ترحيل الفاتورة عبر محرك الفوترة والمخزون والقيود المتاحة.";
         }
+
+        private UserControl CreateWorkspacePage(string section)
+        {
+            switch (section)
+            {
+                case "dashboard": return new DashboardView();
+                case "statistics": return new StatisticsView();
+                case "accounts": return new AccountsView();
+                case "sales": case "wholesale": case "purchases": case "returns": case "quotations": case "invoices": return new InvoicesView();
+                case "products": case "warehouses": return new ProductsView();
+                case "stockAdjustment": return new StockAdjustmentView();
+                case "transactions": case "dailyJournalEntries": case "dailyClosings": return new JournalView();
+                case "serviceOrders": return new ServiceOrdersView();
+                case "printingCopyRecordsV31": return new PrintingCopyingView();
+                case "reports": return new ReportsView();
+                case "settings": return new SettingsView();
+                case "aiAssistant": return new AIHubView();
+                case "systemStatus": case "users": case "devices": case "auditLogs": case "annualClosings": return new StatusView();
+                default: return new StatusView();
+            }
+        }
+
+        private void WirePageEvents(UserControl page)
+        {
+            var accounts = page as AccountsView;
+            if (accounts != null)
+            {
+                accounts.CategorySelected += tag =>
+                {
+                    foreach (var item in cmbTypeFilter.Items.OfType<ComboBoxItem>())
+                        if (String.Equals(item.Tag == null ? "all" : item.Tag.ToString(), tag, StringComparison.OrdinalIgnoreCase)) { cmbTypeFilter.SelectedItem = item; break; }
+                    if (String.Equals(tag, "all", StringComparison.OrdinalIgnoreCase)) cmbTypeFilter.SelectedIndex = 0;
+                    LoadRows();
+                };
+                accounts.CreateAccountRequested += (s, e) => { if (btnNew.IsEnabled) New_Click(this, new RoutedEventArgs()); };
+            }
+            var invoices = page as InvoicesView;
+            if (invoices != null) invoices.SectionSelected += Navigate;
+            var products = page as ProductsView;
+            if (products != null)
+            {
+                products.CreateProductRequested += (s, e) => { if (btnNew.IsEnabled) New_Click(this, new RoutedEventArgs()); };
+                products.ManageWarehousesRequested += (s, e) => Navigate("warehouses");
+                products.MovementRequested += (s, e) => MessageBox.Show("سجل حركة الصنف التفصيلي لم ينقل بالكامل بعد. يمكن فتح بيانات الصنف الحالية بالنقر المزدوج.", "حركة الصنف", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            var adjustment = page as StockAdjustmentView;
+            if (adjustment != null) adjustment.NewAdjustmentRequested += (s, e) => StockAdjust_Click(this, new RoutedEventArgs());
+            var journal = page as JournalView;
+            if (journal != null) journal.SectionSelected += Navigate;
+            var report = page as ReportsView;
+            if (report != null) report.ReportSelected += key => { _activeReportKey = key; txtSectionSubtitle.Text = "التقرير المحدد: " + key + ". محرك الحساب التفصيلي لم يكتمل نقله من Android."; };
+            var settings = page as SettingsView;
+            if (settings != null)
+            {
+                var store = ReadStore();
+                settings.SetStoreValues(store["name"]?.ToString(), store["ownerName"]?.ToString(), store["currency"]?.ToString(), MoneyMath.B(store, "taxEnabled"), store["taxRate"]?.ToString() ?? "0", MoneyMath.B(store, "isTaxInclusive"));
+                settings.SetDarkTheme(_darkTheme);
+                settings.SectionSelected += section => settings.ShowSectionNotice(section);
+                settings.SaveRequested += (s, e) => SaveSettings(settings);
+                settings.PinRequested += (s, e) => ChangePin_Click();
+                settings.LockRequested += (s, e) => LockApp_Click(this, new RoutedEventArgs());
+            }
+            var ai = page as AIHubView;
+            if (ai != null) ai.PromptSubmitted += prompt => MessageBox.Show("واجهة المساعد جاهزة، لكن موصلات Gemini / OpenRouter / Groq وسياق البيانات الآمن غير مفعلة في مشروع Windows الحالي. لم يتم إرسال سؤالك إلى أي جهة خارجية.", "المساعد الذكي غير متصل", MessageBoxButton.OK, MessageBoxImage.Information);
+            var status = page as StatusView;
+            if (status != null)
+            {
+                status.NavigateSettings = () => Navigate("settings");
+                status.SyncRequested += (s, e) => TrySyncAsync(true);
+                status.PinRequested += (s, e) => ChangePin_Click();
+                status.LockRequested += (s, e) => LockApp_Click(this, new RoutedEventArgs());
+            }
+            var dashboard = page as DashboardView;
+            if (dashboard != null)
+            {
+                dashboard.NavigateRequested += Navigate;
+                dashboard.NewRequested += target => { Navigate(target); if (btnNew.IsEnabled) New_Click(this, new RoutedEventArgs()); };
+            }
+        }
+
+        private void UpdateStatusPage(StatusView view)
+        {
+            if (view == null) return;
+            var cloud = _session.IsLocal ? "محلي • لا اتصال سحابي" : "سحابي • " + (_sync.IsOnline ? "متصل" : "غير متصل");
+            var device = _sessions == null ? "غير مسجل في السحابة" : _sessions.CurrentDeviceId;
+            var total = new[] { "accounts", "products", "invoices", "transactions", "warehouses", "quotations", "dailyJournalEntries", "dailyClosings" }.Sum(c => _sync.GetCollection(c).Count);
+            view.SetStatus(cloud + " • الغرفة: " + (_session.OwnerRoomKey ?? "local_trial"), device, total + " سجل • " + _sync.PendingCount + " معلق");
+        }
+
+        private void SaveSettings(SettingsView view)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(view.StoreName)) throw new InvalidOperationException("اسم المحل إلزامي.");
+                double taxRate;
+                if (!Double.TryParse(view.TaxRate, NumberStyles.Any, CultureInfo.InvariantCulture, out taxRate) || taxRate < 0 || taxRate > 100) throw new InvalidOperationException("نسبة الضريبة يجب أن تكون بين 0 و100.");
+                var patch = new JObject { ["name"] = view.StoreName.Trim(), ["ownerName"] = (view.OwnerName ?? "").Trim(), ["currency"] = String.IsNullOrWhiteSpace(view.Currency) ? "YER" : view.Currency.Trim(), ["taxEnabled"] = view.TaxEnabled, ["taxRate"] = taxRate, ["isTaxInclusive"] = view.TaxInclusive, ["storeUpdatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                _sync.QueueStorePatch(patch);
+                if (view.DarkTheme != _darkTheme)
+                {
+                    _darkTheme = view.DarkTheme;
+                    _local.SetMeta("ui.darkTheme", _darkTheme ? "1" : "0");
+                    ApplyCurrentTheme();
+                }
+                view.SetStatus("تم حفظ الإعدادات محلياً وإضافتها إلى طابور المزامنة.");
+            }
+            catch (Exception ex) { view.SetStatus("تعذر حفظ الإعدادات: " + ex.Message); }
+        }
+
+        public void NavigateFromHostedView(string section) { Navigate(section); }
+
         private bool HasPermission(string key)
         {
             if (_session.IsOwner && !_session.IsSubUser) return true;
@@ -377,24 +523,46 @@ namespace Rashidi.Accountant.Windows.Views
 
         private Task LoadDashboardAsync()
         {
-            DashboardPanel.Visibility = Visibility.Visible;
-            StatisticsPanel.Visibility = Visibility.Collapsed;
-            DataPanel.Visibility = Visibility.Collapsed;
+            DashboardPanel.Visibility = Visibility.Collapsed; StatisticsPanel.Visibility = Visibility.Collapsed; DataPanel.Visibility = Visibility.Visible;
+            WorkspaceToolbar.Visibility = Visibility.Collapsed; WorkspaceFilters.Visibility = Visibility.Collapsed;
             try
             {
                 var store = ReadStore();
                 txtStoreName.Text = String.IsNullOrWhiteSpace(store["name"]?.ToString()) ? "محاسب الراشدي" : store["name"].ToString();
-                if (txtUser != null) txtUser.Text = String.IsNullOrWhiteSpace(_session.Name) ? "المستخدم" : _session.Name;
+                if (txtUser != null) txtUser.Text = String.IsNullOrWhiteSpace(_session.Name) ? "المستخدم" : _session.Name + " • " + _session.RoleLabel;
+                var accounts = ReadObjects("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
+                var activeAccounts = accounts.Count(a => a["active"] == null || MoneyMath.B(a, "active"));
+                var transactions = ReadObjects("transactions").ToList();
+                var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions);
+                Func<string, double> sumCategory = category => accounts.Where(a => a["category"]?.ToString() == category).Sum(a => { double value; return balances.TryGetValue(a["id"]?.ToString() ?? "", out value) ? value : 0d; });
+                var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var invoices = ReadObjects("invoices").Where(i => i["date"]?.ToString() == today && !MoneyMath.B(i, "isDeleted") && !MoneyMath.B(i, "isArchived")).ToList();
+                var saleInvoices = invoices.Where(i => i["kind"]?.ToString() == "sale" && !MoneyMath.B(i, "isWholesaleSaleV31")).ToList();
+                var purchaseInvoices = invoices.Where(i => i["kind"]?.ToString() == "purchase").ToList();
+                var products = ReadObjects("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
+                var availableProducts = products.Count(p => MoneyMath.D(p, "currentQty") > 0);
+                var lowStock = products.Count(p => MoneyMath.D(p, "currentQty") <= MoneyMath.D(p, "minimumStock", MoneyMath.D(p, "minStock")));
+                var pendingJournal = ReadObjects("dailyJournalEntries").Count(j => !MoneyMath.B(j, "isPaid") && !MoneyMath.B(j, "isArchived") && !MoneyMath.B(j, "isDeleted"));
+                var closingToday = ReadObjects("dailyClosings").Any(c => c["date"]?.ToString() == today && !MoneyMath.B(c, "isDeleted"));
+                var liquidity = sumCategory("cashbox") + sumCategory("bank") + sumCategory("wallet");
+                var dashboard = PageHost.Content as DashboardView;
+                if (dashboard != null)
+                    dashboard.SetMetrics("الحسابات النشطة: " + activeAccounts + " • السيولة: " + F(liquidity),
+                        "فواتير اليوم: " + saleInvoices.Count + " • الإجمالي: " + F(saleInvoices.Sum(i => MoneyMath.D(i, "total"))),
+                        "فواتير اليوم: " + purchaseInvoices.Count + " • الإجمالي: " + F(purchaseInvoices.Sum(i => MoneyMath.D(i, "total"))),
+                        "الأصناف المتوفرة: " + availableProducts + " • الناقصة: " + lowStock,
+                        "قيود معلقة: " + pendingJournal + " • الإغلاق اليومي: " + (closingToday ? "مغلق" : "غير مغلق"));
             }
-            catch (Exception ex) { txtPending.Text = "تعذر قراءة بيانات المحل: " + ex.Message; }
+            catch (Exception ex) { txtPending.Text = "تعذر قراءة مؤشرات الرئيسية: " + ex.Message; }
             return Task.FromResult(0);
         }
 
         private Task LoadStatisticsAsync()
         {
-            StatisticsPanel.Visibility = Visibility.Visible;
+            StatisticsPanel.Visibility = Visibility.Collapsed;
             DashboardPanel.Visibility = Visibility.Collapsed;
-            DataPanel.Visibility = Visibility.Collapsed;
+            DataPanel.Visibility = Visibility.Visible;
+            WorkspaceToolbar.Visibility = Visibility.Collapsed; WorkspaceFilters.Visibility = Visibility.Collapsed;
             try
             {
                 var accounts = ReadObjects("accounts").ToList();
@@ -428,11 +596,25 @@ namespace Rashidi.Accountant.Windows.Views
                 };
                 var recap = SmartRecapEngine.Build(new JArray(invoices), true, DateTime.Today);
                 txtSmartRecap.Text = "الفترة: " + recap.From.ToString("yyyy-MM-dd") + " إلى " + recap.To.ToString("yyyy-MM-dd") + " • المبيعات " + F(recap.Sales) + " • المشتريات " + F(recap.Purchases) + " • هامش المبيعات قبل المصاريف " + F(recap.GrossMargin) + " • عدد الفواتير " + recap.InvoiceCount + ". ملخص مبسط وليس بديلاً عن الملخص الذكي الأسبوعي/الشهري المرجعي.";
+                var statsView = PageHost.Content as StatisticsView;
+                if (statsView != null)
+                {
+                    statsView.SetMetrics(F(sales), F(todayProfit), F(purchases), F(expenses), "العملاء المدينون " + F(customerDebt) + " • مستحقات الموردين " + F(supplierDue) + " • سيولة " + F(liquidity) + " • تكلفة المخزون " + F(inventoryValue) + " • " + txtSmartRecap.Text);
+                    statsView.RecordsGrid.ItemsSource = new List<CloudRow> {
+                        new CloudRow { Name = "النقدية والبنوك والمحافظ", Total = F(liquidity), Status = "أرصدة حالية" },
+                        new CloudRow { Name = "ديون العملاء", Total = F(customerDebt), Status = "أرصدة مدينة" },
+                        new CloudRow { Name = "مستحقات الموردين", Total = F(supplierDue), Status = "أرصدة دائنة" },
+                        new CloudRow { Name = "قيمة المخزون بالتكلفة", Total = F(inventoryValue), Status = "قيمة دفترية" },
+                        new CloudRow { Name = "رأس المال", Total = F(sumCategory("capital")), Status = "رصيد حسابات رأس المال" }
+                    };
+                }
             }
             catch (Exception ex)
             {
                 metricsList.ItemsSource = new List<MetricItem>();
                 txtSmartRecap.Text = "تعذر حساب مؤشرات اليوم من البيانات الحالية: " + ex.Message;
+                var statsView = PageHost.Content as StatisticsView;
+                if (statsView != null) statsView.SetMetrics("—", "—", "—", "—", txtSmartRecap.Text);
             }
             return Task.FromResult(0);
         }
@@ -449,60 +631,9 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private static string F(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }
 
-        private void ConfigureColumns()
-        {
-            dataGrid.Columns.Clear();
-            if (_collection == "invoices")
-            {
-                AddColumn("رقم الفاتورة", "Reference", 1.05);
-                AddColumn("العميل / المورد", "Name", 2.1);
-                AddColumn("التاريخ", "Date", 1.0);
-                AddColumn("النوع", "Type", 0.9);
-                AddColumn("الإجمالي", "Total", 1.0);
-                AddColumn("الحالة", "Status", 0.9);
-                AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-            else if (_collection == "quotations")
-            {
-                AddColumn("رقم العرض", "Reference", 1.1); AddColumn("العميل / البيان", "Name", 2.2);
-                AddColumn("التاريخ", "Date", 1.0); AddColumn("الإجمالي", "Total", 1.0); AddColumn("الحالة", "Status", 1.0); AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-            else if (_collection == "accounts")
-            {
-                AddColumn("اسم الحساب", "Name", 2.0); AddColumn("التصنيف", "Type", 1.0);
-                AddColumn("الرصيد • لكم / عليكم", "Total", 1.4); AddColumn("الهاتف", "Phone", 1.2);
-                AddColumn("الحالة", "Status", 0.8); AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-            else if (_collection == "products")
-            {
-                AddColumn("اسم الصنف", "Name", 1.9); AddColumn("الفئة", "Type", 1.0); AddColumn("الباركود", "Barcode", 1.25);
-                AddColumn("الرصيد", "Quantity", 0.8); AddColumn("سعر البيع", "Total", 1.0); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-            else if (_collection == "transactions")
-            {
-                AddColumn("التاريخ", "Date", 1.0); AddColumn("نوع الحركة", "Type", 1.25); AddColumn("البيان", "Name", 2.2);
-                AddColumn("المبلغ", "Total", 1.0); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-            else
-            {
-                AddColumn("الاسم / البيان", "Name", 2.2); AddColumn("التاريخ", "Date", 1.0); AddColumn("النوع", "Type", 1.0);
-                AddColumn("الكمية", "Quantity", 0.8); AddColumn("الإجمالي / الرصيد", "Total", 1.1); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
-            }
-        }
-
-        private void AddColumn(string header, string property, double width)
-        {
-            dataGrid.Columns.Add(new DataGridTextColumn
-            {
-                Header = header,
-                Binding = new Binding(property),
-                Width = new DataGridLength(width, DataGridLengthUnitType.Star),
-                MinWidth = 55
-            });
-        }
-
         private void LoadRows()
         {
+            if (dataGrid == null) return;
             _rows.Clear();
             IEnumerable<KeyValuePair<string, string>> records;
             if (_collection == "annualClosings")
@@ -552,8 +683,8 @@ namespace Rashidi.Accountant.Windows.Views
                 txtSectionSubtitle.Text = "فواتير محلية: " + _rows.Count + " • إجمالي الفواتير المعروضة: " + F(_rows.Sum(r => { double v; return Double.TryParse(r.Total, NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : 0; }));
             }
             txtPending.Text = "سجلات: " + _rows.Count + " • في انتظار المزامنة: " + _sync.PendingCount;
-            btnEdit.IsEnabled = dataGrid.SelectedItem != null;
-            btnDelete.IsEnabled = dataGrid.SelectedItem != null && (_collection == "invoices" || _collection == "quotations" || (_collection == "accounts" && HasPermission("manage_accounts")));
+            btnEdit.IsEnabled = dataGrid != null && dataGrid.SelectedItem != null;
+            btnDelete.IsEnabled = dataGrid != null && dataGrid.SelectedItem != null && (_collection == "invoices" || _collection == "quotations" || (_collection == "accounts" && HasPermission("manage_accounts")));
         }
         private static string First(JObject o, params string[] names)
         {
@@ -746,7 +877,7 @@ namespace Rashidi.Accountant.Windows.Views
             btnSettleJournal.IsEnabled = _collection == "dailyJournalEntries" && hasNode && HasPermission("manage_daily_journal") && !journalPaid;
             btnArchiveJournal.IsEnabled = _collection == "dailyJournalEntries" && hasNode && HasPermission("manage_daily_journal") && !MoneyMath.B(node, "isArchived");
             var selectedDeviceId = node == null ? "" : (node["deviceId"]?.ToString() ?? node["id"]?.ToString() ?? selected.Id);
-            btnKickDevice.IsEnabled = _collection == "devices" && hasNode && _session.IsOwner && !_session.IsSubUser &&
+            btnKickDevice.IsEnabled = _collection == "devices" && hasNode && _session.IsOwner && !_session.IsSubUser && _sessions != null &&
                 !String.Equals(selectedDeviceId, _sessions.CurrentDeviceId, StringComparison.Ordinal);
             btnArchiveClosing.IsEnabled = _collection == "dailyClosings" && hasNode && HasPermission("manage_daily_closing") && !MoneyMath.B(node, "isArchived");
             btnDeleteClosing.IsEnabled = _collection == "dailyClosings" && hasNode && HasPermission("manage_daily_closing");
@@ -944,6 +1075,32 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex) { MessageBox.Show(ex.Message); }
         }
+        private void SwitchAccount_Click(object sender, RoutedEventArgs e) { SignOut_Click(sender, e); }
+        private void ChangePin_Click()
+        {
+            try
+            {
+                var pinWindow = new PinLockWindow(_local, true) { Owner = this };
+                if (pinWindow.ShowDialog() == true) MessageBox.Show("تم حفظ رمز PIN محلياً.", "الأمان", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تغيير رمز PIN: " + ex.Message, "الأمان", MessageBoxButton.OK, MessageBoxImage.Error); }
+        }
+
+        private void LockApp_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var lockWindow = new PinLockWindow(_local) { Owner = this };
+                _timer.Stop();
+                if (lockWindow.ShowDialog() != true)
+                {
+                    var login = new AuthWindow(); login.Show(); Close();
+                }
+                else _timer.Start();
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر فتح قفل التطبيق: " + ex.Message, "قفل التطبيق", MessageBoxButton.OK, MessageBoxImage.Error); }
+        }
+
         private async void SignOut_Click(object sender, RoutedEventArgs e)
         {
             if (MessageBox.Show("هل تريد تسجيل الخروج من هذا الكمبيوتر؟", "تسجيل الخروج", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -953,7 +1110,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { if (dataGrid.IsKeyboardFocusWithin) { dataGrid.UnselectAll(); e.Handled = true; } }
+            if (e.Key == Key.Escape && dataGrid != null && dataGrid.IsKeyboardFocusWithin) { dataGrid.UnselectAll(); e.Handled = true; }
             if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.None)
             {
                 if (e.Key == Key.F1) { Navigate("dashboard"); e.Handled = true; }
@@ -965,7 +1122,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (e.Key == Key.Enter && txtSearch.IsKeyboardFocusWithin)
             {
                 LoadRows();
-                if (_collection == "products") { var hit = _rows.FirstOrDefault(r => (r.RawJson ?? "").IndexOf(txtSearch.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0); if (hit != null) { dataGrid.SelectedItem = hit; try { Console.Beep(2600, 90); } catch { SystemSounds.Beep.Play(); } } }
+                if (_collection == "products" && dataGrid != null) { var hit = _rows.FirstOrDefault(r => (r.RawJson ?? "").IndexOf(txtSearch.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0); if (hit != null) { dataGrid.SelectedItem = hit; try { Console.Beep(2600, 90); } catch { SystemSounds.Beep.Play(); } } }
                 e.Handled = true;
             }
             if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control && (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)

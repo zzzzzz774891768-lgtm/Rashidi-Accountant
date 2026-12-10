@@ -68,6 +68,11 @@ namespace Rashidi.Accountant.Windows.Views
                 localSync.ActivateLocalOnlySession(session);
                 // A new local room starts with the same structural accounts/warehouse IDs as Android.
                 new AccountingWorkspaceService(localSync).EnsureDefaultStructures();
+                if (PinLockWindow.IsPinEnabled(localStore))
+                {
+                    var gate = new PinLockWindow(localStore) { Owner = this };
+                    if (gate.ShowDialog() != true) return;
+                }
                 var win = new MainWindow(session, null, localSync, localStore, null);
                 win.Show();
                 Close();
@@ -119,6 +124,11 @@ namespace Rashidi.Accountant.Windows.Views
             // Keep each Firebase owner room in its own local SQLite cache/outbox to prevent cross-account data mixing.
             var roomLocal = new LocalStore("room-" + (session.OwnerRoomKey ?? session.OwnerUid ?? session.Uid) + "-user-" + session.Uid);
             var sync = new CloudSyncService(_db, _sessions, roomLocal);
+            if (PinLockWindow.IsPinEnabled(roomLocal))
+            {
+                var gate = new PinLockWindow(roomLocal) { Owner = this };
+                if (gate.ShowDialog() != true) return;
+            }
             var win = new MainWindow(session, _sessions, sync, roomLocal, _db); win.Show(); Close();
         }
     }

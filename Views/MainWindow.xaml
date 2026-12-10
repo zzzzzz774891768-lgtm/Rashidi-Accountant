@@ -166,7 +166,7 @@
 
                 <Grid x:Name="DataPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <DockPanel x:Name="WorkspaceToolbar" Grid.Row="0" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right">
                             <TextBlock x:Name="txtSectionTitle" Text="الأصناف" FontSize="23" FontWeight="Bold" Foreground="#0F172A" />
                             <TextBlock x:Name="txtSectionSubtitle" Text="البيانات المحفوظة محلياً والمتزامنة" Foreground="#64748B" Margin="0,3,0,0" />
@@ -189,7 +189,7 @@
                             <Button Content="واتساب" Background="#DCFCE7" Foreground="#166534" Click="WhatsApp_Click" />
                         </WrapPanel>
                     </DockPanel>
-                    <Border Grid.Row="1" Background="#E2E8F0" CornerRadius="10" Padding="6" Margin="0,0,0,8">
+                    <Border x:Name="WorkspaceFilters" Grid.Row="1" Background="#E2E8F0" CornerRadius="10" Padding="6" Margin="0,0,0,8">
                         <DockPanel LastChildFill="True">
                             <TextBlock x:Name="txtSectionTotals" DockPanel.Dock="Left" Text="لا توجد سجلات" Foreground="#0F172A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0" />
                             <WrapPanel VerticalAlignment="Center">
@@ -218,18 +218,7 @@
                         </DockPanel>
                     </Border>
                     <Border Grid.Row="2" Background="White" CornerRadius="14" Padding="8" BorderBrush="#E2E8F0" BorderThickness="1">
-                        <DataGrid x:Name="dataGrid" ItemsSource="{Binding Rows}" SelectionMode="Single" SelectionUnit="FullRow"
-                                  MouseDoubleClick="DataGrid_DoubleClick" SelectionChanged="DataGrid_SelectionChanged" AutoGenerateColumns="False">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="الاسم / الطرف" Binding="{Binding Name}" Width="2.1*" />
-                                <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="1*" />
-                                <DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="1*" />
-                                <DataGridTextColumn Header="الكمية" Binding="{Binding Quantity}" Width="0.8*" />
-                                <DataGridTextColumn Header="الإجمالي / الرصيد" Binding="{Binding Total}" Width="1.1*" />
-                                <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="0.9*" />
-                                <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="0.9*" />
-                            </DataGrid.Columns>
-                        </DataGrid>
+                        <ContentControl x:Name="PageHost" />
                     </Border>
                 </Grid>
             </Grid>
@@ -251,11 +240,13 @@
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="10,0,10,14">
                             <TextBlock Text="الحساب والمزامنة" Foreground="#FBBF24" FontWeight="Bold" Margin="8,10,8,5" />
-                            <Button Content="تسجيل الدخول / تبديل الحساب" Tag="accounts" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="SignOut_Click" />
+                            <Button Content="🔐 تسجيل الدخول / تبديل الحساب" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="SwitchAccount_Click" />
                             <Button Content="مزامنة الآن ☁" Background="#1D4ED8" Foreground="White" HorizontalContentAlignment="Right" Click="Refresh_Click" />
                             <Separator Background="#334155" Margin="5,8" />
                             <TextBlock Text="الإدارة والإعدادات" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
-                            <Button Content="الإعدادات" Tag="settings" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
+                            <Button Content="🤖 الذكاء الاصطناعي" Tag="aiAssistant" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
+                            <Button Content="📊 قسم الحالة والمعلومات" Tag="systemStatus" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
+                            <Button Content="⚙️ الإعدادات" Tag="settings" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="المستخدمون الفرعيون" Tag="users" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="الأجهزة المتصلة" Tag="devices" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="سجل التدقيق" Tag="auditLogs" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
@@ -274,7 +265,7 @@
                             <Separator Background="#334155" Margin="5,8" />
                             <TextBlock Text="التخصيص والحماية" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
                             <Button x:Name="btnTheme" Content="◐ الوضع الليلي" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="ThemeToggle_Click" />
-                            <TextBlock Text="قفل PIN: غير متاح في إصدار Windows الحالي" Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
+                            <Button Content="🔒 قفل التطبيق الآن" Background="#881337" Foreground="White" HorizontalContentAlignment="Right" Click="LockApp_Click" />
                             <Button Content="تسجيل الخروج" Background="#881337" Foreground="White" HorizontalContentAlignment="Right" Click="SignOut_Click" />
                         </StackPanel>
                     </ScrollViewer>

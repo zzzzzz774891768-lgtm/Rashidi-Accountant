@@ -21,8 +21,10 @@
 - `Rashidi.Accountant.Windows.sln`
 - `Rashidi.Accountant.Windows.csproj`
 - `App.xaml` و`App.xaml.cs`
-- `Views/`, `Domain/`, `Infrastructure/`, `Services/`, `Models/`, `Configuration/`
+- `Views/` بما فيها `Views/Pages/` للصفحات المستقلة، و`Domain/`, `Infrastructure/`, `Services/`, `Models/`, `Configuration/`
 - `Installer/`, `Scripts/`
+
+تمت إزالة `DataGrid` العام من `MainWindow`، ويستخدم المحتوى `ContentControl` لاستضافة صفحة القسم. صفحة التقارير والإعدادات تحتوي عناصر التنقل المطلوبة، لكن جميع محركاتها وصفحاتها التفصيلية ليست مكتملة بعد؛ راجع جدول الفجوات في `PARITY_STATUS_AR.md`. قفل PIN محلي يعتمد SHA-256 مع قفل مؤقت بعد خمس محاولات، وليس بديلاً عن تشفير قاعدة البيانات أو نظام التشغيل.
 
 يسجل ملف `.csproj` ملفات C# وXAML صراحةً؛ المشروع قديم النمط ولا يعتمد على الإدراج الضمني للملفات. شغّل `Scripts/verify-source.ps1` على Windows PowerShell 7 أو شغّل `python Scripts/verify-source.py` لفحص البنية باستخدام Python 3.
 

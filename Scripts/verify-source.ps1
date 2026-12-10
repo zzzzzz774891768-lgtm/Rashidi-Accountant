@@ -37,6 +37,14 @@ foreach ($file in $allXaml) {
     if ($rel -ne 'App.xaml' -and $pages -notcontains $rel) { throw "XAML view is not registered in .csproj Page: $rel" }
     if ($rel -eq 'App.xaml' -and $appDefs -notcontains $rel) { throw 'App.xaml must be registered as ApplicationDefinition.' }
     [xml]$xaml = Get-Content -Raw $file.FullName
+    foreach ($button in $xaml.SelectNodes("//*[local-name()='Button']")) {
+        $click = $button.GetAttribute('Click')
+        $command = $button.GetAttribute('Command')
+        $enabled = $button.GetAttribute('IsEnabled')
+        if ([string]::IsNullOrWhiteSpace($click) -and [string]::IsNullOrWhiteSpace($command) -and $enabled -ne 'False' -and $enabled -ne 'false') {
+            throw "Active Button has no Click/Command and is not disabled in $rel"
+        }
+    }
     $className = $xaml.DocumentElement.GetAttribute('Class', 'http://schemas.microsoft.com/winfx/2006/xaml')
     if ($className) {
         $codePath = [System.IO.Path]::ChangeExtension($file.FullName, '.xaml.cs')
@@ -52,7 +60,7 @@ foreach ($file in $allXaml) {
 }
 
 # Validate all XML project/UI/install files.
-$xmlFiles = @('App.xaml','App.config','Rashidi.Accountant.Windows.csproj','Installer/Rashidi-Accountant.iss','Views/AuthWindow.xaml','Views/MainWindow.xaml','Views/JsonEditorWindow.xaml','Views/ProductEditorWindow.xaml','Views/InvoiceEditorWindow.xaml','Views/AccountDetailWindow.xaml')
+$xmlFiles = @('App.xaml','App.config','Rashidi.Accountant.Windows.csproj','Installer/Rashidi-Accountant.iss','Views/AuthWindow.xaml','Views/MainWindow.xaml','Views/PinLockWindow.xaml','Views/JsonEditorWindow.xaml','Views/ProductEditorWindow.xaml','Views/InvoiceEditorWindow.xaml','Views/AccountDetailWindow.xaml')
 foreach ($relative in $xmlFiles) {
     $path = Join-Path $root $relative
     if (!(Test-Path $path)) { throw "Missing required XML/source file: $relative" }
@@ -146,6 +154,22 @@ if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Pat
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('LoadExisting','BuildOpeningTransaction','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
 if ($mainXaml -notmatch 'capital_drawings' -or $mainXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups.' }
+
+# Independent page-host architecture: MainWindow has no shared named DataGrid.
+if ($mainXaml -notmatch 'x:Name="PageHost"' -or $mainXaml -notmatch '<ContentControl') { throw 'MainWindow must host dedicated section pages using ContentControl.' }
+if ($mainXaml -match '<DataGrid[^>]*x:Name="dataGrid"') { throw 'The former shared generic MainWindow DataGrid is forbidden.' }
+$pinXaml = Get-Content (Join-Path $root 'Views/PinLockWindow.xaml') -Raw
+$pinCode = Get-Content (Join-Path $root 'Views/PinLockWindow.xaml.cs') -Raw
+foreach ($token in @('SHA256.Create()','security.pin.failed','security.pin.locked_until','failed >= 5','TimeSpan.FromSeconds(1)','changePin')) { if ($pinCode -notmatch [regex]::Escape($token)) { throw "PIN lock/change/lockout implementation missing: $token" } }
+foreach ($token in @('txtCurrentPin','txtConfirmPin','PreviewKeyDown="Window_PreviewKeyDown"')) { if ($pinXaml -notmatch [regex]::Escape($token)) { throw "PIN window control/event missing: $token" } }
+foreach ($page in @('DashboardView','AccountsView','InvoicesView','ProductsView','StockAdjustmentView','JournalView','StatisticsView','ReportsView','SettingsView','ServiceOrdersView','PrintingCopyingView','AIHubView','StatusView')) { if (!(Test-Path (Join-Path $root ("Views/Pages/" + $page + '.xaml')))) { throw "Independent WPF page missing: $page" } }
+$reportsPage = Get-Content (Join-Path $root 'Views/Pages/ReportsView.xaml') -Raw
+$settingsPage = Get-Content (Join-Path $root 'Views/Pages/SettingsView.xaml') -Raw
+if (([regex]::Matches($reportsPage,'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|customers|suppliers|warehouse_statement_rep|products_perf|sales_by_product_rep|purchases_by_product_rep|low_stock|cashboxes_banks_rep|expenses_rep|daily_journal_rep|cashflow_rep|debt_aging|daily_summary_rep|balance_sheet)"')).Count -ne 18) { throw 'ReportsView must expose all 18 report keys.' }
+if (([regex]::Matches($settingsPage,'Tag="(?:account_profile|personal|language|categories_and_services|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|system|smart_recap|developer)"')).Count -ne 15) { throw 'SettingsView must expose all 15 settings sections.' }
+$authCodeText = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
+foreach ($token in @('PinLockWindow.IsPinEnabled','new PinLockWindow(roomLocal)','new PinLockWindow(localStore)')) { if ($authCodeText -notmatch [regex]::Escape($token)) { throw "PIN must be checked on cloud/local startup: $token" } }
+if ($mainCode -notmatch 'ChangePin_Click' -or $mainCode -notmatch 'ui.darkTheme') { throw 'Theme persistence and PIN change handlers are required.' }
 
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow

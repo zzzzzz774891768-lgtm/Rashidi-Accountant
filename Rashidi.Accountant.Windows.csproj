@@ -47,6 +47,20 @@
     <Page Include="Views\OwnerSecurityWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\StockAdjustmentWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\DailyJournalEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\PinLockWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\AccountsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\DashboardView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\InvoicesView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\ProductsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\StockAdjustmentView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\JournalView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\StatisticsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\ServiceOrdersView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\PrintingCopyingView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\ReportsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\SettingsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\AIHubView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\StatusView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
@@ -82,6 +96,21 @@
     <Compile Include="Views\OwnerSecurityWindow.xaml.cs"><DependentUpon>OwnerSecurityWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\StockAdjustmentWindow.xaml.cs"><DependentUpon>StockAdjustmentWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\DailyJournalEditorWindow.xaml.cs"><DependentUpon>DailyJournalEditorWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\PinLockWindow.xaml.cs"><DependentUpon>PinLockWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\IWorkspaceRecordsPage.cs" />
+    <Compile Include="Views\Pages\AccountsView.xaml.cs"><DependentUpon>AccountsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\DashboardView.xaml.cs"><DependentUpon>DashboardView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\InvoicesView.xaml.cs"><DependentUpon>InvoicesView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\ProductsView.xaml.cs"><DependentUpon>ProductsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\StockAdjustmentView.xaml.cs"><DependentUpon>StockAdjustmentView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\JournalView.xaml.cs"><DependentUpon>JournalView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\StatisticsView.xaml.cs"><DependentUpon>StatisticsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\ServiceOrdersView.xaml.cs"><DependentUpon>ServiceOrdersView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\PrintingCopyingView.xaml.cs"><DependentUpon>PrintingCopyingView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\ReportsView.xaml.cs"><DependentUpon>ReportsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\SettingsView.xaml.cs"><DependentUpon>SettingsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\AIHubView.xaml.cs"><DependentUpon>AIHubView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\StatusView.xaml.cs"><DependentUpon>StatusView.xaml</DependentUpon></Compile>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
