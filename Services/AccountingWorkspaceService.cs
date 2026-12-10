@@ -60,6 +60,7 @@ namespace Rashidi.Accountant.Windows.Services
                     var defaultWarehouse = new JObject { ["id"] = id, ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
                     mutations.Add(LocalMutation.Upsert("warehouses", id, defaultWarehouse)); activeWarehouse = defaultWarehouse;
                 }
+                var store = ReadStore();
                 var cashId = (string)activeCash["id"] ?? "ACC-CASH-MAIN";
                 var warehouseId = (string)activeWarehouse["id"] ?? "WH-MAIN";
                 if ((string)store["defaultCashboxId"] != cashId || (string)store["defaultWarehouseId"] != warehouseId)
