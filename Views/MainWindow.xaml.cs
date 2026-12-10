@@ -541,7 +541,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var purchaseInvoices = invoices.Where(i => i["kind"]?.ToString() == "purchase").ToList();
                 var products = ReadObjects("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
                 var availableProducts = products.Count(p => MoneyMath.D(p, "currentQty") > 0);
-                var lowStock = products.Count(p => MoneyMath.D(p, "currentQty") <= MoneyMath.D(p, "minimumStock", MoneyMath.D(p, "minStock")));
+                var lowStock = products.Count(p => MoneyMath.D(p, "currentQty") <= (p["minimumStock"] != null ? MoneyMath.D(p, "minimumStock") : MoneyMath.D(p, "minStock")));
                 var pendingJournal = ReadObjects("dailyJournalEntries").Count(j => !MoneyMath.B(j, "isPaid") && !MoneyMath.B(j, "isArchived") && !MoneyMath.B(j, "isDeleted"));
                 var closingToday = ReadObjects("dailyClosings").Any(c => c["date"]?.ToString() == today && !MoneyMath.B(c, "isDeleted"));
                 var liquidity = sumCategory("cashbox") + sumCategory("bank") + sumCategory("wallet");
