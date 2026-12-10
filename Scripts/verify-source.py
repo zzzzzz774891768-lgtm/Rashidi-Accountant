@@ -82,6 +82,12 @@ for xaml_path in ROOT.rglob("*.xaml"):
     except Exception as exc:
         fail(f"invalid XAML {xaml_path.relative_to(ROOT)}: {exc}")
     xaml_count += 1
+    # x:Name collisions in a window/user-control namescope cause WPF compile/runtime errors.
+    xaml_names = [element.attrib.get("{" + XAML_NS + "}Name") for element in doc.iter()]
+    xaml_names = [name for name in xaml_names if name]
+    duplicates = sorted({name for name in xaml_names if xaml_names.count(name) > 1})
+    if duplicates:
+        fail(f"duplicate x:Name values in {xaml_path.relative_to(ROOT)}: {duplicates}")
     class_name = doc.attrib.get("{" + XAML_NS + "}Class")
     if class_name and xaml_path.name != "App.xaml":
         code_path = Path(str(xaml_path) + ".cs")
@@ -212,8 +218,11 @@ if not probe or "catch" not in probe.group(0) or "throw new InvalidOperationExce
 device_method = re.search(r"GetDeviceId[\s\S]*?private static string ReadMachineGuid", session_cs)
 if "MachineGuid" not in session_cs or "SHA256.Create()" not in session_cs or not device_method or "Guid.NewGuid()" in device_method.group(0):
     fail("Device ID must be stable and derived from MachineGuid, not random GUID")
-if '"MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()' not in session_cs:
-    fail("Stable device identity must not change when the PC is renamed")
+if '"MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()' not in session_cs or "Environment.MachineName" not in session_cs:
+    fail("Stable device identity must include MachineGuid and computer name in its SHA-256 fingerprint")
+for token in ["EnsureDeviceAuthorizationAsync", "IsSubUserAccessDenied", 'dir["cloudRoomId"]']:
+    if token not in session_cs:
+        fail(f"Android directory/device security parity missing {token}")
 if "coreCollections" not in sync_cs or "SyncWarning?.Invoke" not in sync_cs or "continue;" not in sync_cs:
     fail("Optional collection reads must not block the required core collections")
 if "ApplyBatch(mutations, false)" not in sync_cs or "ActivateLocalOnlySession" not in sync_cs:
@@ -232,6 +241,30 @@ for token in ['WindowState="Maximized"', 'MinWidth="900"', 'MinHeight="580"', 'x
         fail(f"MainWindow layout/error banner missing {token}")
 if "ShowSyncError" not in main_cs or "ConfigureColumns" not in main_cs:
     fail("MainWindow must expose synchronization errors and configure contextual data columns")
+if "_syncHadWarning" not in main_cs or "syncErrorBanner.Visibility = Visibility.Visible" not in main_cs or "Sync_SyncWarning" not in main_cs:
+    fail("Optional sync failures must remain visible in the top error banner while other collections sync")
+# Regression checks for the newly requested crash protection, local defaults, and desktop shell.
+for token in ["DispatcherUnhandledException", "AppDomain.CurrentDomain.UnhandledException", "TaskScheduler.UnobservedTaskException"]:
+    if token not in app_cs:
+        fail(f"global exception protection missing {token}")
+invoice_editor = (ROOT / "Views/InvoiceEditorWindow.xaml.cs").read_text(encoding="utf-8-sig")
+if "!IsLoaded" not in invoice_editor or "_initializing" not in invoice_editor or "ACC-CASH-MAIN" not in invoice_editor or "ACC-CUST-CASH" not in invoice_editor or "WH-MAIN" not in invoice_editor:
+    fail("Invoice editor must guard early SelectionChanged and provide safe picker defaults")
+workspace = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding="utf-8-sig")
+for token in ["EnsureDefaultStructures", "ACC-CASH-MAIN", "ACC-CUST-CASH", "WH-MAIN"]:
+    if token not in workspace:
+        fail(f"new-room structural defaults missing {token}")
+for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabJournal", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
+    if token not in main_xaml:
+        fail(f"desktop navigation/sync shell missing {token}")
+for token in ["notificationsV16", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"]:
+    if token not in sync_cs:
+        fail(f"optional sync collection must be best-effort: {token}")
+for token in ["store", "accounts", "products", "warehouses", "invoices", "transactions", "stockMovements", "quotations", "dailyJournalEntries", "dailyClosings"]:
+    if token not in sync_cs:
+        fail(f"core sync collection missing: {token}")
+if "isWholesaleSaleV31" not in invoice_editor or "isWholesaleSaleV31" not in main_cs:
+    fail("wholesale invoices must be saved and filtered using the Android-compatible field")
 if "_session.IsLocal || _sessions == null" not in main_cs:
     fail("Local trial must guard cloud device-management actions")
 invoice = (ROOT / "Domain/InvoicePostingEngine.cs").read_text(encoding="utf-8-sig")

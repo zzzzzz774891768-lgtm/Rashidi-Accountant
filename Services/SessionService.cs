@@ -106,34 +106,103 @@ namespace Rashidi.Accountant.Windows.Services
         private async Task<FirebaseSession> ResolveDirectorySessionAsync(FirebaseSession session)
         {
             var email = (session.Email ?? "").Trim().ToLowerInvariant();
-            if (email.Length == 0 || session.Uid.Length == 0) throw new InvalidOperationException("تعذر تحديد هوية Firebase.");
+            if (email.Length == 0 || String.IsNullOrWhiteSpace(session.Uid)) throw new InvalidOperationException("تعذر تحديد هوية Firebase.");
             var dir = await _db.GetAsync(FirebasePaths.UserDirectory(email), session.IdToken).ConfigureAwait(false) as JObject;
-            if (dir != null && dir["isSubUser"]?.Value<bool>() == true)
+            if (dir != null && IsTrue(dir["isSubUser"]))
             {
-                var ownerUid = dir["ownerUid"]?.ToString() ?? "";
-                var room = FirebasePaths.NormalizeRoomKey(dir["ownerRoomKey"]?.ToString() ?? FirebasePaths.OwnerRoomKey(ownerUid));
+                var ownerUid = dir["ownerUid"]?.ToString();
+                if (String.IsNullOrWhiteSpace(ownerUid)) ownerUid = session.Uid;
+                var directoryRoom = dir["ownerRoomKey"]?.ToString();
+                if (String.IsNullOrWhiteSpace(directoryRoom)) directoryRoom = dir["cloudRoomId"]?.ToString();
+                var room = FirebasePaths.NormalizeRoomKey(String.IsNullOrWhiteSpace(directoryRoom) ? FirebasePaths.OwnerRoomKey(ownerUid) : directoryRoom);
                 var guard = await _db.GetAsync(FirebasePaths.DeletedRoomGuard(room), session.IdToken).ConfigureAwait(false) as JObject;
-                if (guard?["deleted"]?.Value<bool>() == true) throw new InvalidOperationException("تم حذف الغرفة السحابية التابعة لهذا الحساب.");
+                if (IsTrue(guard?["deleted"])) throw new InvalidOperationException("تم حذف الغرفة السحابية التابعة لهذا الحساب.");
                 var sub = await _db.GetAsync(FirebasePaths.RoomItem(room, "users", session.Uid), session.IdToken).ConfigureAwait(false) as JObject;
-                if (sub == null || sub["isDeleted"]?.Value<bool>() == true || sub["isSuspended"]?.Value<bool>() == true || sub["active"]?.Value<bool>() == false || sub["forceLogout"]?.Value<bool>() == true || sub["canAccess"]?.Value<bool>() == false)
+                if (sub == null || IsTrue(sub["isDeleted"]) || IsTrue(sub["isSuspended"]) || IsFalse(sub["active"]) || IsTrue(sub["forceLogout"]) || IsSubUserAccessDenied(sub))
                     throw new InvalidOperationException("الحساب الفرعي محذوف أو موقوف أو لا يملك صلاحية الوصول.");
                 session.Name = sub["name"]?.ToString() ?? dir["name"]?.ToString() ?? email.Split('@')[0];
                 session.OwnerUid = ownerUid; session.OwnerRoomKey = room; session.IsOwner = false; session.IsSubUser = true; session.RoleLabel = sub["roleLabel"]?.ToString() ?? "مستخدم فرعي";
                 var permissions = (sub["permissions"] as JObject) ?? (dir["permissions"] as JObject);
                 session.Permissions = ReadPermissions(permissions);
+                await EnsureDeviceAuthorizationAsync(session).ConfigureAwait(false);
                 await RegisterDeviceAsync(session).ConfigureAwait(false);
                 _local.SaveProtectedSession(SerializeSession(session)); return session;
             }
 
             session.Name = dir?["name"]?.ToString() ?? session.Name ?? email.Split('@')[0];
             session.OwnerUid = session.Uid;
-            session.OwnerRoomKey = FirebasePaths.NormalizeRoomKey(dir?["ownerRoomKey"]?.ToString() ?? FirebasePaths.OwnerRoomKey(session.Uid));
+            var ownerRoom = dir?["ownerRoomKey"]?.ToString();
+            if (String.IsNullOrWhiteSpace(ownerRoom)) ownerRoom = dir?["cloudRoomId"]?.ToString();
+            session.OwnerRoomKey = FirebasePaths.NormalizeRoomKey(String.IsNullOrWhiteSpace(ownerRoom) ? FirebasePaths.OwnerRoomKey(session.Uid) : ownerRoom);
             session.IsOwner = true; session.IsSubUser = false; session.RoleLabel = "مالك"; session.Permissions = FullOwnerPermissions();
+            await EnsureDeviceAuthorizationAsync(session).ConfigureAwait(false);
             await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken, new JObject { ["ownerUid"] = session.Uid, ["cloudRoomId"] = session.OwnerRoomKey }).ConfigureAwait(false);
             await _db.PatchAsync(FirebasePaths.UserDirectory(email), session.IdToken, new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = session.Name, ["isOwner"] = true, ["isSubUser"] = false, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }).ConfigureAwait(false);
             await RegisterDeviceAsync(session).ConfigureAwait(false);
             _local.SaveProtectedSession(SerializeSession(session));
             return session;
+        }
+
+        private async Task EnsureDeviceAuthorizationAsync(FirebaseSession session)
+        {
+            var deviceId = GetDeviceId(_local);
+            var kick = await _db.GetAsync(FirebasePaths.RoomKickedDeviceItem(session.OwnerRoomKey, deviceId), session.IdToken).ConfigureAwait(false);
+            if (IsKickSnapshotTargetingSession(kick, session))
+                throw new InvalidOperationException("تم إلغاء تفويض هذا الجهاز من قِبل مدير النظام.");
+
+            try
+            {
+                var device = await _db.GetAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", deviceId), session.IdToken).ConfigureAwait(false) as JObject;
+                if (IsTrue(device?["forceLogout"]))
+                    throw new InvalidOperationException("تم تسجيل خروج هذا الجهاز عن بُعد من قبل المالك.");
+            }
+            catch (Exception ex)
+            {
+                // Android permits a shared sub-user device when device-node reads are denied,
+                // because the sub-user record and kicked_devices node have already been checked.
+                var message = ex.GetBaseException().Message ?? "";
+                var permissionDenied = message.IndexOf("PERMISSION_DENIED", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       message.IndexOf("Permission denied", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!(session.IsSubUser && permissionDenied)) throw;
+            }
+        }
+
+        private static bool IsKickSnapshotTargetingSession(JToken kick, FirebaseSession session)
+        {
+            if (kick == null || kick.Type == JTokenType.Null || (kick.Type == JTokenType.Boolean && !kick.Value<bool>()) || kick.ToString() == "false") return false;
+            var obj = kick as JObject;
+            var targetUid = obj?["firebaseUid"]?.ToString();
+            if (String.IsNullOrWhiteSpace(targetUid)) targetUid = obj?["targetUid"]?.ToString();
+            if (!String.IsNullOrWhiteSpace(targetUid)) return String.Equals(targetUid.Trim(), session.Uid, StringComparison.Ordinal);
+            var kickedByUid = obj?["kickedByUid"]?.ToString();
+            if (session.IsOwner && !String.IsNullOrWhiteSpace(kickedByUid) && String.Equals(kickedByUid.Trim(), session.Uid, StringComparison.Ordinal)) return false;
+            return true;
+        }
+
+        private static bool IsSubUserAccessDenied(JObject sub)
+        {
+            var canAccess = sub == null ? null : sub["canAccess"];
+            if (canAccess != null && canAccess.Type != JTokenType.Null)
+            {
+                bool granted;
+                return !Boolean.TryParse(canAccess.ToString(), out granted) || !granted;
+            }
+            // Legacy sub-users without canAccess stay valid only if no other suspension/revocation flag is set.
+            return IsTrue(sub?["isDeleted"]) || IsTrue(sub?["isSuspended"]) || IsFalse(sub?["active"]) || IsTrue(sub?["forceLogout"]);
+        }
+
+        private static bool IsTrue(JToken value)
+        {
+            if (value == null || value.Type == JTokenType.Null) return false;
+            bool parsed;
+            return Boolean.TryParse(value.ToString(), out parsed) && parsed;
+        }
+
+        private static bool IsFalse(JToken value)
+        {
+            if (value == null || value.Type == JTokenType.Null) return false;
+            bool parsed;
+            return Boolean.TryParse(value.ToString(), out parsed) && !parsed;
         }
 
         private async Task RegisterDeviceAsync(FirebaseSession session)
@@ -145,14 +214,13 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public static string GetDeviceId(LocalStore local = null)
         {
-            // MachineGuid is stable across ordinary restarts and Deep Freeze reboots. Never persist a random ID
-            // inside a profile that Deep Freeze can roll back.
+            // Derive the ID from machine-level values, never from a profile file that Deep Freeze can roll back.
+            // MachineGuid + computer name is deterministic across restarts and Deep Freeze restores.
             var machineGuid = ReadMachineGuid();
-            // Do not include the mutable computer name when MachineGuid is available: renaming a PC
-            // must not consume a second Firebase device slot. The fallback is still deterministic.
+            var machineName = (Environment.MachineName ?? "UNKNOWN").Trim().ToUpperInvariant();
             var seed = !String.IsNullOrWhiteSpace(machineGuid)
-                ? "MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()
-                : "FALLBACK|" + Environment.MachineName.ToUpperInvariant() + "|" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "").ToUpperInvariant();
+                ? "MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant() + "|COMPUTERNAME|" + machineName
+                : "FALLBACK|" + machineName + "|" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "").ToUpperInvariant();
             using (var sha = SHA256.Create())
             {
                 var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(seed));
@@ -182,19 +250,16 @@ namespace Rashidi.Accountant.Windows.Services
         {
             var raw = _local.LoadProtectedSession(); if (raw == null) return null;
             var s = DeserializeSession(raw); if (s == null || String.IsNullOrWhiteSpace(s.RefreshToken)) return null;
-            try
-            {
-                await _auth.RefreshAsync(s).ConfigureAwait(false);
-                _local.SaveProtectedSession(SerializeSession(s));
-                await RegisterDeviceAsync(s).ConfigureAwait(false);
-                return s;
-            }
+            try { await _auth.RefreshAsync(s).ConfigureAwait(false); }
             catch
             {
                 // Offline re-entry is allowed only while the previously issued Firebase ID token is still unexpired.
                 if (!String.IsNullOrWhiteSpace(s.IdToken) && s.ExpiresAtUtc > DateTime.UtcNow) return s;
                 throw;
             }
+            // Once refresh succeeds, re-resolve the directory and security flags exactly as a fresh login.
+            // Directory lookup failures must not silently downgrade the user to a cached owner session.
+            return await ResolveDirectorySessionAsync(s).ConfigureAwait(false);
         }
         public async Task<string> GetFreshTokenAsync(FirebaseSession session)
         {

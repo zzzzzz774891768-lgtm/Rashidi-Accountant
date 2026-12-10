@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Domain;
@@ -23,6 +24,105 @@ namespace Rashidi.Accountant.Windows.Services
         {
             return _sync.GetCollection(name).Values.Select(x => { try { return JObject.Parse(x); } catch { return null; } }).Where(x => x != null).ToList();
         }
+
+        /// <summary>Seeds a new room and repairs missing invoice-critical defaults in partially initialized rooms.</summary>
+        public bool EnsureDefaultStructures()
+        {
+            var accounts = ReadCollection("accounts");
+            var warehouses = ReadCollection("warehouses");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var mutations = new List<LocalMutation>();
+
+            // A genuinely new room gets the complete Android-compatible chart of accounts.
+            if (accounts.Count != 0 || warehouses.Count != 0)
+            {
+                // In a partially initialized/older room, repair only the three structural pickers
+                // needed to create an invoice. Never overwrite or resurrect an existing deleted ID.
+                var activeCash = accounts.FirstOrDefault(a => (string)a["category"] == "cashbox" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"));
+                if (activeCash == null)
+                {
+                    var id = accounts.Any(a => (string)a["id"] == "ACC-CASH-MAIN") ? "ACC-CASH-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "ACC-CASH-MAIN";
+                    var cash = CreateDefaultAccount(id, "1101", "الصندوق الرئيسي", "cashbox", "debit", "صندوق الكاشير الرئيسي للمحل", "", now);
+                    mutations.Add(LocalMutation.Upsert("accounts", id, cash)); activeCash = cash;
+                }
+                var activeCustomer = accounts.FirstOrDefault(a => (string)a["category"] == "customer" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"));
+                if (activeCustomer == null)
+                {
+                    var id = accounts.Any(a => (string)a["id"] == "ACC-CUST-CASH") ? "ACC-CUST-CASH-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "ACC-CUST-CASH";
+                    var customer = CreateDefaultAccount(id, "1200", "عميل نقدي عام", "customer", "debit", "للبيع النقدي السريع", "", now);
+                    customer["phone"] = "-";
+                    mutations.Add(LocalMutation.Upsert("accounts", id, customer)); activeCustomer = customer;
+                }
+                var activeWarehouse = warehouses.FirstOrDefault(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"));
+                if (activeWarehouse == null)
+                {
+                    var id = warehouses.Any(w => (string)w["id"] == "WH-MAIN") ? "WH-MAIN-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "WH-MAIN";
+                    var warehouse = new JObject { ["id"] = id, ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
+                    mutations.Add(LocalMutation.Upsert("warehouses", id, warehouse)); activeWarehouse = warehouse;
+                }
+                var store = ReadStore();
+                var cashId = (string)activeCash["id"] ?? "ACC-CASH-MAIN";
+                var warehouseId = (string)activeWarehouse["id"] ?? "WH-MAIN";
+                if ((string)store["defaultCashboxId"] != cashId || (string)store["defaultWarehouseId"] != warehouseId)
+                    mutations.Add(LocalMutation.Patch("store", "__root__", new JObject { ["defaultCashboxId"] = cashId, ["defaultWarehouseId"] = warehouseId, ["storeUpdatedAt"] = now }));
+                if (mutations.Count == 0) return false;
+                _sync.CommitBatch(mutations);
+                return true;
+            }
+            var defaults = new[]
+            {
+                new[] { "ACC-CASH-MAIN", "1101", "الصندوق الرئيسي", "cashbox", "debit", "صندوق الكاشير الرئيسي للمحل", "" },
+                new[] { "ACC-CUST-CASH", "1200", "عميل نقدي عام", "customer", "debit", "للبيع النقدي السريع", "" },
+                new[] { "ACC-ASSET-INV", "1301", "مخزون البضاعة المتاحة للبيع", "inventory", "debit", "يتحدث تلقائياً مع حركة المخزون", "" },
+                new[] { "ACC-LIAB-TAX", "2201", "حساب الضرائب المستحقة", "liability", "credit", "ضريبة المبيعات والمشتريات", "" },
+                new[] { "ACC-CAP-MAIN", "3101", "رأس المال الأساسي", "capital", "credit", "رأس المال الافتتاحي والإضافات", "" },
+                new[] { "ACC-CAP-ADD", "3102", "إضافات واستثمارات رأس المال", "capital", "credit", "تمويلات إضافية للمشروع", "" },
+                new[] { "ACC-CAP-DRAW", "3103", "سحوبات المالك الشخصية", "drawings", "debit", "سحوبات شخصية لا تحتسب كمصروف تشغيلي", "" },
+                new[] { "ACC-CAP-RETAINED", "3104", "الأرباح المحتجزة والأرصدة الافتتاحية", "capital", "credit", "الحساب المقابل للأرصدة الافتتاحية", "" },
+                new[] { "ACC-CAP-DAILY-CLOSING", "3105", "حساب تسوية الإغلاق اليومي", "capital", "credit", "الحساب المقابل لقيود تسوية الإغلاق اليومي", "" },
+                new[] { "ACC-REV-SALES", "4101", "إيرادات المبيعات", "revenue", "credit", "إجمالي مبيعات البضائع", "" },
+                new[] { "ACC-REV-RET", "4102", "مرتجعات ومسموحات المبيعات", "revenue_contra", "debit", "مردودات المبيعات", "" },
+                new[] { "ACC-REV-DISC", "4103", "خصم مسموح به للمبيعات", "revenue_contra", "debit", "الخصومات الممنوحة للعملاء", "" },
+                new[] { "ACC-REV-OTHER", "4104", "إيرادات أخرى ومكاسب", "revenue", "credit", "إيرادات خدمات وبرمجة وطباعة وشحن", "" },
+                new[] { "ACC-COST-COGS", "5101", "تكلفة البضاعة المباعة (COGS)", "cogs", "debit", "تكلفة الشراء للمنتجات المباعة", "" },
+                new[] { "ACC-EXP-DAILY", "5200", "مصروفات يومية", "daily_expense", "debit", "مصروفات المحل اليومية المباشرة", "يومية" },
+                new[] { "ACC-EXP-RENT", "5201", "مصروف الإيجار", "expense", "debit", "إيجار المعرض والمخزن", "إيجار" },
+                new[] { "ACC-EXP-ELEC", "5202", "مصروف الكهرباء والطاقة", "expense", "debit", "فواتير الكهرباء", "كهرباء" },
+                new[] { "ACC-EXP-NET", "5204", "مصروف الإنترنت والاتصالات", "expense", "debit", "اشتراكات الإنترنت", "إنترنت" },
+                new[] { "ACC-EXP-SAL", "5205", "مصروف الرواتب والأجور", "expense", "debit", "رواتب العاملين", "رواتب" },
+                new[] { "ACC-EXP-TRANS", "5206", "مصروف النقل والشحن", "expense", "debit", "نقل البضائع", "نقل" },
+                new[] { "ACC-EXP-INVADJ", "5210", "فروق وتسويات الجرد والتلف", "expense", "debit", "عجز أو تلف المخزون", "مصاريف أخرى" },
+                new[] { "ACC-EXP-GEN", "5211", "مصاريف أخرى متنوعة", "expense", "debit", "ضيافة ونثريات", "مصاريف أخرى" }
+            };
+            foreach (var item in defaults)
+            {
+                var account = CreateDefaultAccount(item[0], item[1], item[2], item[3], item[4], item[5], item[6], now);
+                if (item[0] == "ACC-CUST-CASH") account["phone"] = "-";
+                mutations.Add(LocalMutation.Upsert("accounts", item[0], account));
+            }
+            var warehouse = new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = 0L };
+            mutations.Add(LocalMutation.Upsert("warehouses", "WH-MAIN", warehouse));
+            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject
+            {
+                ["defaultCashboxId"] = "ACC-CASH-MAIN", ["defaultWarehouseId"] = "WH-MAIN",
+                ["storeUpdatedAt"] = now
+            }));
+            _sync.CommitBatch(mutations);
+            return true;
+        }
+
+        private static JObject CreateDefaultAccount(string id, string code, string name, string category, string nature, string notes, string expType, long now)
+        {
+            return new JObject
+            {
+                ["id"] = id, ["code"] = code, ["name"] = name, ["category"] = category,
+                ["nature"] = nature, ["notes"] = notes, ["phone"] = "", ["expType"] = expType,
+                ["openingBalance"] = 0d, ["creditLimit"] = 0d, ["dueDays"] = 30,
+                ["active"] = true, ["isArchived"] = false, ["isDeleted"] = false,
+                ["createdAt"] = now, ["updatedAt"] = 0L
+            };
+        }
+
         public InvoicePostingResult SaveInvoice(JObject draft, string editInvoiceId, IEnumerable<JObject> supplementalProducts, string newCategory, string userName)
         {
             var result = InvoicePostingEngine.Build(draft, editInvoiceId,

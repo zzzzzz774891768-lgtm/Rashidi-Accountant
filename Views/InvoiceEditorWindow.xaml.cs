@@ -27,31 +27,48 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly JObject _existing;
         private string _newCategory;
         private bool _initializing;
+        private readonly bool _wholesaleMode;
         public ObservableCollection<InvoiceLineRow> Lines { get { return _lines; } }
 
-        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName)
+        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
+            _wholesaleMode = wholesaleMode;
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             _editId = existing == null ? null : (string)existing["id"];
             _userName = userName ?? "";
+            _initializing = true;
+            // The main window seeds an empty room before invoice entry. This best-effort guard also
+            // supports direct window construction in local/offline sessions without null lookups.
+            try { workspace.EnsureDefaultStructures(); }
+            catch (Exception) { /* The picker fallbacks below keep the editor open; save validates the real account/warehouse records. */ }
             _products = workspace.ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
             _accounts = workspace.ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
             _warehouses = workspace.ReadCollection("warehouses").Where(w => !MoneyMath.B(w, "isDeleted")).ToList();
-            InitializeComponent(); DataContext = this; _initializing = true;
+            InitializeComponent(); DataContext = this;
             cmbKind.Items.Add(new ComboBoxItem { Content = "بيع", Tag = "sale" });
             cmbKind.Items.Add(new ComboBoxItem { Content = "شراء", Tag = "purchase" });
             cmbKind.Items.Add(new ComboBoxItem { Content = "مرتجع بيع", Tag = "sale_return" });
-            cmbKind.SelectedItem = cmbKind.Items.Cast<ComboBoxItem>().First(x => (string)x.Tag == (existing == null ? kind : (string)existing["kind"] ?? kind));
+            var requestedKind = existing == null ? kind : ((string)existing["kind"] ?? kind);
+            cmbKind.SelectedItem = cmbKind.Items.Cast<ComboBoxItem>().FirstOrDefault(x => String.Equals((string)x.Tag, requestedKind, StringComparison.OrdinalIgnoreCase)) ?? cmbKind.Items[0];
             cmbPayment.SelectedIndex = 0;
-            cmbCash.ItemsSource = _accounts.Where(a => new[] { "cashbox", "bank", "wallet" }.Contains((string)a["category"])).Select(a => new PickItem((string)a["id"], (string)a["name"])).ToList();
-            cmbWarehouse.ItemsSource = _warehouses.Select(w => new PickItem((string)w["id"], (string)w["name"])).ToList();
-            if (cmbWarehouse.Items.Count == 0) cmbWarehouse.ItemsSource = new[] { new PickItem("WH-MAIN", "المخزن الرئيسي") };
+            var cashPicks = _accounts.Where(a => new[] { "cashbox", "bank", "wallet" }.Contains((string)a["category"]))
+                .Select(a => new PickItem((string)a["id"], (string)a["name"])).ToList();
+            if (cashPicks.Count == 0) cashPicks.Add(new PickItem("ACC-CASH-MAIN", "الصندوق الرئيسي"));
+            cmbCash.ItemsSource = cashPicks;
+            var warehousePicks = _warehouses.Select(w => new PickItem((string)w["id"], (string)w["name"])).ToList();
+            if (warehousePicks.Count == 0) warehousePicks.Add(new PickItem("WH-MAIN", "المخزن الرئيسي"));
+            cmbWarehouse.ItemsSource = warehousePicks;
             cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
             txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (_existing != null) LoadExisting();
-            else { txtTitle.Text = "إنشاء فاتورة " + ((ComboBoxItem)cmbKind.SelectedItem).Content; SelectDefaults(); }
-            _initializing = false; RefreshParties(); UpdateTotals(); UpdateNewProductButton();
+            else { txtTitle.Text = "إنشاء فاتورة " + ((ComboBoxItem)cmbKind.SelectedItem).Content + (wholesaleMode ? " جملة" : ""); SelectDefaults(); }
+            chkWholesale.IsChecked = _existing != null ? MoneyMath.B(_existing, "isWholesaleSaleV31") : wholesaleMode;
+            RefreshWholesaleVisibility();
+            RefreshParties();
+            SelectDefaults();
+            _initializing = false;
+            UpdateTotals(); UpdateNewProductButton();
         }
 
         private string Kind { get { return ((ComboBoxItem)cmbKind.SelectedItem)?.Tag?.ToString() ?? "sale"; } }
@@ -71,8 +88,13 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void SelectDefaults()
         {
-            var defaultCash = (string)_workspace.ReadStore()["defaultCashboxId"] ?? "ACC-CASH-MAIN";
-            SelectPick(cmbCash, defaultCash); SelectPick(cmbWarehouse, "WH-MAIN");
+            var store = _workspace.ReadStore() ?? new JObject();
+            var defaultCash = store["defaultCashboxId"]?.ToString();
+            var defaultWarehouse = store["defaultWarehouseId"]?.ToString();
+            if (cmbCash.SelectedItem == null) SelectPick(cmbCash, String.IsNullOrWhiteSpace(defaultCash) ? "ACC-CASH-MAIN" : defaultCash);
+            if (cmbWarehouse.SelectedItem == null) SelectPick(cmbWarehouse, String.IsNullOrWhiteSpace(defaultWarehouse) ? "WH-MAIN" : defaultWarehouse);
+            if (cmbCash.SelectedItem == null && cmbCash.Items.Count > 0) cmbCash.SelectedIndex = 0;
+            if (cmbWarehouse.SelectedItem == null && cmbWarehouse.Items.Count > 0) cmbWarehouse.SelectedIndex = 0;
         }
         private void SelectComboByTag(ComboBox combo, string tag)
         {
@@ -80,13 +102,15 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void SelectPick(ComboBox combo, string id)
         {
+            if (combo == null || String.IsNullOrWhiteSpace(id)) return;
             var item = combo.Items.Cast<object>().FirstOrDefault(x => x is PickItem && ((PickItem)x).Id == id);
             if (item != null) combo.SelectedItem = item;
         }
         private void Kind_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_initializing) return;
-            RefreshParties(); UpdateNewProductButton();
+            // WPF may raise SelectionChanged during InitializeComponent and before ItemsSource is ready.
+            if (!IsLoaded || _initializing || cmbKind == null || cmbParty == null || cmbProduct == null) return;
+            RefreshParties(); UpdateNewProductButton(); RefreshWholesaleVisibility();
             foreach (var line in _lines)
             {
                 if (line.ProductSnapshot != null) line.Price = Kind == "purchase" ? N(line.ProductSnapshot, "purchasePrice") : N(line.ProductSnapshot, "salePrice");
@@ -95,10 +119,11 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void RefreshParties()
         {
-            if (cmbParty == null) return;
+            if (cmbParty == null || cmbKind == null) return;
             var category = Kind == "purchase" ? "supplier" : "customer";
             var picks = _accounts.Where(a => (string)a["category"] == category || (Kind != "purchase" && (string)a["id"] == "ACC-CUST-CASH"))
                 .Select(a => new PickItem((string)a["id"], (string)a["name"])).ToList();
+            if (picks.Count == 0 && Kind != "purchase") picks.Add(new PickItem("ACC-CUST-CASH", "عميل نقدي عام"));
             cmbParty.ItemsSource = picks;
             if (_existing != null) SelectPick(cmbParty, (string)_existing["partyId"]);
             if (cmbParty.SelectedItem == null && Kind == "sale") SelectPick(cmbParty, "ACC-CUST-CASH");
@@ -127,6 +152,12 @@ namespace Rashidi.Accountant.Windows.Views
             e.Handled = true;
         }
         private void UpdateNewProductButton() { if (btnNewProduct != null) { btnNewProduct.Visibility = Kind == "purchase" ? Visibility.Visible : Visibility.Collapsed; btnNewProduct.IsEnabled = Kind == "purchase"; } }
+        private void RefreshWholesaleVisibility()
+        {
+            if (chkWholesale == null) return;
+            chkWholesale.Visibility = Kind == "sale" ? Visibility.Visible : Visibility.Collapsed;
+            if (Kind != "sale") chkWholesale.IsChecked = false;
+        }
         private void CompleteProduct_Click(object sender, RoutedEventArgs e)
         {
             if (Kind != "purchase") return;
@@ -183,7 +214,8 @@ namespace Rashidi.Accountant.Windows.Views
                 var party = cmbParty.SelectedItem as PickItem; var cash = cmbCash.SelectedItem as PickItem; var warehouse = cmbWarehouse.SelectedItem as PickItem;
                 if (party == null || cash == null || warehouse == null) throw new InvalidOperationException("حدد الحساب والطريقة والمخزن.");
                 var draft = new JObject {
-                    ["kind"] = Kind, ["paymentMethod"] = paymentTag, ["partyId"] = party.Id, ["receiveAccountId"] = cash.Id,
+                    ["kind"] = Kind, ["isWholesaleSaleV31"] = Kind == "sale" && chkWholesale.IsChecked == true,
+                    ["paymentMethod"] = paymentTag, ["partyId"] = party.Id, ["receiveAccountId"] = cash.Id,
                     ["warehouseId"] = warehouse.Id, ["date"] = txtDate.Text.Trim(), ["number"] = txtNumber.Text.Trim(),
                     ["discount"] = NText(txtDiscount.Text, 0), ["tax"] = NText(txtTax.Text, 0), ["paidAmount"] = NText(txtPaid.Text, 0),
                     ["notes"] = txtNotes.Text, ["items"] = new JArray(_lines.Select(x => x.ToJson()))
@@ -198,8 +230,8 @@ namespace Rashidi.Accountant.Windows.Views
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) { DialogResult = false; e.Handled = true; }
-            else if (e.Key == Key.F1) { cmbKind.Focus(); e.Handled = true; }
-            else if (e.Key == Key.Enter && !(gridItems.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
+            else if (e.Key == Key.F1 && cmbKind != null) { cmbKind.Focus(); e.Handled = true; }
+            else if (e.Key == Key.Enter && gridItems != null && !(gridItems.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
         }
         private static double N(JObject o, string key) { return o == null || o[key] == null ? 0 : MoneyMath.Safe(o[key]); }
         private static double NText(string text, double fallback) { double n; return Double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out n) || Double.TryParse(text, NumberStyles.Any, CultureInfo.CurrentCulture, out n) ? n : fallback; }

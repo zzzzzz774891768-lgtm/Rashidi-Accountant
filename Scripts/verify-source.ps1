@@ -101,17 +101,27 @@ foreach ($file in @('Views/PartyVoucherWindow.xaml.cs','Services/CloudSyncServic
 $restText = Get-Content (Join-Path $root 'Infrastructure/FirebaseRestClient.cs') -Raw
 if ($restText -notmatch 'TimeSpan\.FromSeconds\(120\)' -or $restText -notmatch 'GetBaseException') { throw 'Firebase HTTP timeout/probe error propagation regression.' }
 $deviceText = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
-if ($deviceText -notmatch 'MachineGuid' -or $deviceText -notmatch 'SHA256\.Create' -or $deviceText -notmatch '"MACHINEGUID\|" \+ machineGuid\.Trim\(\)\.ToUpperInvariant\(\)') { throw 'Device ID must be stable, derived from MachineGuid, and independent of a mutable PC name.' }
+if ($deviceText -notmatch 'MachineGuid' -or $deviceText -notmatch 'SHA256\.Create' -or $deviceText -notmatch 'Environment\.MachineName' -or $deviceText -notmatch '"MACHINEGUID\|" \+ machineGuid\.Trim\(\)\.ToUpperInvariant\(\)') { throw 'Device ID must be a SHA-256 fingerprint of MachineGuid and computer name.' }
+foreach ($token in @('EnsureDeviceAuthorizationAsync','IsSubUserAccessDenied','dir["cloudRoomId"]')) { if ($deviceText -notmatch [regex]::Escape($token)) { throw "Android directory/device security parity missing: $token" } }
 $authXaml = Get-Content (Join-Path $root 'Views/AuthWindow.xaml') -Raw
 $authCode = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
 foreach ($handler in @('LocalMode_Click','GmailSuffix_Click')) { if ($authXaml -notmatch $handler -or $authCode -notmatch ($handler + '\s*\(')) { throw "AuthWindow handler missing: $handler" } }
 if ($authCode -notmatch 'SaveProtectedSession\(null\)') { throw 'Local mode must clear a previous cached cloud session to allow explicit account switching.' }
 $mainCode = Get-Content (Join-Path $root 'Views/MainWindow.xaml.cs') -Raw
 if ($mainCode -notmatch '_session\.IsLocal \|\| _sessions == null') { throw 'Local mode must reject cloud-only device management calls.' }
+if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBanner\.Visibility = Visibility\.Visible') { throw 'Optional collection sync warnings must stay visible in the top sync banner.' }
 $syncText = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
 if ($syncText -notmatch 'coreCollections' -or $syncText -notmatch 'SyncWarning\?\.Invoke' -or $syncText -notmatch 'continue;') { throw 'Optional pull failures must not block required Firebase collections.' }
 $mainXaml = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
 foreach ($token in @('WindowState="Maximized"','MinWidth="900"','MinHeight="580"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
+$appCode = Get-Content (Join-Path $root 'App.xaml.cs') -Raw
+foreach ($handler in @('DispatcherUnhandledException','AppDomain.CurrentDomain.UnhandledException','TaskScheduler.UnobservedTaskException')) { if ($appCode -notmatch [regex]::Escape($handler)) { throw "Global exception handling missing: $handler" } }
+$invoiceEditor = Get-Content (Join-Path $root 'Views/InvoiceEditorWindow.xaml.cs') -Raw
+foreach ($token in @('!IsLoaded','_initializing','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($invoiceEditor -notmatch [regex]::Escape($token)) { throw "Invoice editor startup guard/default missing: $token" } }
+$workspaceCode = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
+foreach ($token in @('EnsureDefaultStructures','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($workspaceCode -notmatch [regex]::Escape($token)) { throw "Local/new-room structure setup missing: $token" } }
+foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabJournal','drawerLayer','SyncRetry_Click','invoiceSubTabs')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
+foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
 
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow

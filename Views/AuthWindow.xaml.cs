@@ -66,6 +66,8 @@ namespace Rashidi.Accountant.Windows.Views
                 };
                 var localSync = new CloudSyncService(null, null, localStore);
                 localSync.ActivateLocalOnlySession(session);
+                // A new local room starts with the same structural accounts/warehouse IDs as Android.
+                new AccountingWorkspaceService(localSync).EnsureDefaultStructures();
                 var win = new MainWindow(session, null, localSync, localStore, null);
                 win.Show();
                 Close();

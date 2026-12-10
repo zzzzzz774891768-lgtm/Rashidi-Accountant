@@ -230,12 +230,20 @@ namespace Rashidi.Accountant.Windows.Services
 
         private async Task PullCollectionsAsync(FirebaseSession session, string token)
         {
-            var coreCollections = new HashSet<string>(new[] { "store", "accounts", "products", "warehouses", "invoices", "transactions" }, StringComparer.Ordinal);
-            var collections = new HashSet<string>(FirebasePaths.ReadableCollections(session.IsOwner, session.Permissions), StringComparer.Ordinal)
-            { "store", "accounts", "products", "warehouses", "invoices", "transactions", "meta", "roomWipeMeta", "deleted_items" };
-            // Secondary/versioned/permission-restricted nodes are best-effort: a denied audit or notification node
-            // must not block core business data from being pulled.
-            if (session.IsOwner) collections.Add("notificationsV16");
+            var coreCollections = new HashSet<string>(new[] {
+                "store", "accounts", "products", "warehouses", "invoices", "transactions",
+                "stockMovements", "quotations", "dailyJournalEntries", "dailyClosings"
+            }, StringComparer.Ordinal);
+            var protocolCollections = new HashSet<string>(new[] { "meta", "roomWipeMeta", "deleted_items" }, StringComparer.Ordinal);
+            var optionalCollections = new HashSet<string>(new[] {
+                "notificationsV16", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"
+            }, StringComparer.Ordinal);
+            var collections = new HashSet<string>(FirebasePaths.ReadableCollections(session.IsOwner, session.Permissions), StringComparer.Ordinal);
+            collections.UnionWith(coreCollections);
+            collections.UnionWith(protocolCollections);
+            // These versioned/restricted collections are deliberately best-effort. A PERMISSION_DENIED
+            // response for one of them must never suppress the core invoices/accounts/stock/journal pull.
+            collections.UnionWith(optionalCollections);
             var basePath = FirebasePaths.BaseRoom(session.OwnerRoomKey);
             foreach (var collection in collections)
             {
@@ -243,9 +251,10 @@ namespace Rashidi.Accountant.Windows.Services
                 try { remote = await _db.GetAsync(basePath + "/" + collection, token).ConfigureAwait(false); }
                 catch (Exception ex)
                 {
-                    if (coreCollections.Contains(collection))
+                    if (coreCollections.Contains(collection) || protocolCollections.Contains(collection))
                         throw new InvalidOperationException("تعذر قراءة المجموعة الأساسية " + collection + " من Firebase: " + ex.GetBaseException().Message, ex);
-                    SyncWarning?.Invoke("تم تجاوز المجموعة الثانوية " + collection + " بسبب: " + ex.GetBaseException().Message);
+                    var warning = "تم تجاوز المجموعة الاختيارية/المقيدة " + collection + " دون إيقاف بقية المزامنة: " + ex.GetBaseException().Message;
+                    SyncWarning?.Invoke(warning);
                     continue;
                 }
                 if (collection == "store" || collection == "meta" || collection == "roomWipeMeta" || collection == "deleted_items")
@@ -270,8 +279,9 @@ namespace Rashidi.Accountant.Windows.Services
                     if (_local.HasPending(collection, p.Name)) continue;
                     if (existingRaw != null)
                     {
-                        var existing = JObject.Parse(existingRaw);
-                        if (ReadUpdatedAt(existing) > ReadUpdatedAt(incoming as JObject)) continue;
+                        JObject existing = null;
+                        try { existing = JObject.Parse(existingRaw); } catch { /* إصلاح الكاش المحلي التالف بكتابة النسخة السحابية بدلاً من إسقاط المزامنة كلها. */ }
+                        if (existing != null && ReadUpdatedAt(existing) > ReadUpdatedAt(incoming as JObject)) continue;
                     }
                     _local.SaveNode(collection, p.Name, incoming.ToString(Newtonsoft.Json.Formatting.None), ReadUpdatedAt(incoming as JObject));
                 }

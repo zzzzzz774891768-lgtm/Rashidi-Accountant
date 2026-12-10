@@ -14,6 +14,7 @@ using System.Windows.Data;
 using System.Media;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Newtonsoft.Json;
@@ -37,7 +38,10 @@ namespace Rashidi.Accountant.Windows.Views
         private string _section = "dashboard";
         private string _collection = "";
         private bool _syncing;
+        private bool _syncHadWarning;
         private bool _closing;
+        private bool _darkTheme;
+        private bool _drawerOpen;
         private ObservableCollection<CloudRow> _rows = new ObservableCollection<CloudRow>();
 
         public MainWindow(FirebaseSession session, SessionService sessions, CloudSyncService sync, LocalStore local, FirebaseRestClient db)
@@ -58,13 +62,16 @@ namespace Rashidi.Accountant.Windows.Views
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
-            await LoadDashboardAsync();
             if (_session.IsLocal)
             {
+                try { _workspace.EnsureDefaultStructures(); }
+                catch (Exception ex) { ShowSyncError("تعذر تهيئة البيانات الافتراضية المحلية: " + ex.Message); }
                 txtPending.Text = "قاعدة تجربة SQLite مستقلة • لا اتصال سحابي • لا جهاز مسجل";
                 txtStoreName.Text = "محاسب الراشدي • وضع التجربة المحلي";
+                await LoadDashboardAsync();
                 return;
             }
+            await LoadDashboardAsync();
             await TrySyncAsync(true);
             _timer.Start();
         }
@@ -78,10 +85,24 @@ namespace Rashidi.Accountant.Windows.Views
             _syncing = true;
             try
             {
+                _syncHadWarning = false;
                 txtCloudStatus.Text = "● جارٍ المزامنة"; txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
                 await _sync.SyncNowAsync(_session);
-                txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105));
-                syncErrorBanner.Visibility = Visibility.Collapsed;
+                if (_session.IsOwner && !_session.IsSubUser)
+                {
+                    // Seed only when both structural collections are genuinely empty (a new room).
+                    _workspace.EnsureDefaultStructures();
+                }
+                if (_syncHadWarning)
+                {
+                    txtCloudStatus.Text = "● متصل جزئياً"; txtCloudStatus.Foreground = Brushes.Crimson;
+                    syncErrorBanner.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105));
+                    syncErrorBanner.Visibility = Visibility.Collapsed;
+                }
                 txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "آخر تحديث: " + DateTime.Now.ToString("HH:mm");
                 if (_section == "dashboard") await LoadDashboardAsync(); else LoadRows();
             }
@@ -96,7 +117,20 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Sync_SyncCompleted(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(() => { txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105)); syncErrorBanner.Visibility = Visibility.Collapsed; txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "مزامن"; }));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_syncHadWarning)
+                {
+                    txtCloudStatus.Text = "● متصل جزئياً"; txtCloudStatus.Foreground = Brushes.Crimson;
+                    syncErrorBanner.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105));
+                    syncErrorBanner.Visibility = Visibility.Collapsed;
+                }
+                txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "مزامن";
+            }));
         }
         private void Sync_SyncError(string message)
         {
@@ -104,7 +138,14 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Sync_SyncWarning(string message)
         {
-            Dispatcher.BeginInvoke(new Action(() => { txtPending.Text = "تم تجاوز عقدة ثانوية: " + message; }));
+            _syncHadWarning = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                txtCloudStatus.Text = "● متصل جزئياً"; txtCloudStatus.Foreground = Brushes.Crimson;
+                txtSyncError.Text = message;
+                syncErrorBanner.Visibility = Visibility.Visible;
+                txtPending.Text = "تم تجاوز مجموعة اختيارية؛ بقية المزامنة مستمرة.";
+            }));
         }
         private void ShowSyncError(string message)
         {
@@ -114,9 +155,132 @@ namespace Rashidi.Accountant.Windows.Views
             syncErrorBanner.Visibility = Visibility.Visible;
         }
 
+        private void TopTab_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var key = button == null ? "dashboard" : button.Tag == null ? "dashboard" : button.Tag.ToString();
+            string section;
+            switch (key)
+            {
+                case "accounts": section = "accounts"; break;
+                case "invoices": section = "sales"; break;
+                case "statistics": section = "reports"; break;
+                case "journal": section = "dailyJournalEntries"; break;
+                default: section = "dashboard"; break;
+            }
+            Navigate(section);
+            CloseDrawer();
+        }
+
+        private void UpdateTopNavigation(string section)
+        {
+            var key = "dashboard";
+            if (section == "accounts" || section == "products" || section == "warehouses") key = "accounts";
+            else if (section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "quotations") key = "invoices";
+            else if (section == "reports" || section == "annualClosings") key = "statistics";
+            else if (section == "transactions" || section == "dailyJournalEntries" || section == "dailyClosings") key = "journal";
+            SetTabButton(btnTabDashboard, key == "dashboard");
+            SetTabButton(btnTabAccounts, key == "accounts");
+            SetTabButton(btnTabInvoices, key == "invoices");
+            SetTabButton(btnTabStatistics, key == "statistics");
+            SetTabButton(btnTabJournal, key == "journal");
+        }
+
+        private static void SetTabButton(Button button, bool active)
+        {
+            if (button == null) return;
+            button.Background = active ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : Brushes.Transparent;
+            button.Foreground = active ? new SolidColorBrush(Color.FromRgb(251, 191, 36)) : new SolidColorBrush(Color.FromRgb(71, 85, 105));
+            button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+        }
+
+        private void ToggleDrawer_Click(object sender, RoutedEventArgs e)
+        {
+            if (_drawerOpen) { CloseDrawer(); return; }
+            _drawerOpen = true;
+            drawerLayer.Visibility = Visibility.Visible;
+            var translate = new TranslateTransform(310, 0);
+            drawerPanel.RenderTransform = translate;
+            translate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(310, 0, TimeSpan.FromMilliseconds(170)));
+        }
+
+        private void CloseDrawer_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            CloseDrawer();
+        }
+
+        private void CloseDrawer()
+        {
+            if (!_drawerOpen || drawerLayer == null) { if (drawerLayer != null) drawerLayer.Visibility = Visibility.Collapsed; return; }
+            _drawerOpen = false;
+            var translate = drawerPanel == null ? null : drawerPanel.RenderTransform as TranslateTransform;
+            if (translate == null) { drawerLayer.Visibility = Visibility.Collapsed; return; }
+            var animation = new DoubleAnimation(translate.X, 310, TimeSpan.FromMilliseconds(150));
+            animation.Completed += (s, e) => drawerLayer.Visibility = Visibility.Collapsed;
+            translate.BeginAnimation(TranslateTransform.XProperty, animation);
+        }
+
+        private async void SyncRetry_Click(object sender, RoutedEventArgs e)
+        {
+            await TrySyncAsync(true);
+        }
+
+        private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _darkTheme = !_darkTheme;
+            rootGrid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(2, 6, 23)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            ApplyThemeRecursive(rootGrid);
+            btnTheme.Content = _darkTheme ? "☀ الوضع النهاري" : "◐ الوضع الليلي";
+        }
+
+        private void ApplyThemeRecursive(DependencyObject parent, bool insideDrawer = false)
+        {
+            if (parent == null) return;
+            // The drawer uses a permanent navy surface, so preserve its white/gray text in both themes.
+            insideDrawer = insideDrawer || Object.ReferenceEquals(parent, drawerPanel);
+            var border = parent as Border;
+            if (border != null && !insideDrawer && (IsBrush(border.Background, "#FFFFFFFF") || IsBrush(border.Background, "#FF1E293B")))
+            {
+                border.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
+                border.BorderBrush = _darkTheme ? new SolidColorBrush(Color.FromRgb(51, 65, 85)) : new SolidColorBrush(Color.FromRgb(226, 232, 240));
+            }
+            var text = parent as TextBlock;
+            if (text != null && !insideDrawer)
+            {
+                if (IsBrush(text.Foreground, "#FF0F172A") || IsBrush(text.Foreground, "#FFFFFFFF")) text.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(15, 23, 42));
+                else if (IsBrush(text.Foreground, "#FF475569") || IsBrush(text.Foreground, "#FF64748B") || IsBrush(text.Foreground, "#FFCBD5E1")) text.Foreground = _darkTheme ? new SolidColorBrush(Color.FromRgb(203, 213, 225)) : new SolidColorBrush(Color.FromRgb(71, 85, 105));
+            }
+            var grid = parent as DataGrid;
+            if (grid != null)
+            {
+                grid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
+                grid.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(15, 23, 42));
+                grid.RowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
+                grid.AlternatingRowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+            }
+            int count;
+            try { count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); }
+            catch { return; }
+            for (var i = 0; i < count; i++) ApplyThemeRecursive(System.Windows.Media.VisualTreeHelper.GetChild(parent, i), insideDrawer);
+        }
+
+        private static bool IsBrush(Brush brush, string color)
+        {
+            var solid = brush as SolidColorBrush;
+            return solid != null && String.Equals(solid.Color.ToString(), color, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void UnavailableModule_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show("هذه الوحدة لم يُنقل محركها الكامل من Android إلى إصدار Windows الحالي بعد. لم نربط هذا الاختصار بشاشة بديلة مضللة.",
+                "الوحدة غير مكتملة", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void Navigate_Click(object sender, RoutedEventArgs e)
         {
-            var button = sender as Button; Navigate(button?.Tag?.ToString() ?? "dashboard");
+            var button = sender as Button;
+            Navigate(button?.Tag?.ToString() ?? "dashboard");
+            CloseDrawer();
         }
         private void QuickNavigate_Click(object sender, RoutedEventArgs e)
         {
@@ -124,12 +288,17 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Navigate(string section)
         {
-            _section = section; txtSearch.Text = "";
+            _section = section; txtSearch.Text = ""; txtDateFrom.Text = ""; txtDateTo.Text = "";
+            if (cmbTypeFilter != null) cmbTypeFilter.SelectedIndex = 0;
+            UpdateTopNavigation(section);
+            bool invoiceSection = section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "quotations";
+            invoiceSubTabs.Visibility = invoiceSection ? Visibility.Visible : Visibility.Collapsed;
             if (section == "dashboard") { DashboardPanel.Visibility = Visibility.Visible; DataPanel.Visibility = Visibility.Collapsed; LoadDashboardAsync(); return; }
             DashboardPanel.Visibility = Visibility.Collapsed; DataPanel.Visibility = Visibility.Visible;
             switch (section)
             {
-                case "sales": _collection = "invoices"; _sectionTitle("فواتير البيع", "kind = sale"); break;
+                case "sales": _collection = "invoices"; _sectionTitle("فواتير البيع", "فواتير البيع بالتجزئة"); break;
+                case "wholesale": _collection = "invoices"; _sectionTitle("فواتير الجملة", "فواتير sale التي تحمل isWholesaleSaleV31 = true"); break;
                 case "purchases": _collection = "invoices"; _sectionTitle("فواتير الشراء", "kind = purchase"); break;
                 case "returns": _collection = "invoices"; _sectionTitle("مرتجعات البيع", "kind = sale_return — نوع المرتجع المدعوم في المصدر المرجعي"); break;
                 case "quotations": _collection = "quotations"; _sectionTitle("عروض الأسعار", "quotation records — لا ترحّل مخزوناً أو قيوداً حتى التحويل إلى فاتورة"); break;
@@ -150,12 +319,15 @@ namespace Rashidi.Accountant.Windows.Views
             }
             ConfigureColumns();
             LoadRows();
-            var invoiceCreate = section == "sales" ? HasPermission("create_sales") || HasPermission("edit_delete_sales") : section == "purchases" ? HasPermission("create_purchases") || HasPermission("edit_delete_purchases") : section == "returns" ? HasPermission("manage_returns") : false;
+            var invoiceCreate = section == "sales" ? HasPermission("create_sales") || HasPermission("edit_delete_sales") :
+                section == "wholesale" ? HasPermission("manage_wholesale_sales") || HasPermission("create_sales") :
+                section == "purchases" ? HasPermission("create_purchases") || HasPermission("edit_delete_purchases") :
+                section == "returns" ? HasPermission("manage_returns") : false;
             var canCreateQuotation = section == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"));
             var canCreateAccount = section == "accounts" && HasPermission("manage_accounts");
             var canManageJournal = section == "dailyJournalEntries" && HasPermission("manage_daily_journal");
             btnNew.IsEnabled = (_collection == "products" && HasPermission("manage_products")) || (_collection == "invoices" && invoiceCreate) || canCreateQuotation || canCreateAccount || canManageJournal;
-            btnNew.Content = _collection == "invoices" ? "فاتورة جديدة" : _collection == "quotations" ? "عرض سعر جديد" : _collection == "accounts" ? "حساب جديد" : _collection == "dailyJournalEntries" ? "قيد يومية جديد" : "إضافة صنف جديد";
+            btnNew.Content = _section == "wholesale" ? "فاتورة جملة جديدة" : _collection == "invoices" ? "فاتورة جديدة" : _collection == "quotations" ? "عرض سعر جديد" : _collection == "accounts" ? "حساب جديد" : _collection == "dailyJournalEntries" ? "قيد يومية جديد" : "إضافة صنف جديد";
             btnVoucher.Visibility = section == "accounts" ? Visibility.Visible : Visibility.Collapsed;
             btnStockAdjust.Visibility = section == "products" && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
             btnSettleJournal.Visibility = section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
@@ -291,6 +463,10 @@ namespace Rashidi.Accountant.Windows.Views
             else if (_collection == "store") records = new[] { new KeyValuePair<string, string>("__root__", _sync.GetNode("store", "__root__") ?? "{}") };
             else records = _sync.GetCollection(_collection);
             var query = (txtSearch.Text ?? "").Trim();
+            var fromDate = (txtDateFrom.Text ?? "").Trim();
+            var toDate = (txtDateTo.Text ?? "").Trim();
+            var typeItem = cmbTypeFilter == null ? null : cmbTypeFilter.SelectedItem as ComboBoxItem;
+            var typeTag = typeItem == null ? "all" : typeItem.Tag == null ? "all" : typeItem.Tag.ToString();
             var accountList = _collection == "accounts" ? ReadObjects("accounts").ToList() : null;
             Dictionary<string, double> balances = null;
             if (accountList != null) balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accountList, ReadObjects("transactions"));
@@ -298,14 +474,20 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 JObject o; try { o = JObject.Parse(kv.Value); } catch { continue; }
                 if (MoneyMath.B(o, "isDeleted") || MoneyMath.B(o, "isArchived")) continue;
-                if (_section == "sales" && o["kind"]?.ToString() != "sale") continue;
+                if (_section == "sales" && (o["kind"]?.ToString() != "sale" || MoneyMath.B(o, "isWholesaleSaleV31"))) continue;
+                if (_section == "wholesale" && (o["kind"]?.ToString() != "sale" || !MoneyMath.B(o, "isWholesaleSaleV31"))) continue;
                 if (_section == "purchases" && o["kind"]?.ToString() != "purchase") continue;
                 if (_section == "returns" && o["kind"]?.ToString() != "sale_return") continue;
                 var row = new CloudRow { Id = kv.Key, Reference = First(o, "number", "invoiceNumber", "docRef", "code"), Name = First(o, "partyName", "customerName", "supplierName", "name", "title", "description", "custName", "storeName", "email"), Date = First(o, "date", "createdAt"), Type = First(o, "kind", "type", "category", "roleLabel"), Quantity = First(o, "currentQty", "qty", "quantity", "paperCount"), Total = First(o, "total", "amount", "price", "salePrice"), Status = First(o, "status", "active", "conditionStatus"), Barcode = First(o, "barcode", "barCode"), Phone = First(o, "phone", "whatsapp", "custPhone"), RawJson = kv.Value };
                 if (balances != null && accountList != null) { double bal; if (balances.TryGetValue(kv.Key, out bal)) row.Total = F(bal) + " • " + DoubleEntryAndBalanceEngine.BalanceStatus(bal); }
+                if (typeTag == "wholesale" && !MoneyMath.B(o, "isWholesaleSaleV31")) continue;
+                if (typeTag != "all" && typeTag != "wholesale" && row.Type.IndexOf(typeTag, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (!PassDateRange(row.Date, fromDate, toDate)) continue;
                 if (query.Length > 0 && String.Join(" ", new[] { row.Id, row.Name, row.Date, row.Type, row.Quantity, row.Total, row.Status, kv.Value }).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 _rows.Add(row);
             }
+            var displayTotal = _rows.Sum(r => ParseFirstNumber(r.Total));
+            if (txtSectionTotals != null) txtSectionTotals.Text = "عدد السجلات: " + _rows.Count + "   •   مجموع القيم الرقمية المعروضة: " + F(displayTotal);
             if (_section == "reports")
             {
                 txtSectionSubtitle.Text = "فواتير محلية: " + _rows.Count + " • إجمالي الفواتير المعروضة: " + F(_rows.Sum(r => { double v; return Double.TryParse(r.Total, NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : 0; }));
@@ -319,6 +501,46 @@ namespace Rashidi.Accountant.Windows.Views
             foreach (var n in names) if (o[n] != null && o[n].Type != JTokenType.Null) { var v = o[n].ToString(); if (v.Length > 0) return v; }
             return "—";
         }
+        private void Filter_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_collection.Length > 0 && DataPanel.Visibility == Visibility.Visible) LoadRows();
+        }
+
+        private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_collection != null && _collection.Length > 0 && DataPanel.Visibility == Visibility.Visible) LoadRows();
+        }
+
+        private static bool PassDateRange(string dateText, string fromText, string toText)
+        {
+            DateTime date;
+            if (!TryReadDate(dateText, out date)) return String.IsNullOrWhiteSpace(fromText) && String.IsNullOrWhiteSpace(toText);
+            DateTime from, to;
+            if (DateTime.TryParse(fromText, CultureInfo.InvariantCulture, DateTimeStyles.None, out from) && date.Date < from.Date) return false;
+            if (DateTime.TryParse(toText, CultureInfo.InvariantCulture, DateTimeStyles.None, out to) && date.Date > to.Date) return false;
+            return true;
+        }
+
+        private static bool TryReadDate(string value, out DateTime result)
+        {
+            if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out result)) return true;
+            long stamp;
+            if (Int64.TryParse(value, out stamp))
+            {
+                try { result = DateTimeOffset.FromUnixTimeMilliseconds(stamp).LocalDateTime; return true; }
+                catch { }
+            }
+            result = DateTime.MinValue; return false;
+        }
+
+        private static double ParseFirstNumber(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value)) return 0d;
+            var first = value.Split('•')[0].Trim();
+            double amount;
+            return Double.TryParse(first, NumberStyles.Any, CultureInfo.InvariantCulture, out amount) ? amount : 0d;
+        }
+
         private void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_collection.Length > 0 && DataPanel.Visibility == Visibility.Visible)
@@ -348,7 +570,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (_collection == "invoices")
             {
                 var kind = _section == "purchases" ? "purchase" : _section == "returns" ? "sale_return" : "sale";
-                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name) { Owner = this };
+                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, _section == "wholesale") { Owner = this };
                 if (editor.ShowDialog() == true) { LoadRows(); TrySyncAsync(false); }
                 return;
             }
@@ -397,7 +619,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (_collection == "invoices")
             {
                 var kind = _section == "purchases" ? "purchase" : _section == "returns" ? "sale_return" : "sale";
-                if (_section == "sales" && !HasPermission("edit_delete_sales") || _section == "purchases" && !HasPermission("edit_delete_purchases") || _section == "returns" && !HasPermission("manage_returns")) { MessageBox.Show("لا تملك صلاحية تعديل هذه الفاتورة."); return; }
+                if ((_section == "sales" || _section == "wholesale") && !HasPermission("edit_delete_sales") && !HasPermission("manage_wholesale_sales") || _section == "purchases" && !HasPermission("edit_delete_purchases") || _section == "returns" && !HasPermission("manage_returns")) { MessageBox.Show("لا تملك صلاحية تعديل هذه الفاتورة."); return; }
                 try
                 {
                     var editor = new InvoiceEditorWindow(_workspace, kind, JObject.Parse(selected.RawJson), _session.Name) { Owner = this };

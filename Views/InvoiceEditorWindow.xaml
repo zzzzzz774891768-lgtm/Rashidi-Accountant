@@ -21,7 +21,8 @@
                 <StackPanel Grid.Column="4"><TextBlock Text="المخزن"/><ComboBox x:Name="cmbWarehouse" Height="32" DisplayMemberPath="Name"/></StackPanel>
                 <StackPanel Grid.Column="5"><TextBlock Text="التاريخ"/><TextBox x:Name="txtDate" Height="32"/></StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,4,0"><TextBlock Text="رقم الفاتورة (اختياري)"/><TextBox x:Name="txtNumber" Height="32"/></StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Margin="4,8,0,0"><TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" Height="32"/></StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="4,8,0,0"><TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" Height="32"/></StackPanel>
+                <CheckBox x:Name="chkWholesale" Grid.Row="1" Grid.Column="5" Content="فاتورة جملة" VerticalAlignment="Center" Margin="8,12,0,0" Foreground="#92400E" FontWeight="SemiBold"/>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
