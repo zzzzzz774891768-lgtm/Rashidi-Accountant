@@ -5,22 +5,25 @@
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F1F5F9">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock Text="إضافة حساب جديد" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtHeader" Text="إضافة حساب جديد" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock Text="اسم الحساب"/><TextBox x:Name="txtName" Margin="0,4,0,12"/>
-                    <TextBlock Text="نوع الحساب"/><ComboBox x:Name="cmbCategory" Margin="0,4,0,12">
+                    <TextBlock Text="الفئة"/><ComboBox x:Name="cmbCategory" Margin="0,4,0,12">
                         <ComboBoxItem Content="عميل" Tag="customer" IsSelected="True"/><ComboBoxItem Content="مورد" Tag="supplier"/>
-                        <ComboBoxItem Content="صندوق نقدي" Tag="cashbox"/><ComboBoxItem Content="بنك" Tag="bank"/><ComboBoxItem Content="محفظة" Tag="wallet"/>
+                        <ComboBoxItem Content="صندوق نقدي" Tag="cashbox"/><ComboBoxItem Content="بنك / مصرف" Tag="bank"/><ComboBoxItem Content="محفظة إلكترونية" Tag="wallet"/>
+                        <ComboBoxItem Content="رأس المال" Tag="capital"/><ComboBoxItem Content="السحوبات" Tag="drawings"/>
+                        <ComboBoxItem Content="مصروف تشغيلي" Tag="expense"/><ComboBoxItem Content="مصروف يومي" Tag="daily_expense"/><ComboBoxItem Content="إيراد" Tag="revenue"/>
                     </ComboBox>
+                    <TextBlock Text="الكود المحاسبي"/><TextBox x:Name="txtCode" Margin="0,4,0,12"/>
                     <TextBlock Text="رقم الهاتف"/><TextBox x:Name="txtPhone" Margin="0,4,0,12"/>
-                    <TextBlock Text="رقم واتساب"/><TextBox x:Name="txtWhatsapp" Margin="0,4,0,12"/>
-                    <TextBlock Text="البريد الإلكتروني"/><TextBox x:Name="txtEmail" Margin="0,4,0,12"/>
-                    <TextBlock Text="العنوان"/><TextBox x:Name="txtAddress" Margin="0,4,0,12"/>
+                    <TextBlock Text="سقف الدين / الائتمان"/><TextBox x:Name="txtCreditLimit" Text="0" Margin="0,4,0,12"/>
+                    <TextBlock Text="مدة الاستحقاق بالأيام"/><TextBox x:Name="txtDueDays" Text="30" Margin="0,4,0,12"/>
+                    <TextBlock Text="نوع المصروف (للمصروفات)"/><TextBox x:Name="txtExpenseType" Margin="0,4,0,12"/>
                     <TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" AcceptsReturn="True" Height="72" TextWrapping="Wrap" Margin="0,4,0,12"/>
                     <TextBlock Text="الرصيد الافتتاحي"/><TextBox x:Name="txtOpening" Text="0" Margin="0,4,0,8"/>
-                    <TextBlock Text="لتجنب إنشاء رصيد غير مقابل: أدخل 0 هنا، ثم سجّل الرصيد الافتتاحي كسند متوازن بعد إنشاء الحساب." Foreground="#9A6700" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="txtOpeningHint" Text="سيُرحّل الرصيد الافتتاحي تلقائياً بقيد مزدوج متوازن مقابل حساب الأرباح المحتجزة ACC-CAP-RETAINED." Foreground="#166534" TextWrapping="Wrap"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>

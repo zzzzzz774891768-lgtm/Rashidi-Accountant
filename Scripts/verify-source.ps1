@@ -52,7 +52,7 @@ foreach ($file in $allXaml) {
 }
 
 # Validate all XML project/UI/install files.
-$xmlFiles = @('App.xaml','App.config','Rashidi.Accountant.Windows.csproj','Installer/Rashidi-Accountant.iss','Views/AuthWindow.xaml','Views/MainWindow.xaml','Views/JsonEditorWindow.xaml','Views/ProductEditorWindow.xaml','Views/InvoiceEditorWindow.xaml')
+$xmlFiles = @('App.xaml','App.config','Rashidi.Accountant.Windows.csproj','Installer/Rashidi-Accountant.iss','Views/AuthWindow.xaml','Views/MainWindow.xaml','Views/JsonEditorWindow.xaml','Views/ProductEditorWindow.xaml','Views/InvoiceEditorWindow.xaml','Views/AccountDetailWindow.xaml')
 foreach ($relative in $xmlFiles) {
     $path = Join-Path $root $relative
     if (!(Test-Path $path)) { throw "Missing required XML/source file: $relative" }
@@ -113,15 +113,39 @@ if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBann
 $syncText = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
 if ($syncText -notmatch 'coreCollections' -or $syncText -notmatch 'SyncWarning\?\.Invoke' -or $syncText -notmatch 'continue;') { throw 'Optional pull failures must not block required Firebase collections.' }
 $mainXaml = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
-foreach ($token in @('WindowState="Maximized"','MinWidth="900"','MinHeight="580"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
+foreach ($token in @('WindowState="Maximized"','MinWidth="960"','MinHeight="600"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
 $appCode = Get-Content (Join-Path $root 'App.xaml.cs') -Raw
 foreach ($handler in @('DispatcherUnhandledException','AppDomain.CurrentDomain.UnhandledException','TaskScheduler.UnobservedTaskException')) { if ($appCode -notmatch [regex]::Escape($handler)) { throw "Global exception handling missing: $handler" } }
 $invoiceEditor = Get-Content (Join-Path $root 'Views/InvoiceEditorWindow.xaml.cs') -Raw
 foreach ($token in @('!IsLoaded','_initializing','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($invoiceEditor -notmatch [regex]::Escape($token)) { throw "Invoice editor startup guard/default missing: $token" } }
 $workspaceCode = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 foreach ($token in @('EnsureDefaultStructures','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($workspaceCode -notmatch [regex]::Escape($token)) { throw "Local/new-room structure setup missing: $token" } }
-foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabJournal','drawerLayer','SyncRetry_Click','invoiceSubTabs')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
+foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabStockAdjustment','btnTabServices','btnTabPrinting','drawerLayer','SyncRetry_Click','invoiceSubTabs','StatisticsPanel')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
 foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
+
+$workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
+if ($workspaceText -notmatch 'defaultWarehouse' -or $workspaceText -notmatch 'SaveAccountWithOpeningTransaction') { throw 'CS0136/default warehouse or atomic opening journal regression.' }
+$accountDetailText = Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml.cs') -Raw
+foreach ($token in @('ComputeSignedLineDelta','PartyVoucherWindow','PrintDocument','wa.me')) { if ($accountDetailText -notmatch [regex]::Escape($token)) { throw "Account statement action missing: $token" } }
+$accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
+foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
+$mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
+foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
+$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel">')
+$statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
+if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }
+$dashboardMarkup = $mainXamlText.Substring($dashboardStart, $statsStart - $dashboardStart)
+if ($dashboardMarkup.Contains('metricsList') -or $dashboardMarkup.Contains('txtSmartRecap')) { throw 'Dashboard must not contain KPI cards or smart-recap totals.' }
+$invoiceEditorText = Get-Content (Join-Path $root 'Views/InvoiceEditorWindow.xaml.cs') -Raw
+if ($invoiceEditorText -notmatch '!IsLoaded\s*\|\|\s*_initializing') { throw 'Invoice ComboBox selection guards must ignore early initialization events.' }
+
+$manualJournalXaml = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xaml') -Raw
+$manualJournalCode = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xaml.cs') -Raw
+foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_journal')) { if ($manualJournalCode -notmatch [regex]::Escape($token)) { throw "Manual journal validation/persistence missing: $token" } }
+if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw) -notmatch 'ManualJournal_Click') { throw 'Account detail must open the manual journal editor.' }
+$accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
+foreach ($token in @('LoadExisting','BuildOpeningTransaction','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
+if ($mainXaml -notmatch 'capital_drawings' -or $mainXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups.' }
 
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow

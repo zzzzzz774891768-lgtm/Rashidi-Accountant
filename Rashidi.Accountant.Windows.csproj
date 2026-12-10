@@ -35,6 +35,7 @@
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></ApplicationDefinition>
     <Page Include="Views\AuthWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\ManualJournalWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\MainWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\JsonEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\ProductEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
@@ -42,6 +43,7 @@
     <Page Include="Views\QuotationEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\PartyVoucherWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\AccountEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\AccountDetailWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\OwnerSecurityWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\StockAdjustmentWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\DailyJournalEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
@@ -68,6 +70,7 @@
     <Compile Include="Domain\AnnualClosingEngine.cs" />
     <Compile Include="Domain\SmartRecapEngine.cs" />
     <Compile Include="Views\AuthWindow.xaml.cs"><DependentUpon>AuthWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\ManualJournalWindow.xaml.cs"><DependentUpon>ManualJournalWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\JsonEditorWindow.xaml.cs"><DependentUpon>JsonEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\ProductEditorWindow.xaml.cs"><DependentUpon>ProductEditorWindow.xaml</DependentUpon></Compile>
@@ -75,6 +78,7 @@
     <Compile Include="Views\QuotationEditorWindow.xaml.cs"><DependentUpon>QuotationEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\PartyVoucherWindow.xaml.cs"><DependentUpon>PartyVoucherWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\AccountEditorWindow.xaml.cs"><DependentUpon>AccountEditorWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\AccountDetailWindow.xaml.cs"><DependentUpon>AccountDetailWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\OwnerSecurityWindow.xaml.cs"><DependentUpon>OwnerSecurityWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\StockAdjustmentWindow.xaml.cs"><DependentUpon>StockAdjustmentWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\DailyJournalEditorWindow.xaml.cs"><DependentUpon>DailyJournalEditorWindow.xaml</DependentUpon></Compile>

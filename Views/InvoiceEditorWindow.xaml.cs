@@ -130,6 +130,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Product_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (!IsLoaded || _initializing || cmbProduct == null || txtPrice == null || txtQty == null || txtLineDiscount == null || txtLineTotal == null) return;
             var pick = cmbProduct.SelectedItem as ProductPick; if (pick == null) return;
             txtPrice.Text = (Kind == "purchase" ? pick.PurchasePrice : pick.SalePrice).ToString(CultureInfo.InvariantCulture);
             txtLineTotal.Text = (NText(txtQty.Text, 1) * NText(txtPrice.Text, 0) - NText(txtLineDiscount.Text, 0)).ToString(CultureInfo.InvariantCulture);

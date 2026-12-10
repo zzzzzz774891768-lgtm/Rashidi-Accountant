@@ -150,6 +150,15 @@ for source_file in ROOT.rglob("*.cs"):
     if not set(source_file.parts) & {"bin", "obj", "packages", "artifacts", ".git"}:
         check_csharp_delimiters(source_file)
 
+# Check namespaces on source files that use common LINQ extension methods.
+linq_methods = re.compile(r"\.(?:Where|Select|Any|All|FirstOrDefault|First|OrderBy|OrderByDescending|ThenBy|ThenByDescending|ToList|ToDictionary|Sum|Average|Distinct|GroupBy|OfType|SelectMany|Aggregate|SingleOrDefault|LastOrDefault|Take|Skip|Count)\s*\(")
+for source_file in ROOT.rglob("*.cs"):
+    if set(source_file.parts) & {"bin", "obj", "packages", "artifacts", ".git"}:
+        continue
+    source = source_file.read_text(encoding="utf-8-sig")
+    if linq_methods.search(source) and "using System.Linq;" not in source and "System.Linq." not in source:
+        fail(f"LINQ extension usage without System.Linq import: {source_file.relative_to(ROOT)}")
+
 # Check that the copied Firebase config is byte-for-byte equivalent on the key fields.
 try:
     firebase = json.loads((ROOT / "Configuration/firebase.json").read_text(encoding="utf-8-sig"))
@@ -236,7 +245,7 @@ if "SaveProtectedSession(null)" not in auth_cs:
     fail("Local trial must clear a cached cloud session to permit explicit cloud-account switching")
 main_xaml = (ROOT / "Views/MainWindow.xaml").read_text(encoding="utf-8-sig")
 main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
-for token in ['WindowState="Maximized"', 'MinWidth="900"', 'MinHeight="580"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
+for token in ['WindowState="Maximized"', 'MinWidth="960"', 'MinHeight="600"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
     if token not in main_xaml:
         fail(f"MainWindow layout/error banner missing {token}")
 if "ShowSyncError" not in main_cs or "ConfigureColumns" not in main_cs:
@@ -254,7 +263,7 @@ workspace = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding
 for token in ["EnsureDefaultStructures", "ACC-CASH-MAIN", "ACC-CUST-CASH", "WH-MAIN"]:
     if token not in workspace:
         fail(f"new-room structural defaults missing {token}")
-for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabJournal", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
+for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabStockAdjustment", "btnTabServices", "btnTabPrinting", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
     if token not in main_xaml:
         fail(f"desktop navigation/sync shell missing {token}")
 for token in ["notificationsV16", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"]:
@@ -267,6 +276,63 @@ if "isWholesaleSaleV31" not in invoice_editor or "isWholesaleSaleV31" not in mai
     fail("wholesale invoices must be saved and filtered using the Android-compatible field")
 if "_session.IsLocal || _sessions == null" not in main_cs:
     fail("Local trial must guard cloud device-management actions")
+
+# Regression checks for the expanded desktop shell, seven-card dashboard and account opening journal.
+for token in ["QuickNew_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
+    if token not in main_cs:
+        fail(f"desktop navigation action missing: {token}")
+main_tree = ET.fromstring(main_xaml)
+dashboard_node = next((node for node in main_tree.iter() if node.attrib.get("{" + XAML_NS + "}Name") == "DashboardPanel"), None)
+if dashboard_node is None:
+    fail("DashboardPanel is missing")
+dashboard_names = [node.attrib.get("{" + XAML_NS + "}Name", "") for node in dashboard_node.iter()]
+if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
+    fail("Dashboard must not display statistical KPIs or recap metrics")
+if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
+    fail("Daily statistics must have a separate panel from the Dashboard")
+for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات اليومية", "⚖️ التسوية الجردية", "🛠️ البرمجة والصيانة", "🖨️ الطباعة والتصوير"]:
+    if token not in main_xaml:
+        fail(f"seven-tab top navigation item missing: {token}")
+workspace_text = workspace
+if "defaultWarehouse" not in workspace_text:
+    fail("CS0136 regression: nested default warehouse variable must be named defaultWarehouse")
+if "SaveAccountWithOpeningTransaction" not in workspace_text:
+    fail("atomic balanced opening transaction persistence missing")
+account_editor_xaml = (ROOT / "Views/AccountEditorWindow.xaml").read_text(encoding="utf-8-sig")
+account_editor_cs = (ROOT / "Views/AccountEditorWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["txtCode", "txtCreditLimit", "txtDueDays", "txtExpenseType", "ACC-CAP-RETAINED"]:
+    if token not in account_editor_xaml + account_editor_cs:
+        fail(f"account editor field/opening transaction missing: {token}")
+account_detail = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["ComputeSignedLineDelta", "PartyVoucherWindow", "PrintDocument", "wa.me"]:
+    if token not in account_detail:
+        fail(f"account statement capability missing: {token}")
+
+# Additional checks for the current account workflow and seven-card desktop landing panel.
+namespace = "{" + XAML_NS + "}Name"
+main_tree = ET.fromstring(main_xaml)
+dashboard = next((n for n in main_tree.iter() if n.attrib.get(namespace) == "DashboardPanel"), None)
+if dashboard is None:
+    fail("DashboardPanel missing")
+uniform = next((n for n in dashboard.iter() if n.tag.endswith("UniformGrid")), None)
+if uniform is None or sum(1 for n in list(uniform) if n.tag.endswith("Border")) != 7:
+    fail("Dashboard must contain exactly seven work cards")
+if "capital_drawings" not in main_xaml or "رأس المال والسحوبات" not in main_xaml or "capital_drawings" not in main_cs:
+    fail("Capital and drawings must be presented as one of the nine account category groups")
+manual_xaml = (ROOT / "Views/ManualJournalWindow.xaml").read_text(encoding="utf-8-sig")
+manual_cs = (ROOT / "Views/ManualJournalWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["ValidateJournalLinesBalanced", "SaveTransaction", "manual_journal"]:
+    if token not in manual_cs:
+        fail(f"Manual double-entry workflow missing {token}")
+if "ManualJournal_Click" not in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "ManualJournal_Click" not in account_detail:
+    fail("Account detail must expose the validated manual journal action")
+for token in ["LoadExisting", "_workspace.SaveAccount(Account)", "SaveAccountWithOpeningTransaction", "BuildOpeningTransaction"]:
+    if token not in account_editor_cs:
+        fail(f"Structured account create/edit workflow missing {token}")
+workspace_text = workspace
+if "existing == null" not in workspace_text or "openingBalance" not in workspace_text:
+    fail("Account metadata updates must preserve historical opening balances")
+
 invoice = (ROOT / "Domain/InvoicePostingEngine.cs").read_text(encoding="utf-8-sig")
 for bad in ["double subtotal = MoneyMath.Round", "total = Math.Max(0, MoneyMath.Round", "paid = MoneyMath.Round"]:
     if bad in invoice:

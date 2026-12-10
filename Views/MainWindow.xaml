@@ -1,7 +1,7 @@
 <Window x:Class="Rashidi.Accountant.Windows.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="محاسب الراشدي" Height="820" Width="1440" MinHeight="580" MinWidth="900" WindowState="Maximized"
+        Title="محاسب الراشدي" Height="820" Width="1440" MinHeight="600" MinWidth="960" WindowState="Maximized"
         WindowStartupLocation="CenterScreen" Background="#F1F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI"
         Loaded="Window_Loaded" Closing="Window_Closing">
     <Grid x:Name="rootGrid" Background="#F1F5F9">
@@ -40,15 +40,19 @@
             </Grid>
         </Border>
 
-        <!-- التبويبات الرئيسية الخمسة -->
+        <!-- شريط التبويبات السبعة الدائم؛ لا توجد قائمة جانبية ثابتة تستهلك عرض مساحة العمل -->
         <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" FlowDirection="RightToLeft">
-                <Button x:Name="btnTabDashboard" Tag="dashboard" Content="⌂  الرئيسية" MinWidth="150" Height="43" Background="#0F172A" Foreground="#FBBF24" FontWeight="Bold" Click="TopTab_Click" />
-                <Button x:Name="btnTabAccounts" Tag="accounts" Content="▣  الحسابات" MinWidth="150" Height="43" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
-                <Button x:Name="btnTabInvoices" Tag="invoices" Content="▤  الفواتير" MinWidth="150" Height="43" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
-                <Button x:Name="btnTabStatistics" Tag="statistics" Content="▥  الإحصائيات" MinWidth="150" Height="43" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
-                <Button x:Name="btnTabJournal" Tag="journal" Content="▦  اليومية" MinWidth="150" Height="43" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
-            </StackPanel>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" FlowDirection="RightToLeft">
+                    <Button x:Name="btnTabDashboard" Tag="dashboard" Content="🏠 الرئيسية" Width="110" Height="43" Margin="2" Background="#0F172A" Foreground="#FBBF24" FontWeight="Bold" Click="TopTab_Click" />
+                    <Button x:Name="btnTabAccounts" Tag="accounts" Content="🏦 الحسابات" Width="110" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabInvoices" Tag="invoices" Content="🧾 الفواتير" Width="110" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabStatistics" Tag="statistics" Content="📈 الإحصائيات اليومية" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabStockAdjustment" Tag="stockAdjustment" Content="⚖️ التسوية الجردية" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabServices" Tag="services" Content="🛠️ البرمجة والصيانة" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabPrinting" Tag="printing" Content="🖨️ الطباعة والتصوير" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- شريط خطأ المزامنة مع إعادة محاولة فعلية -->
@@ -75,41 +79,86 @@
                 <Grid x:Name="DashboardPanel">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel Margin="0,0,0,12">
-                        <TextBlock Text="نظرة عامة" FontSize="25" FontWeight="Bold" Foreground="#0F172A" />
-                        <TextBlock Text="مؤشرات مباشرة من البيانات المحفوظة محلياً والمزامنة مع غرفة Firebase" Foreground="#64748B" Margin="0,3,0,0" />
+                        <TextBlock Text="مساحة العمل الرئيسية" FontSize="25" FontWeight="Bold" Foreground="#0F172A" />
+                        <TextBlock Text="اختر القسم المطلوب للانتقال مباشرة إلى سجلاته وعملياته." Foreground="#64748B" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <UniformGrid Columns="3" Rows="3">
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="العملاء والموردون والصناديق والبنوك والمحافظ ورأس المال." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="فتح الحسابات" Tag="accounts" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ حساب جديد" Tag="accounts" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="🧾 المبيعات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="فواتير البيع والتجزئة ومتابعة الدفع والمتبقي." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="عرض المبيعات" Tag="sales" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة بيع" Tag="sales" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="🛒 المشتريات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="فواتير الشراء والتوريد وحسابات الموردين." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="عرض المشتريات" Tag="purchases" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة شراء" Tag="purchases" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="📊 التقارير" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="عرض السجلات والملخصات الرقمية المتاحة في إصدار Windows الحالي." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <Button Content="فتح التقارير المتاحة" Tag="reports" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="📦 المنتجات والمخزون" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="الأصناف والباركود والكميات والأسعار وإدارة المخزون." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="الأصناف والمخزون" Tag="products" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ صنف جديد" Tag="products" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="📒 اليومية" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="دفتر اليومية والقيود المحاسبية والإقفالات اليومية المتاحة." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="دفتر اليومية" Tag="dailyJournalEntries" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ قيد يومية" Tag="dailyJournalEntries" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock Text="🏷️ الجملة والعروض والمرتجعات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+                                    <TextBlock Text="الوصول إلى فواتير الجملة وعروض الأسعار ومرتجعات البيع." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
+                                    <WrapPanel><Button Content="الجملة" Tag="wholesale" Click="QuickNavigate_Click"/><Button Content="عروض الأسعار" Tag="quotations" Click="QuickNavigate_Click"/><Button Content="المرتجعات" Tag="returns" Click="QuickNavigate_Click"/></WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </ScrollViewer>
+                </Grid>
+
+                <Grid x:Name="StatisticsPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,12">
+                        <TextBlock Text="الإحصائيات اليومية" FontSize="25" FontWeight="Bold" Foreground="#0F172A"/>
+                        <TextBlock Text="مؤشرات مجمعة من السجلات المحلية المتاحة؛ لا تُعرض هذه المؤشرات في الشاشة الرئيسية." Foreground="#64748B" Margin="0,3,0,0"/>
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <ItemsControl x:Name="metricsList">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate><DataTemplate>
                                     <Border Background="White" CornerRadius="13" Padding="18" Margin="5" BorderBrush="#E2E8F0" BorderThickness="1">
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Label}" Foreground="#64748B" FontSize="12" />
-                                            <TextBlock Text="{Binding Value}" Foreground="#0F172A" FontSize="23" FontWeight="Bold" Margin="0,7,0,0" />
-                                            <TextBlock Text="{Binding Note}" Foreground="#94A3B8" FontSize="10" />
+                                            <TextBlock Text="{Binding Label}" Foreground="#64748B" FontSize="12"/>
+                                            <TextBlock Text="{Binding Value}" Foreground="#0F172A" FontSize="23" FontWeight="Bold" Margin="0,7,0,0"/>
+                                            <TextBlock Text="{Binding Note}" Foreground="#94A3B8" FontSize="10"/>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate></ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Border Background="#0F172A" CornerRadius="14" Padding="18" Margin="5,12,5,5">
-                                <StackPanel>
-                                    <TextBlock Text="الوصول السريع" Foreground="#FBBF24" FontSize="15" FontWeight="Bold" />
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <Button Content="فواتير البيع" Tag="sales" Background="#FBBF24" Click="QuickNavigate_Click" />
-                                        <Button Content="فواتير الشراء" Tag="purchases" Background="#FBBF24" Click="QuickNavigate_Click" />
-                                        <Button Content="الحسابات" Tag="accounts" Background="#E2E8F0" Click="QuickNavigate_Click" />
-                                        <Button Content="الأصناف والمخزون" Tag="products" Background="#E2E8F0" Click="QuickNavigate_Click" />
-                                        <Button Content="دفتر اليومية" Tag="dailyJournalEntries" Background="#E2E8F0" Click="QuickNavigate_Click" />
-                                        <Button Content="التقارير" Tag="reports" Background="#E2E8F0" Click="QuickNavigate_Click" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="18" Margin="5,8,5,12" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="الملخص الذكي المختصر" Foreground="#0F172A" FontSize="16" FontWeight="Bold" />
-                                    <TextBlock x:Name="txtSmartRecap" Text="سيظهر الملخص بعد تحميل الفواتير." TextWrapping="Wrap" Foreground="#475569" Margin="0,8,0,0" />
-                                </StackPanel>
+                            <Border Background="White" CornerRadius="14" Padding="18" Margin="5,12,5,5" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <StackPanel><TextBlock Text="ملخص اليوم" FontSize="16" FontWeight="Bold" Foreground="#0F172A"/><TextBlock x:Name="txtSmartRecap" Text="سيظهر الملخص بعد قراءة الفواتير." TextWrapping="Wrap" Foreground="#475569" Margin="0,8,0,0"/></StackPanel>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
@@ -158,7 +207,12 @@
                                     <ComboBoxItem Content="عميل" Tag="customer" />
                                     <ComboBoxItem Content="مورد" Tag="supplier" />
                                     <ComboBoxItem Content="صندوق" Tag="cashbox" />
-                                    <ComboBoxItem Content="مصروف" Tag="expense" />
+                                    <ComboBoxItem Content="بنك" Tag="bank" />
+                                    <ComboBoxItem Content="محفظة" Tag="wallet" />
+                                    <ComboBoxItem Content="رأس المال والسحوبات" Tag="capital_drawings" />
+                                    <ComboBoxItem Content="مصروف تشغيلي" Tag="expense" />
+                                    <ComboBoxItem Content="مصروف يومي" Tag="daily_expense" />
+                                    <ComboBoxItem Content="إيرادات" Tag="revenue" />
                                 </ComboBox>
                             </WrapPanel>
                         </DockPanel>
@@ -212,10 +266,11 @@
                             <Button Content="التقارير ورأس المال والمركز المالي" Tag="reports" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="التسوية المخزنية (تالف / زيادة)" Tag="products" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="طلبات البرمجة والصيانة" Tag="serviceOrders" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
+                            <Button Content="سجل الطباعة والتصوير اليومية" Tag="printingCopyRecordsV31" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="مركز المزامنة والتعليمات" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Refresh_Click" />
-                            <Button Content="المساعد الذكي AI (غير منقول)" Background="Transparent" Foreground="#94A3B8" HorizontalContentAlignment="Right" Click="UnavailableModule_Click" />
-                            <Button Content="المحادثات والدردشة (غير منقول)" Background="Transparent" Foreground="#94A3B8" HorizontalContentAlignment="Right" Click="UnavailableModule_Click" />
-                            <Button Content="البرمجة والتصوير اليومي (غير منقول)" Background="Transparent" Foreground="#94A3B8" HorizontalContentAlignment="Right" Click="UnavailableModule_Click" />
+                            <TextBlock Text="المساعد الذكي AI: يحتاج نقل موصلات Gemini وOpenRouter وGroq ومحرك الاستعلام المحاسبي." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
+                            <TextBlock Text="المحادثات والدردشة: نموذج الرسائل والتزامن اللحظي غير منقول بعد." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
+                            <TextBlock Text="تسجيل عمليات الطباعة الجديدة يحتاج نقل محرك Android المتخصص؛ السجل الحالي للعرض فقط." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
                             <Separator Background="#334155" Margin="5,8" />
                             <TextBlock Text="التخصيص والحماية" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
                             <Button x:Name="btnTheme" Content="◐ الوضع الليلي" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="ThemeToggle_Click" />

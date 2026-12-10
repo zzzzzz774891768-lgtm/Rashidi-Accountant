@@ -153,8 +153,30 @@ namespace Rashidi.Accountant.Windows.Services
             if (account == null) throw new ArgumentNullException("account");
             var id = account["id"] == null ? "" : account["id"].ToString();
             if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace((string)account["name"])) throw new InvalidOperationException("معرف الحساب واسمه مطلوبان.");
-            if (MoneyMath.D(account, "openingBalance") != 0) throw new InvalidOperationException("يجب ترحيل الرصيد الافتتاحي عبر قيد مزدوج منفصل.");
+            var existing = ReadCollection("accounts").FirstOrDefault(x => (string)x["id"] == id);
+            if (existing == null && MoneyMath.D(account, "openingBalance") != 0)
+                throw new InvalidOperationException("يجب ترحيل الرصيد الافتتاحي للحساب الجديد عبر قيد مزدوج منفصل.");
+            if (existing != null && Math.Abs(MoneyMath.D(account, "openingBalance") - MoneyMath.D(existing, "openingBalance")) > 0.000001d)
+                throw new InvalidOperationException("لا تعدّل الرصيد الافتتاحي التاريخي يدوياً؛ استخدم قيداً مزدوجاً متوازناً.");
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("accounts", id, account) });
+        }
+
+        /// <summary>Saves an account and its balanced opening transaction atomically.</summary>
+        public void SaveAccountWithOpeningTransaction(JObject account, JObject openingTransaction)
+        {
+            if (account == null) throw new ArgumentNullException("account");
+            var id = account["id"] == null ? "" : account["id"].ToString();
+            if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace((string)account["name"])) throw new InvalidOperationException("معرف الحساب واسمه مطلوبان.");
+            var mutations = new List<LocalMutation> { LocalMutation.Upsert("accounts", id, account) };
+            if (openingTransaction != null)
+            {
+                var txId = openingTransaction["id"] == null ? "" : openingTransaction["id"].ToString();
+                var lines = openingTransaction["lines"] as JArray;
+                if (String.IsNullOrWhiteSpace(txId) || !DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines))
+                    throw new InvalidOperationException("قيد الرصيد الافتتاحي غير مكتمل أو غير متوازن.");
+                mutations.Add(LocalMutation.Upsert("transactions", txId, openingTransaction));
+            }
+            _sync.CommitBatch(mutations);
         }
 
         public void SaveTransaction(JObject transaction)
