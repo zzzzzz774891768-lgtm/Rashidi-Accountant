@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Infrastructure;
 using Rashidi.Accountant.Windows.Models;
+using Rashidi.Accountant.Windows.Domain;
 
 namespace Rashidi.Accountant.Windows.Services
 {
