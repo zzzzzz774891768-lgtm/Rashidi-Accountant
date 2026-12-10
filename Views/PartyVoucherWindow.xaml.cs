@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Services;
+using Rashidi.Accountant.Windows.Domain;
 
 namespace Rashidi.Accountant.Windows.Views
 {
