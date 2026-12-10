@@ -1,0 +1,122 @@
+name: Build Windows x86
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Auto Unzip Phone Update
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Filter '*.zip' | Select-Object -First 1
+          if ($zip) {
+            New-Item -ItemType Directory -Force -Path _tmp_upd | Out-Null
+            Expand-Archive -Path $zip.FullName -DestinationPath _tmp_upd -Force
+            $sln = Get-ChildItem -Path _tmp_upd -Filter 'Rashidi.Accountant.Windows.sln' -Recurse | Select-Object -First 1
+            $src = if ($sln) { $sln.Directory.FullName } else { (Resolve-Path _tmp_upd).Path }
+            Get-ChildItem -Path $src -Force | Copy-Item -Destination . -Recurse -Force
+            Remove-Item -Recurse -Force _tmp_upd, $zip.FullName
+            git checkout -- .github/workflows/build-windows.yml
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if (git status --porcelain) {
+              git commit -m "Auto-unzipped Windows update from phone [skip ci]"
+              git push
+            }
+          }
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Static source verification
+        shell: pwsh
+        run: ./Scripts/verify-source.ps1
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
+
+      - name: Build Release x86
+        shell: pwsh
+        run: msbuild .\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:minimal
+
+      - name: Verify compiled payload
+        shell: pwsh
+        run: |
+          $exe = '.\bin\Release\Rashidi.Accountant.Windows.exe'
+          $sqlite = '.\bin\Release\SQLite.Interop.dll'
+          $cfg = '.\bin\Release\Configuration\firebase.json'
+          if (!(Test-Path $exe)) { throw "Missing application executable: $exe" }
+          if (!(Test-Path $sqlite)) { throw "Missing x86 SQLite native provider: $sqlite" }
+          if (!(Test-Path $cfg)) { throw "Missing Firebase configuration: $cfg" }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .\artifacts | Out-Null
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (!$iscc) {
+            $candidates = @('C:\Program Files (x86)\Inno Setup 6\ISCC.exe', 'C:\Program Files\Inno Setup 6\ISCC.exe')
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (!$iscc) { throw 'Inno Setup compiler ISCC.exe was not found.' }
+          & $iscc '.\Installer\Rashidi-Accountant.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+
+      - name: Build portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .\artifacts | Out-Null
+          Compress-Archive -Path .\bin\Release\* -DestinationPath .\artifacts\Rashidi-Accountant-Portable-x86.zip -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Rashidi-Accountant-Windows-x86
+          path: |
+            artifacts/Rashidi-Accountant-Setup-x86.exe
+            artifacts/Rashidi-Accountant-Portable-x86.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Publish GitHub Release on every successful build
+        if: success()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $releaseTag = $env:GITHUB_REF_NAME
+          } else {
+            $releaseTag = "build-$($env:GITHUB_RUN_NUMBER)"
+          }
+          gh release view $releaseTag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $releaseTag --repo $env:GITHUB_REPOSITORY --title "Rashidi Accountant Windows $releaseTag" --notes "Automated Windows x86 build from $env:GITHUB_SHA" --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create GitHub Release $releaseTag" }
+          }
+          gh release upload $releaseTag .\artifacts\Rashidi-Accountant-Setup-x86.exe .\artifacts\Rashidi-Accountant-Portable-x86.zip --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload release assets to $releaseTag" }
