@@ -175,10 +175,10 @@ namespace Rashidi.Accountant.Windows.Domain
             var taxIncluded = taxEnabled && MoneyMath.B(store, "taxIncluded");
             var tax = taxEnabled ? Math.Min(taxInput, taxIncluded ? preNet : Double.MaxValue) : 0;
             var total = taxIncluded ? preNet : preNet + tax;
-            total = Math.Max(0, MoneyMath.Round((decimal)total));
+            total = Math.Max(0, (double)MoneyMath.Round((decimal)total));
             var paid = paymentMethod == "cash" ? total : paymentMethod == "credit" ? 0 : Math.Max(0, Math.Min(total, paidInput));
-            paid = MoneyMath.Round((decimal)paid); var remaining = Math.Max(0, MoneyMath.Round((decimal)(total - paid)));
-            var netRevenueExTax = Math.Max(0, MoneyMath.Round((decimal)(taxIncluded ? preNet - tax : preNet)));
+            paid = (double)MoneyMath.Round((decimal)paid); var remaining = Math.Max(0, (double)MoneyMath.Round((decimal)(total - paid)));
+            var netRevenueExTax = Math.Max(0, (double)MoneyMath.Round((decimal)(taxIncluded ? preNet - tax : preNet)));
             var totalCost = kind == "sale" || kind == "sale_return"
                 ? resolvedItems.OfType<JObject>().Sum(x => N(x, "cost") * N(x, "qty"))
                 : netRevenueExTax;
