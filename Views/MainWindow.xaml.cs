@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Data;
 using System.Media;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -48,6 +49,8 @@ namespace Rashidi.Accountant.Windows.Views
             txtUser.Text = (session.Name ?? session.Email) + " • " + session.RoleLabel;
             _sync.SyncCompleted += Sync_SyncCompleted;
             _sync.SyncError += Sync_SyncError;
+            _sync.SyncWarning += Sync_SyncWarning;
+            if (_session.IsLocal) { txtCloudStatus.Text = "● وضع محلي"; txtCloudStatus.Foreground = Brushes.DarkGoldenrod; btnSyncNow.Visibility = Visibility.Collapsed; }
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             _timer.Tick += async (s, e) => await TrySyncAsync(false);
             PreviewKeyDown += MainWindow_PreviewKeyDown;
@@ -56,6 +59,12 @@ namespace Rashidi.Accountant.Windows.Views
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             await LoadDashboardAsync();
+            if (_session.IsLocal)
+            {
+                txtPending.Text = "قاعدة تجربة SQLite مستقلة • لا اتصال سحابي • لا جهاز مسجل";
+                txtStoreName.Text = "محاسب الراشدي • وضع التجربة المحلي";
+                return;
+            }
             await TrySyncAsync(true);
             _timer.Start();
         }
@@ -65,13 +74,14 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private async Task TrySyncAsync(bool showErrors)
         {
-            if (_syncing || _closing) return;
+            if (_syncing || _closing || _session.IsLocal) return;
             _syncing = true;
             try
             {
                 txtCloudStatus.Text = "● جارٍ المزامنة"; txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
                 await _sync.SyncNowAsync(_session);
                 txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105));
+                syncErrorBanner.Visibility = Visibility.Collapsed;
                 txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "آخر تحديث: " + DateTime.Now.ToString("HH:mm");
                 if (_section == "dashboard") await LoadDashboardAsync(); else LoadRows();
             }
@@ -79,17 +89,29 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 txtCloudStatus.Text = "● غير متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(225, 29, 72));
                 txtPending.Text = "محلي • معلّق " + _sync.PendingCount;
+                ShowSyncError(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
                 if (showErrors) txtSectionSubtitle.Text = "تعذر الاتصال بالسحابة: " + ex.Message;
             }
             finally { _syncing = false; }
         }
         private void Sync_SyncCompleted(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(() => { txtCloudStatus.Text = "● متصل"; txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "مزامن"; }));
+            Dispatcher.BeginInvoke(new Action(() => { txtCloudStatus.Text = "● متصل"; txtCloudStatus.Foreground = new SolidColorBrush(Color.FromRgb(5, 150, 105)); syncErrorBanner.Visibility = Visibility.Collapsed; txtPending.Text = _sync.PendingCount > 0 ? "تغييرات معلقة: " + _sync.PendingCount : "مزامن"; }));
         }
         private void Sync_SyncError(string message)
         {
-            Dispatcher.BeginInvoke(new Action(() => { txtCloudStatus.Text = "● خطأ مزامنة"; txtCloudStatus.Foreground = Brushes.Crimson; }));
+            Dispatcher.BeginInvoke(new Action(() => ShowSyncError(message)));
+        }
+        private void Sync_SyncWarning(string message)
+        {
+            Dispatcher.BeginInvoke(new Action(() => { txtPending.Text = "تم تجاوز عقدة ثانوية: " + message; }));
+        }
+        private void ShowSyncError(string message)
+        {
+            txtCloudStatus.Text = "● خطأ مزامنة";
+            txtCloudStatus.Foreground = Brushes.Crimson;
+            txtSyncError.Text = String.IsNullOrWhiteSpace(message) ? "سبب الخطأ غير محدد." : message;
+            syncErrorBanner.Visibility = Visibility.Visible;
         }
 
         private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -126,6 +148,7 @@ namespace Rashidi.Accountant.Windows.Views
                 case "reports": _collection = "invoices"; _sectionTitle("التقارير والإحصائيات", "ملخص قرائي للأرقام المتوفرة محلياً"); break;
                 default: _collection = "products"; _sectionTitle("البيانات", _collection); break;
             }
+            ConfigureColumns();
             LoadRows();
             var invoiceCreate = section == "sales" ? HasPermission("create_sales") || HasPermission("edit_delete_sales") : section == "purchases" ? HasPermission("create_purchases") || HasPermission("edit_delete_purchases") : section == "returns" ? HasPermission("manage_returns") : false;
             var canCreateQuotation = section == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"));
@@ -137,11 +160,11 @@ namespace Rashidi.Accountant.Windows.Views
             btnStockAdjust.Visibility = section == "products" && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
             btnSettleJournal.Visibility = section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
             btnArchiveJournal.Visibility = section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
-            btnKickDevice.Visibility = section == "devices" && _session.IsOwner && !_session.IsSubUser ? Visibility.Visible : Visibility.Collapsed;
+            btnKickDevice.Visibility = !_session.IsLocal && section == "devices" && _session.IsOwner && !_session.IsSubUser ? Visibility.Visible : Visibility.Collapsed;
             btnArchiveClosing.Visibility = section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
             btnDeleteClosing.Visibility = section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
             btnVoucher.IsEnabled = section == "accounts" && HasPermission("add_payments");
-            var ownerSecurityVisible = section == "settings" && _session.IsOwner && !_session.IsSubUser;
+            var ownerSecurityVisible = !_session.IsLocal && section == "settings" && _session.IsOwner && !_session.IsSubUser;
             btnWipe.Visibility = ownerSecurityVisible ? Visibility.Visible : Visibility.Collapsed;
             btnDeleteOwner.Visibility = ownerSecurityVisible ? Visibility.Visible : Visibility.Collapsed;
             btnEdit.IsEnabled = dataGrid.Items.Count > 0;
@@ -203,6 +226,58 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private static string F(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }
 
+        private void ConfigureColumns()
+        {
+            dataGrid.Columns.Clear();
+            if (_collection == "invoices")
+            {
+                AddColumn("رقم الفاتورة", "Reference", 1.05);
+                AddColumn("العميل / المورد", "Name", 2.1);
+                AddColumn("التاريخ", "Date", 1.0);
+                AddColumn("النوع", "Type", 0.9);
+                AddColumn("الإجمالي", "Total", 1.0);
+                AddColumn("الحالة", "Status", 0.9);
+                AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+            else if (_collection == "quotations")
+            {
+                AddColumn("رقم العرض", "Reference", 1.1); AddColumn("العميل / البيان", "Name", 2.2);
+                AddColumn("التاريخ", "Date", 1.0); AddColumn("الإجمالي", "Total", 1.0); AddColumn("الحالة", "Status", 1.0); AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+            else if (_collection == "accounts")
+            {
+                AddColumn("اسم الحساب", "Name", 2.0); AddColumn("التصنيف", "Type", 1.0);
+                AddColumn("الرصيد • لكم / عليكم", "Total", 1.4); AddColumn("الهاتف", "Phone", 1.2);
+                AddColumn("الحالة", "Status", 0.8); AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+            else if (_collection == "products")
+            {
+                AddColumn("اسم الصنف", "Name", 1.9); AddColumn("الفئة", "Type", 1.0); AddColumn("الباركود", "Barcode", 1.25);
+                AddColumn("الرصيد", "Quantity", 0.8); AddColumn("سعر البيع", "Total", 1.0); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+            else if (_collection == "transactions")
+            {
+                AddColumn("التاريخ", "Date", 1.0); AddColumn("نوع الحركة", "Type", 1.25); AddColumn("البيان", "Name", 2.2);
+                AddColumn("المبلغ", "Total", 1.0); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+            else
+            {
+                AddColumn("الاسم / البيان", "Name", 2.2); AddColumn("التاريخ", "Date", 1.0); AddColumn("النوع", "Type", 1.0);
+                AddColumn("الكمية", "Quantity", 0.8); AddColumn("الإجمالي / الرصيد", "Total", 1.1); AddColumn("الحالة", "Status", 0.9); AddColumn("معرّف داخلي", "Id", 1.0);
+            }
+        }
+
+        private void AddColumn(string header, string property, double width)
+        {
+            dataGrid.Columns.Add(new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new Binding(property),
+                Width = new DataGridLength(width, DataGridLengthUnitType.Star),
+                MinWidth = 55
+            });
+        }
+
         private void LoadRows()
         {
             _rows.Clear();
@@ -226,7 +301,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_section == "sales" && o["kind"]?.ToString() != "sale") continue;
                 if (_section == "purchases" && o["kind"]?.ToString() != "purchase") continue;
                 if (_section == "returns" && o["kind"]?.ToString() != "sale_return") continue;
-                var row = new CloudRow { Id = kv.Key, Name = First(o, "name", "title", "description", "partyName", "custName", "number", "email", "storeName"), Date = First(o, "date", "createdAt"), Type = First(o, "kind", "type", "category", "roleLabel"), Quantity = First(o, "currentQty", "qty", "quantity", "paperCount"), Total = First(o, "total", "amount", "price", "salePrice"), Status = First(o, "status", "active", "conditionStatus"), RawJson = kv.Value };
+                var row = new CloudRow { Id = kv.Key, Reference = First(o, "number", "invoiceNumber", "docRef", "code"), Name = First(o, "partyName", "customerName", "supplierName", "name", "title", "description", "custName", "storeName", "email"), Date = First(o, "date", "createdAt"), Type = First(o, "kind", "type", "category", "roleLabel"), Quantity = First(o, "currentQty", "qty", "quantity", "paperCount"), Total = First(o, "total", "amount", "price", "salePrice"), Status = First(o, "status", "active", "conditionStatus"), Barcode = First(o, "barcode", "barCode"), Phone = First(o, "phone", "whatsapp", "custPhone"), RawJson = kv.Value };
                 if (balances != null && accountList != null) { double bal; if (balances.TryGetValue(kv.Key, out bal)) row.Total = F(bal) + " • " + DoubleEntryAndBalanceEngine.BalanceStatus(bal); }
                 if (query.Length > 0 && String.Join(" ", new[] { row.Id, row.Name, row.Date, row.Type, row.Quantity, row.Total, row.Status, kv.Value }).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 _rows.Add(row);
@@ -444,6 +519,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private async void KickDevice_Click(object sender, RoutedEventArgs e)
         {
+            if (_session.IsLocal || _sessions == null) { MessageBox.Show("إدارة الأجهزة السحابية غير متاحة في الوضع المحلي."); return; }
             var row = dataGrid.SelectedItem as CloudRow; if (row == null || _collection != "devices") return;
             if (!_session.IsOwner || _session.IsSubUser) { MessageBox.Show("طرد الأجهزة متاح لمالك الغرفة فقط."); return; }
             var node = JObject.Parse(row.RawJson); var deviceId = node["deviceId"]?.ToString() ?? row.Id;
@@ -516,7 +592,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private async void Wipe_Click(object sender, RoutedEventArgs e)
         {
-            if (!_session.IsOwner || _session.IsSubUser) { MessageBox.Show("مسح الغرفة مقتصر على المالك."); return; }
+            if (_session.IsLocal || !_session.IsOwner || _session.IsSubUser) { MessageBox.Show("مسح الغرفة السحابية مقتصر على مالك حساب سحابي."); return; }
             var security = new OwnerSecurityWindow(false) { Owner = this };
             if (security.ShowDialog() != true) return;
             try
@@ -530,7 +606,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private async void DeleteOwner_Click(object sender, RoutedEventArgs e)
         {
-            if (!_session.IsOwner || _session.IsSubUser) { MessageBox.Show("حذف حساب المالك مقتصر على المالك."); return; }
+            if (_session.IsLocal || !_session.IsOwner || _session.IsSubUser) { MessageBox.Show("حذف حساب المالك متاح لمالك حساب سحابي فقط."); return; }
             var security = new OwnerSecurityWindow(true) { Owner = this };
             if (security.ShowDialog() != true) return;
             if (MessageBox.Show("هذا الإجراء نهائي ويزيل حساب Auth بعد حذف دليل المستخدم والغرفة والتحقق من اختفائها. هل أنت متأكد؟", "تأكيد أخير", MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
@@ -589,7 +665,8 @@ namespace Rashidi.Accountant.Windows.Views
         private async void SignOut_Click(object sender, RoutedEventArgs e)
         {
             if (MessageBox.Show("هل تريد تسجيل الخروج من هذا الكمبيوتر؟", "تسجيل الخروج", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            _timer.Stop(); try { await _sessions.SignOutAsync(_session); } catch { }
+            _timer.Stop();
+            if (!_session.IsLocal && _sessions != null) { try { await _sessions.SignOutAsync(_session); } catch { } }
             var login = new AuthWindow(); login.Show(); Close();
         }
         private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)

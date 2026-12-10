@@ -37,8 +37,15 @@ for name in required:
 
 try:
     project = ET.parse(ROOT / "Rashidi.Accountant.Windows.csproj").getroot()
+    ET.parse(ROOT / "App.config")
+    ET.parse(ROOT / "packages.config")
 except Exception as exc:
-    fail(f"invalid csproj XML: {exc}")
+    fail(f"invalid csproj/App.config/packages.config XML: {exc}")
+
+solution = (ROOT / "Rashidi.Accountant.Windows.sln").read_text(encoding="utf-8-sig")
+for token in ["Debug|x86", "Release|x86", "ActiveCfg = Release|x86", "Build.0 = Release|x86"]:
+    if token not in solution:
+        fail(f"solution must map x86 build configuration: {token}")
 
 properties = {}
 for node in project.findall(".//m:PropertyGroup", MSBUILD_NS):
@@ -178,6 +185,59 @@ workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="ut
 for token in ["main", "master", "workflow_dispatch", "contents: write", "continue-on-error: true", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
     if token not in workflow:
         fail(f"workflow requirement missing: {token}")
+
+# Regression checks for the exact failures previously reported.
+csproj_text = (ROOT / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig")
+for token in [
+    r"packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\lib\net46\System.Data.SQLite.dll",
+    r"packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\x86\SQLite.Interop.dll",
+]:
+    if token not in csproj_text:
+        fail(f"SQLite reference path regression: {token}")
+
+local_store = (ROOT / "Infrastructure/LocalStore.cs").read_text(encoding="utf-8-sig")
+party_voucher = (ROOT / "Views/PartyVoucherWindow.xaml.cs").read_text(encoding="utf-8-sig")
+sync_cs = (ROOT / "Services/CloudSyncService.cs").read_text(encoding="utf-8-sig")
+if "using System.Linq;" not in local_store:
+    fail("LocalStore.cs must import System.Linq")
+for name, source in [("PartyVoucherWindow.xaml.cs", party_voucher), ("CloudSyncService.cs", sync_cs)]:
+    if "using Rashidi.Accountant.Windows.Domain;" not in source:
+        fail(f"{name} must import the Domain namespace")
+rest = (ROOT / "Infrastructure/FirebaseRestClient.cs").read_text(encoding="utf-8-sig")
+if "TimeSpan.FromSeconds(120)" not in rest or "GetBaseException" not in rest:
+    fail("Firebase HTTP timeout/probe error propagation regression")
+probe = re.search(r"Task<bool>\s+ProbeAsync[\s\S]*?\n        }", rest)
+if not probe or "catch" not in probe.group(0) or "throw new InvalidOperationException" not in probe.group(0):
+    fail("ProbeAsync must propagate the actual connection cause")
+device_method = re.search(r"GetDeviceId[\s\S]*?private static string ReadMachineGuid", session_cs)
+if "MachineGuid" not in session_cs or "SHA256.Create()" not in session_cs or not device_method or "Guid.NewGuid()" in device_method.group(0):
+    fail("Device ID must be stable and derived from MachineGuid, not random GUID")
+if '"MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()' not in session_cs:
+    fail("Stable device identity must not change when the PC is renamed")
+if "coreCollections" not in sync_cs or "SyncWarning?.Invoke" not in sync_cs or "continue;" not in sync_cs:
+    fail("Optional collection reads must not block the required core collections")
+if "ApplyBatch(mutations, false)" not in sync_cs or "ActivateLocalOnlySession" not in sync_cs:
+    fail("Local-only mode must persist locally without a Firebase outbox")
+auth_xaml = (ROOT / "Views/AuthWindow.xaml").read_text(encoding="utf-8-sig")
+auth_cs = (ROOT / "Views/AuthWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["LocalMode_Click", "GmailSuffix_Click"]:
+    if token not in auth_xaml or token not in auth_cs:
+        fail(f"AuthWindow missing {token}")
+if "SaveProtectedSession(null)" not in auth_cs:
+    fail("Local trial must clear a cached cloud session to permit explicit cloud-account switching")
+main_xaml = (ROOT / "Views/MainWindow.xaml").read_text(encoding="utf-8-sig")
+main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ['WindowState="Maximized"', 'MinWidth="900"', 'MinHeight="580"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
+    if token not in main_xaml:
+        fail(f"MainWindow layout/error banner missing {token}")
+if "ShowSyncError" not in main_cs or "ConfigureColumns" not in main_cs:
+    fail("MainWindow must expose synchronization errors and configure contextual data columns")
+if "_session.IsLocal || _sessions == null" not in main_cs:
+    fail("Local trial must guard cloud device-management actions")
+invoice = (ROOT / "Domain/InvoicePostingEngine.cs").read_text(encoding="utf-8-sig")
+for bad in ["double subtotal = MoneyMath.Round", "total = Math.Max(0, MoneyMath.Round", "paid = MoneyMath.Round"]:
+    if bad in invoice:
+        fail(f"Decimal/double conversion regression: {bad}")
 
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

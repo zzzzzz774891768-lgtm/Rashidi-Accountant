@@ -15,8 +15,8 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         private static readonly HttpClient Http = CreateClient();
         private static HttpClient CreateClient()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-            return new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
+            return new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
         }
         public FirebaseRestClient(FirebaseConfig config) { _config = config; }
         private string Url(string path, string token)
@@ -85,8 +85,16 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         }
         public async Task<bool> ProbeAsync(string token, string readablePath)
         {
-            try { await GetAsync(readablePath, token).ConfigureAwait(false); return true; }
-            catch { return false; }
+            try
+            {
+                await GetAsync(readablePath, token).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                var detail = ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message;
+                throw new InvalidOperationException("فشل اختبار الاتصال بقاعدة Firebase عند قراءة " + readablePath + ": " + detail, ex);
+            }
         }
     }
 }

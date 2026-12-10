@@ -37,6 +37,42 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch { /* إعادة تسجيل الدخول مطلوبة عند انتهاء/إبطال جلسة Firebase. */ }
         }
+        private void GmailSuffix_Click(object sender, RoutedEventArgs e)
+        {
+            var email = (txtEmail.Text ?? "").Trim();
+            if (email.Length == 0) txtEmail.Text = "@gmail.com";
+            else if (!email.Contains("@")) txtEmail.Text = email + "@gmail.com";
+            txtEmail.CaretIndex = txtEmail.Text.Length;
+            txtEmail.Focus();
+        }
+
+        private void LocalMode_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                // Clear any previously cached cloud session locally so returning from this trial
+                // opens the sign-in screen and lets the user explicitly switch to another cloud account.
+                // This does not perform a Firebase request or register a device.
+                if (_local != null) _local.SaveProtectedSession(null);
+                else new LocalStore().SaveProtectedSession(null);
+
+                // This database scope is fully independent from cloud-room caches and never writes an outbox.
+                var localStore = new LocalStore("local-trial");
+                var session = new FirebaseSession
+                {
+                    Uid = "LOCAL-TRIAL", OwnerUid = "LOCAL-TRIAL", OwnerRoomKey = "local_trial",
+                    Name = "وضع التجربة المحلي", Email = "", RoleLabel = "محلي",
+                    IsOwner = true, IsSubUser = false, IsLocal = true
+                };
+                var localSync = new CloudSyncService(null, null, localStore);
+                localSync.ActivateLocalOnlySession(session);
+                var win = new MainWindow(session, null, localSync, localStore, null);
+                win.Show();
+                Close();
+            }
+            catch (Exception ex) { txtError.Text = "تعذر فتح قاعدة التجربة المحلية: " + ex.Message; }
+        }
+
         private void Toggle_Click(object sender, RoutedEventArgs e)
         {
             _signup = !_signup;
@@ -73,7 +109,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void SetBusy(bool value)
         {
-            _busy = value; btnSubmit.IsEnabled = !value; btnForgot.IsEnabled = !value; btnToggle.IsEnabled = !value;
+            _busy = value; btnSubmit.IsEnabled = !value; btnForgot.IsEnabled = !value; btnToggle.IsEnabled = !value; btnLocal.IsEnabled = !value; btnGmail.IsEnabled = !value;
             btnSubmit.Content = value ? "جارٍ الاتصال بـ Firebase..." : (_signup ? "إنشاء الحساب وربط الغرفة" : "تسجيل الدخول");
         }
         private void OpenMain(FirebaseSession session)

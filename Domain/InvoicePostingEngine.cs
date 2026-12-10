@@ -132,7 +132,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 resolvedItems.Add(snapshot);
             }
 
-            var subtotal = (double)MoneyMath.Round((decimal)resolvedItems.OfType<JObject>().Sum(x => N(x, "total")));
+            double subtotal = (double)MoneyMath.Round((decimal)resolvedItems.OfType<JObject>().Sum(x => N(x, "total")));
             var discount = N(draft, "discount"); var taxInput = N(draft, "tax"); var paidInput = N(draft, "paidAmount");
             if (discount < 0 || discount > subtotal + Epsilon || taxInput < 0 || paidInput < 0 || !Finite(discount) || !Finite(taxInput) || !Finite(paidInput))
                 throw new InvalidOperationException("الخصم العام أو الضريبة أو المدفوع يحتوي قيمة غير صالحة.");
@@ -175,10 +175,10 @@ namespace Rashidi.Accountant.Windows.Domain
             var taxIncluded = taxEnabled && MoneyMath.B(store, "taxIncluded");
             var tax = taxEnabled ? Math.Min(taxInput, taxIncluded ? preNet : Double.MaxValue) : 0;
             var total = taxIncluded ? preNet : preNet + tax;
-            total = Math.Max(0, (double)MoneyMath.Round((decimal)total));
+            total = Math.Max(0d, (double)MoneyMath.Round((decimal)total));
             var paid = paymentMethod == "cash" ? total : paymentMethod == "credit" ? 0 : Math.Max(0, Math.Min(total, paidInput));
-            paid = (double)MoneyMath.Round((decimal)paid); var remaining = Math.Max(0, (double)MoneyMath.Round((decimal)(total - paid)));
-            var netRevenueExTax = Math.Max(0, (double)MoneyMath.Round((decimal)(taxIncluded ? preNet - tax : preNet)));
+            paid = (double)MoneyMath.Round((decimal)paid); var remaining = Math.Max(0d, (double)MoneyMath.Round((decimal)(total - paid)));
+            var netRevenueExTax = Math.Max(0d, (double)MoneyMath.Round((decimal)(taxIncluded ? preNet - tax : preNet)));
             var totalCost = kind == "sale" || kind == "sale_return"
                 ? resolvedItems.OfType<JObject>().Sum(x => N(x, "cost") * N(x, "qty"))
                 : netRevenueExTax;
@@ -239,7 +239,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 var currentWarehouseQty = N(qtyMap, warehouseId); var nextWarehouseQty = currentWarehouseQty + delta;
                 if (!MoneyMath.B(store, "allowNegativeStock") && nextWarehouseQty < -Epsilon)
                     throw new InvalidOperationException("سيصبح المخزون سالباً للصنف " + S(product, "name", pair.Key) + ".");
-                qtyMap[warehouseId] = MoneyMath.Round((decimal)nextWarehouseQty, 6);
+                qtyMap[warehouseId] = (double)MoneyMath.Round((decimal)nextWarehouseQty, 6);
                 var newQty = qtyMap.Properties().Sum(x => MoneyMath.Safe(x.Value));
                 double valueDelta = 0;
                 if (kind == "purchase")
@@ -249,7 +249,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 else if (kind == "sale_return") valueDelta = ComponentReturnCost(resolvedItems, pair.Key);
                 double? avg = valueDelta > 0 ? WeightedAverageInventoryEngine.RecalculateAverageCost(N(product, "currentQty"), N(product, "avgCost"), qty, valueDelta, MoneyMath.B(store, "allowNegativeStock")) : (double?)N(product, "avgCost");
                 if (avg == null) throw new InvalidOperationException("تعذر إعادة حساب متوسط التكلفة للصنف " + S(product, "name", pair.Key) + ".");
-                product["warehouseQty"] = qtyMap; product["currentQty"] = MoneyMath.Round((decimal)newQty, 6); product["avgCost"] = avg.Value;
+                product["warehouseQty"] = qtyMap; product["currentQty"] = (double)MoneyMath.Round((decimal)newQty, 6); product["avgCost"] = avg.Value;
                 if (kind == "purchase")
                 {
                     var boughtQty = resolvedItems.OfType<JObject>().Where(x => S(x, "productId", "") == pair.Key).Sum(x => N(x, "qty"));

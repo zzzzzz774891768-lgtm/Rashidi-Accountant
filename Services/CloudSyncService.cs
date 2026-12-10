@@ -4,9 +4,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Domain;
 using Rashidi.Accountant.Windows.Infrastructure;
 using Rashidi.Accountant.Windows.Models;
-using Rashidi.Accountant.Windows.Domain;
 
 namespace Rashidi.Accountant.Windows.Services
 {
@@ -17,14 +17,26 @@ namespace Rashidi.Accountant.Windows.Services
         private readonly LocalStore _local;
         private readonly SemaphoreSlim _syncLock = new SemaphoreSlim(1, 1);
         private FirebaseSession _activeSession;
+        private bool _localOnly;
         public event EventHandler SyncCompleted;
         public event Action<string> SyncError;
+        public event Action<string> SyncWarning;
+        public bool IsLocalOnly { get { return _localOnly; } }
         public bool IsOnline { get; private set; }
         public int PendingCount { get { return _local.PendingCount; } }
         public CloudSyncService(FirebaseRestClient db, SessionService sessions, LocalStore local) { _db = db; _sessions = sessions; _local = local; }
 
+        public void ActivateLocalOnlySession(FirebaseSession session)
+        {
+            if (session == null || !session.IsLocal) throw new ArgumentException("جلسة الوضع المحلي غير صالحة.", "session");
+            _activeSession = session;
+            _localOnly = true;
+            IsOnline = false;
+        }
+
         public void QueueUpsert(string collection, string id, JObject node)
         {
+            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Upsert(collection, id, node) }); return; }
             EnsureWritePermission(collection);
             if (String.IsNullOrWhiteSpace(collection) || String.IsNullOrWhiteSpace(id)) throw new ArgumentException("اسم المجموعة والمعرف مطلوبان.");
             if (node["id"] == null) node["id"] = id;
@@ -35,6 +47,7 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public void QueueStorePatch(JObject patch)
         {
+            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Patch("store", "__root__", patch) }); return; }
             EnsureWritePermission("store");
             if (patch == null || !patch.HasValues) throw new ArgumentException("تحديث إعداد المحل فارغ.");
             var currentRaw = _local.GetNode("store", "__root__");
@@ -48,6 +61,7 @@ namespace Rashidi.Accountant.Windows.Services
 
         public void QueueDelete(string collection, string id)
         {
+            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Delete(collection, id) }); return; }
             EnsureWritePermission(collection);
             var raw = _local.GetNode(collection, id);
             if (String.IsNullOrWhiteSpace(raw)) throw new InvalidOperationException("العنصر غير موجود محلياً.");
@@ -61,7 +75,13 @@ namespace Rashidi.Accountant.Windows.Services
 
         public void CommitBatch(IList<LocalMutation> mutations)
         {
-            if (_activeSession == null) throw new InvalidOperationException("يجب إتمام تسجيل الدخول والمزامنة الأولى قبل حفظ العمليات.");
+            if (_activeSession == null) throw new InvalidOperationException("يجب إتمام تسجيل الدخول قبل حفظ العمليات.");
+            if (_localOnly)
+            {
+                // Local trial has its own SQLite database and deliberately creates no Firebase outbox entries.
+                _local.ApplyBatch(mutations, false);
+                return;
+            }
             foreach (var mutation in mutations ?? new List<LocalMutation>())
             {
                 if (mutation.Collection == "store" && mutation.Operation == "PATCH" && !(_activeSession.IsOwner && !_activeSession.IsSubUser))
@@ -118,9 +138,15 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 if (session == null) return;
                 _activeSession = session;
+                if (session.IsLocal || _localOnly)
+                {
+                    IsOnline = false;
+                    return; // Local demo mode must never probe Firebase or consume a cloud device slot.
+                }
                 var token = await _sessions.GetFreshTokenAsync(session).ConfigureAwait(false);
-                IsOnline = await _db.ProbeAsync(token, FirebasePaths.RoomNode(session.OwnerRoomKey, "meta")).ConfigureAwait(false);
-                if (!IsOnline) throw new InvalidOperationException("لا يوجد اتصال بقاعدة Firebase حالياً. تم الاحتفاظ بالتغييرات محلياً للمزامنة لاحقاً.");
+                IsOnline = false;
+                await _db.ProbeAsync(token, FirebasePaths.RoomNode(session.OwnerRoomKey, "meta")).ConfigureAwait(false);
+                IsOnline = true;
                 // Fail closed: never upload pending writes before checking the room guard and device/user revocation.
                 await CheckRemoteRevocationAsync(session, token).ConfigureAwait(false);
                 var currentWipeEpoch = await GetServerRoomWipeEpochAsync(session, token).ConfigureAwait(false);
@@ -132,7 +158,8 @@ namespace Rashidi.Accountant.Windows.Services
             }
             catch (Exception ex)
             {
-                SyncError?.Invoke(ex.Message);
+                IsOnline = false;
+                SyncError?.Invoke(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
                 throw;
             }
             finally { _syncLock.Release(); }
@@ -203,9 +230,11 @@ namespace Rashidi.Accountant.Windows.Services
 
         private async Task PullCollectionsAsync(FirebaseSession session, string token)
         {
+            var coreCollections = new HashSet<string>(new[] { "store", "accounts", "products", "warehouses", "invoices", "transactions" }, StringComparer.Ordinal);
             var collections = new HashSet<string>(FirebasePaths.ReadableCollections(session.IsOwner, session.Permissions), StringComparer.Ordinal)
-            { "store", "meta", "roomWipeMeta", "deleted_items" };
-            // notificationsV16 is an optional versioned room child used by the Android UI; it is read only when rules permit it.
+            { "store", "accounts", "products", "warehouses", "invoices", "transactions", "meta", "roomWipeMeta", "deleted_items" };
+            // Secondary/versioned/permission-restricted nodes are best-effort: a denied audit or notification node
+            // must not block core business data from being pulled.
             if (session.IsOwner) collections.Add("notificationsV16");
             var basePath = FirebasePaths.BaseRoom(session.OwnerRoomKey);
             foreach (var collection in collections)
@@ -214,9 +243,10 @@ namespace Rashidi.Accountant.Windows.Services
                 try { remote = await _db.GetAsync(basePath + "/" + collection, token).ConfigureAwait(false); }
                 catch (Exception ex)
                 {
-                    // Keep pull fail-closed for core records. Optional nodes are not part of CloudRoomPullResult in the source project.
-                    if (collection == "notificationsV16") continue;
-                    throw new InvalidOperationException("تعذر قراءة قسم " + collection + " من Firebase: " + ex.Message, ex);
+                    if (coreCollections.Contains(collection))
+                        throw new InvalidOperationException("تعذر قراءة المجموعة الأساسية " + collection + " من Firebase: " + ex.GetBaseException().Message, ex);
+                    SyncWarning?.Invoke("تم تجاوز المجموعة الثانوية " + collection + " بسبب: " + ex.GetBaseException().Message);
+                    continue;
                 }
                 if (collection == "store" || collection == "meta" || collection == "roomWipeMeta" || collection == "deleted_items")
                 {

@@ -1,8 +1,8 @@
-using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -151,7 +151,7 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         }
 
         /// <summary>Apply local node changes and enqueue every remote operation in one SQLite transaction.</summary>
-        public void ApplyBatch(IList<LocalMutation> mutations)
+        public void ApplyBatch(IList<LocalMutation> mutations, bool enqueueToCloud = true)
         {
             if (mutations == null || mutations.Count == 0) return;
             using (var db = Open())
@@ -197,18 +197,21 @@ namespace Rashidi.Accountant.Windows.Infrastructure
                         save.Transaction = tx; save.CommandText = "INSERT OR REPLACE INTO cloud_nodes(collection,node_id,raw_json,updated_at) VALUES(@c,@i,@j,@u)";
                         save.Parameters.AddWithValue("@c", mutation.Collection); save.Parameters.AddWithValue("@i", mutation.Id); save.Parameters.AddWithValue("@j", raw); save.Parameters.AddWithValue("@u", updatedAt); save.ExecuteNonQuery();
                     }
-                    long wipeEpoch = 0;
-                    using (var meta = db.CreateCommand())
+                    if (enqueueToCloud)
                     {
-                        meta.Transaction = tx; meta.CommandText = "SELECT value FROM local_meta WHERE key='roomWipeEpoch'";
-                        Int64.TryParse(Convert.ToString(meta.ExecuteScalar()), out wipeEpoch);
-                    }
-                    using (var enqueue = db.CreateCommand())
-                    {
-                        enqueue.Transaction = tx; enqueue.CommandText = "INSERT INTO sync_outbox(collection,node_id,operation,raw_json,created_at,room_wipe_epoch) VALUES(@c,@i,@o,@j,@t,@e)";
-                        enqueue.Parameters.AddWithValue("@c", mutation.Collection); enqueue.Parameters.AddWithValue("@i", mutation.Id);
-                        enqueue.Parameters.AddWithValue("@o", operation); enqueue.Parameters.AddWithValue("@j", operation == "PATCH" ? mutation.RawJson : raw);
-                        enqueue.Parameters.AddWithValue("@t", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); enqueue.Parameters.AddWithValue("@e", wipeEpoch); enqueue.ExecuteNonQuery();
+                        long wipeEpoch = 0;
+                        using (var meta = db.CreateCommand())
+                        {
+                            meta.Transaction = tx; meta.CommandText = "SELECT value FROM local_meta WHERE key='roomWipeEpoch'";
+                            Int64.TryParse(Convert.ToString(meta.ExecuteScalar()), out wipeEpoch);
+                        }
+                        using (var enqueue = db.CreateCommand())
+                        {
+                            enqueue.Transaction = tx; enqueue.CommandText = "INSERT INTO sync_outbox(collection,node_id,operation,raw_json,created_at,room_wipe_epoch) VALUES(@c,@i,@o,@j,@t,@e)";
+                            enqueue.Parameters.AddWithValue("@c", mutation.Collection); enqueue.Parameters.AddWithValue("@i", mutation.Id);
+                            enqueue.Parameters.AddWithValue("@o", operation); enqueue.Parameters.AddWithValue("@j", operation == "PATCH" ? mutation.RawJson : raw);
+                            enqueue.Parameters.AddWithValue("@t", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); enqueue.Parameters.AddWithValue("@e", wipeEpoch); enqueue.ExecuteNonQuery();
+                        }
                     }
                 }
                 tx.Commit();

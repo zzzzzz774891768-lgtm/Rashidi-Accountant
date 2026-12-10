@@ -21,13 +21,15 @@
                         <TextBlock Text="اسم المحل" Margin="3,4,3,0" /><TextBox x:Name="txtStoreName" />
                         <TextBlock Text="رمز الدعوة" Margin="3,4,3,0" /><TextBox x:Name="txtInvitation" />
                     </StackPanel>
-                    <TextBlock Text="البريد الإلكتروني" Margin="3,4,3,0" /><TextBox x:Name="txtEmail" Text="" />
+                    <TextBlock Text="البريد الإلكتروني" Margin="3,4,3,0" />
+                    <Grid Margin="0,0,0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBox x:Name="txtEmail" Text="" Grid.Column="0" /><Button x:Name="btnGmail" Grid.Column="1" Content="@gmail.com" Background="#E2E8F0" Foreground="#334155" Click="GmailSuffix_Click" ToolTip="إكمال لاحقة Gmail" /></Grid>
                     <TextBlock Text="كلمة المرور" Margin="3,4,3,0" /><PasswordBox x:Name="txtPassword" />
                     <TextBlock x:Name="txtError" Foreground="#E11D48" TextWrapping="Wrap" Margin="4,8,4,4" />
                     <Button x:Name="btnSubmit" Content="تسجيل الدخول" Background="#FBBF24" Foreground="#0F172A" FontWeight="Bold" Height="44" Click="Submit_Click" />
+                    <Button x:Name="btnLocal" Content="الدخول المحلي (بدون إنترنت / وضع التجربة)" Background="#0F172A" Foreground="White" FontWeight="Bold" Height="42" Click="LocalMode_Click" />
                     <Button x:Name="btnForgot" Content="نسيت كلمة المرور؟ إرسال رابط الاستعادة" Background="Transparent" Foreground="#334155" Click="Forgot_Click" />
                     <Button x:Name="btnToggle" Content="إنشاء حساب مالك جديد برمز دعوة" Background="#E2E8F0" Foreground="#0F172A" Click="Toggle_Click" />
-                    <TextBlock Text="يستخدم هذا البرنامج نفس مشروع Firebase المرتبط بتطبيق أندرويد. يتطلب الاتصال الأول بالإنترنت." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="4,14,4,0" />
+                    <TextBlock Text="الدخول المحلي ينشئ قاعدة SQLite مستقلة على هذا الكمبيوتر ولا يتصل بـ Firebase ولا يسجل جهازاً سحابياً. استخدم تسجيل الدخول السحابي لمزامنة بيانات المحل." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="4,14,4,0" />
                 </StackPanel>
             </ScrollViewer>
         </Border>

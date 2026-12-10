@@ -15,6 +15,7 @@ namespace Rashidi.Accountant.Windows.Models
         public string OwnerRoomKey { get; set; }
         public bool IsOwner { get; set; }
         public bool IsSubUser { get; set; }
+        public bool IsLocal { get; set; }
         public string RoleLabel { get; set; }
         public Dictionary<string, bool> Permissions { get; set; } = new Dictionary<string, bool>(StringComparer.Ordinal);
         public bool Can(string key) { return IsOwner || (Permissions != null && Permissions.ContainsKey(key) && Permissions[key]); }

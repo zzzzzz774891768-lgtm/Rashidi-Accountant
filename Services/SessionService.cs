@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Win32;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Infrastructure;
@@ -142,11 +145,38 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public static string GetDeviceId(LocalStore local = null)
         {
-            var stored = local == null ? null : local.GetMeta("deviceId");
-            if (!String.IsNullOrWhiteSpace(stored)) return FirebasePaths.Sanitize(stored);
-            var id = "WIN-" + Guid.NewGuid().ToString("N").Substring(0, 20).ToUpperInvariant();
-            if (local != null) local.SetMeta("deviceId", id);
-            return id;
+            // MachineGuid is stable across ordinary restarts and Deep Freeze reboots. Never persist a random ID
+            // inside a profile that Deep Freeze can roll back.
+            var machineGuid = ReadMachineGuid();
+            // Do not include the mutable computer name when MachineGuid is available: renaming a PC
+            // must not consume a second Firebase device slot. The fallback is still deterministic.
+            var seed = !String.IsNullOrWhiteSpace(machineGuid)
+                ? "MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()
+                : "FALLBACK|" + Environment.MachineName.ToUpperInvariant() + "|" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "").ToUpperInvariant();
+            using (var sha = SHA256.Create())
+            {
+                var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(seed));
+                var hex = BitConverter.ToString(hash).Replace("-", "").ToUpperInvariant();
+                return "WIN-" + hex.Substring(0, 20);
+            }
+        }
+
+        private static string ReadMachineGuid()
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                    using (var key = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography", false))
+                    {
+                        var value = key == null ? null : key.GetValue("MachineGuid") as string;
+                        if (!String.IsNullOrWhiteSpace(value)) return value;
+                    }
+                }
+                catch { /* Try the other registry view and use a deterministic fallback if unavailable. */ }
+            }
+            return null;
         }
         public async Task<FirebaseSession> RestoreSessionAsync()
         {
@@ -260,6 +290,7 @@ namespace Rashidi.Accountant.Windows.Services
         public async Task SendPasswordResetAsync(string email) { await _auth.SendPasswordResetAsync(email).ConfigureAwait(false); }
         public async Task SignOutAsync(FirebaseSession session)
         {
+            if (session != null && session.IsLocal) return;
             if (session != null && !String.IsNullOrWhiteSpace(session.OwnerRoomKey))
             {
                 try { await _db.DeleteAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", GetDeviceId(_local)), await GetFreshTokenAsync(session).ConfigureAwait(false)).ConfigureAwait(false); } catch { }

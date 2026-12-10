@@ -88,5 +88,30 @@ if ($sync.IndexOf('CheckRemoteRevocationAsync(session, token)') -gt $sync.IndexO
 $workflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
 foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','continue-on-error: true','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
 
+# Regression checks for the exact SQLite, namespace, numeric, connectivity and local-mode fixes.
+$projectText = Get-Content (Join-Path $root 'Rashidi.Accountant.Windows.csproj') -Raw
+foreach ($path in @('packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\lib\net46\System.Data.SQLite.dll','packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\x86\SQLite.Interop.dll')) {
+    if ($projectText -notmatch [regex]::Escape($path)) { throw "SQLite path regression: $path" }
+}
+$localStoreText = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
+if ($localStoreText -notmatch 'using System.Linq;') { throw 'LocalStore.cs must import System.Linq.' }
+foreach ($file in @('Views/PartyVoucherWindow.xaml.cs','Services/CloudSyncService.cs')) {
+    if ((Get-Content (Join-Path $root $file) -Raw) -notmatch 'using Rashidi\.Accountant\.Windows\.Domain;') { throw "$file must import the Domain namespace." }
+}
+$restText = Get-Content (Join-Path $root 'Infrastructure/FirebaseRestClient.cs') -Raw
+if ($restText -notmatch 'TimeSpan\.FromSeconds\(120\)' -or $restText -notmatch 'GetBaseException') { throw 'Firebase HTTP timeout/probe error propagation regression.' }
+$deviceText = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
+if ($deviceText -notmatch 'MachineGuid' -or $deviceText -notmatch 'SHA256\.Create' -or $deviceText -notmatch '"MACHINEGUID\|" \+ machineGuid\.Trim\(\)\.ToUpperInvariant\(\)') { throw 'Device ID must be stable, derived from MachineGuid, and independent of a mutable PC name.' }
+$authXaml = Get-Content (Join-Path $root 'Views/AuthWindow.xaml') -Raw
+$authCode = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
+foreach ($handler in @('LocalMode_Click','GmailSuffix_Click')) { if ($authXaml -notmatch $handler -or $authCode -notmatch ($handler + '\s*\(')) { throw "AuthWindow handler missing: $handler" } }
+if ($authCode -notmatch 'SaveProtectedSession\(null\)') { throw 'Local mode must clear a previous cached cloud session to allow explicit account switching.' }
+$mainCode = Get-Content (Join-Path $root 'Views/MainWindow.xaml.cs') -Raw
+if ($mainCode -notmatch '_session\.IsLocal \|\| _sessions == null') { throw 'Local mode must reject cloud-only device management calls.' }
+$syncText = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
+if ($syncText -notmatch 'coreCollections' -or $syncText -notmatch 'SyncWarning\?\.Invoke' -or $syncText -notmatch 'continue;') { throw 'Optional pull failures must not block required Firebase collections.' }
+$mainXaml = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
+foreach ($token in @('WindowState="Maximized"','MinWidth="900"','MinHeight="580"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
+
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow
