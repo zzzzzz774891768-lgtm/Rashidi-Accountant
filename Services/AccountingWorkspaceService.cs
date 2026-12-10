@@ -57,9 +57,8 @@ namespace Rashidi.Accountant.Windows.Services
                 if (activeWarehouse == null)
                 {
                     var id = warehouses.Any(w => (string)w["id"] == "WH-MAIN") ? "WH-MAIN-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "WH-MAIN";
-                    var warehouse = new JObject { ["id"] = id, ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
-                    mutations.Add(LocalMutation.Upsert("warehouses", id, warehouse)); activeWarehouse = warehouse;
-                }
+                    var defaultWarehouse = new JObject { ["id"] = id, ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
+mutations.Add(LocalMutation.Upsert("warehouses", id, defaultWarehouse)); activeWarehouse = defaultWarehouse;
                 var store = ReadStore();
                 var cashId = (string)activeCash["id"] ?? "ACC-CASH-MAIN";
                 var warehouseId = (string)activeWarehouse["id"] ?? "WH-MAIN";
