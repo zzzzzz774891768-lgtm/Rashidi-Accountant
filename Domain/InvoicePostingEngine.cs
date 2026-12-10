@@ -132,7 +132,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 resolvedItems.Add(snapshot);
             }
 
-            var subtotal = MoneyMath.Round((decimal)resolvedItems.OfType<JObject>().Sum(x => N(x, "total")));
+            var subtotal = (double)MoneyMath.Round((decimal)resolvedItems.OfType<JObject>().Sum(x => N(x, "total")));
             var discount = N(draft, "discount"); var taxInput = N(draft, "tax"); var paidInput = N(draft, "paidAmount");
             if (discount < 0 || discount > subtotal + Epsilon || taxInput < 0 || paidInput < 0 || !Finite(discount) || !Finite(taxInput) || !Finite(paidInput))
                 throw new InvalidOperationException("الخصم العام أو الضريبة أو المدفوع يحتوي قيمة غير صالحة.");
