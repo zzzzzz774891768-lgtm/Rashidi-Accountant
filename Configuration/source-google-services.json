@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "982812185150",
+    "firebase_url": "https://accountant-al-rashidi-default-rtdb.firebaseio.com",
+    "project_id": "accountant-al-rashidi",
+    "storage_bucket": "accountant-al-rashidi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:982812185150:android:27d3159b929069fab0f76f",
+        "android_client_info": {
+          "package_name": "com.rashidi.accountant"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "982812185150-v6g56dl75kag5a5ekhs3etoa8d2cr79c.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.rashidi.accountant",
+            "certificate_hash": "f7ffd05941977c39d1568e161bff65b8a155f9e2"
+          }
+        },
+        {
+          "client_id": "982812185150-n9irgtjeqc38581tj0ru089crme0dnlm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDmRvpgcTsBiqaUAM43m_TyEte6-QZA3vk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "982812185150-n9irgtjeqc38581tj0ru089crme0dnlm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

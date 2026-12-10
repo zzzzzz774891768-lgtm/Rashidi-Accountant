@@ -1,0 +1,92 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+# The repository files must live directly at the archive/repository root.
+$rootRequired = @('.github/workflows/build-windows.yml','Rashidi.Accountant.Windows.sln','Rashidi.Accountant.Windows.csproj','App.xaml','App.xaml.cs','Views','Domain','Infrastructure','Installer')
+foreach ($relative in $rootRequired) {
+    if (!(Test-Path (Join-Path $root $relative))) { throw "Required root-level item is missing: $relative" }
+}
+if (!(Test-Path (Join-Path $root '.github/workflows/build-windows.yml'))) { throw 'GitHub workflow must be in the root .github directory.' }
+
+$projectPath = Join-Path $root 'Rashidi.Accountant.Windows.csproj'
+[xml]$proj = Get-Content -Raw $projectPath
+$propertyGroups = @($proj.Project.PropertyGroup)
+$tf = $propertyGroups | Where-Object { $_.TargetFrameworkVersion } | Select-Object -First 1
+if ($tf.TargetFrameworkVersion -ne 'v4.8') { throw 'The project must target .NET Framework 4.8.' }
+if ($tf.PlatformTarget -ne 'x86') { throw 'PlatformTarget must be x86.' }
+if ($tf.LangVersion -ne '7.3') { throw 'LangVersion must be C# 7.3.' }
+if ($tf.Prefer32Bit -ne 'false') { throw 'Prefer32Bit must be false for the explicit x86 target.' }
+
+function Normalize-ProjectPath([string]$value) { return $value.Replace('\','/').TrimStart('./') }
+$compiled = @($proj.Project.ItemGroup.Compile | ForEach-Object { Normalize-ProjectPath $_.Include })
+$pages = @($proj.Project.ItemGroup.Page | ForEach-Object { Normalize-ProjectPath $_.Include })
+$appDefs = @($proj.Project.ItemGroup.ApplicationDefinition | ForEach-Object { Normalize-ProjectPath $_.Include })
+foreach ($path in $compiled) { if (!(Test-Path (Join-Path $root $path))) { throw "Compile Include references missing file: $path" } }
+foreach ($path in $pages) { if (!(Test-Path (Join-Path $root $path))) { throw "Page Include references missing XAML: $path" } }
+foreach ($path in $appDefs) { if (!(Test-Path (Join-Path $root $path))) { throw "ApplicationDefinition references missing XAML: $path" } }
+
+$allCs = Get-ChildItem -Path $root -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|packages|artifacts|\.git)\\' }
+$allXaml = Get-ChildItem -Path $root -Recurse -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj|packages|artifacts|\.git)\\' }
+foreach ($file in $allCs) {
+    $rel = Normalize-ProjectPath ($file.FullName.Substring($root.Length + 1))
+    if ($compiled -notcontains $rel) { throw "C# source is not registered in .csproj Compile: $rel" }
+}
+foreach ($file in $allXaml) {
+    $rel = Normalize-ProjectPath ($file.FullName.Substring($root.Length + 1))
+    if ($rel -ne 'App.xaml' -and $pages -notcontains $rel) { throw "XAML view is not registered in .csproj Page: $rel" }
+    if ($rel -eq 'App.xaml' -and $appDefs -notcontains $rel) { throw 'App.xaml must be registered as ApplicationDefinition.' }
+    [xml]$xaml = Get-Content -Raw $file.FullName
+    $className = $xaml.DocumentElement.GetAttribute('Class', 'http://schemas.microsoft.com/winfx/2006/xaml')
+    if ($className) {
+        $codePath = [System.IO.Path]::ChangeExtension($file.FullName, '.xaml.cs')
+        if (!(Test-Path $codePath) -and $rel -ne 'App.xaml') { throw "Missing code-behind for $rel" }
+        if (Test-Path $codePath) {
+            $code = Get-Content -Raw $codePath
+            foreach ($attr in @('Click','Loaded','Closing','PreviewKeyDown','SelectionChanged','TextChanged','MouseDoubleClick','KeyDown','PreviewKeyUp','KeyUp','Checked','Unchecked','LostFocus','GotFocus','PreviewTextInput','DropDownClosed','ContentRendered','PasswordChanged','ValueChanged')) {
+                $events = @($xaml.SelectNodes("//*[@$attr]") | ForEach-Object { $_.GetAttribute($attr) } | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*$' } | Select-Object -Unique)
+                foreach ($eventName in $events) { if ($code -notmatch ('\b' + [regex]::Escape($eventName) + '\s*\(')) { throw "XAML event handler '$eventName' not found in $codePath" } }
+            }
+        }
+    }
+}
+
+# Validate all XML project/UI/install files.
+$xmlFiles = @('App.xaml','App.config','Rashidi.Accountant.Windows.csproj','Installer/Rashidi-Accountant.iss','Views/AuthWindow.xaml','Views/MainWindow.xaml','Views/JsonEditorWindow.xaml','Views/ProductEditorWindow.xaml','Views/InvoiceEditorWindow.xaml')
+foreach ($relative in $xmlFiles) {
+    $path = Join-Path $root $relative
+    if (!(Test-Path $path)) { throw "Missing required XML/source file: $relative" }
+    if ($relative -notlike '*.iss') { try { [xml](Get-Content -Raw $path) | Out-Null } catch { throw "Invalid XML in $relative : $_" } }
+}
+
+# Verify the Android project's Firebase configuration copied to the Windows app.
+$firebasePath = Join-Path $root 'Configuration/firebase.json'
+try { $firebase = Get-Content -Raw $firebasePath | ConvertFrom-Json } catch { throw "Invalid Firebase JSON: $_" }
+if ([string]::IsNullOrWhiteSpace($firebase.apiKey) -or [string]::IsNullOrWhiteSpace($firebase.databaseUrl) -or $firebase.projectId -ne 'accountant-al-rashidi') { throw 'Firebase configuration does not match the inspected Android project.' }
+$sourceGoogle = Join-Path $root 'Configuration/source-google-services.json'
+if (!(Test-Path $sourceGoogle)) { throw 'Retained Android google-services reference file is missing.' }
+$androidConfig = Get-Content -Raw $sourceGoogle | ConvertFrom-Json
+$androidProject = $androidConfig.project_info.project_id
+$androidDb = $androidConfig.project_info.firebase_url
+$androidApi = $androidConfig.client[0].api_key[0].current_key
+if ($firebase.projectId -ne $androidProject -or $firebase.databaseUrl.TrimEnd('/') -ne $androidDb.TrimEnd('/') -or $firebase.apiKey -ne $androidApi) { throw 'Windows Firebase settings differ from Android google-services.json.' }
+
+$paths = Get-Content (Join-Path $root 'Infrastructure/FirebasePaths.cs') -Raw
+foreach ($name in @('rashidi_cloud_','rashidi_user_directory','invitation_codes','rashidi_deleted_rooms_guard','deleted_items','kicked_devices','accounts','products','warehouses','invoices','transactions','stockMovements','stockAdjustments','dailyJournalEntries','dailyRepaymentSchedules','dailyClosings','serviceOrders','printingCopyRecordsV31','quotations','auditLogs','users','devices')) {
+    if ($paths -notmatch [regex]::Escape($name)) { throw "Firebase path/collection missing from FirebasePaths.cs: $name" }
+}
+$session = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
+foreach ($name in @('invitationCodeUsed','used_by_uid','is_used','GetWithEtagAsync','PutIfMatchAsync','ReleaseInvitationClaimAsync','DeleteCurrentUserAsync')) { if ($session -notmatch [regex]::Escape($name)) { throw "Invitation registration invariant missing: $name" } }
+$app = Get-Content (Join-Path $root 'App.xaml.cs') -Raw
+if ($app.IndexOf('SecurityProtocol =') -lt 0 -or $app.IndexOf('SecurityProtocol =') -gt $app.IndexOf('base.OnStartup')) { throw 'TLS 1.2/1.1/1.0 must be enabled before base.OnStartup and Firebase initialization.' }
+$invoice = Get-Content (Join-Path $root 'Domain/InvoicePostingEngine.cs') -Raw
+foreach ($name in @('ACC-REV-SALES','ACC-REV-RET','ACC-LIAB-TAX','ACC-COST-COGS','ACC-ASSET-INV','stockMovements','sale_return','purchase','MOV-RET-','MOV-INV-','EnsureNoLaterActivity')) { if ($invoice -notmatch [regex]::Escape($name)) { throw "Invoice posting parity token missing: $name" } }
+$localStore = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
+foreach ($name in @('room_wipe_epoch','roomWipeEpoch','RoomWipeEpoch','ApplyBatch','sync_outbox')) { if ($localStore -notmatch [regex]::Escape($name)) { throw "Local persistence/outbox invariant missing: $name" } }
+$sync = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
+if ($sync.IndexOf('CheckRemoteRevocationAsync(session, token)') -gt $sync.IndexOf('PushPendingAsync(session, token)')) { throw 'Revocation check must precede outbox upload.' }
+$workflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
+foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','continue-on-error: true','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
+
+Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
+Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow

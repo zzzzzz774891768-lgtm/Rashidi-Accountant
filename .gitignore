@@ -1,0 +1,8 @@
+.vs/
+packages/
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+*.pdb

@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Infrastructure;
+using Rashidi.Accountant.Windows.Models;
+
+namespace Rashidi.Accountant.Windows.Services
+{
+    public sealed class SessionService
+    {
+        private readonly FirebaseConfig _config;
+        private readonly FirebaseAuthClient _auth;
+        private readonly FirebaseRestClient _db;
+        private readonly LocalStore _local;
+        public string CurrentDeviceId { get { return GetDeviceId(_local); } }
+        public SessionService(FirebaseConfig config, FirebaseAuthClient auth, FirebaseRestClient db, LocalStore local) { _config = config; _auth = auth; _db = db; _local = local; }
+
+        public async Task<FirebaseSession> SignInAsync(string email, string password)
+        {
+            var session = await _auth.SignInAsync(email, password).ConfigureAwait(false);
+            return await ResolveDirectorySessionAsync(session).ConfigureAwait(false);
+        }
+
+        public async Task<FirebaseSession> SignUpOwnerAsync(string name, string storeName, string email, string password, string invitationCode)
+        {
+            email = (email ?? "").Trim().ToLowerInvariant(); name = (name ?? "").Trim(); storeName = (storeName ?? "").Trim(); invitationCode = NormalizeInvitationCode(invitationCode);
+            if (email.Length == 0 || !email.Contains("@")) throw new InvalidOperationException("يرجى إدخال بريد إلكتروني صحيح.");
+            if (password == null || password.Length < 6) throw new InvalidOperationException("كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
+            if (String.IsNullOrWhiteSpace(invitationCode)) throw new InvalidOperationException("رمز الدعوة غير صالح. يجب ألا يحتوي محارف Firebase المحظورة.");
+            var session = await _auth.SignUpAsync(email, password, name).ConfigureAwait(false);
+            var codeClaimed = false;
+            try
+            {
+                codeClaimed = await ClaimInvitationAsync(invitationCode, session.Uid, session.IdToken).ConfigureAwait(false);
+                if (!codeClaimed) throw new InvalidOperationException("رمز الدعوة غير صالح أو مستخدم مسبقاً.");
+                session.Name = name; session.OwnerUid = session.Uid; session.OwnerRoomKey = FirebasePaths.OwnerRoomKey(session.Uid); session.IsOwner = true; session.IsSubUser = false; session.RoleLabel = "مالك";
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var store = new JObject { ["ownerUid"] = session.Uid, ["cloudRoomId"] = session.OwnerRoomKey, ["name"] = storeName, ["ownerName"] = name, ["email"] = email, ["invitationCodeUsed"] = invitationCode, ["storeUpdatedAt"] = now };
+                await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken, store).ConfigureAwait(false);
+                var directory = new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = name, ["storeName"] = storeName, ["isOwner"] = true, ["isSubUser"] = false, ["invitationCodeUsed"] = invitationCode, ["updatedAt"] = now };
+                await _db.PutAsync(FirebasePaths.UserDirectory(email), session.IdToken, directory).ConfigureAwait(false);
+                session.Permissions = FullOwnerPermissions();
+                _local.SaveProtectedSession(SerializeSession(session));
+                await RegisterDeviceAsync(session).ConfigureAwait(false);
+                return session;
+            }
+            catch
+            {
+                // Roll back every partially-created owner artifact. The invitation is released only
+                // when its current used_by_uid still matches this just-created Auth UID.
+                if (codeClaimed)
+                {
+                    try { await _db.DeleteAsync(FirebasePaths.UserDirectory(email), session.IdToken).ConfigureAwait(false); } catch { }
+                    try { await _db.DeleteAsync(FirebasePaths.BaseRoom(session.OwnerRoomKey), session.IdToken).ConfigureAwait(false); } catch { }
+                    try { await ReleaseInvitationClaimAsync(invitationCode, session.Uid, session.IdToken).ConfigureAwait(false); } catch { }
+                }
+                try { await _auth.DeleteCurrentUserAsync(session.IdToken).ConfigureAwait(false); } catch { }
+                throw;
+            }
+        }
+
+        private async Task ReleaseInvitationClaimAsync(string code, string uid, string idToken)
+        {
+            var result = await _db.GetWithEtagAsync(FirebasePaths.Invitation(code), idToken).ConfigureAwait(false);
+            var value = result["value"] as JObject;
+            var etag = result["etag"]?.ToString();
+            if (value == null || String.IsNullOrWhiteSpace(etag) ||
+                !String.Equals(value["used_by_uid"]?.ToString(), uid, StringComparison.Ordinal) ||
+                value["is_used"] == null || value["is_used"].Type != JTokenType.Boolean || !value["is_used"].Value<bool>()) return;
+            var released = (JObject)value.DeepClone();
+            released["is_used"] = false;
+            released.Remove("used_by_uid");
+            await _db.PutIfMatchAsync(FirebasePaths.Invitation(code), idToken, released, etag).ConfigureAwait(false);
+        }
+
+        private static string NormalizeInvitationCode(string rawCode)
+        {
+            var clean = (rawCode ?? "").Trim();
+            if (clean.Length == 0) return null;
+            // Mirrors InvitationCodePolicy.normalize in the Android source.
+            if (clean.IndexOfAny(new[] { '.', '#', '$', '[', ']', '/' }) >= 0) return null;
+            return clean;
+        }
+
+        private async Task<bool> ClaimInvitationAsync(string code, string uid, string idToken)
+        {
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                var result = await _db.GetWithEtagAsync(FirebasePaths.Invitation(code), idToken).ConfigureAwait(false);
+                var value = result["value"] as JObject;
+                // Source parity: an invitation is valid only when the node exists and is_used is an actual Boolean false.
+                if (value == null || value["is_used"] == null || value["is_used"].Type != JTokenType.Boolean || value["is_used"].Value<bool>() != false) return false;
+                var etag = result["etag"]?.ToString();
+                if (String.IsNullOrWhiteSpace(etag)) throw new InvalidOperationException("لم يُرجع Firebase علامة ETag اللازمة لحجز رمز الدعوة ذرياً.");
+                var changed = (JObject)value.DeepClone(); changed["is_used"] = true; changed["used_by_uid"] = uid;
+                if (await _db.PutIfMatchAsync(FirebasePaths.Invitation(code), idToken, changed, etag).ConfigureAwait(false)) return true;
+            }
+            return false;
+        }
+
+        private async Task<FirebaseSession> ResolveDirectorySessionAsync(FirebaseSession session)
+        {
+            var email = (session.Email ?? "").Trim().ToLowerInvariant();
+            if (email.Length == 0 || session.Uid.Length == 0) throw new InvalidOperationException("تعذر تحديد هوية Firebase.");
+            var dir = await _db.GetAsync(FirebasePaths.UserDirectory(email), session.IdToken).ConfigureAwait(false) as JObject;
+            if (dir != null && dir["isSubUser"]?.Value<bool>() == true)
+            {
+                var ownerUid = dir["ownerUid"]?.ToString() ?? "";
+                var room = FirebasePaths.NormalizeRoomKey(dir["ownerRoomKey"]?.ToString() ?? FirebasePaths.OwnerRoomKey(ownerUid));
+                var guard = await _db.GetAsync(FirebasePaths.DeletedRoomGuard(room), session.IdToken).ConfigureAwait(false) as JObject;
+                if (guard?["deleted"]?.Value<bool>() == true) throw new InvalidOperationException("تم حذف الغرفة السحابية التابعة لهذا الحساب.");
+                var sub = await _db.GetAsync(FirebasePaths.RoomItem(room, "users", session.Uid), session.IdToken).ConfigureAwait(false) as JObject;
+                if (sub == null || sub["isDeleted"]?.Value<bool>() == true || sub["isSuspended"]?.Value<bool>() == true || sub["active"]?.Value<bool>() == false || sub["forceLogout"]?.Value<bool>() == true || sub["canAccess"]?.Value<bool>() == false)
+                    throw new InvalidOperationException("الحساب الفرعي محذوف أو موقوف أو لا يملك صلاحية الوصول.");
+                session.Name = sub["name"]?.ToString() ?? dir["name"]?.ToString() ?? email.Split('@')[0];
+                session.OwnerUid = ownerUid; session.OwnerRoomKey = room; session.IsOwner = false; session.IsSubUser = true; session.RoleLabel = sub["roleLabel"]?.ToString() ?? "مستخدم فرعي";
+                var permissions = (sub["permissions"] as JObject) ?? (dir["permissions"] as JObject);
+                session.Permissions = ReadPermissions(permissions);
+                await RegisterDeviceAsync(session).ConfigureAwait(false);
+                _local.SaveProtectedSession(SerializeSession(session)); return session;
+            }
+
+            session.Name = dir?["name"]?.ToString() ?? session.Name ?? email.Split('@')[0];
+            session.OwnerUid = session.Uid;
+            session.OwnerRoomKey = FirebasePaths.NormalizeRoomKey(dir?["ownerRoomKey"]?.ToString() ?? FirebasePaths.OwnerRoomKey(session.Uid));
+            session.IsOwner = true; session.IsSubUser = false; session.RoleLabel = "مالك"; session.Permissions = FullOwnerPermissions();
+            await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken, new JObject { ["ownerUid"] = session.Uid, ["cloudRoomId"] = session.OwnerRoomKey }).ConfigureAwait(false);
+            await _db.PatchAsync(FirebasePaths.UserDirectory(email), session.IdToken, new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = session.Name, ["isOwner"] = true, ["isSubUser"] = false, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }).ConfigureAwait(false);
+            await RegisterDeviceAsync(session).ConfigureAwait(false);
+            _local.SaveProtectedSession(SerializeSession(session));
+            return session;
+        }
+
+        private async Task RegisterDeviceAsync(FirebaseSession session)
+        {
+            var id = GetDeviceId(_local);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var dev = new JObject { ["id"] = id, ["deviceId"] = id, ["firebaseUid"] = session.Uid, ["userEmail"] = session.Email, ["userName"] = session.Name, ["deviceName"] = Environment.MachineName, ["platform"] = "Windows Desktop x86", ["isOwner"] = session.IsOwner, ["isSubUser"] = session.IsSubUser, ["online"] = true, ["lastSeen"] = now, ["forceLogout"] = false };
+            await _db.PutAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", id), session.IdToken, dev).ConfigureAwait(false);
+        }
+        public static string GetDeviceId(LocalStore local = null)
+        {
+            var stored = local == null ? null : local.GetMeta("deviceId");
+            if (!String.IsNullOrWhiteSpace(stored)) return FirebasePaths.Sanitize(stored);
+            var id = "WIN-" + Guid.NewGuid().ToString("N").Substring(0, 20).ToUpperInvariant();
+            if (local != null) local.SetMeta("deviceId", id);
+            return id;
+        }
+        public async Task<FirebaseSession> RestoreSessionAsync()
+        {
+            var raw = _local.LoadProtectedSession(); if (raw == null) return null;
+            var s = DeserializeSession(raw); if (s == null || String.IsNullOrWhiteSpace(s.RefreshToken)) return null;
+            try
+            {
+                await _auth.RefreshAsync(s).ConfigureAwait(false);
+                _local.SaveProtectedSession(SerializeSession(s));
+                await RegisterDeviceAsync(s).ConfigureAwait(false);
+                return s;
+            }
+            catch
+            {
+                // Offline re-entry is allowed only while the previously issued Firebase ID token is still unexpired.
+                if (!String.IsNullOrWhiteSpace(s.IdToken) && s.ExpiresAtUtc > DateTime.UtcNow) return s;
+                throw;
+            }
+        }
+        public async Task<string> GetFreshTokenAsync(FirebaseSession session)
+        {
+            if (session.ExpiresAtUtc <= DateTime.UtcNow.AddSeconds(10)) { await _auth.RefreshAsync(session).ConfigureAwait(false); _local.SaveProtectedSession(SerializeSession(session)); }
+            return session.IdToken;
+        }
+
+        public async Task<long> WipeRoomAsync(FirebaseSession session, string password, string confirmation)
+        {
+            EnsureOwnerForDestructiveAction(session);
+            if (!String.Equals(confirmation, "مسح الكل", StringComparison.Ordinal)) throw new InvalidOperationException("يجب كتابة عبارة التأكيد «مسح الكل» حرفياً.");
+            var reauth = await ReauthenticateOwnerAsync(session, password).ConfigureAwait(false);
+            var basePath = FirebasePaths.BaseRoom(session.OwnerRoomKey);
+            var oldWipe = await _db.GetAsync(FirebasePaths.RoomWipeEpoch(session.OwnerRoomKey), reauth.IdToken).ConfigureAwait(false);
+            var oldMeta = await _db.GetAsync(FirebasePaths.MetaWipeEpoch(session.OwnerRoomKey), reauth.IdToken).ConfigureAwait(false);
+            long a = 0, b = 0; Int64.TryParse(oldWipe == null ? "" : oldWipe.ToString(), out a); Int64.TryParse(oldMeta == null ? "" : oldMeta.ToString(), out b);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); var epoch = Math.Max(now, Math.Max(a, b) + 1L);
+            var updates = new JObject {
+                ["roomWipeMeta"] = new JObject { ["wipeEpoch"] = epoch, ["wipedAt"] = epoch, ["wipedByUid"] = session.Uid },
+                ["meta/roomWipeEpochV15"] = epoch
+            };
+            foreach (var collection in WipeCollections()) updates[collection] = JValue.CreateNull();
+            await _db.PatchAsync(basePath, reauth.IdToken, updates).ConfigureAwait(false);
+            var verifiedA = await _db.GetAsync(FirebasePaths.RoomWipeEpoch(session.OwnerRoomKey), reauth.IdToken).ConfigureAwait(false);
+            var verifiedB = await _db.GetAsync(FirebasePaths.MetaWipeEpoch(session.OwnerRoomKey), reauth.IdToken).ConfigureAwait(false);
+            long va = 0, vb = 0; Int64.TryParse(verifiedA == null ? "" : verifiedA.ToString(), out va); Int64.TryParse(verifiedB == null ? "" : verifiedB.ToString(), out vb);
+            if (Math.Max(va, vb) < epoch) throw new InvalidOperationException("لم يتم التحقق من ختم المسح السحابي؛ لم تُمسح البيانات المحلية.");
+            _local.ClearCollections(WipeCollections(), epoch);
+            return epoch;
+        }
+
+        public async Task DeleteOwnerAccountCompletelyAsync(FirebaseSession session, string password, string confirmation)
+        {
+            EnsureOwnerForDestructiveAction(session);
+            if (!String.Equals(confirmation, "حذف الحساب نهائياً", StringComparison.Ordinal)) throw new InvalidOperationException("اكتب «حذف الحساب نهائياً» حرفياً لتأكيد العملية.");
+            var reauth = await ReauthenticateOwnerAsync(session, password).ConfigureAwait(false);
+            var cleanRoom = FirebasePaths.NormalizeRoomKey(session.OwnerRoomKey);
+            var guardPath = FirebasePaths.DeletedRoomGuard(cleanRoom);
+            var existing = await _db.GetAsync(guardPath, reauth.IdToken).ConfigureAwait(false) as JObject;
+            if (existing == null || existing["deleted"]?.Value<bool>() != true)
+                await _db.PutAsync(guardPath, reauth.IdToken, new JObject { ["deleted"] = true, ["deletedAt"] = new JObject { [".sv"] = "timestamp" } }).ConfigureAwait(false);
+            await _db.DeleteAsync(FirebasePaths.UserDirectory(session.Email), reauth.IdToken).ConfigureAwait(false);
+            await _db.DeleteAsync(FirebasePaths.BaseRoom(cleanRoom), reauth.IdToken).ConfigureAwait(false);
+            var remaining = await _db.GetAsync(FirebasePaths.BaseRoom(cleanRoom), reauth.IdToken).ConfigureAwait(false);
+            if (remaining != null && remaining.Type != JTokenType.Null) throw new InvalidOperationException("ما زالت بيانات الغرفة موجودة؛ لم يتم حذف حساب Auth.");
+            // Authentication deletion is deliberately last, after the guard, directory and room are removed.
+            await _auth.DeleteCurrentUserAsync(reauth.IdToken).ConfigureAwait(false);
+            _local.ClearAllCloudData();
+        }
+
+        private async Task<FirebaseSession> ReauthenticateOwnerAsync(FirebaseSession session, string password)
+        {
+            if (String.IsNullOrWhiteSpace(session.Email) || String.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("أدخل كلمة مرور المالك لإعادة المصادقة.");
+            var reauth = await _auth.SignInAsync(session.Email, password).ConfigureAwait(false);
+            if (!String.Equals(reauth.Uid, session.Uid, StringComparison.Ordinal)) throw new UnauthorizedAccessException("بيانات إعادة المصادقة لا تخص مالك الغرفة الحالي.");
+            return reauth;
+        }
+
+        private static void EnsureOwnerForDestructiveAction(FirebaseSession session)
+        {
+            if (session == null || !session.IsOwner || session.IsSubUser || String.IsNullOrWhiteSpace(session.Uid) || String.IsNullOrWhiteSpace(session.OwnerRoomKey))
+                throw new UnauthorizedAccessException("هذه العملية متاحة لمالك الغرفة فقط.");
+        }
+
+        private static string[] WipeCollections()
+        {
+            return new[] { "accounts", "products", "warehouses", "invoices", "transactions", "stockMovements", "stockAdjustments", "dailyJournalEntries", "dailyRepaymentSchedules", "dailyClosings", "serviceOrders", "printingCopyRecordsV31", "quotations", "auditLogs", "deleted_items" };
+        }
+        public async Task KickDeviceAsync(FirebaseSession session, string targetDeviceId)
+        {
+            if (session == null || !session.IsOwner || session.IsSubUser) throw new UnauthorizedAccessException("طرد الأجهزة متاح لمالك الغرفة فقط.");
+            if (String.IsNullOrWhiteSpace(targetDeviceId)) throw new InvalidOperationException("معرف الجهاز غير صالح.");
+            if (String.Equals(FirebasePaths.Sanitize(targetDeviceId), CurrentDeviceId, StringComparison.Ordinal)) throw new InvalidOperationException("لا يمكن طرد الجهاز الذي تستخدمه حالياً.");
+            var token = await GetFreshTokenAsync(session).ConfigureAwait(false);
+            var safeId = FirebasePaths.Sanitize(targetDeviceId);
+            var device = await _db.GetAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", safeId), token).ConfigureAwait(false) as JObject;
+            if (device == null) throw new InvalidOperationException("الجهاز غير موجود في قائمة الأجهزة المتصلة.");
+            var uid = device["firebaseUid"] == null ? "" : device["firebaseUid"].ToString();
+            var payload = new JObject {
+                ["kickedAt"] = new JObject { [".sv"] = "timestamp" },
+                ["deviceId"] = safeId,
+                ["kickedByUid"] = session.Uid,
+                ["firebaseUid"] = uid
+            };
+            var updates = new JObject {
+                ["kicked_devices/" + safeId] = payload,
+                ["devices/" + safeId] = JValue.CreateNull(),
+                ["deleted_items/devices/" + safeId] = new JObject { [".sv"] = "timestamp" }
+            };
+            await _db.PatchAsync(FirebasePaths.BaseRoom(session.OwnerRoomKey), token, updates).ConfigureAwait(false);
+        }
+
+        public async Task SendPasswordResetAsync(string email) { await _auth.SendPasswordResetAsync(email).ConfigureAwait(false); }
+        public async Task SignOutAsync(FirebaseSession session)
+        {
+            if (session != null && !String.IsNullOrWhiteSpace(session.OwnerRoomKey))
+            {
+                try { await _db.DeleteAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", GetDeviceId(_local)), await GetFreshTokenAsync(session).ConfigureAwait(false)).ConfigureAwait(false); } catch { }
+            }
+            _local.SaveProtectedSession(null);
+        }
+        private static JObject SerializeSession(FirebaseSession s)
+        {
+            var perms = new JObject(); foreach (var p in s.Permissions ?? new Dictionary<string, bool>()) perms[p.Key] = p.Value;
+            return new JObject { ["uid"] = s.Uid, ["email"] = s.Email, ["name"] = s.Name, ["idToken"] = s.IdToken, ["refreshToken"] = s.RefreshToken, ["expiresAtUtc"] = s.ExpiresAtUtc, ["ownerUid"] = s.OwnerUid, ["ownerRoomKey"] = s.OwnerRoomKey, ["isOwner"] = s.IsOwner, ["isSubUser"] = s.IsSubUser, ["roleLabel"] = s.RoleLabel, ["permissions"] = perms };
+        }
+        private static FirebaseSession DeserializeSession(JObject o)
+        {
+            return new FirebaseSession { Uid = o["uid"]?.ToString(), Email = o["email"]?.ToString(), Name = o["name"]?.ToString(), IdToken = o["idToken"]?.ToString(), RefreshToken = o["refreshToken"]?.ToString(), ExpiresAtUtc = o["expiresAtUtc"]?.Value<DateTime>() ?? DateTime.MinValue, OwnerUid = o["ownerUid"]?.ToString(), OwnerRoomKey = o["ownerRoomKey"]?.ToString(), IsOwner = o["isOwner"]?.Value<bool>() ?? false, IsSubUser = o["isSubUser"]?.Value<bool>() ?? false, RoleLabel = o["roleLabel"]?.ToString(), Permissions = ReadPermissions(o["permissions"] as JObject) };
+        }
+        private static Dictionary<string, bool> ReadPermissions(JObject o)
+        {
+            var result = new Dictionary<string, bool>(StringComparer.Ordinal); if (o != null) foreach (var p in o.Properties()) result[p.Name] = p.Value.Value<bool>(); return result;
+        }
+        private static Dictionary<string, bool> FullOwnerPermissions()
+        {
+            return new Dictionary<string, bool>(StringComparer.Ordinal) { {"view_accounts",true},{"manage_accounts",true},{"view_statements",true},{"add_payments",true},{"manage_cashboxes",true},{"manage_expenses",true},{"view_products",true},{"manage_products",true},{"view_sales",true},{"create_sales",true},{"edit_delete_sales",true},{"view_purchases",true},{"create_purchases",true},{"edit_delete_purchases",true},{"manage_returns",true},{"manage_wholesale_sales",true},{"view_transactions",true},{"view_reports",true},{"view_statistics",true},{"manage_daily_closing",true},{"view_daily_closing",true},{"view_daily_journal",true},{"manage_daily_journal",true},{"manage_service_orders",true},{"stock_adjustment",true},{"view_annual_closing",true},{"perform_annual_closing",true},{"view_annual_archive",true},{"manage_users",true},{"manage_cloud_devices",true},{"cloud_room_wipe",true},{"delete_owner_account",true} };
+        }
+    }
+}
