@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -20,6 +21,7 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly JObject _existing;
         private readonly string _userName;
         private readonly ObservableCollection<QuotationLineRow> _lines = new ObservableCollection<QuotationLineRow>();
+        private bool _updatingTotal;
         public ObservableCollection<QuotationLineRow> Lines { get { return _lines; } }
 
         public QuotationEditorWindow(AccountingWorkspaceService workspace, JObject existing, string userName)
@@ -29,12 +31,13 @@ namespace Rashidi.Accountant.Windows.Views
             _userName = userName ?? "";
             _products = workspace.ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
             InitializeComponent(); DataContext = this;
+            _lines.CollectionChanged += Lines_CollectionChanged;
             cmbParty.ItemsSource = workspace.ReadCollection("accounts").Where(a => (string)a["category"] == "customer" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).Select(a => new PartyPick((string)a["id"], (string)a["name"])).ToList();
             cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
             txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             txtValidUntil.Text = DateTime.Today.AddDays(14).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (_existing != null) LoadExisting();
-            else txtNumber.Text = "Q-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            else txtNumber.Text = String.Empty;
             UpdateTotal();
         }
 
@@ -53,9 +56,11 @@ namespace Rashidi.Accountant.Windows.Views
         private void Product_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
-            var code = cmbProduct.Text.Trim();
+            var code = NormalizeScannedCode(cmbProduct.Text);
+            if (code.Length == 0) { e.Handled = true; return; }
             var product = _products.FirstOrDefault(p => String.Equals((string)p["barcode"], code, StringComparison.OrdinalIgnoreCase))
-                ?? _products.FirstOrDefault(p => String.Equals((string)p["name"], code, StringComparison.OrdinalIgnoreCase));
+                ?? _products.FirstOrDefault(p => String.Equals((string)p["code"], code, StringComparison.OrdinalIgnoreCase))
+                ?? _products.FirstOrDefault(p => !String.IsNullOrWhiteSpace((string)p["name"]) && ((string)p["name"]).IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0);
             if (product != null)
             {
                 cmbProduct.SelectedItem = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(p => p.Id == (string)product["id"]);
@@ -73,7 +78,9 @@ namespace Rashidi.Accountant.Windows.Views
             if (product == null) { MessageBox.Show("اختر صنفاً من القائمة."); return; }
             var qty = Parse(txtQty.Text, 0); var price = Parse(txtPrice.Text, 0); var discount = Parse(txtDiscount.Text, 0);
             if (qty <= 0 || price < 0 || discount < 0 || discount > qty * price) { MessageBox.Show("الكمية والسعر والخصم غير صالحين."); return; }
-            _lines.Add(new QuotationLineRow { ProductId = product.Id, Name = product.Name, Qty = qty, Price = price, Discount = discount });
+            var existingLine = _lines.FirstOrDefault(x => x.ProductId == product.Id && Math.Abs(x.Price - price) <= 0.000001d && discount <= 0.000001d && Math.Abs(x.Discount) <= 0.000001d);
+            if (existingLine != null) existingLine.Qty += qty;
+            else _lines.Add(new QuotationLineRow { ProductId = product.Id, Name = product.Name, Qty = qty, Price = price, Discount = discount });
             txtQty.Text = "1"; txtDiscount.Text = "0"; cmbProduct.SelectedItem = null; cmbProduct.Text = ""; UpdateTotal();
         }
 
@@ -82,7 +89,27 @@ namespace Rashidi.Accountant.Windows.Views
             var row = gridItems.SelectedItem as QuotationLineRow; if (row != null) _lines.Remove(row); UpdateTotal();
         }
 
-        private void UpdateTotal() { if (txtTotal != null) txtTotal.Text = "الإجمالي: " + _lines.Sum(x => x.Total).ToString("N2", CultureInfo.InvariantCulture); }
+        private void Lines_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null) foreach (QuotationLineRow row in e.OldItems) row.PropertyChanged -= Line_PropertyChanged;
+            if (e.NewItems != null) foreach (QuotationLineRow row in e.NewItems) row.PropertyChanged += Line_PropertyChanged;
+            UpdateTotal();
+        }
+
+        private void Line_PropertyChanged(object sender, PropertyChangedEventArgs e) { UpdateTotal(); }
+
+        private void UpdateTotal()
+        {
+            if (txtTotal == null || _updatingTotal) return;
+            _updatingTotal = true;
+            try { txtTotal.Text = "الإجمالي: " + _lines.Sum(x => x.Total).ToString("N2", CultureInfo.InvariantCulture); }
+            finally { _updatingTotal = false; }
+        }
+
+        private static string NormalizeScannedCode(string value)
+        {
+            return (value ?? String.Empty).Trim().Replace("\r", String.Empty).Replace("\n", String.Empty).Replace("\t", String.Empty);
+        }
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
@@ -93,13 +120,15 @@ namespace Rashidi.Accountant.Windows.Views
                 DateTime date, until;
                 if (!DateTime.TryParseExact(txtDate.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) throw new InvalidOperationException("تاريخ العرض غير صالح.");
                 if (!DateTime.TryParseExact(txtValidUntil.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out until)) throw new InvalidOperationException("تاريخ انتهاء العرض غير صالح.");
+                if (until.Date < date.Date) throw new InvalidOperationException("تاريخ انتهاء العرض لا يمكن أن يسبق تاريخ إصداره.");
                 var id = _existing == null ? "QUO-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) : (string)_existing["id"];
                 var quotation = new JObject {
-                    ["id"] = id, ["number"] = String.IsNullOrWhiteSpace(txtNumber.Text) ? "Q-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") : txtNumber.Text.Trim(),
+                    ["id"] = id, ["number"] = txtNumber.Text.Trim(),
                     ["date"] = date.ToString("yyyy-MM-dd"), ["partyId"] = party == null ? "" : party.Id,
                     ["partyName"] = party == null ? "" : party.Name,
                     ["items"] = new JArray(_lines.Select(x => x.ToJson())), ["total"] = _lines.Sum(x => x.Total),
                     ["validUntil"] = until.ToString("yyyy-MM-dd"), ["status"] = _existing == null ? "active" : ((string)_existing["status"] ?? "active"),
+                    ["isWholesaleSaleV31"] = _existing != null && MoneyMath.B(_existing, "isWholesaleSaleV31"),
                     ["notes"] = txtNotes.Text, ["isDeleted"] = false, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
                 };
                 _workspace.SaveQuotation(quotation);

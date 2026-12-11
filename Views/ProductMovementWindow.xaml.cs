@@ -45,9 +45,10 @@ namespace Rashidi.Accountant.Windows.Views
         private void BuildRows()
         {
             _allRows.Clear();
-            var stockMap = _product["warehouseQty"] as JObject ?? new JObject { ["WH-MAIN"] = Num(_product, "currentQty") };
+            var stockMap = _product["warehouseQty"] as JObject;
+            if (stockMap == null || stockMap.Properties().Count() == 0)
+                stockMap = new JObject { ["WH-MAIN"] = Num(_product, "currentQty") };
             var grouped = _movements.GroupBy(x => S(x, "warehouseId", "WH-MAIN"));
-            var movementIds = new HashSet<string>(_movements.Select(x => S(x, "id")), StringComparer.Ordinal);
             foreach (var group in grouped)
             {
                 var list = group.OrderBy(x => S(x, "date")).ThenBy(x => S(x, "time")).ThenBy(x => S(x, "id")).ToList();
@@ -63,7 +64,7 @@ namespace Rashidi.Accountant.Windows.Views
                         Date = S(movement, "date") + (String.IsNullOrWhiteSpace(S(movement, "time")) ? "" : " " + S(movement, "time")),
                         WarehouseId = group.Key,
                         Warehouse = group.Key,
-                        Type = S(movement, "type", "حركة مخزون"),
+                        Type = MovementTypeLabel(S(movement, "type", "stock")),
                         Reference = S(movement, "docRef", S(movement, "id")),
                         Incoming = delta > 0 ? F(delta) : "—",
                         Outgoing = delta < 0 ? F(Math.Abs(delta)) : "—",
@@ -97,6 +98,23 @@ namespace Rashidi.Accountant.Windows.Views
         private void Warehouse_Changed(object sender, SelectionChangedEventArgs e) { if (_loaded) ApplyFilter(); }
         private void Search_Changed(object sender, TextChangedEventArgs e) { if (_loaded) ApplyFilter(); }
         private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
+        private static string MovementTypeLabel(string type)
+        {
+            switch ((type ?? String.Empty).ToLowerInvariant())
+            {
+                case "opening": return "رصيد افتتاحي";
+                case "purchase": case "purchase_in": return "وارد مشتريات";
+                case "sale": case "sale_out": return "منصرف مبيعات";
+                case "sale_return": case "return_in": case "مرتجع بيع": return "مرتجع مبيعات";
+                case "purchase_return": case "return_out": case "مرتجع شراء": return "مرتجع مشتريات";
+                case "adjustment_in": return "زيادة جرد";
+                case "adjustment_out": return "عجز جرد";
+                case "stock_adjustment": return "تسوية مخزنية";
+                case "transfer_in": return "تحويل وارد";
+                case "transfer_out": return "تحويل صادر";
+                default: return "حركة مخزنية";
+            }
+        }
         private static bool Flag(JObject o, string key) { return o[key] != null && (o[key].Type == JTokenType.Boolean ? (bool)o[key] : o[key].ToString() == "1"); }
         private static string S(JObject o, string key, string fallback = "") { return o == null || o[key] == null ? fallback : o[key].ToString(); }
         private static double Num(JObject o, string key) { double value; return o != null && Double.TryParse(S(o, key), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ? value : 0d; }

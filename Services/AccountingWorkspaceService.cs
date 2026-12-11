@@ -40,24 +40,29 @@ namespace Rashidi.Accountant.Windows.Services
             var warehouses = ReadCollection("warehouses");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var mutations = new List<LocalMutation>();
+            var defaults = GetDefaultAccountDefinitions();
 
             // A genuinely new room gets the complete Android-compatible chart of accounts.
             if (accounts.Count != 0 || warehouses.Count != 0)
             {
-                // In a partially initialized/older room, repair only the three structural pickers
-                // needed to create an invoice. Never overwrite or resurrect an existing deleted ID.
+                // Repair every missing standard account in partially initialized/older rooms.
+                // Existing IDs are never overwritten, even when archived or soft-deleted.
                 var activeCash = accounts.FirstOrDefault(a => (string)a["category"] == "cashbox" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"));
                 if (activeCash == null)
                 {
                     var id = accounts.Any(a => (string)a["id"] == "ACC-CASH-MAIN") ? "ACC-CASH-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "ACC-CASH-MAIN";
-                    var cash = CreateDefaultAccount(id, "1101", "الصندوق الرئيسي", "cashbox", "debit", "صندوق الكاشير الرئيسي للمحل", "", now);
+                    var cashCode = accounts.Any(a => String.Equals((string)a["code"], "1101", StringComparison.OrdinalIgnoreCase))
+                        ? "1101-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "1101";
+                    var cash = CreateDefaultAccount(id, cashCode, "الصندوق الرئيسي", "cashbox", "debit", "صندوق الكاشير الرئيسي للمحل", "", now);
                     mutations.Add(LocalMutation.Upsert("accounts", id, cash)); activeCash = cash;
                 }
                 var activeCustomer = accounts.FirstOrDefault(a => (string)a["category"] == "customer" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"));
                 if (activeCustomer == null)
                 {
                     var id = accounts.Any(a => (string)a["id"] == "ACC-CUST-CASH") ? "ACC-CUST-CASH-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "ACC-CUST-CASH";
-                    var customer = CreateDefaultAccount(id, "1200", "عميل نقدي عام", "customer", "debit", "للبيع النقدي السريع", "", now);
+                    var customerCode = accounts.Any(a => String.Equals((string)a["code"], "1200", StringComparison.OrdinalIgnoreCase))
+                        ? "1200-WIN-" + now.ToString(CultureInfo.InvariantCulture) : "1200";
+                    var customer = CreateDefaultAccount(id, customerCode, "عميل نقدي عام", "customer", "debit", "للبيع النقدي السريع", "", now);
                     customer["phone"] = "-";
                     mutations.Add(LocalMutation.Upsert("accounts", id, customer)); activeCustomer = customer;
                 }
@@ -68,6 +73,22 @@ namespace Rashidi.Accountant.Windows.Services
                     var defaultWarehouse = new JObject { ["id"] = id, ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
                     mutations.Add(LocalMutation.Upsert("warehouses", id, defaultWarehouse)); activeWarehouse = defaultWarehouse;
                 }
+                else if (!warehouses.Any(w => String.Equals((string)w["id"], "WH-MAIN", StringComparison.Ordinal)))
+                {
+                    // Keep the canonical warehouse available without changing the user's active default.
+                    var mainWarehouse = new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = now };
+                    mutations.Add(LocalMutation.Upsert("warehouses", "WH-MAIN", mainWarehouse));
+                }
+                foreach (var item in defaults)
+                {
+                    // A tombstoned ID is intentional. Do not recreate it or erase its deletion marker.
+                    if (accounts.Any(a => String.Equals((string)a["id"], item[0], StringComparison.Ordinal)) ||
+                        accounts.Any(a => String.Equals((string)a["code"], item[1], StringComparison.OrdinalIgnoreCase)) ||
+                        mutations.Any(m => String.Equals(m.Collection, "accounts", StringComparison.Ordinal) && String.Equals(m.Id, item[0], StringComparison.Ordinal))) continue;
+                    var defaultAccount = CreateDefaultAccount(item[0], item[1], item[2], item[3], item[4], item[5], item[6], now);
+                    if (item[0] == "ACC-CUST-CASH") defaultAccount["phone"] = "-";
+                    mutations.Add(LocalMutation.Upsert("accounts", item[0], defaultAccount));
+                }
                 var store = ReadStore();
                 var cashId = (string)activeCash["id"] ?? "ACC-CASH-MAIN";
                 var warehouseId = (string)activeWarehouse["id"] ?? "WH-MAIN";
@@ -77,7 +98,26 @@ namespace Rashidi.Accountant.Windows.Services
                 _sync.CommitBatch(mutations);
                 return true;
             }
-            var defaults = new[]
+            foreach (var item in defaults)
+            {
+                var account = CreateDefaultAccount(item[0], item[1], item[2], item[3], item[4], item[5], item[6], now);
+                if (item[0] == "ACC-CUST-CASH") account["phone"] = "-";
+                mutations.Add(LocalMutation.Upsert("accounts", item[0], account));
+            }
+            var warehouse = new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = 0L };
+            mutations.Add(LocalMutation.Upsert("warehouses", "WH-MAIN", warehouse));
+            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject
+            {
+                ["defaultCashboxId"] = "ACC-CASH-MAIN", ["defaultWarehouseId"] = "WH-MAIN",
+                ["storeUpdatedAt"] = now
+            }));
+            _sync.CommitBatch(mutations);
+            return true;
+        }
+
+        private static string[][] GetDefaultAccountDefinitions()
+        {
+            return new[]
             {
                 new[] { "ACC-CASH-MAIN", "1101", "الصندوق الرئيسي", "cashbox", "debit", "صندوق الكاشير الرئيسي للمحل", "" },
                 new[] { "ACC-CUST-CASH", "1200", "عميل نقدي عام", "customer", "debit", "للبيع النقدي السريع", "" },
@@ -102,21 +142,6 @@ namespace Rashidi.Accountant.Windows.Services
                 new[] { "ACC-EXP-INVADJ", "5210", "فروق وتسويات الجرد والتلف", "expense", "debit", "عجز أو تلف المخزون", "مصاريف أخرى" },
                 new[] { "ACC-EXP-GEN", "5211", "مصاريف أخرى متنوعة", "expense", "debit", "ضيافة ونثريات", "مصاريف أخرى" }
             };
-            foreach (var item in defaults)
-            {
-                var account = CreateDefaultAccount(item[0], item[1], item[2], item[3], item[4], item[5], item[6], now);
-                if (item[0] == "ACC-CUST-CASH") account["phone"] = "-";
-                mutations.Add(LocalMutation.Upsert("accounts", item[0], account));
-            }
-            var warehouse = new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي (المعرض)", ["location"] = "الفرع الرئيسي - الشارع العام", ["isDefault"] = true, ["isDeleted"] = false, ["updatedAt"] = 0L };
-            mutations.Add(LocalMutation.Upsert("warehouses", "WH-MAIN", warehouse));
-            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject
-            {
-                ["defaultCashboxId"] = "ACC-CASH-MAIN", ["defaultWarehouseId"] = "WH-MAIN",
-                ["storeUpdatedAt"] = now
-            }));
-            _sync.CommitBatch(mutations);
-            return true;
         }
 
         private static JObject CreateDefaultAccount(string id, string code, string name, string category, string nature, string notes, string expType, long now)
@@ -127,7 +152,7 @@ namespace Rashidi.Accountant.Windows.Services
                 ["nature"] = nature, ["notes"] = notes, ["phone"] = "", ["expType"] = expType,
                 ["openingBalance"] = 0d, ["creditLimit"] = 0d, ["dueDays"] = 30,
                 ["active"] = true, ["isArchived"] = false, ["isDeleted"] = false,
-                ["createdAt"] = now, ["updatedAt"] = 0L
+                ["createdAt"] = DateTimeOffset.FromUnixTimeMilliseconds(now).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["updatedAt"] = 0L
             };
         }
 
@@ -214,10 +239,11 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public void DeleteInvoice(string invoiceId)
         {
-            var invoice = ReadCollection("invoices").FirstOrDefault(x => (string)x["id"] == invoiceId);
-            if (invoice == null) throw new InvalidOperationException("الفاتورة غير موجودة.");
+            var invoice = ReadCollection("invoices").FirstOrDefault(x => (string)x["id"] == invoiceId && !MoneyMath.B(x, "isDeleted"));
+            if (invoice == null) throw new InvalidOperationException("الفاتورة غير موجودة أو محذوفة مسبقاً.");
+            if (MoneyMath.B(invoice, "isProgrammingAndPrintingDailyInvoiceV31")) throw new InvalidOperationException("فاتورة البرمجة والطباعة اليومية محمية؛ عدّل سجلات الخدمة والطباعة المصدرية.");
             EnsureMutationDateAllowed((string)invoice["date"] ?? String.Empty, "حذف الفاتورة");
-            var mutations = InvoicePostingEngine.BuildDelete(invoice, ReadCollection("products"), ReadCollection("stockMovements"), ReadCollection("invoices"), ReadStore());
+            var mutations = InvoicePostingEngine.BuildDelete(invoice, ReadCollection("products"), ReadCollection("stockMovements"), ReadCollection("invoices"), ReadCollection("transactions"), ReadStore());
             _sync.CommitBatch(mutations);
         }
 
@@ -225,9 +251,21 @@ namespace Rashidi.Accountant.Windows.Services
         {
             if (account == null) throw new ArgumentNullException("account");
             var id = account["id"] == null ? "" : account["id"].ToString();
-            if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace((string)account["name"])) throw new InvalidOperationException("معرف الحساب واسمه مطلوبان.");
-            var existing = ReadCollection("accounts").FirstOrDefault(x => (string)x["id"] == id);
-            if (existing == null && MoneyMath.D(account, "openingBalance") != 0)
+            var name = ((string)account["name"] ?? String.Empty).Trim();
+            var code = ((string)account["code"] ?? String.Empty).Trim();
+            if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace(name) || String.IsNullOrWhiteSpace(code))
+                throw new InvalidOperationException("معرف الحساب واسمه وكوده المحاسبي مطلوبة.");
+            if (MoneyMath.B(account, "isDeleted") || MoneyMath.B(account, "isArchived"))
+                throw new InvalidOperationException("لا يمكن حفظ حساب مؤرشف أو محذوف من محرر الحساب النشط.");
+            var allAccounts = ReadCollection("accounts");
+            var existing = allAccounts.FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
+            if (existing != null && (MoneyMath.B(existing, "isDeleted") || MoneyMath.B(existing, "isArchived")))
+                throw new InvalidOperationException("تم حذف الحساب أو أرشفته منذ فتح المحرر؛ أعد تحميل القائمة ولا يمكن إحياؤه من هنا.");
+            if (allAccounts.Any(x => !String.Equals((string)x["id"], id, StringComparison.Ordinal) && String.Equals((string)x["code"], code, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("الكود المحاسبي مستخدم بالفعل، حتى لو كان الحساب المقابل محذوفاً منطقياً.");
+            if (allAccounts.Any(x => !String.Equals((string)x["id"], id, StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && String.Equals(((string)x["name"] ?? String.Empty).Trim(), name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("يوجد حساب نشط بالاسم نفسه.");
+            if (existing == null && Math.Abs(MoneyMath.D(account, "openingBalance")) > 0.000001d)
                 throw new InvalidOperationException("يجب ترحيل الرصيد الافتتاحي للحساب الجديد عبر قيد مزدوج منفصل.");
             if (existing != null && Math.Abs(MoneyMath.D(account, "openingBalance") - MoneyMath.D(existing, "openingBalance")) > 0.000001d)
                 throw new InvalidOperationException("لا تعدّل الرصيد الافتتاحي التاريخي يدوياً؛ استخدم قيداً مزدوجاً متوازناً.");
@@ -240,8 +278,17 @@ namespace Rashidi.Accountant.Windows.Services
             if (account == null) throw new ArgumentNullException("account");
             var id = account["id"] == null ? "" : account["id"].ToString();
             if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace((string)account["name"])) throw new InvalidOperationException("معرف الحساب واسمه مطلوبان.");
-            var existingAccount = ReadCollection("accounts").FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
-            if (existingAccount != null) throw new InvalidOperationException("الحساب موجود مسبقاً؛ استخدم حفظ التعديلات بدلاً من إنشاء حساب جديد.");
+            if (MoneyMath.B(account, "isDeleted") || MoneyMath.B(account, "isArchived")) throw new InvalidOperationException("لا يمكن إنشاء حساب جديد بعلامة حذف أو أرشفة.");
+            var allExistingAccounts = ReadCollection("accounts");
+            var existingAccount = allExistingAccounts.FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
+            if (existingAccount != null) throw new InvalidOperationException("الحساب موجود مسبقاً أو محذوف منطقياً؛ لا يمكن إعادة استخدام المعرّف.");
+            var accountCode = ((string)account["code"] ?? String.Empty).Trim();
+            var accountName = ((string)account["name"] ?? String.Empty).Trim();
+            if (String.IsNullOrWhiteSpace(accountCode)) throw new InvalidOperationException("الكود المحاسبي مطلوب.");
+            if (allExistingAccounts.Any(x => String.Equals((string)x["code"], accountCode, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("الكود المحاسبي مستخدم بالفعل.");
+            if (allExistingAccounts.Any(x => !MoneyMath.B(x, "isDeleted") && String.Equals(((string)x["name"] ?? String.Empty).Trim(), accountName, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("يوجد حساب نشط بالاسم نفسه.");
             if (Math.Abs(MoneyMath.D(account, "openingBalance")) > 0.000001d)
                 throw new InvalidOperationException("لا تحفظ الرصيد الافتتاحي في حقل الحساب مباشرة؛ يجب ترحيله بقيد مزدوج متوازن.");
             var mutations = new List<LocalMutation> { LocalMutation.Upsert("accounts", id, account) };
@@ -253,10 +300,11 @@ namespace Rashidi.Accountant.Windows.Services
                 var partyId = (string)openingTransaction["partyId"] ?? String.Empty;
                 var accountLine = lines == null ? null : lines.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["accountId"], id, StringComparison.Ordinal));
                 var counterpartLines = lines == null ? new List<JObject>() : lines.OfType<JObject>().Where(x => !String.Equals((string)x["accountId"], id, StringComparison.Ordinal)).ToList();
-                if (String.IsNullOrWhiteSpace(txId) || (openingType != "opening" && openingType != "opening_balance") ||
-                    !String.Equals(partyId, id, StringComparison.Ordinal) || accountLine == null || counterpartLines.Count == 0 ||
+                if (String.IsNullOrWhiteSpace(txId) || ReadCollection("transactions").Any(t => String.Equals((string)t["id"], txId, StringComparison.Ordinal)) || (openingType != "opening" && openingType != "opening_balance") ||
+                    !String.Equals(partyId, id, StringComparison.Ordinal) || accountLine == null || counterpartLines.Count != 1 ||
+                    !String.Equals((string)counterpartLines[0]["accountId"], "ACC-CAP-RETAINED", StringComparison.Ordinal) ||
                     !DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines))
-                    throw new InvalidOperationException("قيد الرصيد الافتتاحي يجب أن يكون من نوع opening، مرتبطاً بالحساب الجديد، وله طرف مقابل مختلف ومتوازن.");
+                    throw new InvalidOperationException("قيد الرصيد الافتتاحي يجب أن يكون من نوع opening، مرتبطاً بالحساب الجديد، ومقابلاً لحساب الأرباح المحتجزة (3104) ومتوازناً.");
                 var allAccounts = ReadCollection("accounts");
                 foreach (var counterpart in counterpartLines)
                 {
@@ -271,6 +319,12 @@ namespace Rashidi.Accountant.Windows.Services
             _sync.CommitBatch(mutations);
         }
 
+        private static bool IsEditablePartyVoucherType(string type)
+        {
+            return new[] { "voucher_receipt", "voucher_payment", "customer_payout", "customer_payment", "supplier_credit_lahu", "supplier_payment", "capital_add", "capital_withdraw", "expense", "daily_expense", "expense_refund" }
+                .Contains(type ?? String.Empty, StringComparer.OrdinalIgnoreCase);
+        }
+
         public void SaveTransaction(JObject transaction)
         {
             if (transaction == null) throw new ArgumentNullException("transaction");
@@ -279,15 +333,383 @@ namespace Rashidi.Accountant.Windows.Services
             var id = transaction["id"] == null ? "" : transaction["id"].ToString();
             if (String.IsNullOrWhiteSpace(id)) throw new InvalidOperationException("معرف القيد مطلوب.");
             EnsureMutationDateAllowed((string)transaction["date"] ?? String.Empty, "حفظ القيد");
-            var existing = ReadCollection("transactions").FirstOrDefault(t => String.Equals((string)t["id"], id, StringComparison.Ordinal) && !MoneyMath.B(t, "isDeleted"));
+            var existingRecord = ReadCollection("transactions").FirstOrDefault(t => String.Equals((string)t["id"], id, StringComparison.Ordinal));
+            if (existingRecord != null && (MoneyMath.B(existingRecord, "isDeleted") || MoneyMath.B(existingRecord, "isArchived")))
+                throw new InvalidOperationException("هذه الحركة محذوفة أو مؤرشفة؛ لا يمكن إعادة إحيائها من محرر المعاملات.");
+            var existing = existingRecord;
             if (existing != null) EnsureMutationDateAllowed((string)existing["date"] ?? String.Empty, "تعديل القيد");
             if (existing != null && !String.IsNullOrWhiteSpace((string)existing["invoiceId"]))
                 throw new InvalidOperationException("لا يمكن تحرير قيد فاتورة مباشرة؛ افتح الفاتورة لتعديلها مع المخزون والأرصدة.");
             if (existing != null && !String.IsNullOrWhiteSpace((string)existing["dailyClosingId"]))
                 throw new InvalidOperationException("قيد إغلاق اليومية محمي؛ افتح محضر الإغلاق لمراجعته.");
+            if (existing != null)
+            {
+                var existingType = (string)existing["type"] ?? String.Empty;
+                if (existingType == "opening" || existingType == "opening_balance")
+                    throw new InvalidOperationException("قيد الرصيد الافتتاحي محمي؛ استخدم قيد تسوية جديداً بدلاً من استبداله.");
+                if (!String.Equals(existingType, "manual_journal", StringComparison.OrdinalIgnoreCase) && !IsEditablePartyVoucherType(existingType))
+                    throw new InvalidOperationException("هذا القيد صادر عن مصدر آخر ولا يمكن تعديله من محرر السندات.");
+            }
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("transactions", id, transaction) });
         }
 
+
+        public void SaveProduct(JObject requestedProduct, string warehouseId, double requestedQuantity, bool canManageAccounts, bool postOpeningStockJournal, string userName)
+        {
+            if (requestedProduct == null) throw new InvalidOperationException("بيانات الصنف غير متاحة.");
+            var products = ReadCollection("products").ToList();
+            var warehouses = ReadCollection("warehouses").Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived")).ToList();
+            var store = ReadStore();
+            var id = (string)requestedProduct["id"] ?? String.Empty;
+            var anyExistingId = products.FirstOrDefault(p => String.Equals((string)p["id"], id, StringComparison.Ordinal));
+            if (anyExistingId != null && (MoneyMath.B(anyExistingId, "isDeleted") || MoneyMath.B(anyExistingId, "isArchived")))
+                throw new InvalidOperationException("هذا الصنف محذوف أو مؤرشف بالفعل؛ لا يمكن إحياؤه من محرر الصنف. استخدم الاستعادة من الأرشيف عند الحاجة.");
+            var isEdit = anyExistingId != null;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (MoneyMath.B(requestedProduct, "isDeleted") || MoneyMath.B(requestedProduct, "isArchived"))
+                throw new InvalidOperationException("لا يمكن حفظ صنف يحمل علامة حذف أو أرشفة.");
+            var product = (JObject)requestedProduct.DeepClone();
+            foreach (var key in new[] { "purchasePrice", "salePrice", "wholesalePrice", "minStock" })
+            {
+                var numeric = MoneyMath.D(product, key);
+                if (Double.IsNaN(numeric) || Double.IsInfinity(numeric) || numeric < 0d)
+                    throw new InvalidOperationException("قيمة غير صالحة في الحقل " + key + ".");
+            }
+            if (String.IsNullOrWhiteSpace((string)product["code"])) product["code"] = ProductCatalogEngine.GenerateNextCode(products);
+            if (String.IsNullOrWhiteSpace(warehouseId)) warehouseId = (string)store["defaultWarehouseId"] ?? "WH-MAIN";
+            if (warehouses.Count > 0 && !warehouses.Any(w => String.Equals((string)w["id"], warehouseId, StringComparison.Ordinal)))
+                throw new InvalidOperationException("المخزن المحدد غير موجود أو غير نشط.");
+            var isComposite = MoneyMath.B(product, "isComposite");
+            if (isComposite) throw new InvalidOperationException("الصنف المركب يجب حفظه من محرر الأصناف المركبة المخصص.");
+            var mutations = new List<LocalMutation>();
+            var existing = products.FirstOrDefault(p => String.Equals((string)p["id"], id, StringComparison.Ordinal) && !MoneyMath.B(p, "isDeleted"));
+            if (isComposite)
+            {
+                var validation = CompositeProductEngine.ValidateComponents(product["compositeComponents"] as JArray, products, isEdit ? id : String.Empty);
+                if (!String.IsNullOrWhiteSpace(validation)) throw new InvalidOperationException(validation);
+                if (existing != null && !MoneyMath.B(existing, "isComposite") && MoneyMath.D(existing, "currentQty") > 0.000001d)
+                    throw new InvalidOperationException("لا يمكن تحويل صنف أساسي لديه مخزون إلى صنف مركّب. أنشئ صنفاً مركباً جديداً.");
+                product["currentQty"] = 0d;
+                product["warehouseQty"] = new JObject();
+                product["avgCost"] = CompositeProductEngine.ResolveCost(product, products, store);
+                product["purchasePrice"] = product["avgCost"];
+                product["openingQty"] = 0d;
+            }
+            else if (isEdit)
+            {
+                if (existing == null) throw new InvalidOperationException("الصنف المراد تعديله لم يعد نشطاً.");
+                if (MoneyMath.B(existing, "isComposite")) throw new InvalidOperationException("لا يمكن تحويل صنف مركّب إلى صنف أساسي من نافذة التعديل العادية.");
+                if (Double.IsNaN(requestedQuantity) || Double.IsInfinity(requestedQuantity))
+                    throw new InvalidOperationException("الكمية المطلوبة غير صالحة.");
+                var oldMap = existing["warehouseQty"] as JObject ?? new JObject();
+                if (oldMap.Properties().Count() == 0 && MoneyMath.D(existing, "currentQty") > 0.000001d) oldMap["WH-MAIN"] = MoneyMath.D(existing, "currentQty");
+                var oldQty = oldMap[warehouseId] == null ? (warehouseId == "WH-MAIN" ? MoneyMath.D(existing, "currentQty") : 0d) : MoneyMath.Safe(oldMap[warehouseId]);
+                if (requestedQuantity < 0d && Math.Abs(oldQty - requestedQuantity) > 0.000001d)
+                    throw new InvalidOperationException("لا يمكن تغيير المخزون إلى كمية سالبة من محرر الصنف؛ عالج الرصيد الحالي بتسوية مخزنية.");
+                product["warehouseQty"] = oldMap.DeepClone();
+                product["currentQty"] = MoneyMath.D(existing, "currentQty");
+                var purchasePriceChanged = Math.Abs(MoneyMath.D(product, "purchasePrice") - MoneyMath.D(existing, "purchasePrice")) > 0.000001d;
+                product["avgCost"] = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") : MoneyMath.D(existing, "avgCost");
+                product["lastPurchasePrice"] = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") : MoneyMath.D(existing, "lastPurchasePrice");
+                product["openingQty"] = MoneyMath.D(existing, "openingQty");
+                if (Math.Abs(oldQty - requestedQuantity) > 0.000001d)
+                {
+                    var stockMutations = StockAdjustmentEngine.Build(id, warehouseId, requestedQuantity,
+                        "تعديل كمية الصنف من محرر المنتج", products, warehouses, ReadCollection("accounts").ToList(), store,
+                        canManageAccounts, userName);
+                    var stockMutation = stockMutations.FirstOrDefault(m => m.Collection == "products" && m.Id == id && m.Operation == "UPSERT");
+                    if (stockMutation == null) throw new InvalidOperationException("لم ينتج محرك التسوية تحديث الصنف.");
+                    var updated = JObject.Parse(stockMutation.RawJson);
+                    CopyProductMetadata(product, updated);
+                    if (purchasePriceChanged) updated["avgCost"] = product["avgCost"];
+                    stockMutation.RawJson = updated.ToString(Formatting.None);
+                    mutations.AddRange(stockMutations);
+                }
+                else
+                {
+                    product["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("products", id, product));
+                }
+            }
+            else
+            {
+                if (String.IsNullOrWhiteSpace(id)) throw new InvalidOperationException("معرف الصنف مطلوب.");
+                if (String.IsNullOrWhiteSpace((string)product["code"])) product["code"] = ProductCatalogEngine.GenerateNextCode(products);
+                if (!isComposite)
+                {
+                    if (Double.IsNaN(requestedQuantity) || Double.IsInfinity(requestedQuantity) || requestedQuantity < 0d)
+                        throw new InvalidOperationException("الكمية الافتتاحية يجب أن تكون غير سالبة.");
+                    product["warehouseQty"] = new JObject { [warehouseId] = requestedQuantity };
+                    product["currentQty"] = requestedQuantity;
+                    product["openingQty"] = requestedQuantity;
+                    product["avgCost"] = MoneyMath.D(product, "purchasePrice");
+                }
+                product["isDeleted"] = false;
+                product["isArchived"] = false;
+                product["addedDate"] = String.IsNullOrWhiteSpace((string)product["addedDate"]) ? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : (string)product["addedDate"];
+                product["updatedAt"] = now;
+                var openingQty = isComposite ? 0d : requestedQuantity;
+                var openingValue = (double)MoneyMath.Round((decimal)(openingQty * MoneyMath.D(product, "avgCost")), 6);
+                if (openingQty > 0.000001d)
+                {
+                    var openingId = "TX-OPENING-STOCK-" + id;
+                    var memo = "رصيد مخزون افتتاحي للصنف " + (string)product["name"];
+                    var journalPosted = openingValue > 0.005d && postOpeningStockJournal;
+                    if (journalPosted)
+                    {
+                        if (!canManageAccounts) throw new UnauthorizedAccessException("ترحيل قيمة الرصيد المخزني الافتتاحي يتطلب صلاحية إدارة الحسابات.");
+                        var accounts = ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
+                        if (!accounts.Any(a => (string)a["id"] == "ACC-ASSET-INV") || !accounts.Any(a => (string)a["id"] == "ACC-CAP-RETAINED"))
+                            throw new InvalidOperationException("حساب المخزون 1301 أو الأرباح المحتجزة 3104 غير موجود أو غير نشط.");
+                        var tx = new JObject
+                        {
+                            ["id"] = openingId, ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                            ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture), ["timestamp"] = now,
+                            ["type"] = "opening", ["typeLabel"] = "رصيد مخزون افتتاحي", ["description"] = memo,
+                            ["amount"] = openingValue, ["docRef"] = id, ["user"] = userName ?? String.Empty,
+                            ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now,
+                            ["lines"] = new JArray(
+                                new JObject { ["accountId"] = "ACC-ASSET-INV", ["debit"] = openingValue, ["credit"] = 0d, ["memo"] = memo },
+                                new JObject { ["accountId"] = "ACC-CAP-RETAINED", ["debit"] = 0d, ["credit"] = openingValue, ["memo"] = memo })
+                        };
+                        if (!DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(tx["lines"] as JArray)) throw new InvalidOperationException("قيد المخزون الافتتاحي غير متوازن.");
+                        mutations.Add(LocalMutation.Upsert("transactions", openingId, tx));
+                    }
+                    var movementId = "MOV-OPENING-" + id;
+                    var movement = new JObject
+                    {
+                        ["id"] = movementId, ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture), ["productId"] = id,
+                        ["type"] = "opening", ["qtyChange"] = openingQty, ["balanceAfter"] = openingQty,
+                        ["warehouseId"] = warehouseId, ["docRef"] = journalPosted ? openingId : "OPENING-STOCK-" + id, ["notes"] = memo,
+                        ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now
+                    };
+                    mutations.Add(LocalMutation.Upsert("stockMovements", movementId, movement));
+                }
+                product["openingJournalPosted"] = !isComposite && openingQty > 0.000001d && postOpeningStockJournal && openingValue > 0.005d;
+                // Add the product upsert after the opening-journal flag is set so the local/cloud payload contains it.
+                mutations.Add(LocalMutation.Upsert("products", id, product));
+            }
+
+            try { ProductCatalogEngine.ValidateProduct(product, products); }
+            catch { throw; }
+            AddProductCategoryIfMissing(product, mutations, now);
+            _sync.CommitBatch(mutations);
+        }
+
+        private static void CopyProductMetadata(JObject source, JObject target)
+        {
+            foreach (var key in new[] { "id", "code", "barcode", "name", "category", "unit", "purchasePrice", "lastPurchasePrice", "salePrice", "wholesalePrice", "minStock", "description", "updatedAt" })
+                target[key] = source[key] == null ? JValue.CreateNull() : source[key].DeepClone();
+        }
+
+        private void AddProductCategoryIfMissing(JObject product, IList<LocalMutation> mutations, long now)
+        {
+            var category = (string)product["category"] ?? "عام";
+            if (String.IsNullOrWhiteSpace(category)) category = "عام";
+            if (category == "عام") return;
+            var store = ReadStore();
+            var categories = store["productCategories"] as JArray ?? new JArray("عام");
+            if (categories.Any(x => String.Equals(x.ToString(), category, StringComparison.OrdinalIgnoreCase))) return;
+            categories.Add(category);
+            var deleted = store["deletedProductCategoriesV37"] as JArray ?? new JArray();
+            var cleanedDeleted = new JArray(deleted.Where(x => !String.Equals(x.ToString(), category, StringComparison.OrdinalIgnoreCase)));
+            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject { ["productCategories"] = categories, ["deletedProductCategoriesV37"] = cleanedDeleted, ["storeUpdatedAt"] = now }));
+        }
+
+        public void SaveProductCategory(string oldName, string newName)
+        {
+            var clean = (newName ?? String.Empty).Trim();
+            if (clean.Length == 0) throw new InvalidOperationException("اسم الفئة مطلوب.");
+            var store = ReadStore();
+            var categories = store["productCategories"] as JArray ?? new JArray("عام");
+            var old = (oldName ?? String.Empty).Trim();
+            if (old.Length > 0 && (String.Equals(old, "عام", StringComparison.OrdinalIgnoreCase) || String.Equals(old, "أخرى", StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("لا يمكن تغيير الفئتين الأساسيتين عام وأخرى.");
+            var duplicate = categories.Any(x => String.Equals(x.ToString().Trim(), clean, StringComparison.OrdinalIgnoreCase) && !String.Equals(x.ToString().Trim(), old, StringComparison.OrdinalIgnoreCase));
+            if (duplicate) throw new InvalidOperationException("توجد فئة بالاسم نفسه بالفعل.");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (old.Length > 0)
+            {
+                var found = categories.Any(x => String.Equals(x.ToString().Trim(), old, StringComparison.OrdinalIgnoreCase));
+                if (!found) throw new InvalidOperationException("الفئة المراد تعديلها غير موجودة.");
+                for (var i = 0; i < categories.Count; i++) if (String.Equals(categories[i].ToString().Trim(), old, StringComparison.OrdinalIgnoreCase)) { categories[i] = clean; break; }
+            }
+            else if (!categories.Any(x => String.Equals(x.ToString().Trim(), clean, StringComparison.OrdinalIgnoreCase))) categories.Add(clean);
+            var deleted = store["deletedProductCategoriesV37"] as JArray ?? new JArray();
+            var nextDeleted = new JArray(deleted.Where(x => !String.Equals(x.ToString(), clean, StringComparison.OrdinalIgnoreCase)));
+            if (old.Length > 0 && !String.Equals(old, clean, StringComparison.OrdinalIgnoreCase) && !nextDeleted.Any(x => String.Equals(x.ToString(), old, StringComparison.OrdinalIgnoreCase))) nextDeleted.Add(old);
+            var mutations = new List<LocalMutation>();
+            if (old.Length > 0 && !String.Equals(old, clean, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var product in ReadCollection("products").Where(p => String.Equals((string)p["category"], old, StringComparison.OrdinalIgnoreCase)))
+                {
+                    product["category"] = clean; product["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("products", (string)product["id"], product));
+                }
+            }
+            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject { ["productCategories"] = categories, ["deletedProductCategoriesV37"] = nextDeleted, ["storeUpdatedAt"] = now }));
+            _sync.CommitBatch(mutations);
+        }
+
+        public void DeleteProductCategory(string categoryName)
+        {
+            var clean = (categoryName ?? String.Empty).Trim();
+            if (clean.Length == 0) throw new InvalidOperationException("حدد فئة لحذفها.");
+            if (String.Equals(clean, "عام", StringComparison.OrdinalIgnoreCase) || String.Equals(clean, "أخرى", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("لا يمكن حذف الفئتين الأساسيتين عام وأخرى.");
+            var store = ReadStore();
+            var categories = store["productCategories"] as JArray ?? new JArray("عام");
+            if (!categories.Any(x => String.Equals(x.ToString().Trim(), clean, StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("الفئة غير موجودة.");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var nextCategories = new JArray(categories.Where(x => !String.Equals(x.ToString().Trim(), clean, StringComparison.OrdinalIgnoreCase)));
+            if (!nextCategories.Any(x => String.Equals(x.ToString(), "أخرى", StringComparison.OrdinalIgnoreCase))) nextCategories.Add("أخرى");
+            var deleted = store["deletedProductCategoriesV37"] as JArray ?? new JArray();
+            var nextDeleted = new JArray(deleted.Where(x => !String.Equals(x.ToString(), clean, StringComparison.OrdinalIgnoreCase)));
+            nextDeleted.Add(clean);
+            var mutations = new List<LocalMutation>();
+            foreach (var product in ReadCollection("products").Where(p => String.Equals(((string)p["category"] ?? String.Empty).Trim(), clean, StringComparison.OrdinalIgnoreCase)))
+            {
+                product["category"] = "أخرى"; product["updatedAt"] = now;
+                mutations.Add(LocalMutation.Upsert("products", (string)product["id"], product));
+            }
+            mutations.Add(LocalMutation.Patch("store", "__root__", new JObject { ["productCategories"] = nextCategories, ["deletedProductCategoriesV37"] = nextDeleted, ["storeUpdatedAt"] = now }));
+            _sync.CommitBatch(mutations);
+        }
+
+        public void SaveWarehouse(JObject warehouse)
+        {
+            if (warehouse == null) throw new InvalidOperationException("بيانات المخزن غير متاحة.");
+            var id = (string)warehouse["id"] ?? String.Empty;
+            var name = ((string)warehouse["name"] ?? String.Empty).Trim();
+            if (id.Length == 0 || name.Length == 0) throw new InvalidOperationException("معرف المخزن واسمه مطلوبان.");
+            var warehouses = ReadCollection("warehouses");
+            var sameId = warehouses.FirstOrDefault(w => String.Equals((string)w["id"], id, StringComparison.Ordinal));
+            if (sameId != null && (MoneyMath.B(sameId, "isDeleted") || MoneyMath.B(sameId, "isArchived")))
+                throw new InvalidOperationException("هذا المخزن محذوف أو مؤرشف؛ لا يمكن إحياؤه بمعرف قديم.");
+            if (warehouses.Any(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived") && (string)w["id"] != id && String.Equals(((string)w["name"] ?? String.Empty).Trim(), name, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("يوجد مخزن آخر بالاسم نفسه.");
+            warehouse["name"] = name; warehouse["location"] = ((string)warehouse["location"] ?? String.Empty).Trim();
+            warehouse["isDeleted"] = false; warehouse["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("warehouses", id, warehouse) });
+        }
+
+        public void SetDefaultWarehouse(string warehouseId)
+        {
+            var warehouse = ReadCollection("warehouses").FirstOrDefault(w => (string)w["id"] == warehouseId && !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"));
+            if (warehouse == null) throw new InvalidOperationException("المخزن الافتراضي غير موجود أو غير نشط.");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var mutations = new List<LocalMutation>
+            {
+                LocalMutation.Patch("store", "__root__", new JObject { ["defaultWarehouseId"] = warehouseId, ["storeUpdatedAt"] = now })
+            };
+            foreach (var item in ReadCollection("warehouses"))
+            {
+                var clone = (JObject)item.DeepClone();
+                clone["isDefault"] = String.Equals((string)clone["id"], warehouseId, StringComparison.Ordinal);
+                clone["updatedAt"] = now;
+                mutations.Add(LocalMutation.Upsert("warehouses", (string)clone["id"], clone));
+            }
+            _sync.CommitBatch(mutations);
+        }
+
+        public void DeleteWarehouse(string warehouseId)
+        {
+            if (String.IsNullOrWhiteSpace(warehouseId) || warehouseId == "WH-MAIN") throw new InvalidOperationException("لا يمكن حذف المخزن الرئيسي WH-MAIN.");
+            var warehouse = ReadCollection("warehouses").FirstOrDefault(w => (string)w["id"] == warehouseId && !MoneyMath.B(w, "isDeleted"));
+            if (warehouse == null || MoneyMath.B(warehouse, "isArchived")) throw new InvalidOperationException("المخزن غير موجود أو مؤرشف.");
+            if (String.Equals((string)ReadStore()["defaultWarehouseId"], warehouseId, StringComparison.Ordinal))
+                throw new InvalidOperationException("لا يمكن حذف المخزن الافتراضي. عيّن مخزناً افتراضياً آخر أولاً.");
+            var products = ReadCollection("products");
+            if (products.Any(p => Math.Abs(MoneyMath.D(p["warehouseQty"] as JObject ?? new JObject(), warehouseId)) > 0.000001d))
+                throw new InvalidOperationException("لا يمكن حذف مخزن يحتوي على أرصدة أصناف؛ انقل الكميات أولاً.");
+            if (ReadCollection("invoices").Any(i => !MoneyMath.B(i, "isDeleted") && (string)i["warehouseId"] == warehouseId) ||
+                ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && (string)m["warehouseId"] == warehouseId) ||
+                ReadCollection("stockAdjustments").Any(a => !MoneyMath.B(a, "isDeleted") && (string)a["warehouseId"] == warehouseId))
+                throw new InvalidOperationException("لا يمكن حذف مخزن مرتبط بفواتير أو حركات أو تسويات تاريخية؛ اتركه في السجل أو أرشفه.");
+            var mutations = new List<LocalMutation>();
+            foreach (var product in products)
+            {
+                var map = product["warehouseQty"] as JObject;
+                if (map != null && map.Property(warehouseId) != null)
+                {
+                    var clone = (JObject)product.DeepClone();
+                    ((JObject)clone["warehouseQty"]).Remove(warehouseId); clone["currentQty"] = ((JObject)clone["warehouseQty"]).Properties().Sum(x => MoneyMath.Safe(x.Value));
+                    clone["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    mutations.Add(LocalMutation.Upsert("products", (string)clone["id"], clone));
+                }
+            }
+            mutations.Add(LocalMutation.Delete("warehouses", warehouseId));
+            _sync.CommitBatch(mutations);
+        }
+
+        public void TransferProductStock(string productId, string fromWarehouseId, string toWarehouseId, double quantity, string userName)
+        {
+            var mutations = ProductCatalogEngine.BuildWarehouseTransfer(productId, fromWarehouseId, toWarehouseId, quantity,
+                ReadCollection("products").ToList(), ReadCollection("warehouses").ToList(), ReadStore(), userName);
+            _sync.CommitBatch(mutations);
+        }
+
+        public void ArchiveProduct(string productId)
+        {
+            var product = ReadCollection("products").FirstOrDefault(p => (string)p["id"] == productId && !MoneyMath.B(p, "isDeleted"));
+            if (product == null) throw new InvalidOperationException("الصنف غير موجود.");
+            var stockMap = product["warehouseQty"] as JObject;
+            var hasQty = Math.Abs(MoneyMath.D(product, "currentQty")) > 0.000001d ||
+                (stockMap != null && stockMap.Properties().Any(x => Math.Abs(MoneyMath.Safe(x.Value)) > 0.000001d));
+            var referenced = ReadCollection("invoices").Where(i => !MoneyMath.B(i, "isDeleted")).Any(i => (i["items"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
+            var usedByComposite = ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && MoneyMath.B(p, "isComposite")).Any(p => (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
+            var hasMovement = ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && (string)m["productId"] == productId);
+            product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (hasQty || referenced || usedByComposite || hasMovement) product["isArchived"] = true;
+            else product["isDeleted"] = true;
+            _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
+        }
+
+        public void RestoreProduct(string productId)
+        {
+            var product = ReadCollection("products").FirstOrDefault(p => (string)p["id"] == productId && (MoneyMath.B(p, "isDeleted") || MoneyMath.B(p, "isArchived")));
+            if (product == null) throw new InvalidOperationException("الصنف غير موجود في الأرشيف أو سلة المحذوفات.");
+            ProductCatalogEngine.ValidateProduct(product, ReadCollection("products"));
+            product["isDeleted"] = false;
+            product["isArchived"] = false;
+            product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
+        }
+
+        public void SaveCompositeProduct(JObject product)
+        {
+            if (product == null) throw new InvalidOperationException("بيانات الصنف المركب غير متاحة.");
+            var products = ReadCollection("products").ToList();
+            var id = (string)product["id"] ?? String.Empty;
+            if (String.IsNullOrWhiteSpace(id)) throw new InvalidOperationException("معرف الصنف المركب مطلوب.");
+            var anyExisting = products.FirstOrDefault(p => String.Equals((string)p["id"], id, StringComparison.Ordinal));
+            if (anyExisting != null && (MoneyMath.B(anyExisting, "isDeleted") || MoneyMath.B(anyExisting, "isArchived")))
+                throw new InvalidOperationException("الصنف المحذوف أو المؤرشف لا يمكن إحياؤه من محرر الأصناف المركبة.");
+            var existing = anyExisting;
+            if (existing != null && !MoneyMath.B(existing, "isComposite"))
+            {
+                var usedByComposite = products.Where(p => (string)p["id"] != id && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived") && MoneyMath.B(p, "isComposite"))
+                    .Any(p => (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>().Any(c => String.Equals((string)c["productId"], id, StringComparison.Ordinal)));
+                if (usedByComposite) throw new InvalidOperationException("لا يمكن تحويل صنف أساسي مستخدم كمكون في صنف مركّب إلى صنف مركّب آخر.");
+                var hasStock = Math.Abs(MoneyMath.D(existing, "currentQty")) > 0.000001d;
+                var hasInvoiceHistory = ReadCollection("invoices").Where(i => !MoneyMath.B(i, "isDeleted")).Any(i => (i["items"] as JArray ?? new JArray()).OfType<JObject>().Any(line => String.Equals((string)line["productId"], id, StringComparison.Ordinal)));
+                var hasMovements = ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && String.Equals((string)m["productId"], id, StringComparison.Ordinal));
+                if (hasStock || hasInvoiceHistory || hasMovements)
+                    throw new InvalidOperationException("لا يمكن تحويل صنف أساسي إلى مركب بعد وجود مخزون أو فواتير أو حركات تاريخية؛ أنشئ صنفاً مركباً جديداً للحفاظ على السجلات.");
+            }
+            var error = CompositeProductEngine.ValidateComponents(product["compositeComponents"] as JArray, products, id);
+            if (!String.IsNullOrWhiteSpace(error)) throw new InvalidOperationException(error);
+            product["isComposite"] = true; product["currentQty"] = 0d; product["warehouseQty"] = new JObject();
+            product["avgCost"] = CompositeProductEngine.ResolveCost(product, products, ReadStore());
+            product["purchasePrice"] = MoneyMath.D(product, "avgCost");
+            product["isDeleted"] = false; product["isArchived"] = false; product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (String.IsNullOrWhiteSpace((string)product["code"])) product["code"] = ProductCatalogEngine.GenerateNextCode(products);
+            ProductCatalogEngine.ValidateProduct(product, products);
+            var mutations = new List<LocalMutation> { LocalMutation.Upsert("products", id, product) };
+            AddProductCategoryIfMissing(product, mutations, Convert.ToInt64(MoneyMath.D(product, "updatedAt")));
+            _sync.CommitBatch(mutations);
+        }
 
         public void AdjustStock(string productId, string warehouseId, double newQty, string reason, bool canManageAccounts, string userName)
         {
@@ -517,9 +939,12 @@ namespace Rashidi.Accountant.Windows.Services
         public void CommitInvoiceReturn(JObject invoice, IDictionary<string, double> requestedQuantities, string userName)
         {
             if (invoice == null) throw new ArgumentNullException("invoice");
-            EnsureMutationDateAllowed((string)invoice["date"] ?? String.Empty, "إرجاع فاتورة من فترة مغلقة");
+            var invoiceId = (string)invoice["id"] ?? String.Empty;
+            var currentInvoice = ReadCollection("invoices").FirstOrDefault(x => String.Equals((string)x["id"], invoiceId, StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted"));
+            if (currentInvoice == null) throw new InvalidOperationException("الفاتورة الأصلية محذوفة أو غير موجودة؛ أعد تحميل السجل قبل المرتجع.");
+            EnsureMutationDateAllowed((string)currentInvoice["date"] ?? String.Empty, "إرجاع فاتورة من فترة مغلقة");
             EnsureMutationDateAllowed(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "ترحيل مرتجع جديد");
-            var mutations = InvoiceReturnEngine.Build(invoice, requestedQuantities,
+            var mutations = InvoiceReturnEngine.Build(currentInvoice, requestedQuantities,
                 ReadCollection("accounts"), ReadCollection("products"), ReadCollection("stockMovements"), ReadStore(), userName);
             if (mutations == null || mutations.Count == 0) throw new InvalidOperationException("لم ينتج عن المرتجع أي تغييرات قابلة للحفظ.");
             _sync.CommitBatch(mutations);
@@ -676,7 +1101,7 @@ namespace Rashidi.Accountant.Windows.Services
             updated["archivedPreviousActive"] = account["active"] == null || MoneyMath.B(account, "active");
             updated["isArchived"] = true;
             updated["active"] = false;
-            updated["archivedAt"] = now;
+            updated["archivedAt"] = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             updated["updatedAt"] = now;
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("accounts", id, updated) });
         }
@@ -722,9 +1147,13 @@ namespace Rashidi.Accountant.Windows.Services
         {
             var transaction = ReadCollection("transactions").FirstOrDefault(t => String.Equals((string)t["id"], id, StringComparison.Ordinal) && !MoneyMath.B(t, "isDeleted"));
             if (transaction == null) throw new InvalidOperationException("القيد غير موجود أو محذوف.");
+            if (MoneyMath.B(transaction, "isArchived")) throw new InvalidOperationException("الحركة مؤرشفة ولا يمكن حذفها من هنا.");
             if (!String.IsNullOrWhiteSpace((string)transaction["invoiceId"])) throw new InvalidOperationException("هذه الحركة مرتبطة بفاتورة؛ افتح الفاتورة لتعديلها أو حذفها حتى لا يختل المخزون.");
+            if (!String.IsNullOrWhiteSpace((string)transaction["dailyClosingId"])) throw new InvalidOperationException("قيد إغلاق اليومية محمي؛ افتح محضر الإغلاق لمراجعته.");
             var type = (string)transaction["type"] ?? "";
             if (type == "opening" || type == "opening_balance") throw new InvalidOperationException("قيد الرصيد الافتتاحي محمي. استخدم قيد تسوية متوازناً بدلاً من حذفه.");
+            if (!String.Equals(type, "manual_journal", StringComparison.OrdinalIgnoreCase) && !IsEditablePartyVoucherType(type))
+                throw new InvalidOperationException("هذا القيد صادر عن مصدر آخر ولا يمكن حذفه من كشف الحساب.");
             EnsureMutationDateAllowed((string)transaction["date"] ?? String.Empty, "حذف القيد");
             var updated = (JObject)transaction.DeepClone();
             updated["isDeleted"] = true;
@@ -737,9 +1166,51 @@ namespace Rashidi.Accountant.Windows.Services
             var quotation = ReadCollection("quotations").FirstOrDefault(x => (string)x["id"] == id && !MoneyMath.B(x, "isDeleted"));
             if (quotation == null) throw new InvalidOperationException("عرض السعر غير موجود أو محذوف مسبقاً.");
             EnsureMutationDateAllowed((string)quotation["date"] ?? String.Empty, "حذف عرض السعر");
+            if (String.Equals((string)quotation["status"], "converted", StringComparison.OrdinalIgnoreCase) || !String.IsNullOrWhiteSpace((string)quotation["convertedInvoiceId"]))
+                throw new InvalidOperationException("عرض السعر تم تحويله إلى فاتورة؛ لا يمكن حذف سجل التحويل المرتبط به.");
             var updated = (JObject)quotation.DeepClone();
             updated["isDeleted"] = true; updated["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("quotations", id, updated) });
+        }
+
+
+        public JObject ConvertQuotationToInvoice(string quotationId, string userName)
+        {
+            if (String.IsNullOrWhiteSpace(quotationId)) throw new ArgumentException("معرف عرض السعر مطلوب.", "quotationId");
+            var quotation = ReadCollection("quotations").FirstOrDefault(x => String.Equals((string)x["id"], quotationId, StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted"));
+            if (quotation == null) throw new InvalidOperationException("عرض السعر غير موجود أو محذوف.");
+            if (String.Equals((string)quotation["status"], "converted", StringComparison.OrdinalIgnoreCase) || !String.IsNullOrWhiteSpace((string)quotation["convertedInvoiceId"]))
+                throw new InvalidOperationException("تم تحويل عرض السعر مسبقاً إلى فاتورة.");
+            EnsureDefaultStructures();
+            var store = ReadStore() ?? new JObject();
+            var partyId = (string)quotation["partyId"] ?? "ACC-CUST-CASH";
+            if (String.IsNullOrWhiteSpace(partyId)) partyId = "ACC-CUST-CASH";
+            var cashId = (string)store["defaultCashboxId"] ?? "ACC-CASH-MAIN";
+            var warehouseId = (string)store["defaultWarehouseId"] ?? "WH-MAIN";
+            EnsureMutationDateAllowed(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "تحويل عرض السعر إلى فاتورة");
+            var draft = new JObject
+            {
+                ["kind"] = "sale", ["paymentMethod"] = "cash", ["partyId"] = partyId,
+                ["receiveAccountId"] = cashId, ["warehouseId"] = warehouseId,
+                ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["discount"] = 0d, ["tax"] = 0d, ["paidAmount"] = 0d,
+                ["isWholesaleSaleV31"] = MoneyMath.B(quotation, "isWholesaleSaleV31"),
+                ["notes"] = "تحويل من عرض السعر " + ((string)quotation["number"] ?? quotationId) + (String.IsNullOrWhiteSpace((string)quotation["notes"]) ? "" : " • " + (string)quotation["notes"]),
+                ["items"] = quotation["items"] == null ? new JArray() : quotation["items"].DeepClone()
+            };
+            var result = InvoicePostingEngine.Build(draft, null, ReadCollection("accounts"), ReadCollection("products"),
+                ReadCollection("warehouses"), ReadCollection("invoices"), ReadCollection("stockMovements"), store, userName, null);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var converted = (JObject)quotation.DeepClone();
+            converted["status"] = "converted";
+            converted["convertedInvoiceId"] = (string)result.Invoice["id"];
+            converted["convertedInvoiceNumber"] = (string)result.Invoice["number"];
+            converted["convertedAt"] = now;
+            converted["updatedAt"] = now;
+            var mutations = new List<LocalMutation>(result.Mutations);
+            mutations.Add(LocalMutation.Upsert("quotations", quotationId, converted));
+            _sync.CommitBatch(mutations);
+            return result.Invoice;
         }
 
         public void SaveQuotation(JObject quotation)
@@ -747,10 +1218,69 @@ namespace Rashidi.Accountant.Windows.Services
             if (quotation == null) throw new ArgumentNullException("quotation");
             var items = quotation["items"] as JArray;
             if (items == null || items.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل لعرض السعر.");
-            EnsureMutationDateAllowed((string)quotation["date"] ?? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "حفظ عرض السعر");
+            var dateText = (string)quotation["date"] ?? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            DateTime parsedDate;
+            if (!DateTime.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate)) throw new InvalidOperationException("تاريخ عرض السعر غير صالح.");
+            var validUntilText = (string)quotation["validUntil"] ?? dateText;
+            DateTime validUntil;
+            if (!DateTime.TryParseExact(validUntilText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out validUntil) || validUntil.Date < parsedDate.Date)
+                throw new InvalidOperationException("تاريخ انتهاء عرض السعر غير صالح أو يسبق تاريخ الإصدار.");
+            EnsureMutationDateAllowed(dateText, "حفظ عرض السعر");
             var id = quotation["id"] == null ? "QUO-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) : quotation["id"].ToString();
-            quotation["id"] = id; quotation["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("quotations", id, quotation) });
+            var store = ReadStore() ?? new JObject();
+            var isNewQuotation = quotation["id"] == null || !ReadCollection("quotations").Any(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
+            var current = ReadCollection("quotations").FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
+            if (current != null && MoneyMath.B(current, "isDeleted")) throw new InvalidOperationException("عرض السعر محذوف منطقياً؛ لا يمكن إحياؤه من محرر مفتوح.");
+            if (current != null && String.Equals((string)current["status"], "converted", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("تم تحويل عرض السعر إلى فاتورة؛ لا يمكن تعديله بعد التحويل.");
+            var productIds = new HashSet<string>(ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).Select(p => (string)p["id"] ?? String.Empty), StringComparer.Ordinal);
+            var number = ((string)quotation["number"] ?? String.Empty).Trim();
+            var nextQuotationNum = (int)MoneyMath.D(store, "nextQuotationNum");
+            if (number.Length == 0) number = "QUO-" + Math.Max(1, nextQuotationNum).ToString("0000", CultureInfo.InvariantCulture);
+            if (ReadCollection("quotations").Any(x => !String.Equals((string)x["id"], id, StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && String.Equals((string)x["number"], number, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("رقم عرض السعر مستخدم بالفعل: " + number);
+            var partyId = (string)quotation["partyId"] ?? String.Empty;
+            if (!String.IsNullOrWhiteSpace(partyId) && !ReadCollection("accounts").Any(a => String.Equals((string)a["id"], partyId, StringComparison.Ordinal) && String.Equals((string)a["category"], "customer", StringComparison.Ordinal) && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")))
+                throw new InvalidOperationException("العميل المحدد في عرض السعر غير موجود أو غير نشط.");
+            var normalizedItems = new JArray();
+            decimal quotationSubtotal = 0m;
+            foreach (var token in items)
+            {
+                var item = token as JObject;
+                if (item == null) throw new InvalidOperationException("يوجد بند غير صالح في عرض السعر؛ راجع الاسم والكمية والسعر والخصم.");
+                var itemName = ((string)item["name"] ?? String.Empty).Trim();
+                var qty = MoneyMath.D(item, "qty");
+                var price = MoneyMath.D(item, "price");
+                var lineDiscount = MoneyMath.D(item, "discount");
+                if (itemName.Length == 0 || qty <= 0d || price < 0d || lineDiscount < 0d ||
+                    Double.IsNaN(qty) || Double.IsInfinity(qty) || Double.IsNaN(price) || Double.IsInfinity(price) ||
+                    Double.IsNaN(lineDiscount) || Double.IsInfinity(lineDiscount) ||
+                    lineDiscount > qty * price + 0.000001d || Double.IsInfinity(qty * price))
+                    throw new InvalidOperationException("يوجد بند غير صالح في عرض السعر؛ راجع الاسم والكمية والسعر والخصم.");
+                var productId = (string)item["productId"] ?? String.Empty;
+                if (productId.Length == 0 || !productIds.Contains(productId)) throw new InvalidOperationException("أحد أصناف عرض السعر غير مرتبط بصنف نشط أو أن الصنف محذوف: " + itemName);
+                var normalizedItem = (JObject)item.DeepClone();
+                var lineTotal = MoneyMath.Round((decimal)(qty * price - lineDiscount));
+                normalizedItem["name"] = itemName;
+                normalizedItem["qty"] = qty;
+                normalizedItem["price"] = price;
+                normalizedItem["discount"] = lineDiscount;
+                normalizedItem["total"] = lineTotal;
+                normalizedItems.Add(normalizedItem);
+                quotationSubtotal += lineTotal;
+            }
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            quotation["date"] = dateText; quotation["validUntil"] = validUntilText;
+            quotation["items"] = normalizedItems;
+            quotation["subtotal"] = MoneyMath.Round(quotationSubtotal);
+            quotation["total"] = MoneyMath.Round(quotationSubtotal);
+            var originalCreatedAt = current == null ? 0d : MoneyMath.D(current, "createdAt");
+            if (originalCreatedAt <= 0d && current != null) originalCreatedAt = MoneyMath.D(current, "updatedAt");
+            quotation["createdAt"] = current == null ? now : (originalCreatedAt > 0d ? originalCreatedAt : now);
+            quotation["createdBy"] = current == null ? ((string)quotation["createdBy"] ?? String.Empty) : ((string)current["createdBy"] ?? (string)quotation["createdBy"] ?? String.Empty);
+            quotation["id"] = id; quotation["number"] = number; quotation["isDeleted"] = false; quotation["updatedAt"] = now;
+            var mutations = new List<LocalMutation> { LocalMutation.Upsert("quotations", id, quotation) };
+            if (isNewQuotation) mutations.Add(LocalMutation.Patch("store", "__root__", new JObject { ["nextQuotationNum"] = Math.Max(1, nextQuotationNum) + 1, ["storeUpdatedAt"] = now }));
+            _sync.CommitBatch(mutations);
         }
     }
 }

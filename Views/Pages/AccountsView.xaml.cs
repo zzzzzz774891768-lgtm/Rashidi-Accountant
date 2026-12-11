@@ -37,7 +37,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event Action<string> ArchiveCustomCategoryRequested;
         public event Action<string> DeleteCustomCategoryRequested;
         public event Action<string> RestoreCustomCategoryRequested;
+        public event Action<string> QuickDailyExpenseRequested;
         public event Action<string> RestoreAccountRequested;
+        private bool _canUseQuickExpenses;
 
         public AccountsView()
         {
@@ -103,6 +105,32 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
         }
 
+        public void SetQuickExpenseAvailability(bool allowed)
+        {
+            _canUseQuickExpenses = allowed;
+            dailyExpenseQuickPanel.Visibility = _selectedCategory == "daily_expense" && allowed ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void SetExpenseBreakdown(IEnumerable<KeyValuePair<string, double>> values)
+        {
+            expenseBreakdownRows.Children.Clear();
+            var rows = (values ?? Enumerable.Empty<KeyValuePair<string, double>>())
+                .Where(x => x.Value > 0.005d).OrderByDescending(x => x.Value).ToList();
+            var total = rows.Sum(x => x.Value);
+            txtExpenseBreakdownEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var row in rows)
+            {
+                var percent = total <= 0.005d ? 0d : Math.Max(0d, Math.Min(100d, row.Value / total * 100d));
+                var panel = new StackPanel { Width = 205, Margin = new Thickness(4, 2, 4, 2) };
+                var header = new DockPanel();
+                header.Children.Add(new TextBlock { Text = row.Key, FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#7F1D1D")), TextTrimming = TextTrimming.CharacterEllipsis });
+                header.Children.Add(new TextBlock { Text = row.Value.ToString("N2", System.Globalization.CultureInfo.InvariantCulture), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#991B1B")), HorizontalAlignment = HorizontalAlignment.Right });
+                panel.Children.Add(header);
+                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = percent, Height = 8, Margin = new Thickness(0, 3, 0, 0), Foreground = new SolidColorBrush(ColorFromHex("#DC2626")), Background = new SolidColorBrush(ColorFromHex("#FEE2E2")) });
+                expenseBreakdownRows.Children.Add(panel);
+            }
+        }
+
         public void SetOverview(string count, string debit, string credit, string difference)
         {
             txtAccountsCount.Text = count ?? "0";
@@ -126,6 +154,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
             txtArchiveHint.Text = archived ? "وضع الأرشيف: الاستعادة تعيد الحساب للقائمة النشطة دون حذف تاريخه." : "";
             RestoreSelectedButtonEnabled = archived;
+            dailyExpenseQuickPanel.Visibility = !archived && _selectedCategory == "daily_expense" && _canUseQuickExpenses ? Visibility.Visible : Visibility.Collapsed;
+            operatingExpenseBreakdownPanel.Visibility = !archived && _selectedCategory == "expense" ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private bool RestoreSelectedButtonEnabled
@@ -242,6 +272,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private void CreateAccount_Click(object sender, RoutedEventArgs e) { CreateAccountRequested?.Invoke(this, EventArgs.Empty); }
         private void CreateCustomCategory_Click(object sender, RoutedEventArgs e) { CreateCustomCategoryRequested?.Invoke(this, EventArgs.Empty); }
+        private void QuickExpense_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null && button.Tag != null && _canUseQuickExpenses)
+                QuickDailyExpenseRequested?.Invoke(Convert.ToString(button.Tag));
+        }
         private void CategoryButton_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;

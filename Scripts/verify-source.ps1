@@ -153,7 +153,7 @@ foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_jo
 if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw) -notmatch 'ManualJournal_Click') { throw 'Account detail must open the manual journal editor.' }
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
-$accountsXaml = (Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml') -Raw) + "`n" + (Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw)
+$accountsXaml = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml') -Raw
 if ($accountsXaml -notmatch 'capital_drawings' -or $accountsXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups in AccountsView.' }
 if ($mainXaml -match 'cmbTypeFilter|كل الأنواع|للعرض فقط') { throw 'The generic all-types filter/read-only menu labels must not be present.' }
 $productEditorXaml = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml') -Raw

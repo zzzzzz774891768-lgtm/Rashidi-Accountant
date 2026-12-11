@@ -16,13 +16,13 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel Grid.Column="0"><TextBlock Text="نوع الفاتورة"/><ComboBox x:Name="cmbKind" Height="32" SelectionChanged="Kind_SelectionChanged"/></StackPanel>
                 <StackPanel Grid.Column="1"><TextBlock Text="العميل / المورد"/><ComboBox x:Name="cmbParty" Height="32" DisplayMemberPath="Name"/></StackPanel>
-                <StackPanel Grid.Column="2"><TextBlock Text="طريقة الدفع"/><ComboBox x:Name="cmbPayment" Height="32"><ComboBoxItem Content="نقدي" Tag="cash"/><ComboBoxItem Content="آجل" Tag="credit"/><ComboBoxItem Content="جزئي" Tag="mixed"/></ComboBox></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="طريقة الدفع"/><ComboBox x:Name="cmbPayment" Height="32" SelectionChanged="Payment_SelectionChanged"><ComboBoxItem Content="نقدي" Tag="cash"/><ComboBoxItem Content="آجل" Tag="credit"/><ComboBoxItem Content="جزئي" Tag="mixed"/></ComboBox></StackPanel>
                 <StackPanel Grid.Column="3"><TextBlock Text="الصندوق / البنك"/><ComboBox x:Name="cmbCash" Height="32" DisplayMemberPath="Name"/></StackPanel>
                 <StackPanel Grid.Column="4"><TextBlock Text="المخزن"/><ComboBox x:Name="cmbWarehouse" Height="32" DisplayMemberPath="Name"/></StackPanel>
                 <StackPanel Grid.Column="5"><TextBlock Text="التاريخ"/><TextBox x:Name="txtDate" Height="32"/></StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,4,0"><TextBlock Text="رقم الفاتورة (اختياري)"/><TextBox x:Name="txtNumber" Height="32"/></StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="4,8,0,0"><TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" Height="32"/></StackPanel>
-                <CheckBox x:Name="chkWholesale" Grid.Row="1" Grid.Column="5" Content="فاتورة جملة" VerticalAlignment="Center" Margin="8,12,0,0" Foreground="#92400E" FontWeight="SemiBold"/>
+                <CheckBox x:Name="chkWholesale" Grid.Row="1" Grid.Column="5" Content="فاتورة جملة" VerticalAlignment="Center" Margin="8,12,0,0" Foreground="#92400E" FontWeight="SemiBold" Click="WholesaleMode_Click"/>
             </Grid>
         </Border>
         <Grid Grid.Row="2">
@@ -31,9 +31,9 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="2.2*"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0"><TextBlock Text="الصنف / الباركود"/><ComboBox x:Name="cmbProduct" Height="34" IsEditable="True" IsTextSearchEnabled="True" DisplayMemberPath="Display" KeyDown="Product_KeyDown" SelectionChanged="Product_SelectionChanged"/></StackPanel>
-                    <StackPanel Grid.Column="1" Margin="5,0"><TextBlock Text="الكمية"/><TextBox x:Name="txtQty" Height="34" Text="1"/></StackPanel>
-                    <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="سعر الوحدة"/><TextBox x:Name="txtPrice" Height="34" Text="0"/></StackPanel>
-                    <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="خصم البند"/><TextBox x:Name="txtLineDiscount" Height="34" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="1" Margin="5,0"><TextBlock Text="الكمية"/><TextBox x:Name="txtQty" Height="34" Text="1" TextChanged="LineEntry_TextChanged"/></StackPanel>
+                    <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="سعر الوحدة"/><TextBox x:Name="txtPrice" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>
+                    <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="خصم البند"/><TextBox x:Name="txtLineDiscount" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>
                     <StackPanel Grid.Column="4" Margin="5,0"><TextBlock Text="إجمالي البند"/><TextBox x:Name="txtLineTotal" Height="34" Text="0"/></StackPanel>
                     <Button Grid.Column="5" Content="تطبيق الإجمالي ↔ السعر" VerticalAlignment="Bottom" Click="ApplyLineTotal_Click" Background="#E2E8F0"/>
                     <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Bottom"><Button Content="إضافة" Background="#FBBF24" Click="AddLine_Click"/><Button x:Name="btnNewProduct" Content="إكمال صنف شراء" Background="#DCFCE7" Click="CompleteProduct_Click"/></StackPanel>
@@ -55,8 +55,8 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock x:Name="txtSubtotal" Text="المجموع: 0" FontWeight="Bold" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" Margin="5,0"><TextBlock Text="الخصم العام"/><TextBox x:Name="txtDiscount" Text="0" TextChanged="Totals_TextChanged"/></StackPanel>
-                    <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="الضريبة"/><TextBox x:Name="txtTax" Text="0" TextChanged="Totals_TextChanged"/></StackPanel>
-                    <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="المبلغ المدفوع"/><TextBox x:Name="txtPaid" Text="0"/></StackPanel>
+                    <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="الضريبة"/><TextBox x:Name="txtTax" Text="0" IsReadOnly="True" ToolTip="تُحسب الضريبة تلقائياً وفق نسبة الضريبة وإعداد شامل أو غير شامل"/></StackPanel>
+                    <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="المبلغ المدفوع"/><TextBox x:Name="txtPaid" Text="0" TextChanged="Totals_TextChanged"/></StackPanel>
                     <TextBlock x:Name="txtTotal" Grid.Column="4" Text="الإجمالي: 0" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="txtRemaining" Grid.Column="5" Text="المتبقي: 0" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
                     <Button Grid.Column="6" Content="حذف البند المحدد" Click="RemoveLine_Click" Background="#FFE4E6" Foreground="#BE123C"/>

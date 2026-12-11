@@ -163,12 +163,12 @@ namespace Rashidi.Accountant.Windows.Views
             var canManage = _session.Can("manage_accounts") || (new[] { "cashbox", "bank", "wallet" }.Contains((string)_account["category"]) && _session.Can("manage_cashboxes"));
             btnArchiveAccount.IsEnabled = canManage;
             btnRestoreAccount.IsEnabled = canManage;
-            btnDeleteAccount.IsEnabled = _session.Can("manage_accounts");
+            btnDeleteAccount.IsEnabled = CanManageAccount();
             btnDeleteAccount.Visibility = isArchived ? Visibility.Collapsed : Visibility.Visible;
             var category = (string)_account["category"] ?? "";
             btnAccountInvoice.Visibility = category == "customer" || category == "supplier" ? Visibility.Visible : Visibility.Collapsed;
             btnAccountInvoice.IsEnabled = _createInvoice != null && !isArchived && (category == "customer" ? _session.Can("create_sales") : _session.Can("create_purchases"));
-            btnVoucher.IsEnabled = _session.Can("add_payments") || _session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"));
+            btnVoucher.IsEnabled = CanAddTransactionForAccount(category);
             btnManualJournal.IsEnabled = _session.Can("manage_accounts");
             btnEditAccount.IsEnabled = (_session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"))) && !isArchived;
             btnWhatsApp.IsEnabled = _session.Can("send_whatsapp") && (!String.IsNullOrWhiteSpace((string)_account["phone"]) || !String.IsNullOrWhiteSpace((string)_account["whatsapp"]));
@@ -245,10 +245,14 @@ namespace Rashidi.Accountant.Windows.Views
                 openInvoice.IsEnabled = row != null && !String.IsNullOrWhiteSpace(row.InvoiceId) && _openInvoice != null;
                 var transaction = row == null || row.Id.StartsWith("__", StringComparison.Ordinal) ? null : _workspace.ReadCollection("transactions").FirstOrDefault(t => String.Equals((string)t["id"], row.Id, StringComparison.Ordinal));
                 var lineCount = transaction == null ? 0 : (transaction["lines"] as JArray ?? new JArray()).Count;
-                var manual = transaction != null && String.Equals((string)transaction["type"], "manual_journal", StringComparison.OrdinalIgnoreCase) && String.IsNullOrWhiteSpace((string)transaction["invoiceId"]) && lineCount == 2;
-                var canEdit = manual && _session.Can("manage_accounts");
-                edit.IsEnabled = canEdit;
-                remove.IsEnabled = canEdit;
+                var manual = transaction != null && String.Equals((string)transaction["type"], "manual_journal", StringComparison.OrdinalIgnoreCase) && String.IsNullOrWhiteSpace((string)transaction["invoiceId"]) && String.IsNullOrWhiteSpace((string)transaction["dailyClosingId"]) && lineCount >= 2;
+                var partyAccount = FindEditablePartyAccount(transaction);
+                var partyVoucher = partyAccount != null && lineCount == 2;
+                var canManualEdit = manual && lineCount == 2 && _session.Can("manage_accounts");
+                var canManualDelete = manual && _session.Can("manage_accounts");
+                var canPartyEdit = partyVoucher && CanAddTransactionForAccount((string)partyAccount["category"]);
+                edit.IsEnabled = canManualEdit || canPartyEdit;
+                remove.IsEnabled = canManualDelete || canPartyEdit;
             };
             gridLedger.ContextMenu = menu;
         }
@@ -299,26 +303,37 @@ namespace Rashidi.Accountant.Windows.Views
             }
             var transaction = _workspace.ReadCollection("transactions").FirstOrDefault(t => String.Equals((string)t["id"], row.Id, StringComparison.Ordinal));
             if (transaction == null) return;
-            if (!String.Equals((string)transaction["type"], "manual_journal", StringComparison.OrdinalIgnoreCase))
+            var isManual = String.Equals((string)transaction["type"], "manual_journal", StringComparison.OrdinalIgnoreCase);
+            var partyAccount = FindEditablePartyAccount(transaction);
+            var isPartyVoucher = partyAccount != null && (transaction["lines"] as JArray ?? new JArray()).Count == 2;
+            if (!isManual && !isPartyVoucher)
             {
-                MessageBox.Show("هذا النوع من الحركات يُعدّل من الشاشة الأصلية التي أنشأته، ولا يُحرر كمجرد قيد يدوي.", "مصدر الحركة", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("هذه الحركة مرتبطة بمصدر آخر أو لا تتوفر بيانات طرفيها؛ يجب تعديلها من شاشة المصدر.", "حركة محمية", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            if (!_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف القيود."); return; }
+            if (isManual && !_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف القيود."); return; }
+            if (isPartyVoucher && !CanAddTransactionForAccount((string)partyAccount["category"])) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف سند هذا الحساب."); return; }
             if (String.Equals(Convert.ToString(item.Tag), "edit", StringComparison.Ordinal))
             {
+                if (isManual && (transaction["lines"] as JArray ?? new JArray()).Count != 2)
+                {
+                    MessageBox.Show("هذا قيد مركب متعدد الأطراف. محرر الحسابات الحالي يدعم تعديل القيد البسيط ذي الطرفين فقط؛ لم تُجرَ أي تغييرات.", "قيد مركب", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
                 try
                 {
-                    var editor = new ManualJournalWindow(_workspace, _session, transaction) { Owner = this };
+                    Window editor;
+                    if (isManual) editor = new ManualJournalWindow(_workspace, _session, transaction) { Owner = this };
+                    else editor = new PartyVoucherWindow(_workspace, partyAccount, _session.Name, _session.Uid, transaction) { Owner = this };
                     if (editor.ShowDialog() == true) { LoadStatement(); if (_changed != null) _changed(); }
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تعديل القيد", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تعديل الحركة", MessageBoxButton.OK, MessageBoxImage.Warning); }
             }
             else
             {
-                if (MessageBox.Show("سيتم حذف طرفي القيد المزدوج منطقياً وإعادة احتساب الرصيد. هل تريد المتابعة؟", "حذف قيد", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show("سيتم حذف طرفي القيد المزدوج منطقياً وإعادة احتساب أرصدة الحسابات. هل تريد المتابعة؟", "حذف حركة مالية", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 try { _workspace.DeleteManualTransaction(row.Id); LoadStatement(); if (_changed != null) _changed(); }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حذف القيد", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حذف الحركة", MessageBoxButton.OK, MessageBoxImage.Warning); }
             }
         }
 
@@ -355,7 +370,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void DeleteAccount_Click(object sender, RoutedEventArgs e)
         {
-            if (!_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية حذف الحسابات."); return; }
+            if (!CanManageAccount()) { MessageBox.Show("لا تملك صلاحية حذف هذا الحساب."); return; }
             if (MessageBox.Show("الحساب: " + (string)_account["name"] + "\nالرقم: " + ((string)_account["accountNumber"] ?? (string)_account["code"] ?? "—") + "\nالرصيد: " + txtCurrentBalance.Text + "\nلن يُحذف إلا إذا كان بلا حركات أو فواتير ورصيده صفري. سيبقى الحذف منطقياً فقط. هل تريد المتابعة؟", "حذف الحساب", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             try { _workspace.DeleteUnusedAccount((string)_account["id"]); if (_changed != null) _changed(); Close(); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حذف الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -385,10 +400,37 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private static string Format(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }
 
+        private JObject FindEditablePartyAccount(JObject transaction)
+        {
+            if (transaction == null || !new[] { "voucher_receipt", "voucher_payment", "customer_payout", "customer_payment", "supplier_credit_lahu", "supplier_payment", "capital_add", "capital_withdraw", "expense", "daily_expense", "expense_refund" }.Contains((string)transaction["type"] ?? String.Empty, StringComparer.OrdinalIgnoreCase) ||
+                !String.IsNullOrWhiteSpace((string)transaction["invoiceId"]) ||
+                !String.IsNullOrWhiteSpace((string)transaction["dailyClosingId"]) ||
+                String.Equals((string)transaction["type"], "opening", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals((string)transaction["type"], "opening_balance", StringComparison.OrdinalIgnoreCase) ||
+                MoneyMath.B(transaction, "isDeleted") || MoneyMath.B(transaction, "isArchived")) return null;
+            var partyId = (string)transaction["partyId"] ?? String.Empty;
+            var counterId = (string)transaction["counterAccountId"] ?? String.Empty;
+            if (String.IsNullOrWhiteSpace(partyId) || String.IsNullOrWhiteSpace(counterId) ||
+                String.Equals(partyId, counterId, StringComparison.Ordinal)) return null;
+            return _workspace.ReadCollection("accounts").FirstOrDefault(a =>
+                String.Equals((string)a["id"], partyId, StringComparison.Ordinal) &&
+                !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived") &&
+                (a["active"] == null || MoneyMath.B(a, "active")));
+        }
+
+        private bool CanAddTransactionForAccount(string category)
+        {
+            category = (category ?? String.Empty).Trim().ToLowerInvariant();
+            if (category == "cashbox" || category == "bank" || category == "wallet") return _session.Can("manage_cashboxes");
+            if (category == "capital" || category == "drawings") return _session.Can("view_capital_report") && _session.Can("manage_accounts");
+            if (category == "expense" || category == "daily_expense") return _session.Can("manage_expenses");
+            return _session.Can("add_payments") || _session.Can("manage_accounts");
+        }
+
         private void Voucher_Click(object sender, RoutedEventArgs e)
         {
             var category = (string)_account["category"] ?? "";
-            if (!(_session.Can("add_payments") || _session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"))))
+            if (!CanAddTransactionForAccount(category))
             { MessageBox.Show("لا تملك صلاحية تسجيل سند لهذا الحساب."); return; }
             try
             {

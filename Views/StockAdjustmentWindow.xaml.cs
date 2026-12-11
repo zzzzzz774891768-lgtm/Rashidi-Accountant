@@ -15,22 +15,24 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private readonly AccountingWorkspaceService _workspace;
         private readonly bool _canManageAccounts;
+        private readonly bool _canViewCost;
         private readonly string _userName;
         private readonly List<JObject> _products;
         private readonly List<JObject> _warehouses;
         private readonly JObject _store;
-        public StockAdjustmentWindow(AccountingWorkspaceService workspace, bool canManageAccounts, string userName)
+        public StockAdjustmentWindow(AccountingWorkspaceService workspace, bool canManageAccounts, string userName, string initialProductId = null, string initialWarehouseId = null, bool canViewCost = true)
         {
-            InitializeComponent(); _workspace = workspace; _canManageAccounts = canManageAccounts; _userName = userName;
+            InitializeComponent(); _workspace = workspace; _canManageAccounts = canManageAccounts; _userName = userName; _canViewCost = canViewCost;
             _products = workspace.ReadCollection("products").Where(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && !MoneyMath.B(x, "isComposite")).ToList();
             _warehouses = workspace.ReadCollection("warehouses").Where(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived")).ToList();
             _store = workspace.ReadStore();
             cmbProduct.ItemsSource = _products.Select(x => new Choice { Id = S(x, "id"), Display = S(x, "name") + " • " + S(x, "id") }).ToList();
             var wh = _warehouses.Select(x => new Choice { Id = S(x, "id"), Display = S(x, "name") }).ToList();
             if (wh.Count == 0) wh.Add(new Choice { Id = "WH-MAIN", Display = "المخزن الرئيسي" });
-            cmbWarehouse.ItemsSource = wh; cmbWarehouse.SelectedValue = "WH-MAIN";
+            cmbWarehouse.ItemsSource = wh; cmbWarehouse.SelectedValue = String.IsNullOrWhiteSpace(initialWarehouseId) ? "WH-MAIN" : initialWarehouseId;
             cmbProduct.SelectionChanged += (s, e) => UpdateQuantity(); cmbWarehouse.SelectionChanged += (s, e) => UpdateQuantity();
-            if (_products.Count > 0) cmbProduct.SelectedIndex = 0;
+            if (!String.IsNullOrWhiteSpace(initialProductId) && _products.Any(x => S(x, "id") == initialProductId)) cmbProduct.SelectedValue = initialProductId;
+            else if (_products.Count > 0) cmbProduct.SelectedIndex = 0;
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) { DialogResult = false; Close(); } if (e.Key == Key.Enter) Save_Click(this, new RoutedEventArgs()); };
             UpdateQuantity();
         }
@@ -41,7 +43,7 @@ namespace Rashidi.Accountant.Windows.Views
             var map = p["warehouseQty"] as JObject; var current = map != null && map[wh] != null ? MoneyMath.Safe(map[wh]) : wh == "WH-MAIN" ? MoneyMath.D(p, "currentQty") : 0d;
             txtCurrent.Text = current.ToString("0.###", CultureInfo.InvariantCulture);
             double desired; var unitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, _store, 0);
-            txtImpact.Text = MoneyMath.TryParseDoubleInput(txtNewQty.Text, out desired) ? "أثر القيمة التقريبي: " + ((desired - current) * unitCost).ToString("N2", CultureInfo.InvariantCulture) : "أدخل الكمية الفعلية لمعرفة أثر القيمة.";
+            txtImpact.Text = !_canViewCost ? "أثر القيمة مخفي حسب الصلاحية" : MoneyMath.TryParseDoubleInput(txtNewQty.Text, out desired) ? "أثر القيمة التقريبي: " + ((desired - current) * unitCost).ToString("N2", CultureInfo.InvariantCulture) : "أدخل الكمية الفعلية لمعرفة أثر القيمة.";
         }
         private void Save_Click(object sender, RoutedEventArgs e)
         {

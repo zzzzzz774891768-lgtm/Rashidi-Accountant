@@ -93,6 +93,9 @@
     <Compile Include="Domain\SmartRecapEngine.cs" />
     <Compile Include="Domain\ServiceDailyInvoiceEngine.cs" />
     <Compile Include="Domain\ReportsEngine.cs" />
+    <Compile Include="Domain\ProductCatalogEngine.cs" />
+    <Compile Include="Views\ProductCatalogManagerWindows.cs" />
+    <Compile Include="Views\CompositeProductEditorWindow.cs" />
     <Compile Include="Domain\LocalAssistantEngine.cs" />
     <Compile Include="Views\AuthWindow.xaml.cs"><DependentUpon>AuthWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\ManualJournalWindow.xaml.cs"><DependentUpon>ManualJournalWindow.xaml</DependentUpon></Compile>

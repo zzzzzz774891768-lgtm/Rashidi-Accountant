@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Cross-platform structural checks for the legacy explicit-file WPF project.
 This is not a C# compiler and does not replace MSBuild or runtime tests.
 """
@@ -346,7 +346,8 @@ product_editor_cs = (ROOT / "Views/ProductEditorWindow.xaml.cs").read_text(encod
 for token in ["txtQuantity", "cmbWarehouse", "RequestedQuantity", "SelectedWarehouseId"]:
     if token not in product_editor_xaml + product_editor_cs:
         fail(f"Product editor quantity/warehouse support missing: {token}")
-if "StockAdjustmentEngine.Build" not in main_cs or "opening_stock" in main_cs or '"type"] = "opening"' not in main_cs:
+workspace_cs = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding="utf-8-sig")
+if "StockAdjustmentEngine.Build" not in workspace_cs or "opening_stock" in main_cs + workspace_cs or '"type"] = "opening"' not in workspace_cs:
     fail("Product quantity edits/opening stock must use the stock engine and Android opening transaction type")
 if "السيولة:" in (ROOT / "Views/Pages/DashboardView.xaml").read_text(encoding="utf-8-sig"):
     fail("Dashboard must not display liquidity or financial KPI")

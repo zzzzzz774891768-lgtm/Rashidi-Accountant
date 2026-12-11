@@ -171,13 +171,19 @@ namespace Rashidi.Accountant.Windows.Domain
             }
 
             var preNet = Math.Max(0, subtotal - discount);
-            var taxEnabled = MoneyMath.B(store, "taxEnabled") && N(store, "taxRate") > 0;
+            var taxEnabled = MoneyMath.B(store, "taxEnabled");
+            var taxRate = Math.Max(0d, Math.Min(100d, N(store, "taxRate")));
             var taxIncluded = taxEnabled && MoneyMath.B(store, "taxIncluded");
-            var tax = taxEnabled ? Math.Min(taxInput, taxIncluded ? preNet : Double.MaxValue) : 0;
+            var calculatedTax = taxEnabled && taxRate > 0d
+                ? (taxIncluded ? preNet - (preNet / (1d + taxRate / 100d)) : preNet * taxRate / 100d)
+                : 0d;
+            var tax = (double)MoneyMath.Round((decimal)Math.Max(0d, calculatedTax));
             var total = taxIncluded ? preNet : preNet + tax;
             total = Math.Max(0d, (double)MoneyMath.Round((decimal)total));
             var paid = paymentMethod == "cash" ? total : paymentMethod == "credit" ? 0 : Math.Max(0, Math.Min(total, paidInput));
             paid = (double)MoneyMath.Round((decimal)paid); var remaining = Math.Max(0d, (double)MoneyMath.Round((decimal)(total - paid)));
+            if (kind == "sale" && partyId == "ACC-CUST-CASH" && remaining > Epsilon)
+                throw new InvalidOperationException("لا يجوز تسجيل بيع آجل أو جزئي على حساب العميل النقدي العام؛ اختر عميلاً مسجلاً أو أكمل السداد نقداً.");
             var netRevenueExTax = Math.Max(0d, (double)MoneyMath.Round((decimal)(taxIncluded ? preNet - tax : preNet)));
             var totalCost = kind == "sale" || kind == "sale_return"
                 ? resolvedItems.OfType<JObject>().Sum(x => N(x, "cost") * N(x, "qty"))
@@ -196,6 +202,9 @@ namespace Rashidi.Accountant.Windows.Domain
             var invoiceTxId = (kind == "sale_return" ? "TX-RET-" : "TX-INV-") + invoiceId;
             var invoice = new JObject {
                 ["id"] = invoiceId, ["number"] = number, ["kind"] = kind,
+                ["partyName"] = S(party, "name", ""),
+                ["createdAt"] = oldInvoice == null ? now : N(oldInvoice, "createdAt", N(oldInvoice, "updatedAt", now)),
+                ["createdBy"] = oldInvoice == null ? (userName ?? "") : S(oldInvoice, "createdBy", userName ?? ""),
                 ["isWholesaleSaleV31"] = MoneyMath.B(draft, "isWholesaleSaleV31"),
                 ["isProgrammingAndPrintingDailyInvoiceV31"] = false,
                 ["date"] = date, ["time"] = S(oldInvoice, "time", nowTime), ["partyId"] = partyId,
@@ -270,8 +279,12 @@ namespace Rashidi.Accountant.Windows.Domain
             var mutations = new List<LocalMutation>();
             if (oldInvoice != null)
             {
-                foreach (var oldMovement in movements.Where(m => S(m, "id", "").StartsWith("MOV-INV-" + invoiceId + "-", StringComparison.Ordinal) || S(m, "id", "").StartsWith("MOV-RET-" + invoiceId + "-", StringComparison.Ordinal)))
-                    mutations.Add(LocalMutation.Delete("stockMovements", S(oldMovement, "id", "")));
+                foreach (var oldMovement in movements.Where(m => !MoneyMath.B(m, "isDeleted") && (S(m, "id", "").StartsWith("MOV-INV-" + invoiceId + "-", StringComparison.Ordinal) || S(m, "id", "").StartsWith("MOV-RET-" + invoiceId + "-", StringComparison.Ordinal))))
+                {
+                    var deletedMovement = (JObject)oldMovement.DeepClone();
+                    deletedMovement["isDeleted"] = true; deletedMovement["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("stockMovements", S(oldMovement, "id", ""), deletedMovement));
+                }
             }
             foreach (var p in touchedProducts.Values) mutations.Add(LocalMutation.Upsert("products", S(p, "id", ""), p));
             foreach (var movement in newMovements) mutations.Add(LocalMutation.Upsert("stockMovements", S(movement, "id", ""), movement));
@@ -282,10 +295,13 @@ namespace Rashidi.Accountant.Windows.Domain
             return new InvoicePostingResult { Invoice = invoice, Transaction = transaction, Mutations = mutations, TouchedProducts = touchedProducts.Values.ToList() };
         }
 
-        public static IList<LocalMutation> BuildDelete(JObject invoice, IList<JObject> products, IList<JObject> movements, IList<JObject> invoices, JObject store)
+        public static IList<LocalMutation> BuildDelete(JObject invoice, IList<JObject> products, IList<JObject> movements, IList<JObject> invoices, IList<JObject> transactions, JObject store)
         {
             if (invoice == null) throw new ArgumentNullException("invoice");
+            if (MoneyMath.B(invoice, "isDeleted")) throw new InvalidOperationException("الفاتورة محذوفة مسبقاً؛ لن يتم عكس المخزون أو القيود مرة ثانية.");
             if (MoneyMath.B(invoice, "isArchived")) throw new InvalidOperationException("لا يمكن حذف فاتورة مؤرشفة.");
+            if (MoneyMath.B(invoice, "isProgrammingAndPrintingDailyInvoiceV31") || S(invoice, "id", "").StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal))
+                throw new InvalidOperationException("فاتورة البرمجة والطباعة اليومية محمية؛ احذف أو عدّل سجلات الخدمة والطباعة المصدرية بدلاً منها.");
             if (HasPositiveValues(invoice["returnedQuantities"])) throw new InvalidOperationException("لا يمكن حذف فاتورة لها مرتجعات مسجلة.");
             var kind = S(invoice, "kind", "");
             if (kind != "sale" && kind != "purchase" && kind != "sale_return") throw new InvalidOperationException("نوع الفاتورة غير مدعوم للحذف.");
@@ -320,10 +336,25 @@ namespace Rashidi.Accountant.Windows.Domain
                 mutations.Add(LocalMutation.Upsert("products", pair.Key, p));
             }
             var oldTxId = S(invoice, "txId", "");
-            if (oldTxId.Length > 0) mutations.Add(LocalMutation.Delete("transactions", oldTxId));
-            foreach (var m in (movements ?? new List<JObject>()).Where(x => S(x, "id", "").StartsWith("MOV-INV-" + invoiceId + "-", StringComparison.Ordinal) || S(x, "id", "").StartsWith("MOV-RET-" + invoiceId + "-", StringComparison.Ordinal)))
-                mutations.Add(LocalMutation.Delete("stockMovements", S(m, "id", "")));
-            mutations.Add(LocalMutation.Delete("invoices", invoiceId));
+            // Keep the invoice, journal and movement tombstones explicit. This preserves historical references
+            // and lets every connected device discard the same documents without destroying audit history.
+            if (oldTxId.Length > 0)
+            {
+                var oldTransaction = (transactions ?? new List<JObject>()).FirstOrDefault(x => S(x, "id", "") == oldTxId && !MoneyMath.B(x, "isDeleted"));
+                if (oldTransaction != null)
+                {
+                    var deletedTransaction = (JObject)oldTransaction.DeepClone();
+                    deletedTransaction["isDeleted"] = true; deletedTransaction["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("transactions", oldTxId, deletedTransaction));
+                }
+            }
+            foreach (var m in (movements ?? new List<JObject>()).Where(x => !MoneyMath.B(x, "isDeleted") && (S(x, "id", "").StartsWith("MOV-INV-" + invoiceId + "-", StringComparison.Ordinal) || S(x, "id", "").StartsWith("MOV-RET-" + invoiceId + "-", StringComparison.Ordinal))))
+            {
+                var deletedMovement = (JObject)m.DeepClone(); deletedMovement["isDeleted"] = true; deletedMovement["updatedAt"] = now;
+                mutations.Add(LocalMutation.Upsert("stockMovements", S(m, "id", ""), deletedMovement));
+            }
+            var deletedInvoice = (JObject)invoice.DeepClone(); deletedInvoice["isDeleted"] = true; deletedInvoice["updatedAt"] = now;
+            mutations.Add(LocalMutation.Upsert("invoices", invoiceId, deletedInvoice));
             return mutations;
         }
 

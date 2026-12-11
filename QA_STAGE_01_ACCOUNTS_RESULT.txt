@@ -1,0 +1,47 @@
+RASHIDI ACCOUNTANT WINDOWS - STAGE 01 ACCOUNTS
+==============================================
+Date: 2026-12-11
+Scope: Accounts requirements 106-175 only, with supporting accounting-service fixes.
+
+STATIC SOURCE CHECKS
+--------------------
+PASS: Scripts/verify-source.py
+PASS: Scripts/verify-accounts-stage2.py
+PASS: Scripts/verify-accounts-stage1-regressions.py
+PASS (static portion only): Scripts/verify-delivery-stage1.py
+PASS: XAML XML parse through verify-delivery-stage1.py
+PASS: Windows/Android default chart comparison: exactly 22/22 IDs, codes, names, categories and natures match.
+PASS: opening-balance posting validation requires retained earnings 3104 and balanced lines.
+PASS: account-category permissions and quick daily-expense actions source checks.
+PASS: transaction soft-delete anti-resurrection and protected source transaction checks.
+
+IMPLEMENTED SOURCE CHANGES
+--------------------------
+- Repair all missing core chart accounts in partial/legacy stores without resurrecting tombstoned records.
+- Align account createdAt/archivedAt serialization with Android date-string model.
+- Guard account creation, codes, names, opening balance and transaction identity.
+- Force Windows opening balance counterpart to ACC-CAP-RETAINED (3104), per the explicit Windows requirement.
+- Limit normal transaction editing/deleting to approved voucher/manual journal types; protect invoice, opening and daily-closing transactions.
+- Apply category-specific permission checks to viewing, voucher entry, editing, archiving, deleting and account creation.
+- Add six live quick daily-expense presets posting to 5200 and a current-month operating-expense breakdown.
+- Warn before recording personal drawings as an equity movement rather than an operating expense.
+
+IMPORTANT DEVIATION
+-------------------
+Android's current opening-account UI normally selects the primary active cashbox as the default counterpart for some categories, while this Windows specification explicitly requires 3104. Windows implements the explicit 3104 rule; this single interaction is therefore not identical to Android's default counterpart selection.
+
+NOT VERIFIED / NOT COMPLETE
+---------------------------
+- Release x86 compilation and execution: BLOCKED (no msbuild/dotnet/csc/Mono/NuGet in this environment).
+- NuGet package restore: BLOCKED; the source archive does not include a packages directory although packages.config and csproj HintPaths require restored assemblies.
+- WPF runtime, SQLite, Firebase and Windows 7 UI tests: NOT RUN.
+- Real Arabic RTL PDF engine: NOT IMPLEMENTED in this accounts stage; current ledger output has WPF print path only.
+- Composite manual journal editing, multi-currency, voucher attachments/paper voucherNumber, discount write-off to 4103, standalone receipt PDF, 5,000-row performance target and 100% ledger/report reconciliation: NOT VERIFIED / NOT COMPLETE.
+
+FINAL STATUS
+------------
+STATIC SOURCE REGRESSION: PASS
+RELEASE X86 BUILD: NOT VERIFIED
+RUNTIME / ACCOUNTING ACCEPTANCE: NOT VERIFIED
+ACCOUNTS REQUIREMENTS 106-175: NOT CERTIFIED 100/100
+PART 2: NOT STARTED

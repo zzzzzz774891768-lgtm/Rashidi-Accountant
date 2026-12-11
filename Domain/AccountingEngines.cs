@@ -235,7 +235,7 @@ namespace Rashidi.Accountant.Windows.Domain
             foreach (var c in components.OfType<JObject>())
             {
                 var id = c["productId"]?.ToString() ?? ""; var qty = MoneyMath.D(c, "quantity");
-                if (id.Length == 0 || qty <= 0) return "كل مكون يجب أن يكون صنفاً أساسياً وكمية سحب أكبر من الصفر.";
+                if (id.Length == 0 || Double.IsNaN(qty) || Double.IsInfinity(qty) || qty <= 0) return "كل مكون يجب أن يكون صنفاً أساسياً وكمية سحب صحيحة أكبر من الصفر.";
                 if (id == currentProductId) return "لا يمكن إضافة الصنف المركّب إلى مكوناته.";
                 var p = products.FirstOrDefault(x => x["id"]?.ToString() == id && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived"));
                 if (p == null) return "أحد مكونات الصنف غير موجود.";
@@ -245,14 +245,33 @@ namespace Rashidi.Accountant.Windows.Domain
         }
         public static double ResolveCost(JObject product, IList<JObject> products, JObject store)
         {
-            var comps = product?["compositeComponents"] as JArray; if (comps == null) return DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store);
-            double total = 0; foreach (var c in comps.OfType<JObject>()) { var p = products.FirstOrDefault(x => x["id"]?.ToString() == c["productId"]?.ToString()); if (p == null) return 0; total += MoneyMath.D(c, "quantity") * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store); } return total;
+            if (product == null) return 0d;
+            if (!MoneyMath.B(product, "isComposite")) return DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store);
+            var comps = product["compositeComponents"] as JArray;
+            if (comps == null || !String.IsNullOrWhiteSpace(ValidateComponents(comps, products, (string)product["id"]))) return 0d;
+            double total = 0d;
+            foreach (var c in comps.OfType<JObject>())
+            {
+                var p = products.FirstOrDefault(x => String.Equals(x["id"]?.ToString(), c["productId"]?.ToString(), StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && !MoneyMath.B(x, "isComposite"));
+                if (p == null) return 0d;
+                total += MoneyMath.D(c, "quantity") * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store);
+            }
+            return Double.IsNaN(total) || Double.IsInfinity(total) ? 0d : total;
         }
         public static double AvailableQuantity(JObject product, IList<JObject> products, string warehouseId)
         {
+            if (product == null || MoneyMath.B(product, "isDeleted") || MoneyMath.B(product, "isArchived")) return 0d;
             if (!MoneyMath.B(product, "isComposite")) return WarehouseQty(product, warehouseId);
-            var comps = product["compositeComponents"] as JArray; if (comps == null || comps.Count == 0) return 0;
-            var possible = new List<double>(); foreach (var c in comps.OfType<JObject>()) { var p = products.FirstOrDefault(x => x["id"]?.ToString() == c["productId"]?.ToString()); var q = MoneyMath.D(c, "quantity"); if (p == null || q <= 0) return 0; possible.Add(Math.Floor((WarehouseQty(p, warehouseId) + 1e-9) / q)); } return possible.Count == 0 ? 0 : possible.Min();
+            var comps = product["compositeComponents"] as JArray; if (comps == null || comps.Count == 0) return 0d;
+            var possible = new List<double>();
+            foreach (var c in comps.OfType<JObject>())
+            {
+                var p = products.FirstOrDefault(x => String.Equals(x["id"]?.ToString(), c["productId"]?.ToString(), StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && !MoneyMath.B(x, "isComposite"));
+                var q = MoneyMath.D(c, "quantity");
+                if (p == null || q <= 0d || Double.IsNaN(q) || Double.IsInfinity(q)) return 0d;
+                possible.Add(Math.Floor((WarehouseQty(p, warehouseId) + 1e-9) / q));
+            }
+            return possible.Count == 0 ? 0d : possible.Min();
         }
         public static Dictionary<string, double> AggregateStockRequirements(IEnumerable<JObject> invoiceItems, IList<JObject> products)
         {
@@ -268,9 +287,13 @@ namespace Rashidi.Accountant.Windows.Domain
         }
         private static double WarehouseQty(JObject p, string warehouseId)
         {
+            // Android CompositeProductEngine uses currentQty for the ALL scope; a warehouse
+            // map is only consulted when a specific warehouse is selected.
+            if (String.Equals(warehouseId, "ALL", StringComparison.OrdinalIgnoreCase))
+                return Math.Max(0d, MoneyMath.D(p, "currentQty"));
             var map = p?["warehouseQty"] as JObject;
-            if (map != null && map[warehouseId] != null) return MoneyMath.Safe(map[warehouseId]);
-            return warehouseId == "WH-MAIN" ? MoneyMath.D(p, "currentQty") : 0d;
+            if (map != null && map[warehouseId] != null) return Math.Max(0d, MoneyMath.Safe(map[warehouseId]));
+            return warehouseId == "WH-MAIN" ? Math.Max(0d, MoneyMath.D(p, "currentQty")) : 0d;
         }
     }
 }

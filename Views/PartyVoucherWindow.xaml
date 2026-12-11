@@ -6,7 +6,7 @@
         PreviewKeyDown="Window_PreviewKeyDown">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock Text="تسجيل حركة حساب متوازنة" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtWindowHeader" Text="تسجيل حركة حساب متوازنة" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <StackPanel>
                 <TextBlock Text="الحساب المستهدف"/><TextBlock x:Name="txtTarget" FontSize="18" FontWeight="Bold" Foreground="#0F172A" Margin="0,2,0,10"/>
@@ -23,7 +23,7 @@
         </Border>
         <DockPanel Grid.Row="2" Margin="0,14,0,0">
             <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#E2E8F0"/>
-            <Button Content="ترحيل السند" Click="Save_Click" Background="#059669" Foreground="White" FontWeight="Bold"/>
+            <Button x:Name="btnSave" Content="ترحيل السند" Click="Save_Click" Background="#059669" Foreground="White" FontWeight="Bold"/>
         </DockPanel>
     </Grid>
 </Window>

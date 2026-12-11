@@ -38,19 +38,23 @@ namespace Rashidi.Accountant.Windows.Domain
             var bankWallet = category == "bank" || category == "wallet";
             var isCashOpening = isOpening && CashLike.Contains(category);
 
+            if (isOpening)
+            {
+                // Mandatory opening-balance counterpart for all account categories.
+                counter = accounts.FirstOrDefault(a => Active(a) && S(a, "id") == "ACC-CAP-RETAINED");
+                if (counter == null || S(counter, "id") == targetAccountId)
+                    throw new InvalidOperationException("حساب الأرباح المحتجزة والأرصدة الافتتاحية (3104) غير متاح؛ لا يمكن ترحيل الرصيد الافتتاحي.");
+                counterId = S(counter, "id");
+            }
+
             if (bankWallet && !isOpening && (counter == null || S(counter, "category") != "cashbox"))
             {
                 counter = accounts.FirstOrDefault(a => Active(a) && S(a, "category") == "cashbox" && S(a, "id") != targetAccountId);
                 if (counter == null) throw new InvalidOperationException("حركات البنك والمحفظة العادية يجب أن تقابل صندوقاً نشطاً.");
                 counterId = S(counter, "id");
             }
-            if (isCashOpening && category != "bank" && category != "wallet" && (counter == null || !CashLike.Contains(S(counter, "category"))))
-            {
-                counter = accounts.FirstOrDefault(a => Active(a) && S(a, "category") == "cashbox" && S(a, "id") != targetAccountId)
-                    ?? accounts.FirstOrDefault(a => Active(a) && CashLike.Contains(S(a, "category")) && S(a, "id") != targetAccountId);
-                if (counter == null) throw new InvalidOperationException("الرصيد الافتتاحي للصندوق يجب أن يقابله حساب نقدي نشط.");
-                counterId = S(counter, "id");
-            }
+            if (isCashOpening && (counter == null || S(counter, "id") != "ACC-CAP-RETAINED"))
+                throw new InvalidOperationException("يجب أن يقابل الرصيد الافتتاحي للصندوق حساب الأرباح المحتجزة (3104).");
 
             var effectiveMode = isCashOpening ? "lahu" : bankWallet && !isOpening ? (mode == "alayh" ? "lahu" : "alayh") : mode;
             var isLahu = effectiveMode == "lahu";

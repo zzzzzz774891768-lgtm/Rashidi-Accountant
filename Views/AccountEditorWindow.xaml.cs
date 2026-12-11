@@ -88,8 +88,8 @@ namespace Rashidi.Accountant.Windows.Views
                     throw new InvalidOperationException("يوجد حساب بالاسم نفسه.");
                 var code = txtCode.Text.Trim();
                 if (String.IsNullOrWhiteSpace(code)) code = _existing == null ? GenerateSequentialCode(category, all) : S(_existing, "code");
-                if (all.Any(a => S(a, "id") != currentId && String.Equals(S(a, "code"), code, StringComparison.OrdinalIgnoreCase) && !Flag(a, "isDeleted")))
-                    throw new InvalidOperationException("الكود المحاسبي مستخدم بالفعل.");
+                if (all.Any(a => S(a, "id") != currentId && String.Equals(S(a, "code"), code, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("الكود المحاسبي مستخدم بالفعل، حتى لو كان الحساب مؤرشفاً أو محذوفاً منطقياً.");
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 Account = _existing == null ? new JObject() : (JObject)_existing.DeepClone();
                 if (_existing == null)
@@ -104,7 +104,12 @@ namespace Rashidi.Accountant.Windows.Views
                 Account["name"] = name;
                 Account["category"] = category;
                 var customCategory = (_workspace.ReadStore()["customAccountCategories"] as JArray ?? new JArray()).OfType<JObject>().FirstOrDefault(x => S(x, "id") == category && !Flag(x, "isArchived"));
-                Account["nature"] = customCategory == null ? (category == "supplier" || category == "capital" || category == "revenue" ? "credit" : "debit") : S(customCategory, "nature");
+                // Editing descriptive fields must never silently change an existing ledger's normal balance.
+                // For new built-in accounts, use the chart's natural debit/credit side.
+                if (_existing != null) Account["nature"] = String.IsNullOrWhiteSpace(S(_existing, "nature")) ? "debit" : S(_existing, "nature");
+                else Account["nature"] = customCategory == null
+                    ? (category == "supplier" || category == "capital" || category == "revenue" || category == "liability" ? "credit" : "debit")
+                    : S(customCategory, "nature");
                 Account["phone"] = txtPhone.Text.Trim();
                 Account["whatsapp"] = txtPhone.Text.Trim();
                 Account["email"] = txtEmail.Text.Trim();
@@ -165,33 +170,30 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 foreach (var item in cmbOpeningMode.Items.OfType<ComboBoxItem>()) item.IsSelected = String.Equals(Convert.ToString(item.Tag), "lahu", StringComparison.Ordinal);
                 cmbOpeningMode.IsEnabled = false;
-                txtOpeningHint.Text = "أرصدة الصناديق والبنوك والمحافظ تُسجّل كرصيد نقدي مدين (له)، ويُرحّل الطرف المقابل في قيد مزدوج.";
+                txtOpeningHint.Text = "يُسجّل الرصيد النقدي كمدين (له)، ويقابله قيد دائن على الأرباح المحتجزة والأرصدة الافتتاحية (3104).";
             }
             else
             {
                 cmbOpeningMode.IsEnabled = _existing == null;
-                txtOpeningHint.Text = "اختر هل الرصيد الافتتاحي له أم عليه، وحدد الحساب المقابل. سيُحفظ الطرفان في قيد مزدوج متوازن.";
+                txtOpeningHint.Text = "اختر هل الرصيد الافتتاحي له أم عليه. الطرف المقابل ثابت على الأرباح المحتجزة والأرصدة الافتتاحية (3104)، ويُحفظ الطرفان بقيد مزدوج متوازن.";
             }
         }
 
         private void PopulateCounterAccounts()
         {
             if (cmbOpeningCounter == null) return;
-            var category = SelectedCategory();
             var all = _workspace.ReadCollection("accounts").Where(a => !Flag(a, "isDeleted") && !Flag(a, "isArchived") && (a["active"] == null || Flag(a, "active"))).ToList();
-            var cashLike = new[] { "cashbox", "bank", "wallet" };
-            IEnumerable<JObject> eligible;
-            if (category == "cashbox") eligible = all.Where(a => cashLike.Contains(S(a, "category")) && S(a, "id") != (_existing == null ? "" : S(_existing, "id")));
-            else if (category == "bank" || category == "wallet") eligible = all.Where(a => S(a, "id") != (_existing == null ? "" : S(_existing, "id")));
-            else eligible = all.Where(a => cashLike.Contains(S(a, "category")) || S(a, "category") == "capital");
-            var choices = eligible.OrderBy(a => S(a, "name"), StringComparer.CurrentCulture).ToList();
+            // All newly entered opening balances are offset against retained earnings (3104).
+            // This keeps the opening journal balanced and follows the explicit Windows-stage rule.
+            var retained = all.FirstOrDefault(a => String.Equals(S(a, "id"), "ACC-CAP-RETAINED", StringComparison.Ordinal));
+            var choices = retained == null ? new List<JObject>() : new List<JObject> { retained };
             cmbOpeningCounter.Items.Clear();
+            cmbOpeningCounter.IsEnabled = choices.Count > 1;
             foreach (var account in choices)
                 cmbOpeningCounter.Items.Add(new ComboBoxItem { Content = S(account, "name") + " • " + S(account, "code"), Tag = S(account, "id") });
             var store = _workspace.ReadStore();
             var preferred = S(store, "defaultCashboxId");
-            var retained = choices.FirstOrDefault(a => S(a, "id") == "ACC-CAP-RETAINED");
-            var preferredAccount = choices.FirstOrDefault(a => S(a, "id") == preferred) ?? retained ?? choices.FirstOrDefault();
+            var preferredAccount = choices.FirstOrDefault(a => S(a, "id") == preferred) ?? choices.FirstOrDefault();
             if (preferredAccount != null)
             {
                 foreach (var item in cmbOpeningCounter.Items.OfType<ComboBoxItem>())

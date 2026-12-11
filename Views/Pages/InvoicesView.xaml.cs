@@ -8,9 +8,58 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public DataGrid RecordsGrid { get { return gridRecords; } }
         public Action<string> SectionSelected;
         public Action<string, string> DateRangeChanged;
+        public Action<string> PaymentFilterSelected;
+        public Action<string> StatusFilterSelected;
         private bool _isReady;
+        private bool _quotationMode;
         public string FromDate { get { return dpFrom.SelectedDate.HasValue ? dpFrom.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
         public string ToDate { get { return dpTo.SelectedDate.HasValue ? dpTo.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
+        public string PaymentFilter { get { var item = cmbPaymentFilter.SelectedItem as ComboBoxItem; return item == null || item.Tag == null ? "all" : item.Tag.ToString(); } }
+        public void SetQuotationMode(bool quotationMode)
+        {
+            _quotationMode = quotationMode;
+            var visibility = quotationMode ? Visibility.Collapsed : Visibility.Visible;
+            cmbPaymentFilter.Visibility = visibility;
+            txtPaymentFilterLabel.Visibility = visibility;
+            cmbStatusFilter.Visibility = visibility;
+            txtStatusFilterLabel.Visibility = visibility;
+            colPaymentMethod.Visibility = visibility;
+            colSubtotal.Visibility = visibility;
+            colDiscount.Visibility = visibility;
+            colTax.Visibility = visibility;
+            colPaid.Visibility = visibility;
+            colRemaining.Visibility = visibility;
+        }
+        public void SetPaymentFilter(string filter)
+        {
+            var tag = String.IsNullOrWhiteSpace(filter) ? "all" : filter;
+            foreach (var item in cmbPaymentFilter.Items)
+            {
+                var pick = item as ComboBoxItem;
+                if (pick != null && String.Equals(pick.Tag == null ? "all" : pick.Tag.ToString(), tag, StringComparison.OrdinalIgnoreCase)) { cmbPaymentFilter.SelectedItem = pick; return; }
+            }
+        }
+        public void SetStatusFilter(string filter)
+        {
+            var tag = String.IsNullOrWhiteSpace(filter) ? "all" : filter;
+            foreach (var item in cmbStatusFilter.Items)
+            {
+                var pick = item as ComboBoxItem;
+                if (pick != null && String.Equals(pick.Tag == null ? "all" : pick.Tag.ToString(), tag, StringComparison.OrdinalIgnoreCase)) { cmbStatusFilter.SelectedItem = pick; return; }
+            }
+        }
+        public void SetSummary(int count, double total, double paid, double remaining)
+        {
+            if (txtSummary == null) return;
+            if (_quotationMode)
+                txtSummary.Text = "عدد عروض الأسعار: " + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
+                    " • إجمالي قيمتها: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + " • لا تؤثر مالياً قبل التحويل";
+            else
+                txtSummary.Text = "عدد الفواتير: " + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
+                    " • الإجمالي: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) +
+                    " • المدفوع: " + paid.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) +
+                    " • المتبقي: " + remaining.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
+        }
         public void SetDateRange(string from, string to)
         {
             DateTime parsed;
@@ -30,6 +79,18 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 _isReady = false; dpFrom.SelectedDate = from; dpTo.SelectedDate = to; _isReady = true;
             }
             DateRangeChanged?.Invoke(FromDate, ToDate);
+        }
+        private void PaymentFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isReady) PaymentFilterSelected?.Invoke(PaymentFilter);
+        }
+        private void StatusFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_isReady)
+            {
+                var item = cmbStatusFilter.SelectedItem as ComboBoxItem;
+                StatusFilterSelected?.Invoke(item == null || item.Tag == null ? "all" : item.Tag.ToString());
+            }
         }
         private void Tab_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) SectionSelected?.Invoke(b.Tag.ToString()); }
 

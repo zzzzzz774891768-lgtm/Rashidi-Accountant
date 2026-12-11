@@ -49,15 +49,18 @@ namespace Rashidi.Accountant.Windows.Domain
         public static ReportResult Build(string key, string fromDate, string toDate, IEnumerable<JObject> accountSource,
             IEnumerable<JObject> transactionSource, IEnumerable<JObject> invoiceSource, IEnumerable<JObject> productSource,
             IEnumerable<JObject> stockMovementSource, IEnumerable<JObject> serviceOrderSource,
-            IEnumerable<JObject> printingSource, JObject store, IEnumerable<JObject> dailyClosingSource = null)
+            IEnumerable<JObject> printingSource, JObject store, IEnumerable<JObject> dailyClosingSource = null,
+            IEnumerable<JObject> dailyJournalSource = null)
         {
             var from = ServiceDailyInvoiceEngine.NormalizeDate(fromDate);
             var to = ServiceDailyInvoiceEngine.NormalizeDate(toDate);
             if (String.CompareOrdinal(from, to) > 0) { var temp = from; from = to; to = temp; }
-            var accounts = (accountSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
+            var accounts = (accountSource ?? Enumerable.Empty<JObject>()).Where(x => Active(x) && (x["active"] == null || MoneyMath.B(x, "active"))).ToList();
             var allInvoiceRows = (invoiceSource ?? Enumerable.Empty<JObject>()).Where(x => x != null).ToList();
             var inactiveInvoiceIds = new HashSet<string>(allInvoiceRows.Where(x => !Active(x)).Select(x => S(x, "id")).Where(x => !String.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
             var transactions = (transactionSource ?? Enumerable.Empty<JObject>()).Where(x => Active(x) &&
+                String.IsNullOrWhiteSpace(S(x, "annualClosingId")) &&
+                !MoneyMath.B(x, "openingBalanceAlreadyCarriedForward") &&
                 (String.IsNullOrWhiteSpace(S(x, "invoiceId")) || !inactiveInvoiceIds.Contains(S(x, "invoiceId")))).ToList();
             var invoices = allInvoiceRows.Where(Active).ToList();
             var products = (productSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
@@ -65,6 +68,7 @@ namespace Rashidi.Accountant.Windows.Domain
             var serviceOrders = (serviceOrderSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
             var printing = (printingSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
             var dailyClosings = (dailyClosingSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
+            var dailyJournalEntries = (dailyJournalSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
             var accountsById = accounts.GroupBy(x => S(x, "id")).ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
             // Reports are historical: balances must stop at the selected To date rather than
             // accidentally including transactions entered after the report period.
@@ -112,10 +116,91 @@ namespace Rashidi.Accountant.Windows.Domain
             {
                 case "capital_net_rep":
                 {
-                    var selected = accounts.Where(x => new[] { "capital", "drawings" }.Contains(S(x, "category")) || new[] { "ACC-CAP-MAIN", "ACC-CAP-ADD", "ACC-CAP-DRAW", "ACC-CAP-RETAINED", "ACC-CAP-DAILY-CLOSING" }.Contains(S(x, "id"))).ToList();
-                    var rows = selected.Select(x => Row(S(x, "id"), S(x, "code"), "", S(x, "name"), S(x, "category"), allBalances.ContainsKey(S(x, "id")) ? allBalances[S(x, "id")] : D(x, "openingBalance"))).ToList();
-                    rows.Add(Row("period-profit", "NET-PROFIT", from + " → " + to, "صافي ربح الفترة", "نتيجة الفترة", EstimateNetProfit(periodInvoices, operatingTransactions, accountsById, dailyClosings.Where(x => InRange(S(x, "date"), from, to)))));
-                    return Result(rows, "يعرض مكونات حقوق الملكية وحركات رأس المال وصافي نتيجة الفترة. الرصيد مستمد من القيود المزدوجة.", Tuple.Create("صافي حقوق الملكية", rows.Sum(x => Parse(x.Total))));
+                    // Port of Android DoubleEntryAndBalanceEngine.computeCapitalAndNetPositionData.
+                    // This is a current financial-position view as-of the selected To date, not a
+                    // sum of only capital-account rows. Keep assets and liabilities in separate
+                    // columns so a positive balance on a customer account is not misreported as an asset.
+                    var liquidity = accounts.Where(x => new[] { "cashbox", "bank", "wallet" }.Contains(S(x, "category")))
+                        .Sum(x => allBalances.ContainsKey(S(x, "id")) ? allBalances[S(x, "id")] : D(x, "openingBalance"));
+                    double inventoryCost = 0d, inventorySale = 0d;
+                    foreach (var product in products.Where(x => !MoneyMath.B(x, "isComposite")))
+                    {
+                        var qty = D(product, "currentQty");
+                        var unitCost = CompositeProductEngine.ResolveCost(product, products, store);
+                        inventoryCost += qty * unitCost;
+                        inventorySale += qty * D(product, "salePrice");
+                    }
+
+                    double customerReceivables = 0d, customerPayables = 0d;
+                    int debtorCustomers = 0;
+                    foreach (var account in accounts.Where(x => S(x, "category") == "customer"))
+                    {
+                        var balance = allBalances.ContainsKey(S(account, "id")) ? allBalances[S(account, "id")] : D(account, "openingBalance");
+                        if (S(account, "id") == "ACC-CUST-CASH" && Math.Abs(balance) <= 0.005d) continue;
+                        if (balance > 0.005d) customerPayables += balance;
+                        else if (balance < -0.005d) { customerReceivables += Math.Abs(balance); debtorCustomers++; }
+                    }
+
+                    double supplierPayables = 0d, supplierReceivables = 0d;
+                    int creditorSuppliers = 0;
+                    foreach (var account in accounts.Where(x => S(x, "category") == "supplier"))
+                    {
+                        var balance = allBalances.ContainsKey(S(account, "id")) ? allBalances[S(account, "id")] : D(account, "openingBalance");
+                        if (balance > 0.005d) { supplierPayables += balance; creditorSuppliers++; }
+                        else if (balance < -0.005d) supplierReceivables += Math.Abs(balance);
+                    }
+
+                    double taxLiabilities = 0d, recoverableTaxAssets = 0d;
+                    foreach (var account in accounts.Where(x => S(x, "category") == "liability"))
+                    {
+                        var balance = allBalances.ContainsKey(S(account, "id")) ? allBalances[S(account, "id")] : D(account, "openingBalance");
+                        if (balance > 0.005d) taxLiabilities += balance;
+                        else if (balance < -0.005d) recoverableTaxAssets += Math.Abs(balance);
+                    }
+
+                    var customCategoryIds = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var category in (store == null ? null : store["customAccountCategories"] as JArray) ?? new JArray())
+                    {
+                        var categoryObject = category as JObject;
+                        var categoryId = categoryObject != null ? S(categoryObject, "id") : category.ToString();
+                        if (!String.IsNullOrWhiteSpace(categoryId) && (categoryObject == null || (!MoneyMath.B(categoryObject, "isArchived") && !MoneyMath.B(categoryObject, "isDeleted"))))
+                            customCategoryIds.Add(categoryId);
+                    }
+                    double customAssets = 0d, customLiabilities = 0d;
+                    foreach (var account in accounts.Where(x => S(x, "category").StartsWith("custom_", StringComparison.Ordinal) || customCategoryIds.Contains(S(x, "category"))))
+                    {
+                        var balance = allBalances.ContainsKey(S(account, "id")) ? allBalances[S(account, "id")] : D(account, "openingBalance");
+                        if (balance < -0.005d) customAssets += Math.Abs(balance);
+                        else if (balance > 0.005d) customLiabilities += balance;
+                    }
+
+                    var assets = liquidity + inventoryCost + customerReceivables + supplierReceivables + recoverableTaxAssets + customAssets;
+                    var liabilities = supplierPayables + customerPayables + taxLiabilities + customLiabilities;
+                    var netPosition = assets - liabilities;
+                    var rows = new List<CloudRow>();
+                    Action<string, string, double, double, string> addPositionRow = (id, name, assetValue, liabilityValue, details) =>
+                    {
+                        var row = Row(id, "", to, name, assetValue > 0.005d ? "أصول" : liabilityValue > 0.005d ? "التزامات" : "معلومات", assetValue - liabilityValue, "", details);
+                        row.Subtotal = assetValue > 0.005d ? N(assetValue) : "";
+                        row.PaidAmount = liabilityValue > 0.005d ? N(liabilityValue) : "";
+                        row.RemainingAmount = N(assetValue - liabilityValue);
+                        rows.Add(row);
+                    };
+                    addPositionRow("position-liquidity", "إجمالي السيولة (الصناديق والبنوك والمحافظ)", liquidity, 0d, "أرصدة الحسابات النشطة حتى " + to);
+                    addPositionRow("position-inventory-cost", "قيمة المخزون المتاح بالتكلفة", inventoryCost, 0d, "قيمة المخزون بسعر البيع: " + N(inventorySale));
+                    addPositionRow("position-customer-debt", "ديون لنا عند العملاء", customerReceivables, 0d, "عدد العملاء المدينين: " + debtorCustomers);
+                    addPositionRow("position-supplier-credit", "سلف وأرصدة لنا عند الموردين", supplierReceivables, 0d, "أرصدة دائنة لصالح المنشأة لدى الموردين");
+                    addPositionRow("position-supplier-debt", "مستحقات علينا للموردين", 0d, supplierPayables, "عدد الموردين الدائنين: " + creditorSuppliers);
+                    addPositionRow("position-customer-credit", "أرصدة دائنة للعملاء علينا", 0d, customerPayables, "دفعات مقدمة / أرصدة لصالح العملاء");
+                    addPositionRow("position-tax", "الضرائب والالتزامات / ضريبة مدخلات مستردة", recoverableTaxAssets, taxLiabilities, "الأصول الضريبية المستردة والالتزامات الضريبية");
+                    if (customAssets > 0.005d) addPositionRow("position-custom-assets", "أصول الفئات المخصصة", customAssets, 0d, "أرصدة الفئات المخصصة ذات الطبيعة المدينة");
+                    if (customLiabilities > 0.005d) addPositionRow("position-custom-liabilities", "التزامات الفئات المخصصة", 0d, customLiabilities, "أرصدة الفئات المخصصة ذات الطبيعة الدائنة");
+                    addPositionRow("position-total", "إجمالي ما لنا / إجمالي ما علينا", assets, liabilities, "صافي المركز المالي = الأصول − الالتزامات");
+                    addPositionRow("position-net", netPosition >= 0d ? "صافي المركز المالي (لنا)" : "صافي المركز المالي (علينا)", Math.Max(0d, netPosition), Math.Max(0d, -netPosition), "النتيجة الحالية وفق أرصدة القيود حتى " + to);
+                    var periodProfit = EstimateNetProfit(periodInvoices, operatingTransactions, accountsById, dailyClosings.Where(x => InRange(S(x, "date"), from, to)));
+                    rows.Add(Row("period-profit", "NET-PROFIT", from + " → " + to, "صافي ربح الفترة (إيضاح مستقل)", "نتيجة الفترة", periodProfit, "", "لا يضاف مرة ثانية إلى صافي المركز المالي الحالي."));
+                    return Result(rows, "تقرير رأس المال والمركز المالي وفق محرك أندرويد: السيولة + المخزون بالتكلفة + ذمم العملاء المدينة + سلف الموردين + الضرائب المستردة + أصول الفئات المخصصة، مطروحاً منها مستحقات الموردين وأرصدة العملاء الدائنة والضرائب والتزامات الفئات المخصصة. يظهر ربح الفترة في سطر مستقل منعاً للازدواج مع الأرصدة الحالية.",
+                        Tuple.Create("إجمالي الأصول / ما لنا", assets), Tuple.Create("إجمالي الالتزامات / ما علينا", liabilities), Tuple.Create("صافي المركز المالي", netPosition), Tuple.Create("قيمة المخزون بسعر البيع", inventorySale));
                 }
                 case "profit_loss":
                 {
@@ -143,8 +228,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 case "purchases_rep":
                 {
                     var selectedInvoices = key == "sales_rep" ? sales.Concat(saleReturns).ToList() : purchases.Concat(purchaseReturns).ToList();
-                    var rows = selectedInvoices.OrderBy(x => S(x, "date")).Select(x => Row(S(x, "id"), S(x, "number", S(x, "id")), S(x, "date"), S(x, "partyName", S(x, "accountName", S(x, "accountId"))), S(x, "kind"),
-                        S(x, "kind").Contains("return") ? -D(x, "total") : D(x, "total"), (x["items"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture), S(x, "status"))).ToList();
+                    var rows = selectedInvoices.OrderBy(x => S(x, "date")).Select(InvoiceReportRow).ToList();
                     var returnTxs = key == "sales_rep" ? saleReturnTransactions : purchaseReturnTransactions;
                     rows.AddRange(BuildReturnRows(returnTxs, invoices, key == "sales_rep"));
                     rows = rows.OrderBy(x => x.Date).ToList();
@@ -155,11 +239,22 @@ namespace Rashidi.Accountant.Windows.Domain
                 {
                     var category = key == "customers" ? "customer" : "supplier";
                     var rows = new List<CloudRow>();
-                    foreach (var account in accounts.Where(x => S(x, "category") == category || S(x, "category") == category + "s"))
+                    foreach (var account in accounts.Where(x => (S(x, "category") == category || S(x, "category") == category + "s") &&
+                        !(key == "customers" && S(x, "id") == "ACC-CUST-CASH")))
                     {
-                        var id = S(account, "id"); var ending = allBalances.ContainsKey(id) ? allBalances[id] : D(account, "openingBalance");
+                        var id = S(account, "id");
+                        var ending = allBalances.ContainsKey(id) ? allBalances[id] : D(account, "openingBalance");
                         var movement = PeriodAccountDelta(id, periodTransactions, accountsById);
-                        rows.Add(Row(id, S(account, "code"), "", S(account, "name"), category, ending, "", "رصيد الفترة: " + N(movement) + " • أول المدة: " + N(ending - movement)));
+                        var relatedInvoices = periodInvoices.Where(x => S(x, "partyId") == id || S(x, "accountId") == id).ToList();
+                        var invoiced = relatedInvoices.Sum(x => Math.Max(0d, D(x, "total")));
+                        var paid = relatedInvoices.Sum(x => Math.Max(0d, D(x, "paidAmount")));
+                        var row = Row(id, S(account, "code"), "", S(account, "name"), category, ending, "",
+                            "الفواتير " + N(invoiced) + " • المسدد " + N(paid) + " • صافي الحركة " + N(movement) + " • أول المدة " + N(ending - movement));
+                        row.Subtotal = N(ending - movement);
+                        row.ItemCount = relatedInvoices.Count.ToString(CultureInfo.InvariantCulture);
+                        row.PaidAmount = N(paid);
+                        row.RemainingAmount = N(ending);
+                        rows.Add(row);
                     }
                     rows = rows.OrderByDescending(x => Math.Abs(Parse(x.Total))).ToList();
                     return Result(rows, key == "customers" ? "أرصدة العملاء في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة." : "أرصدة الموردين في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة.", Tuple.Create("صافي الأرصدة", rows.Sum(x => Parse(x.Total))));
@@ -167,6 +262,8 @@ namespace Rashidi.Accountant.Windows.Domain
                 case "warehouse_statement_rep":
                 {
                     var warehouse = (string)store?["defaultWarehouseId"] ?? "WH-MAIN";
+                    double totalCostValue = 0d;
+                    double totalRetailValue = 0d;
                     var rows = products.Select(p =>
                     {
                         var id = S(p, "id");
@@ -184,106 +281,213 @@ namespace Rashidi.Accountant.Windows.Domain
                         var opening = end - periodDelta;
                         var incoming = mv.Where(m => InRange(S(m, "date"), from, to) && D(m, "qtyChange") > 0).Sum(m => D(m, "qtyChange"));
                         var outgoing = -mv.Where(m => InRange(S(m, "date"), from, to) && D(m, "qtyChange") < 0).Sum(m => D(m, "qtyChange"));
-                        var cost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store, 0d);
-                        return Row(id, S(p, "barcode"), "", S(p, "name"), "مخزن " + warehouse, end, "وارد " + N(incoming) + " • منصرف " + N(outgoing), "افتتاحي " + N(opening) + " • تكلفة حالية " + N(end * cost));
+                        var cost = CompositeProductEngine.ResolveCost(p, products, store);
+                        var costValue = end * cost;
+                        var retailValue = end * Math.Max(0d, D(p, "salePrice"));
+                        totalCostValue += costValue;
+                        totalRetailValue += retailValue;
+                        return Row(id, S(p, "barcode"), "", S(p, "name"), "مخزن " + warehouse, end,
+                            "وارد " + N(incoming) + " • منصرف " + N(outgoing),
+                            "افتتاحي " + N(opening) + " • تكلفة " + N(costValue) + " • قيمة بيع " + N(retailValue));
                     }).ToList();
-                    return Result(rows, "حركة الأصناف بالمخزن الافتراضي: رصيد أول المدة + الوارد - المنصرف. تُحسب القيمة بسعر التكلفة الحالي المتاح.", Tuple.Create("قيمة الكمية", rows.Sum(r => Parse(r.Total))));
+                    return Result(rows, "حركة أصناف المخزن الافتراضي: رصيد أول المدة + الوارد - المنصرف، مع تقييم الكمية الحالية بسعر التكلفة وسعر البيع.",
+                        Tuple.Create("عدد الوحدات", rows.Sum(r => Parse(r.Total))), Tuple.Create("قيمة المخزون بالتكلفة", totalCostValue), Tuple.Create("قيمة المخزون بسعر البيع", totalRetailValue));
                 }
                 case "products_perf":
                 case "sales_by_product_rep":
                 case "purchases_by_product_rep":
                 {
                     var purchaseMode = key == "purchases_by_product_rep";
-                    var kinds = purchaseMode ? new[] { "purchase", "purchase_return" } : new[] { "sale", "sale_return" };
+                    var saleMode = !purchaseMode;
+                    var includedKinds = purchaseMode ? new[] { "purchase" } : new[] { "sale" };
                     var map = new Dictionary<string, double[]>(StringComparer.Ordinal);
-                    foreach (var inv in periodInvoices.Where(x => kinds.Contains(S(x, "kind"))))
+                    var linkedReturnIds = new HashSet<string>(transactions
+                        .Where(x => (S(x, "type") == "sale_return" || S(x, "type") == "sales_return" || S(x, "type") == "purchase_return") &&
+                            !String.IsNullOrWhiteSpace(S(x, "invoiceId")))
+                        .Select(x => S(x, "invoiceId")), StringComparer.Ordinal);
+
+                    foreach (var inv in periodInvoices.Where(x => includedKinds.Contains(S(x, "kind"))))
                     {
-                        var sign = S(inv, "kind").EndsWith("return", StringComparison.Ordinal) ? -1d : 1d;
-                        foreach (var item in (inv["items"] as JArray ?? new JArray()).OfType<JObject>())
+                        var items = (inv["items"] as JArray ?? new JArray()).OfType<JObject>()
+                            .Where(x => !IsServiceReportItem(x)).ToList();
+                        var qtyByProduct = items.GroupBy(x => S(x, "productId", S(x, "name")), StringComparer.Ordinal)
+                            .ToDictionary(g => g.Key, g => g.Sum(x => Math.Max(0d, D(x, "qty"))), StringComparer.Ordinal);
+                        var returned = inv["returnedQuantities"] as JObject;
+                        var invoiceHasLinkedReturn = linkedReturnIds.Contains(S(inv, "id"));
+                        var itemBase = items.Sum(EffectiveItemLineTotal);
+                        var invoiceDiscount = Math.Max(0d, D(inv, "discount"));
+                        var discountRatio = itemBase > 0.000001d ? Math.Max(0d, itemBase - invoiceDiscount) / itemBase : 1d;
+
+                        foreach (var item in items)
                         {
-                            var id = S(item, "productId", S(item, "name")); if (!map.ContainsKey(id)) map[id] = new double[3];
-                            var qty = D(item, "qty");
-                            map[id][0] += sign * qty;
-                            map[id][1] += sign * D(item, "total");
-                            map[id][2] += sign * D(item, "cost") * qty;
+                            var id = S(item, "productId", S(item, "name"));
+                            if (String.IsNullOrWhiteSpace(id)) continue;
+                            double[] values;
+                            if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                            var qty = Math.Max(0d, D(item, "qty"));
+                            var itemQtyTotal = qtyByProduct.ContainsKey(id) ? qtyByProduct[id] : qty;
+                            var legacyReturnedQty = 0d;
+                            if (!invoiceHasLinkedReturn && returned != null && returned[id] != null && itemQtyTotal > 0.000001d)
+                                legacyReturnedQty = Math.Min(qty, Math.Max(0d, MoneyMath.Safe(returned[id]) * qty / itemQtyTotal));
+                            var netQty = Math.Max(0d, qty - legacyReturnedQty);
+                            var lineTotal = EffectiveItemLineTotal(item);
+                            var unitNet = qty > 0.000001d ? lineTotal / qty * discountRatio : 0d;
+                            var unitCost = Math.Max(0d, D(item, "cost"));
+                            var sign = purchaseMode ? 1d : 1d;
+                            values[0] += sign * netQty;
+                            values[1] += sign * netQty * unitNet;
+                            values[2] += sign * netQty * unitCost;
                         }
                     }
-                    var selectedReturnTransactions = purchaseMode ? purchaseReturnTransactions : saleReturnTransactions;
+
+                    // Older desktop exports may contain standalone return invoice documents rather
+                    // than a linked return journal. Keep those documents visible and reverse their
+                    // item quantities, values and historical costs exactly once.
+                    var standaloneReturnKind = purchaseMode ? "purchase_return" : "sale_return";
+                    foreach (var returnInvoice in periodInvoices.Where(x => S(x, "kind") == standaloneReturnKind))
+                    {
+                        foreach (var item in (returnInvoice["items"] as JArray ?? new JArray()).OfType<JObject>().Where(x => !IsServiceReportItem(x)))
+                        {
+                            var id = S(item, "productId", S(item, "name"));
+                            if (String.IsNullOrWhiteSpace(id)) continue;
+                            double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                            var qty = Math.Max(0d, D(item, "qty"));
+                            var lineValue = EffectiveItemLineTotal(item);
+                            var lineCost = Math.Max(0d, D(item, "cost"));
+                            values[0] -= qty;
+                            values[1] -= lineValue;
+                            values[2] -= lineCost * qty;
+                        }
+                    }
+
+                    // Android stores returnedQuantities on the original invoice, but a linked return
+                    // transaction carries the actual return date. Use return records for the period
+                    // whenever available, and only use the invoice snapshot for legacy invoices that
+                    // have no linked return journal at all. This avoids counting the same return twice.
+                    var selectedReturnTransactions = periodTransactions.Where(x => purchaseMode
+                        ? S(x, "type") == "purchase_return"
+                        : S(x, "type") == "sale_return" || S(x, "type") == "sales_return").ToList();
                     foreach (var returnTx in selectedReturnTransactions)
                     {
+                        var originalId = S(returnTx, "invoiceId");
+                        var originalInvoice = invoices.FirstOrDefault(x => S(x, "id") == originalId);
                         var returnItems = returnTx["returnItems"] as JArray;
                         if (returnItems != null && returnItems.Count > 0)
                         {
-                            foreach (var item in returnItems.OfType<JObject>())
+                            foreach (var item in returnItems.OfType<JObject>().Where(x => !IsServiceReportItem(x)))
                             {
-                                var id = S(item, "productId", ""); if (id.Length == 0) continue;
-                                if (!map.ContainsKey(id)) map[id] = new double[3];
-                                var qty = D(item, "qty");
-                                map[id][0] -= qty;
-                                map[id][1] -= D(item, "netAmount");
-                                map[id][2] -= D(item, "unitCost") * qty;
+                                var id = S(item, "productId", ""); if (String.IsNullOrWhiteSpace(id)) continue;
+                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                                var qty = Math.Max(0d, D(item, "qty"));
+                                var lineValue = D(item, "netAmount");
+                                if (lineValue <= 0.000001d && originalInvoice != null)
+                                {
+                                    var sourceLines = (originalInvoice["items"] as JArray ?? new JArray()).OfType<JObject>()
+                                        .Where(x => S(x, "productId") == id && !IsServiceReportItem(x)).ToList();
+                                    var originalQty = sourceLines.Sum(x => D(x, "qty"));
+                                    var sourceValue = sourceLines.Sum(EffectiveItemLineTotal);
+                                    var ratio = D(originalInvoice, "subtotal") > 0.000001d
+                                        ? Math.Max(0d, D(originalInvoice, "subtotal") - D(originalInvoice, "discount")) / D(originalInvoice, "subtotal") : 1d;
+                                    if (originalQty > 0.000001d) lineValue = sourceValue / originalQty * qty * ratio;
+                                }
+                                var unitCost = D(item, "unitCost");
+                                if (unitCost <= 0.000001d && originalInvoice != null)
+                                {
+                                    var sources = (originalInvoice["items"] as JArray ?? new JArray()).OfType<JObject>().Where(x => S(x, "productId") == id).ToList();
+                                    var sourceQty = sources.Sum(x => D(x, "qty"));
+                                    if (sourceQty > 0.000001d) unitCost = sources.Sum(x => D(x, "cost") * D(x, "qty")) / sourceQty;
+                                }
+                                values[0] -= qty;
+                                values[1] -= Math.Max(0d, lineValue);
+                                values[2] -= Math.Max(0d, unitCost) * qty;
                             }
                         }
                         else
                         {
-                            // Android versions before this desktop extension did not attach returnItems.
-                            // Their stock movements still carry return date, product and original invoice id.
                             var returnType = purchaseMode ? "مرتجع شراء" : "مرتجع بيع";
-                            foreach (var movement in movements.Where(m => S(m, "docRef") == S(returnTx, "invoiceId") && S(m, "type") == returnType && InRange(S(m, "date"), from, to)))
+                            foreach (var movement in movements.Where(m => S(m, "docRef") == originalId && S(m, "type") == returnType && InRange(S(m, "date"), from, to)))
                             {
-                                var id = S(movement, "productId", ""); if (id.Length == 0) continue;
-                                if (!map.ContainsKey(id)) map[id] = new double[3];
+                                var id = S(movement, "productId", ""); if (String.IsNullOrWhiteSpace(id)) continue;
+                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
                                 var qty = Math.Abs(D(movement, "qtyChange"));
-                                map[id][0] -= qty;
-                                var originalInvoice = invoices.FirstOrDefault(x => S(x, "id") == S(returnTx, "invoiceId"));
+                                values[0] -= qty;
                                 var sourceLines = (originalInvoice?["items"] as JArray ?? new JArray()).OfType<JObject>()
-                                    .Where(x => S(x, "productId") == id).ToList();
+                                    .Where(x => S(x, "productId") == id && !IsServiceReportItem(x)).ToList();
                                 if (sourceLines.Count > 0)
                                 {
-                                    var originalQty = sourceLines.Sum(x => D(x, "qty"));
-                                    var sourceSubtotal = D(originalInvoice, "subtotal");
-                                    var discountRatio = sourceSubtotal > 0.000001d
-                                        ? Math.Max(0d, sourceSubtotal - D(originalInvoice, "discount")) / sourceSubtotal : 1d;
-                                    var sourceValue = sourceLines.Sum(x => D(x, "total"));
-                                    if (originalQty > 0.000001d) map[id][1] -= sourceValue / originalQty * qty * discountRatio;
-                                    var historicalUnitCost = sourceLines.Sum(x => D(x, "cost") * D(x, "qty")) / Math.Max(originalQty, 0.000001d);
-                                    map[id][2] -= historicalUnitCost * qty;
-                                }
-                                else
-                                {
-                                    // Composite-item legacy returns can identify component stock
-                                    // but not always allocate sales value to the parent line.
-                                    // Keep component cost adjustment explicit and avoid current-price guesses.
-                                    var product = products.FirstOrDefault(x => S(x, "id") == id);
-                                    var unitCost = product == null ? 0d : DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store, 0d);
-                                    map[id][2] -= unitCost * qty;
+                                    var sourceQty = sourceLines.Sum(x => D(x, "qty"));
+                                    var sourceTotal = sourceLines.Sum(EffectiveItemLineTotal);
+                                    var invoiceSubtotal = D(originalInvoice, "subtotal");
+                                    var ratio = invoiceSubtotal > 0.000001d
+                                        ? Math.Max(0d, invoiceSubtotal - D(originalInvoice, "discount")) / invoiceSubtotal : 1d;
+                                    if (sourceQty > 0.000001d) values[1] -= sourceTotal / sourceQty * qty * ratio;
+                                    var historicalUnitCost = sourceLines.Sum(x => D(x, "cost") * D(x, "qty")) / Math.Max(sourceQty, 0.000001d);
+                                    values[2] -= historicalUnitCost * qty;
                                 }
                             }
                         }
                     }
+
                     var rows = map.Select(kv =>
                     {
                         var product = products.FirstOrDefault(x => S(x, "id") == kv.Key);
                         var name = product == null ? kv.Key : S(product, "name", kv.Key);
                         var value = key == "products_perf" ? kv.Value[1] - kv.Value[2] : kv.Value[1];
-                        return Row(kv.Key, kv.Key, "", name, key == "purchases_by_product_rep" ? "مشتريات" : "مبيعات", value, N(kv.Value[0]) + " وحدة", "إجمالي البيع/الشراء " + N(kv.Value[1]) + " • التكلفة " + N(kv.Value[2]));
+                        var margin = kv.Value[1] > 0.000001d ? (value / kv.Value[1]) * 100d : 0d;
+                        return Row(kv.Key, kv.Key, "", name, purchaseMode ? "مشتريات" : "مبيعات", value,
+                            N(kv.Value[0]) + " وحدة", "صافي القيمة " + N(kv.Value[1]) + " • التكلفة " + N(kv.Value[2]) + " • الهامش " + N(margin) + "%");
                     }).OrderByDescending(x => Parse(x.Total)).ToList();
-                    return Result(rows, key == "products_perf" ? "ترتيب المنتجات حسب الربح التقديري بعد احتساب مردودات البيع والشراء في فترة حدوثها." : key == "sales_by_product_rep" ? "الكميات وقيمة المبيعات الصافية لكل صنف بعد مرتجعات المبيعات." : "الكميات وقيمة المشتريات الصافية لكل صنف بعد مرتجعات المشتريات.", Tuple.Create("الإجمالي", rows.Sum(x => Parse(x.Total))));
+                    return Result(rows, key == "products_perf" ? "ربحية الأصناف بعد استبعاد خدمات البرمجة والطباعة واحتساب المرتجعات بتاريخها، مع عرض هامش الربح التقديري." : key == "sales_by_product_rep" ? "كميات وقيمة مبيعات الأصناف بعد المرتجعات، مع استبعاد بنود الخدمات غير المخزنية." : "كميات وقيمة مشتريات الأصناف بعد مرتجعات الشراء، مع استبعاد بنود الخدمات غير المخزنية.", Tuple.Create("إجمالي القيمة", rows.Sum(x => Parse(x.Total))));
                 }
                 case "low_stock":
                 {
                     var defaultMin = Math.Max(0d, D(store, "defaultMinStock"));
-                    var rows = products.Where(p => D(p, "currentQty") <= (D(p, "minStock") > 0d ? D(p, "minStock") : defaultMin)).Select(p =>
+                    // Android's low-stock report evaluates the product across all warehouses.
+                    var warehouseId = "ALL";
+                    var rows = products.Select(p => new
                     {
-                        var qty = D(p, "currentQty"); var min = D(p, "minStock") > 0d ? D(p, "minStock") : defaultMin; var cost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store, 0d);
-                        return Row(S(p, "id"), S(p, "barcode"), "", S(p, "name"), "مخزون منخفض", qty, "الحد " + N(min), "مقترح شراء " + N(Math.Max(0, min - qty)) + " • تكلفة التزويد " + N(Math.Max(0, min - qty) * cost));
+                        Product = p,
+                        Available = CompositeProductEngine.AvailableQuantity(p, products, warehouseId),
+                        Minimum = D(p, "minStock") > 0d ? D(p, "minStock") : defaultMin
+                    }).Where(x => x.Available <= x.Minimum).Select(x =>
+                    {
+                        var cost = CompositeProductEngine.ResolveCost(x.Product, products, store);
+                        var suggested = Math.Max(1d, (x.Minimum * 2d) - x.Available);
+                        return Row(S(x.Product, "id"), S(x.Product, "barcode"), "", S(x.Product, "name"), "مخزون منخفض", x.Available,
+                            "الحد " + N(x.Minimum), "مقترح شراء " + N(suggested) + " • تكلفة التزويد " + N(suggested * cost));
                     }).OrderBy(x => Parse(x.Total)).ToList();
-                    return Result(rows, "الأصناف التي بلغت حد التنبيه أو نزلت عنه. الكمية المقترحة تساوي الحد الأدنى ناقص الرصيد المتاح.", Tuple.Create("عدد الأصناف", (double)rows.Count));
+                    var suggestedCost = rows.Sum(x => SuggestedRestockCost(x.Status));
+                    return Result(rows, "الأصناف التي بلغت الحد الأدنى عبر إجمالي المخازن، مع احتساب الكمية المتاحة للصنف المركب. الكمية المقترحة ترفع الرصيد إلى ضعفي الحد الأدنى على الأقل.", Tuple.Create("عدد الأصناف", (double)rows.Count), Tuple.Create("تكلفة التزويد المقترحة", suggestedCost));
                 }
                 case "cashboxes_banks_rep":
                 {
-                    var rows = accounts.Where(x => new[] { "cashbox", "bank", "wallet" }.Contains(S(x, "category"))).Select(x => Row(S(x, "id"), S(x, "code"), "", S(x, "name"), S(x, "category"), allBalances.ContainsKey(S(x, "id")) ? allBalances[S(x, "id")] : D(x, "openingBalance"))).ToList();
-                    return Result(rows, "أرصدة الصناديق والبنوك والمحافظ النشطة محسوبة من القيود المزدوجة.", Tuple.Create("إجمالي السيولة", rows.Sum(x => Parse(x.Total))));
+                    var rows = new List<CloudRow>();
+                    double totalOpening = 0d, totalIn = 0d, totalOut = 0d, totalEnding = 0d;
+                    foreach (var account in accounts.Where(x => new[] { "cashbox", "bank", "wallet" }.Contains(S(x, "category"))))
+                    {
+                        var id = S(account, "id");
+                        var ending = allBalances.ContainsKey(id) ? allBalances[id] : D(account, "openingBalance");
+                        var periodDelta = PeriodAccountDelta(id, periodTransactions, accountsById);
+                        var opening = ending - periodDelta;
+                        double incoming = 0d, outgoing = 0d;
+                        var invertedParty = false;
+                        foreach (var tx in periodTransactions)
+                        {
+                            invertedParty = DoubleEntryAndBalanceEngine.IsInvertedDebitPartyTransaction(tx, accountsById);
+                            foreach (var line in (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Where(x => S(x, "accountId") == id))
+                            {
+                                var net = DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(account, tx, D(line, "debit"), D(line, "credit"), invertedParty);
+                                if (net > 0.005d) incoming += net;
+                                else if (net < -0.005d) outgoing += Math.Abs(net);
+                            }
+                        }
+                        rows.Add(new CloudRow { Id = id, Reference = S(account, "code"), Name = S(account, "name"), Type = S(account, "category"),
+                            Subtotal = N(opening), PaidAmount = N(incoming), RemainingAmount = N(outgoing), Total = N(ending),
+                            Status = "أول المدة " + N(opening) + " • مقبوض " + N(incoming) + " • مدفوع " + N(outgoing) });
+                        totalOpening += opening; totalIn += incoming; totalOut += outgoing; totalEnding += ending;
+                    }
+                    return Result(rows, "أرصدة الصناديق والبنوك والمحافظ في نهاية الفترة، مع رصيد أول المدة والمقبوضات والمدفوعات لكل حساب.",
+                        Tuple.Create("رصيد أول المدة", totalOpening), Tuple.Create("المقبوضات", totalIn), Tuple.Create("المدفوعات", totalOut), Tuple.Create("رصيد نهاية الفترة", totalEnding));
                 }
                 case "expenses_rep":
                 {
@@ -301,8 +505,38 @@ namespace Rashidi.Accountant.Windows.Domain
                 }
                 case "daily_journal_rep":
                 {
-                    var rows = periodTransactions.OrderBy(x => S(x, "date")).Select(x => Row(S(x, "id"), S(x, "docRef"), S(x, "date"), S(x, "description"), S(x, "typeLabel", S(x, "type")), D(x, "amount"), (x["lines"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture), S(x, "user"))).ToList();
-                    return Result(rows, "جميع قيود اليومية المزدوجة في الفترة، مع رقم المرجع والبيان والمستخدم.", Tuple.Create("إجمالي المبالغ", rows.Sum(x => Parse(x.Total))));
+                    var rows = new List<CloudRow>();
+                    var journalEntries = dailyJournalEntries.Where(x => InRange(S(x, "date"), from, to)).ToList();
+                    double journalTotal = 0d, journalPaid = 0d, journalUnpaid = 0d;
+                    foreach (var entry in journalEntries.OrderBy(x => S(x, "date"), StringComparer.Ordinal).ThenBy(x => S(x, "time"), StringComparer.Ordinal))
+                    {
+                        var amount = Math.Max(0d, D(entry, "amount"));
+                        var paidFlag = MoneyMath.B(entry, "isPaid") || S(entry, "status") == "paid" ||
+                            (amount > 0d && D(entry, "paidAmount") >= amount - 0.005d);
+                        var paid = paidFlag ? amount : Math.Min(amount, Math.Max(0d, D(entry, "paidAmount")));
+                        var unpaid = paidFlag ? 0d : Math.Max(0d, amount - paid);
+                        journalTotal += amount; journalPaid += paid; journalUnpaid += unpaid;
+                        rows.Add(new CloudRow
+                        {
+                            Id = S(entry, "id"), Reference = S(entry, "txId", S(entry, "id")), Date = S(entry, "date"),
+                            Time = S(entry, "time"), Name = S(entry, "name"), Type = "دفتر يومية",
+                            Subtotal = N(amount), Total = N(amount), PaidAmount = N(paid), RemainingAmount = N(unpaid),
+                            Status = (paidFlag ? "مسدد" : paid > 0d ? "مسدد جزئياً" : "غير مسدد") + " • " + S(entry, "details", S(entry, "notes")),
+                            InvoiceReference = S(entry, "txId"), RawJson = entry.ToString(Newtonsoft.Json.Formatting.None)
+                        });
+                    }
+                    var transactionRows = periodTransactions.OrderBy(x => S(x, "date"), StringComparer.Ordinal).Select(x => new CloudRow
+                    {
+                        Id = S(x, "id"), Reference = S(x, "docRef"), Date = S(x, "date"), Name = S(x, "description"),
+                        Type = "قيد محاسبي: " + S(x, "typeLabel", S(x, "type")), Total = N(D(x, "amount")),
+                        ItemCount = (x["lines"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture),
+                        Status = S(x, "user"), InvoiceReference = S(x, "invoiceId"), RawJson = x.ToString(Newtonsoft.Json.Formatting.None)
+                    }).ToList();
+                    rows.AddRange(transactionRows);
+                    rows = rows.OrderBy(x => x.Date, StringComparer.Ordinal).ThenBy(x => x.Time, StringComparer.Ordinal).ToList();
+                    return Result(rows, "يجمع التقرير سجلات دفتر اليومية المسددة وغير المسددة وفق نموذج Android، ويعرض القيود المحاسبية المزدوجة في صفوف مستقلة موسومة بوضوح. لا تخلط مؤشرات دفتر اليومية مع مبالغ القيود لتجنب جمع مصادر مختلفة.",
+                        Tuple.Create("إجمالي دفتر اليومية", journalTotal), Tuple.Create("المسدد", journalPaid),
+                        Tuple.Create("غير المسدد", journalUnpaid), Tuple.Create("عدد القيود المحاسبية", (double)transactionRows.Count));
                 }
                 case "cashflow_rep":
                 {
@@ -325,65 +559,83 @@ namespace Rashidi.Accountant.Windows.Domain
                         }
                         rows.Add(Row(id, S(account, "code"), "", S(account, "name"), "سيولة", current, "حركة " + N(period)));
                     }
-                    rows.Add(Row("cashflow-net", "NET", from + " → " + to, "صافي التدفق النقدي", "التحقق", inflow - outflow, "بداية " + N(opening), "نهاية " + N(closing)));
-                    return Result(rows, "حركة حسابات السيولة من القيود المزدوجة. تحقق: رصيد بداية الفترة + صافي التدفق = رصيد نهاية الفترة.", Tuple.Create("رصيد البداية", opening), Tuple.Create("صافي التدفق", inflow - outflow), Tuple.Create("رصيد النهاية", closing));
+                    var flowRow = Row("cashflow-net", "NET", from + " → " + to, "صافي التدفق النقدي", "التحقق", inflow - outflow,
+                        "دخول " + N(inflow) + " • خروج " + N(outflow), "بداية " + N(opening) + " • نهاية " + N(closing));
+                    flowRow.Subtotal = N(opening);
+                    flowRow.PaidAmount = N(inflow);
+                    flowRow.RemainingAmount = N(outflow);
+                    flowRow.Total = N(closing);
+                    rows.Add(flowRow);
+                    return Result(rows, "حركة حسابات السيولة من القيود المزدوجة. تحقق: رصيد بداية الفترة + التدفقات الداخلة − التدفقات الخارجة = رصيد نهاية الفترة. صافي التدفق يساوي الداخل ناقص الخارج.",
+                        Tuple.Create("رصيد البداية", opening), Tuple.Create("التدفقات الداخلة", inflow), Tuple.Create("التدفقات الخارجة", outflow), Tuple.Create("رصيد النهاية", closing));
                 }
                 case "debt_aging":
                 {
                     DateTime asOf;
                     if (!DateTime.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out asOf)) asOf = DateTime.Today;
-                    var inactiveInvoiceIds = new HashSet<string>(invoiceSource == null ? new string[0] : invoiceSource.Where(x => x != null && !Active(x)).Select(x => S(x, "id")), StringComparer.Ordinal);
-                    var validTransactions = transactionsToDate.Where(x => String.IsNullOrWhiteSpace(S(x, "annualClosingId")) && (String.IsNullOrWhiteSpace(S(x, "invoiceId")) || !inactiveInvoiceIds.Contains(S(x, "invoiceId"))))
+                    var validTransactions = transactionsToDate
                         .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal)
                         .ThenBy(x => S(x, "time"), StringComparer.Ordinal).ThenBy(x => D(x, "timestamp")).ToList();
                     var rows = new List<CloudRow>();
-                    foreach (var customer in accounts.Where(x => (S(x, "category") == "customer" || S(x, "category") == "customers") && S(x, "id") != "ACC-CUST-CASH"))
+                    foreach (var party in accounts.Where(x =>
+                        (S(x, "category") == "customer" || S(x, "category") == "customers" ||
+                         S(x, "category") == "supplier" || S(x, "category") == "suppliers") &&
+                        S(x, "id") != "ACC-CUST-CASH"))
                     {
-                        var customerId = S(customer, "id");
-                        var signedBalance = allBalances.ContainsKey(customerId) ? allBalances[customerId] : D(customer, "openingBalance");
-                        var debt = Math.Max(0d, -signedBalance);
+                        var category = S(party, "category");
+                        var isCustomer = category == "customer" || category == "customers";
+                        var partyId = S(party, "id");
+                        var signedBalance = allBalances.ContainsKey(partyId) ? allBalances[partyId] : D(party, "openingBalance");
+                        var debt = isCustomer ? Math.Max(0d, -signedBalance) : Math.Max(0d, signedBalance);
                         if (debt <= 0.01d) continue;
                         var lots = new LinkedList<DebtLot>();
-                        // Android getAccountLedger suppresses Account.openingBalance when an explicit
-                        // opening/opening_balance journal targets this account. Mirror that rule here
-                        // so an imported opening journal is never counted twice in FIFO debt aging.
+                        // Suppress the account's cached opening balance when an explicit opening
+                        // journal already targets it. That journal itself will be included below.
                         var hasExplicitOpening = validTransactions.Any(tx =>
                             (S(tx, "type") == "opening" || S(tx, "type") == "opening_balance") &&
-                            (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Any(line => S(line, "accountId") == customerId));
-                        var openingBalance = hasExplicitOpening ? 0d : D(customer, "openingBalance");
-                        var existingCredit = Math.Max(0d, openingBalance);
-                        if (openingBalance < -0.005d)
+                            (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Any(line => S(line, "accountId") == partyId));
+                        var openingBalance = hasExplicitOpening ? 0d : D(party, "openingBalance");
+                        var openingDebt = isCustomer ? Math.Max(0d, -openingBalance) : Math.Max(0d, openingBalance);
+                        var existingCredit = isCustomer ? Math.Max(0d, openingBalance) : Math.Max(0d, -openingBalance);
+                        if (openingDebt > 0.005d)
                         {
-                            var openingDate = DateFromToken(customer["createdAt"]);
+                            var openingDate = DateFromToken(party["createdAt"]);
                             if (openingDate.Length == 0)
                             {
-                                var firstInvoice = invoicesToDate.Where(x => S(x, "kind") == "sale" && (S(x, "partyId") == customerId || S(x, "accountId") == customerId) && D(x, "remainingAmount") > 0.005d)
+                                var expectedKind = isCustomer ? "sale" : "purchase";
+                                var firstInvoice = invoicesToDate.Where(x => S(x, "kind") == expectedKind &&
+                                    (S(x, "partyId") == partyId || S(x, "accountId") == partyId) && D(x, "remainingAmount") > 0.005d)
                                     .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal).FirstOrDefault();
                                 openingDate = firstInvoice == null ? String.Empty : ServiceDailyInvoiceEngine.NormalizeDate(S(firstInvoice, "date"));
                             }
-                            lots.AddLast(new DebtLot { Date = openingDate, Amount = Math.Abs(openingBalance) });
+                            lots.AddLast(new DebtLot { Date = openingDate, Amount = openingDebt });
                         }
                         foreach (var tx in validTransactions)
                         {
                             var lines = tx["lines"] as JArray ?? new JArray();
                             var invertedParty = DoubleEntryAndBalanceEngine.IsInvertedDebitPartyTransaction(tx, accountsById);
-                            var customerLines = lines.OfType<JObject>().Where(line => S(line, "accountId") == customerId).ToList();
-                            if (customerLines.Count == 0) continue;
-                            var delta = customerLines.Sum(line => DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(customer, tx, D(line, "debit"), D(line, "credit"), invertedParty));
-                            if (delta < -0.005d)
+                            var partyLines = lines.OfType<JObject>().Where(line => S(line, "accountId") == partyId).ToList();
+                            if (partyLines.Count == 0) continue;
+                            var signedDelta = partyLines.Sum(line => DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(party, tx,
+                                D(line, "debit"), D(line, "credit"), invertedParty));
+                            // Customer debt grows when the party credit-minus-debit balance falls;
+                            // supplier payable grows when the normal credit balance rises.
+                            var debtChange = isCustomer ? -signedDelta : signedDelta;
+                            if (debtChange > 0.005d)
                             {
-                                var newDebt = -delta;
+                                var newDebt = debtChange;
                                 if (existingCredit > 0.005d)
                                 {
                                     var offset = Math.Min(existingCredit, newDebt);
                                     existingCredit = Math.Max(0d, existingCredit - offset);
                                     newDebt = Math.Max(0d, newDebt - offset);
                                 }
-                                if (newDebt > 0.005d) lots.AddLast(new DebtLot { Date = ServiceDailyInvoiceEngine.NormalizeDate(S(tx, "date")), Amount = newDebt });
+                                if (newDebt > 0.005d)
+                                    lots.AddLast(new DebtLot { Date = ServiceDailyInvoiceEngine.NormalizeDate(S(tx, "date")), Amount = newDebt });
                             }
-                            else if (delta > 0.005d)
+                            else if (debtChange < -0.005d)
                             {
-                                var payment = delta;
+                                var payment = -debtChange;
                                 while (payment > 0.005d && lots.Count > 0)
                                 {
                                     var first = lots.First.Value;
@@ -397,9 +649,11 @@ namespace Rashidi.Accountant.Windows.Domain
                         var lotTotal = lots.Sum(x => x.Amount);
                         if (lotTotal + 0.005d < debt)
                         {
-                            var oldestUnpaid = invoicesToDate.Where(x => S(x, "kind") == "sale" && (S(x, "partyId") == customerId || S(x, "accountId") == customerId) && D(x, "remainingAmount") > 0.005d)
+                            var expectedKind = isCustomer ? "sale" : "purchase";
+                            var oldestInvoice = invoicesToDate.Where(x => S(x, "kind") == expectedKind &&
+                                (S(x, "partyId") == partyId || S(x, "accountId") == partyId) && D(x, "remainingAmount") > 0.005d)
                                 .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal).FirstOrDefault();
-                            var residualDate = oldestUnpaid == null ? (lots.Last == null ? String.Empty : lots.Last.Value.Date) : ServiceDailyInvoiceEngine.NormalizeDate(S(oldestUnpaid, "date"));
+                            var residualDate = oldestInvoice == null ? (lots.Last == null ? String.Empty : lots.Last.Value.Date) : ServiceDailyInvoiceEngine.NormalizeDate(S(oldestInvoice, "date"));
                             lots.AddLast(new DebtLot { Date = residualDate, Amount = debt - lotTotal });
                         }
                         else if (lotTotal > debt + 0.005d)
@@ -413,14 +667,37 @@ namespace Rashidi.Accountant.Windows.Domain
                                 if (last.Amount <= 0.005d) lots.RemoveLast();
                             }
                         }
-                        var oldestDate = lots.FirstOrDefault(x => x.Amount > 0.005d && x.Date.Length == 10)?.Date ?? String.Empty;
+                        var openLots = lots.Where(x => x.Amount > 0.005d).ToList();
+                        var oldestDate = openLots.FirstOrDefault(x => x.Date.Length == 10)?.Date ?? String.Empty;
+                        double age0To30 = 0d, age31To60 = 0d, age61To90 = 0d, ageOver90 = 0d, unknownAge = 0d;
+                        foreach (var lot in openLots)
+                        {
+                            DateTime lotDate;
+                            if (!DateTime.TryParseExact(lot.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out lotDate))
+                            {
+                                unknownAge += lot.Amount;
+                                continue;
+                            }
+                            var lotAge = Math.Max(0, (asOf.Date - lotDate.Date).Days);
+                            if (lotAge <= 30) age0To30 += lot.Amount;
+                            else if (lotAge <= 60) age31To60 += lot.Amount;
+                            else if (lotAge <= 90) age61To90 += lot.Amount;
+                            else ageOver90 += lot.Amount;
+                        }
                         DateTime firstDebtDate;
-                        var ageDays = DateTime.TryParseExact(oldestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out firstDebtDate) ? Math.Max(0, (asOf.Date - firstDebtDate.Date).Days) : 0;
-                        var agingBand = oldestDate.Length == 0 ? "تاريخ غير محدد" : ageDays <= 0 ? "حالي" : ageDays <= 30 ? "1–30 يوم" : ageDays <= 60 ? "31–60 يوم" : ageDays <= 90 ? "61–90 يوم" : "أكثر من 90 يوم";
-                        rows.Add(Row(customerId, S(customer, "phone"), oldestDate, S(customer, "name"), agingBand, debt, ageDays.ToString(CultureInfo.InvariantCulture) + " يوم", "مدين"));
+                        var ageDays = DateTime.TryParseExact(oldestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out firstDebtDate)
+                            ? Math.Max(0, (asOf.Date - firstDebtDate.Date).Days) : 0;
+                        var agingBreakdown = "0–30: " + N(age0To30) + " • 31–60: " + N(age31To60) +
+                            " • 61–90: " + N(age61To90) + " • أكثر من 90: " + N(ageOver90) +
+                            (unknownAge > 0.005d ? " • تاريخ غير محدد: " + N(unknownAge) : String.Empty);
+                        rows.Add(Row(partyId, S(party, "phone"), oldestDate, S(party, "name"), isCustomer ? "ذمم عميل" : "مستحق مورد", debt,
+                            ageDays.ToString(CultureInfo.InvariantCulture) + " يوم", agingBreakdown + (isCustomer ? " • عليه للمحل" : " • مستحق للمورد")));
                     }
                     rows = rows.OrderByDescending(x => Parse(x.Total)).ToList();
-                    return Result(rows, "أعمار ديون العملاء كما في " + to + ". يحسب الرصيد من قيود دفتر الأستاذ ثم يوزع الديون والمدفوعات FIFO بالترتيب الزمني، مع ترحيل الرصيد الافتتاحي وأرصدة العملاء الدائنة السابقة.", Tuple.Create("عدد العملاء المدينين", (double)rows.Count), Tuple.Create("إجمالي الديون", rows.Sum(x => Parse(x.Total))));
+                    var customerDebtTotal = rows.Where(x => x.Type == "ذمم عميل").Sum(x => Parse(x.Total));
+                    var supplierDebtTotal = rows.Where(x => x.Type == "مستحق مورد").Sum(x => Parse(x.Total));
+                    return Result(rows, "أعمار الذمم كما في " + to + ". يشمل التقرير ديون العملاء ومستحقات الموردين، ويوزع كل رصيد على الحركات والمدفوعات FIFO مع معالجة الرصيد الافتتاحي وعدم تكرار قيد الافتتاح.",
+                        Tuple.Create("ديون العملاء", customerDebtTotal), Tuple.Create("مستحقات الموردين", supplierDebtTotal), Tuple.Create("عدد الحسابات المدينة", (double)rows.Count));
                 }
                 case "daily_summary_rep":
                 {
@@ -432,10 +709,14 @@ namespace Rashidi.Accountant.Windows.Domain
                         String.IsNullOrWhiteSpace(S(x, "annualClosingId")))
                         .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal)
                         .ThenBy(x => S(x, "time"), StringComparer.Ordinal).ToList();
-                    var rows = summaryTransactions.Select(x => Row(S(x, "id"), S(x, "docRef"), S(x, "date"),
-                        S(x, "description"), S(x, "typeLabel", S(x, "type")), D(x, "amount"),
-                        (x["lines"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture),
-                        S(x, "invoiceId").StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal) ? "فاتورة خدمات مجمعة" : S(x, "user"))).ToList();
+                    var rows = summaryTransactions.Select(x => new CloudRow
+                    {
+                        Id = S(x, "id"), Reference = S(x, "docRef"), Date = S(x, "date"),
+                        Name = S(x, "description"), Type = S(x, "typeLabel", S(x, "type")), Total = N(D(x, "amount")),
+                        ItemCount = (x["lines"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture),
+                        Status = S(x, "invoiceId").StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal) ? "فاتورة خدمات مجمعة" : S(x, "user"),
+                        InvoiceReference = S(x, "invoiceId"), RawJson = x.ToString(Newtonsoft.Json.Formatting.None)
+                    }).ToList();
                     var serviceRecordIds = new HashSet<string>(StringComparer.Ordinal);
                     foreach (var inv in periodInvoices.Where(x => MoneyMath.B(x, "isProgrammingAndPrintingDailyInvoiceV31") || S(x, "id").StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal)))
                         foreach (var item in (inv["items"] as JArray ?? new JArray()).OfType<JObject>())
@@ -454,19 +735,39 @@ namespace Rashidi.Accountant.Windows.Domain
                     // Customer receivables are represented as negative balances by the Android
                     // party-balance convention (credit - debit); present their absolute value as
                     // an asset. Drawings remain negative equity and therefore reduce capital.
+                    var customCategoryIdsForBalance = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var category in (store == null ? null : store["customAccountCategories"] as JArray) ?? new JArray())
+                    {
+                        var categoryObject = category as JObject;
+                        var categoryId = categoryObject != null ? S(categoryObject, "id") : category.ToString();
+                        if (!String.IsNullOrWhiteSpace(categoryId) && (categoryObject == null || (!MoneyMath.B(categoryObject, "isArchived") && !MoneyMath.B(categoryObject, "isDeleted"))))
+                            customCategoryIdsForBalance.Add(categoryId);
+                    }
+                    var customBalanceRows = rows.Where(x => x.Type.StartsWith("custom_", StringComparison.Ordinal) || customCategoryIdsForBalance.Contains(x.Type)).ToList();
+                    var liabilityRows = rows.Where(x => x.Type == "liability").ToList();
+                    var taxRecoverable = liabilityRows.Sum(x => Math.Max(0d, -Parse(x.Total)));
+                    var customAssets = customBalanceRows.Sum(x => Math.Max(0d, -Parse(x.Total)));
+                    var customLiabilities = customBalanceRows.Sum(x => Math.Max(0d, Parse(x.Total)));
                     var assets = rows.Where(x => new[] { "cashbox", "bank", "wallet", "inventory", "asset" }.Contains(x.Type)).Sum(x => Parse(x.Total)) +
                         rows.Where(x => x.Type == "customer" || x.Type == "customers").Sum(x => Math.Max(0d, -Parse(x.Total))) +
-                        rows.Where(x => x.Type == "supplier" || x.Type == "suppliers").Sum(x => Math.Max(0d, -Parse(x.Total)));
-                    var liabilities = rows.Where(x => x.Type == "supplier" || x.Type == "suppliers" || x.Type == "liability").Sum(x => Math.Max(0d, Parse(x.Total)));
+                        rows.Where(x => x.Type == "supplier" || x.Type == "suppliers").Sum(x => Math.Max(0d, -Parse(x.Total))) + taxRecoverable + customAssets;
+                    var liabilities = rows.Where(x => x.Type == "supplier" || x.Type == "suppliers" || x.Type == "liability").Sum(x => Math.Max(0d, Parse(x.Total))) +
+                        rows.Where(x => x.Type == "customer" || x.Type == "customers").Sum(x => Math.Max(0d, Parse(x.Total))) + customLiabilities;
                     var equityAccounts = rows.Where(x => x.Type == "capital" || x.Type == "drawings").Sum(x => Parse(x.Total));
                     var pnlInvoices = invoicesToDate;
                     var pnlTransactions = transactionsToDate;
                     var profitToDate = EstimateNetProfit(pnlInvoices, pnlTransactions.Where(x => S(x, "type") != "opening" && S(x, "type") != "opening_balance").ToList(), accountsById, dailyClosings.Where(x => String.CompareOrdinal(ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), to) <= 0));
                     var liabilitiesEquity = liabilities + equityAccounts + profitToDate;
                     var difference = assets - liabilitiesEquity;
+                    if (taxRecoverable > 0.005d) rows.Add(Row("balance-tax-recoverable", "TAX-ASSET", to, "ضرائب / أرصدة ضريبية مستردة", "أصول", taxRecoverable));
+                    if (customAssets > 0.005d) rows.Add(Row("balance-custom-assets", "CUSTOM-ASSET", to, "أصول الفئات المخصصة", "أصول", customAssets));
+                    if (customLiabilities > 0.005d) rows.Add(Row("balance-custom-liabilities", "CUSTOM-LIAB", to, "التزامات الفئات المخصصة", "التزامات", customLiabilities));
+                    rows.Add(Row("balance-assets-total", "TOTAL-ASSETS", to, "إجمالي الأصول", "إجمالي", assets));
+                    rows.Add(Row("balance-liabilities-total", "TOTAL-LIABILITIES", to, "إجمالي الخصوم", "إجمالي", liabilities));
+                    rows.Add(Row("balance-equity-total", "TOTAL-EQUITY", to, "حقوق الملكية وصافي الربح", "إجمالي", equityAccounts + profitToDate));
                     rows.Add(Row("balance-profit", "NET-PROFIT", to, "صافي ربح متراكم حتى نهاية الفترة", "حقوق الملكية", profitToDate));
                     rows.Add(Row("balance-opening-difference", "OPENING-DIFF", to, "فارق الأرصدة الافتتاحية / غير المصنفة", "فرق يحتاج مراجعة", difference));
-                    return Result(rows, "الميزانية في " + to + ": الأصول تشمل السيولة والمخزون وذمم العملاء المدينة، والخصوم تشمل الموردين والالتزامات، وحقوق الملكية تشمل رأس المال والسحوبات وصافي نتيجة النشاط حتى تاريخ التقرير. أي فرق يظهر كسطر صريح للمراجعة، ولا يُخفى.", Tuple.Create("الأصول", assets), Tuple.Create("الخصوم وحقوق الملكية", liabilitiesEquity), Tuple.Create("فارق التوازن", difference));
+                    return Result(rows, "الميزانية في " + to + ": الأصول تشمل السيولة والمخزون وذمم العملاء المدينة والسلف لدى الموردين؛ والخصوم تشمل الموردين والالتزامات وأرصدة العملاء الدائنة المقدمة، وحقوق الملكية تشمل رأس المال والسحوبات وصافي نتيجة النشاط حتى تاريخ التقرير. أي فرق يظهر صراحةً للمراجعة.", Tuple.Create("الأصول", assets), Tuple.Create("الخصوم وحقوق الملكية", liabilitiesEquity), Tuple.Create("فارق التوازن", difference));
                 }
                 default:
                     return Result(new List<CloudRow>(), "مفتاح التقرير غير معروف.", Tuple.Create("عدد السجلات", 0d));
@@ -488,6 +789,34 @@ namespace Rashidi.Accountant.Windows.Domain
             return lines.OfType<JObject>().Where(x => S(x, "accountId") == "ACC-COST-COGS").Sum(x => D(x, "credit") - D(x, "debit"));
         }
 
+        private static CloudRow InvoiceReportRow(JObject invoice)
+        {
+            var items = invoice?["items"] as JArray ?? new JArray();
+            var kind = S(invoice, "kind");
+            var isReturn = kind.IndexOf("return", StringComparison.OrdinalIgnoreCase) >= 0;
+            var sign = isReturn ? -1d : 1d;
+            return new CloudRow
+            {
+                Id = S(invoice, "id"),
+                Reference = S(invoice, "number", S(invoice, "id")),
+                Date = S(invoice, "date"),
+                Name = S(invoice, "partyName", S(invoice, "accountName", S(invoice, "accountId"))),
+                Type = kind,
+                PaymentMethod = S(invoice, "paymentMethod"),
+                ItemCount = items.Count.ToString(CultureInfo.InvariantCulture),
+                Quantity = N(items.OfType<JObject>().Sum(x => D(x, "qty"))),
+                Subtotal = N(sign * D(invoice, "subtotal")),
+                Discount = N(sign * D(invoice, "discount")),
+                Tax = N(sign * D(invoice, "tax")),
+                Total = N(sign * D(invoice, "total")),
+                PaidAmount = N(sign * D(invoice, "paidAmount")),
+                RemainingAmount = N(sign * D(invoice, "remainingAmount")),
+                Status = S(invoice, "status"),
+                InvoiceReference = S(invoice, "id"),
+                RawJson = invoice.ToString(Newtonsoft.Json.Formatting.None)
+            };
+        }
+
         private static List<CloudRow> BuildReturnRows(IEnumerable<JObject> transactions, IList<JObject> invoices, bool salesMode)
         {
             var result = new List<CloudRow>();
@@ -499,9 +828,14 @@ namespace Rashidi.Accountant.Windows.Domain
                 var type = salesMode ? "sale_return" : "purchase_return";
                 var amount = D(tx, "amount");
                 if (amount <= 0.005d && salesMode) amount = ReturnSalesRevenue(tx);
-                result.Add(Row(S(tx, "id"), S(tx, "docRef", "RET-" + S(invoice, "number", invoiceId)), S(tx, "date"),
-                    S(invoice, "partyName", S(invoice, "accountName", S(invoice, "partyId", S(tx, "partyId")))), type, -Math.Abs(amount),
-                    (tx["returnItems"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture), "مرتجع من " + S(invoice, "number", invoiceId)));
+                result.Add(new CloudRow
+                {
+                    Id = S(tx, "id"), Reference = S(tx, "docRef", "RET-" + S(invoice, "number", invoiceId)), Date = S(tx, "date"),
+                    Name = S(invoice, "partyName", S(invoice, "accountName", S(invoice, "partyId", S(tx, "partyId")))), Type = type,
+                    ItemCount = (tx["returnItems"] as JArray ?? new JArray()).Count.ToString(CultureInfo.InvariantCulture),
+                    Total = N(-Math.Abs(amount)), Status = "مرتجع من " + S(invoice, "number", invoiceId),
+                    InvoiceReference = invoiceId, RawJson = tx.ToString(Newtonsoft.Json.Formatting.None)
+                });
             }
             return result;
         }
@@ -535,6 +869,34 @@ namespace Rashidi.Accountant.Windows.Domain
             { JObject a; if (!accounts.TryGetValue(S(line, "accountId"), out a)) continue; if (S(a, "category") == "expense" || S(a, "category") == "daily_expense") total += D(line, "debit") - D(line, "credit"); }
             return total;
         }
+        private static bool IsServiceReportItem(JObject item)
+        {
+            var sourceType = S(item, "sourceType");
+            var productId = S(item, "productId");
+            return String.Equals(sourceType, "service_order", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(sourceType, "printing_copy", StringComparison.OrdinalIgnoreCase) ||
+                productId.StartsWith("SRV-ITEM-", StringComparison.OrdinalIgnoreCase) ||
+                productId.StartsWith("PRN-ITEM-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static double EffectiveItemLineTotal(JObject item)
+        {
+            var total = D(item, "total");
+            if (total > 0d) return total;
+            return Math.Max(0d, D(item, "qty") * D(item, "price") - D(item, "discount"));
+        }
+
+        private static double SuggestedRestockCost(string status)
+        {
+            if (String.IsNullOrWhiteSpace(status)) return 0d;
+            var marker = "تكلفة التزويد ";
+            var index = status.IndexOf(marker, StringComparison.Ordinal);
+            if (index < 0) return 0d;
+            var value = status.Substring(index + marker.Length).Trim();
+            double parsed;
+            return Double.TryParse(value.Replace(",", String.Empty), NumberStyles.Any, CultureInfo.InvariantCulture, out parsed) ? parsed : 0d;
+        }
+
         private static double EffectiveInvoiceSubtotal(JObject invoice)
         {
             var subtotal = D(invoice, "subtotal");

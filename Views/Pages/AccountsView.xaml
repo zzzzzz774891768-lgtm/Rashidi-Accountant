@@ -36,6 +36,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -87,8 +88,31 @@
             </StackPanel>
         </Border>
 
+        <!-- Quick daily-expense shortcuts; only visible in the daily-expense category with permission. -->
+        <Border x:Name="dailyExpenseQuickPanel" Grid.Row="3" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="صرف يومي سريع" FontSize="13" FontWeight="Bold" Foreground="#9A3412" Margin="4,0,0,4"/>
+                <WrapPanel>
+                    <Button Content="ضيافة" Tag="ضيافة" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                    <Button Content="مواصلات" Tag="مواصلات" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                    <Button Content="نظافة" Tag="نظافة" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                    <Button Content="قرطاسية" Tag="قرطاسية" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                    <Button Content="كهرباء" Tag="كهرباء" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                    <Button Content="أخرى" Tag="أخرى" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="operatingExpenseBreakdownPanel" Grid.Row="3" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="توزيع المصروفات التشغيلية خلال الشهر الحالي" FontSize="13" FontWeight="Bold" Foreground="#991B1B" Margin="4,0,0,5"/>
+                <WrapPanel x:Name="expenseBreakdownRows"/>
+                <TextBlock x:Name="txtExpenseBreakdownEmpty" Text="لا توجد مصروفات تشغيلية مسجلة هذا الشهر." FontSize="11" Foreground="#7F1D1D" Margin="4,2,0,0"/>
+            </StackPanel>
+        </Border>
+
         <!-- Search and balances filters -->
-        <Border Grid.Row="3" Background="White" BorderBrush="#DCE5F0" BorderThickness="1" CornerRadius="10" Padding="7" Margin="0,0,0,8">
+        <Border Grid.Row="4" Background="White" BorderBrush="#DCE5F0" BorderThickness="1" CornerRadius="10" Padding="7" Margin="0,0,0,8">
             <DockPanel LastChildFill="True">
                 <TextBlock x:Name="txtSelectedCategory" DockPanel.Dock="Right" Text="جميع الحسابات" FontSize="14" FontWeight="Bold" Foreground="#163B67" VerticalAlignment="Center" Margin="6,0,12,0"/>
                 <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
@@ -112,7 +136,7 @@
         </Border>
 
         <!-- Accounts table -->
-        <Border Grid.Row="4" Background="White" BorderBrush="#DCE5F0" BorderThickness="1" CornerRadius="12" Padding="7">
+        <Border Grid.Row="5" Background="White" BorderBrush="#DCE5F0" BorderThickness="1" CornerRadius="12" Padding="7">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <DockPanel Grid.Row="0" Margin="3,0,3,6">

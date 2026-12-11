@@ -1,0 +1,62 @@
+STAGE 04 PRODUCTS - STATIC QA RESULTS
+Date: 2026-12-11
+
+--- accounts1.txt
+PASS: operating-expense breakdown is scoped to current calendar month
+PASS: party vouchers prefer configured default cashbox then main cashbox
+PASS: expense vouchers default to the debit/expense direction
+PASS: personal drawings trigger the requested accounting warning
+PASS: transaction editor uses an explicit allow-list of editable party voucher types
+PASS: quick actions, expense breakdown and account grid occupy separate layout rows
+RESULT: ACCOUNTS STAGE REGRESSION STATIC CHECKS PASSED.
+LIMITATION: This test inspects source only; it does not compile C# or execute WPF/SQLite/Firebase.
+
+--- accounts2.txt
+PASS: Account list prevents unpersisted inline edits
+PASS: Statement, printing/export and WhatsApp actions honor granular permissions
+PASS: Trial-balance KPI labels explicitly refer to account balances
+PASS: Capital and drawings category shows split totals and net amount
+PASS: Linked invoice opens a permission-checked read-only preview from the ledger
+PASS: Account statement has a desktop print path (PDF export remains a later shared stage)
+RESULT: ACCOUNTS STAGE 2 STATIC ACCEPTANCE CHECKS PASSED.
+LIMITATION: This script does not compile C#, run WPF, verify real SQLite/Firebase data, or test actual printer/PDF output.
+
+--- invoices.txt
+PASS: Android reference saveInvoice still exposes supported invoice kinds and payment types
+PASS: All MoneyMath.D/B calls use the declared two-argument signatures (D=162, B=385)
+PASS: Arithmetic vector: exclusive tax gives subtotal 90, tax 13.50, total 103.50
+PASS: Arithmetic vector: inclusive tax extracts 15 from gross 115
+PASS: Arithmetic vector: mixed payment 50 leaves 53.50
+PASS: Arithmetic vector: partial returns 3 then 2 leave 5 returnable
+RESULT: INVOICE STAGE 02 STATIC ACCEPTANCE CHECKS PASSED
+LIMITATION: checks are source/XML and arithmetic-vector checks only; no C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync, printer or Windows 7 execution occurred.
+
+--- products.txt
+PASS: New C# source explicitly included in csproj: Views\CompositeProductEditorWindow.cs
+PASS: Product page/editor/movement XAML files are WPF Page items
+PASS: Modified product C# files avoid common C# 8+ syntax
+PASS: Composite editor exposes the two-argument constructor used by MainWindow
+PASS: MainWindow constructs the composite editor with matching signature and permission context
+PASS: Stock adjustment constructor call sites match the optional cost-visibility argument
+RESULT: 121 product/catalog stage static checks passed; 0 failed.
+LIMITATION: source/XML checks only. No C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync or Windows 7 execution was available.
+
+--- reports.txt
+PASS: CSV export uses the filtered rows and includes the report detail fields
+PASS: Date presets, immediate date recalculation and result filtering are implemented
+PASS: Last selected report date range is restored when returning to reports
+PASS: Statistics page has a working route to detailed reports
+PASS: Large report result table enables WPF row virtualization
+PASS: Report engine and view code-behind are included in project build
+RESULT: 47/47 static report checks passed
+LIMITATION: source/XML checks only; no MSBuild, C# compiler, SQLite runtime, WPF runtime, Firebase sync, or Windows 7 execution was available.
+
+--- source.txt
+PASS: 66 C# files, 35 XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.
+NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.
+
+BUILD ATTEMPT:
+msbuild Rashidi.Accountant.Windows.sln /t:Rebuild /p:Configuration=Release /p:Platform=x86
+Result: unavailable; msbuild not installed (exit 127).
+Other unavailable tools: dotnet, csc, mcs, xbuild, nuget.
+NuGet packages folder: missing.

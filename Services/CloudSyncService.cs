@@ -91,7 +91,7 @@ namespace Rashidi.Accountant.Windows.Services
                     var p = _activeSession.Permissions ?? new Dictionary<string, bool>();
                     Func<string, bool> has = key => p.ContainsKey(key) && p[key];
                     bool invoiceCounterOnly = keys.All(k => k == "nextInvoiceNum" || k == "storeUpdatedAt") && (has("create_sales") || has("create_purchases") || has("edit_delete_sales") || has("edit_delete_purchases") || has("manage_returns"));
-                    bool categoryOnly = keys.All(k => k == "productCategories" || k == "storeUpdatedAt") && has("manage_products");
+                    bool categoryOnly = keys.All(k => k == "productCategories" || k == "deletedProductCategoriesV37" || k == "storeUpdatedAt") && has("manage_products");
                     bool closingArchiveOnly = keys.All(k => k == "deletedClosingIdsV37" || k == "storeUpdatedAt") && has("manage_daily_closing");
                     if (!invoiceCounterOnly && !categoryOnly && !closingArchiveOnly) throw new UnauthorizedAccessException("لا تملك صلاحية تحديث إعدادات المحل هذه.");
                 }
@@ -136,7 +136,8 @@ namespace Rashidi.Accountant.Windows.Services
                 case "invoices": allowed = isOwner || invoiceWrite; break;
                 case "quotations": allowed = isOwner || has("create_sales") || has("edit_delete_sales"); break;
                 case "products": allowed = isOwner || has("manage_products") || invoiceWrite || has("stock_adjustment"); break;
-                case "stockMovements": allowed = isOwner || invoiceWrite || has("stock_adjustment"); break;
+                case "warehouses": allowed = isOwner || has("manage_products"); break;
+                case "stockMovements": allowed = isOwner || has("manage_products") || invoiceWrite || has("stock_adjustment"); break;
                 case "transactions": allowed = isOwner || invoiceWrite || paymentWrite || has("manage_expenses") || has("manage_daily_journal") || has("manage_daily_closing") || has("manage_service_orders") || has("stock_adjustment"); break;
                 case "accounts": allowed = isOwner || has("manage_accounts") || paymentWrite; break;
                 case "stockAdjustments": allowed = isOwner || has("stock_adjustment"); break;

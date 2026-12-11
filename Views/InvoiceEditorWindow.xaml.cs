@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -27,6 +28,7 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly JObject _existing;
         private string _newCategory;
         private bool _initializing;
+        private bool _updatingTotals;
         private readonly bool _wholesaleMode;
         private readonly string _initialPartyId;
         public ObservableCollection<InvoiceLineRow> Lines { get { return _lines; } }
@@ -48,6 +50,7 @@ namespace Rashidi.Accountant.Windows.Views
             _accounts = workspace.ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
             _warehouses = workspace.ReadCollection("warehouses").Where(w => !MoneyMath.B(w, "isDeleted")).ToList();
             InitializeComponent(); DataContext = this;
+            _lines.CollectionChanged += Lines_CollectionChanged;
             cmbKind.Items.Add(new ComboBoxItem { Content = "بيع", Tag = "sale" });
             cmbKind.Items.Add(new ComboBoxItem { Content = "شراء", Tag = "purchase" });
             cmbKind.Items.Add(new ComboBoxItem { Content = "مرتجع بيع", Tag = "sale_return" });
@@ -116,7 +119,7 @@ namespace Rashidi.Accountant.Windows.Views
             RefreshParties(); UpdateNewProductButton(); RefreshWholesaleVisibility();
             foreach (var line in _lines)
             {
-                if (line.ProductSnapshot != null) line.Price = Kind == "purchase" ? N(line.ProductSnapshot, "purchasePrice") : N(line.ProductSnapshot, "salePrice");
+                if (line.ProductSnapshot != null) line.Price = SuggestedPrice(new ProductPick(line.ProductSnapshot));
             }
             UpdateTotals();
         }
@@ -135,15 +138,18 @@ namespace Rashidi.Accountant.Windows.Views
         {
             if (!IsLoaded || _initializing || cmbProduct == null || txtPrice == null || txtQty == null || txtLineDiscount == null || txtLineTotal == null) return;
             var pick = cmbProduct.SelectedItem as ProductPick; if (pick == null) return;
-            txtPrice.Text = (Kind == "purchase" ? pick.PurchasePrice : pick.SalePrice).ToString(CultureInfo.InvariantCulture);
+            txtPrice.Text = SuggestedPrice(pick).ToString(CultureInfo.InvariantCulture);
             txtLineTotal.Text = (NText(txtQty.Text, 1) * NText(txtPrice.Text, 0) - NText(txtLineDiscount.Text, 0)).ToString(CultureInfo.InvariantCulture);
         }
         private void Product_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
-            var typed = cmbProduct.Text.Trim();
-            var match = _products.FirstOrDefault(p => String.Equals((string)p["barcode"], typed, StringComparison.OrdinalIgnoreCase))
-                ?? _products.FirstOrDefault(p => String.Equals((string)p["name"], typed, StringComparison.OrdinalIgnoreCase));
+            var typed = NormalizeScannedCode(cmbProduct.Text);
+            if (typed.Length == 0) { e.Handled = true; return; }
+            var candidates = _products.Concat(_newProducts).Where(p => p != null).ToList();
+            var match = candidates.FirstOrDefault(p => String.Equals((string)p["barcode"], typed, StringComparison.OrdinalIgnoreCase))
+                ?? candidates.FirstOrDefault(p => String.Equals((string)p["code"], typed, StringComparison.OrdinalIgnoreCase))
+                ?? candidates.FirstOrDefault(p => !String.IsNullOrWhiteSpace((string)p["name"]) && ((string)p["name"]).IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0);
             if (match != null)
             {
                 var pick = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(x => x.Id == (string)match["id"]);
@@ -167,7 +173,10 @@ namespace Rashidi.Accountant.Windows.Views
             if (Kind != "purchase") return;
             var initialName = cmbProduct.Text.Trim();
             var initialPrice = NText(txtPrice.Text, 0);
-            var editor = new ProductEditorWindow(_workspace.ReadStore(), initialName, initialPrice) { Owner = this };
+            var editor = new ProductEditorWindow(_workspace.ReadStore(), initialName, initialPrice,
+                _workspace.ReadCollection("warehouses"), _workspace.ReadCollection("products"), String.Empty, false) { Owner = this };
+            editor.SetOpeningStockJournalOptionVisible(false);
+            editor.SetOpeningQuantityEnabled(false); // The purchase invoice itself supplies the stock; avoid double-counting an opening quantity.
             if (editor.ShowDialog() != true) return;
             var product = editor.Product;
             _newProducts.Add(product);
@@ -189,8 +198,13 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (pick == null) { MessageBox.Show("اختر صنفاً أولاً."); return; }
             var qty = NText(txtQty.Text, 0); var price = NText(txtPrice.Text, -1); var discount = NText(txtLineDiscount.Text, -1);
-            if (qty <= 0 || price < 0 || discount < 0 || discount > qty * price) { MessageBox.Show("تحقق من الكمية والسعر والخصم."); return; }
-            _lines.Add(new InvoiceLineRow { ProductId = pick.Id, Name = pick.Name, Unit = pick.Unit, Barcode = pick.Barcode, Qty = qty, Price = price, Discount = discount, ProductSnapshot = pick.Product });
+            if (qty <= 0 || price < 0 || discount < 0 || discount > qty * price + 0.000001d || Double.IsNaN(qty) || Double.IsInfinity(qty) || Double.IsNaN(price) || Double.IsInfinity(price)) { MessageBox.Show("تحقق من الكمية والسعر والخصم."); return; }
+            if (Kind == "sale" && price + 0.000001d < N(pick.Product, "avgCost"))
+                txtStatus.Text = "تنبيه: سعر البيع أقل من متوسط تكلفة الصنف (" + N(pick.Product, "avgCost").ToString("N2", CultureInfo.InvariantCulture) + ").";
+            else txtStatus.Text = String.Empty;
+            var existingLine = discount <= 0.000001d ? _lines.FirstOrDefault(x => x.ProductId == pick.Id && Math.Abs(x.Price - price) <= 0.000001d && Math.Abs(x.Discount) <= 0.000001d) : null;
+            if (existingLine != null) existingLine.Qty = existingLine.Qty + qty;
+            else _lines.Add(new InvoiceLineRow { ProductId = pick.Id, Name = pick.Name, Unit = pick.Unit, Barcode = pick.Barcode, Qty = qty, Price = price, Discount = discount, Cost = N(pick.Product, "avgCost"), ProductSnapshot = pick.Product });
             txtQty.Text = "1"; txtLineDiscount.Text = "0"; txtProductReset(); UpdateTotals();
         }
         private void txtProductReset() { cmbProduct.SelectedItem = null; cmbProduct.Text = ""; txtPrice.Text = "0"; txtLineTotal.Text = "0"; cmbProduct.Focus(); }
@@ -201,13 +215,77 @@ namespace Rashidi.Accountant.Windows.Views
             if (qty <= 0 || total < 0) { MessageBox.Show("أدخل كمية وإجمالي بند صالحين."); return; }
             txtPrice.Text = ((total + discount) / qty).ToString(CultureInfo.InvariantCulture);
         }
-        private void Totals_TextChanged(object sender, TextChangedEventArgs e) { if (!_initializing) UpdateTotals(); }
+        private void Totals_TextChanged(object sender, TextChangedEventArgs e) { if (!_initializing && !_updatingTotals) UpdateTotals(); }
+        private void LineEntry_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (txtLineTotal == null) return;
+            var qty = NText(txtQty.Text, 0); var price = NText(txtPrice.Text, 0); var discount = NText(txtLineDiscount.Text, 0);
+            txtLineTotal.Text = Math.Max(0d, qty * price - discount).ToString("0.00", CultureInfo.InvariantCulture);
+        }
+        private void Payment_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_initializing && IsLoaded) UpdateTotals(); }
+        private void WholesaleMode_Click(object sender, RoutedEventArgs e)
+        {
+            if (_initializing || !IsLoaded || Kind != "sale") return;
+            foreach (var line in _lines)
+            {
+                if (line.ProductSnapshot == null) continue;
+                var pick = new ProductPick(line.ProductSnapshot);
+                line.Price = SuggestedPrice(pick);
+            }
+            UpdateTotals();
+        }
+        private void Lines_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.OldItems != null) foreach (InvoiceLineRow line in e.OldItems) line.PropertyChanged -= InvoiceLine_PropertyChanged;
+            if (e.NewItems != null) foreach (InvoiceLineRow line in e.NewItems) line.PropertyChanged += InvoiceLine_PropertyChanged;
+            if (!_initializing) UpdateTotals();
+        }
+        private void InvoiceLine_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (!_initializing && !_updatingTotals) UpdateTotals();
+        }
+        private double SuggestedPrice(ProductPick pick)
+        {
+            if (pick == null) return 0;
+            if (Kind == "purchase") return pick.PurchasePrice;
+            if (Kind == "sale" && chkWholesale != null && chkWholesale.IsChecked == true && pick.WholesalePrice > 0) return pick.WholesalePrice;
+            return pick.SalePrice;
+        }
         private void UpdateTotals()
         {
-            if (txtSubtotal == null) return;
-            var subtotal = _lines.Sum(x => x.Total); var discount = NText(txtDiscount.Text, 0); var tax = NText(txtTax.Text, 0);
-            var total = Math.Max(0, subtotal - discount) + tax; var paid = NText(txtPaid.Text, 0);
-            txtSubtotal.Text = "المجموع: " + subtotal.ToString("N2"); txtTotal.Text = "الإجمالي: " + total.ToString("N2"); txtRemaining.Text = "المتبقي: " + Math.Max(0, total - paid).ToString("N2");
+            if (txtSubtotal == null || _updatingTotals) return;
+            _updatingTotals = true;
+            try
+            {
+                var subtotal = (double)MoneyMath.Round((decimal)_lines.Sum(x => x.Total));
+                var discount = Math.Max(0d, NText(txtDiscount.Text, 0));
+                var netAfterDiscount = Math.Max(0d, subtotal - discount);
+                var store = _workspace.ReadStore() ?? new JObject();
+                var taxEnabled = MoneyMath.B(store, "taxEnabled");
+                var rate = Math.Max(0d, Math.Min(100d, N(store, "taxRate")));
+                var taxIncluded = taxEnabled && MoneyMath.B(store, "taxIncluded");
+                var tax = 0d;
+                if (taxEnabled && rate > 0d)
+                    tax = taxIncluded ? netAfterDiscount - (netAfterDiscount / (1d + rate / 100d)) : netAfterDiscount * rate / 100d;
+                tax = (double)MoneyMath.Round((decimal)Math.Max(0d, tax));
+                var total = taxIncluded ? netAfterDiscount : netAfterDiscount + tax;
+                total = (double)MoneyMath.Round((decimal)Math.Max(0d, total));
+                var paymentTag = (cmbPayment.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "cash";
+                double paid;
+                if (paymentTag == "cash") { paid = total; txtPaid.IsReadOnly = true; }
+                else if (paymentTag == "credit") { paid = 0d; txtPaid.IsReadOnly = true; }
+                else { paid = Math.Max(0d, Math.Min(total, NText(txtPaid.Text, 0))); txtPaid.IsReadOnly = false; }
+                var paidText = paid.ToString("0.00", CultureInfo.InvariantCulture);
+                if (!txtPaid.IsKeyboardFocusWithin && !String.Equals(txtPaid.Text, paidText, StringComparison.Ordinal)) txtPaid.Text = paidText;
+                var taxText = tax.ToString("0.00", CultureInfo.InvariantCulture);
+                if (!String.Equals(txtTax.Text, taxText, StringComparison.Ordinal)) txtTax.Text = taxText;
+                txtSubtotal.Text = "المجموع: " + subtotal.ToString("N2", CultureInfo.InvariantCulture);
+                txtTotal.Text = "الإجمالي: " + total.ToString("N2", CultureInfo.InvariantCulture);
+                txtRemaining.Text = "المتبقي: " + Math.Max(0d, total - paid).ToString("N2", CultureInfo.InvariantCulture);
+                if (discount > subtotal + 0.000001d) txtStatus.Text = "تنبيه: الخصم العام أكبر من مجموع البنود.";
+                else if (!_lines.Any(x => Kind == "sale" && x.Cost > 0 && x.Price + 0.000001d < x.Cost)) txtStatus.Text = String.Empty;
+            }
+            finally { _updatingTotals = false; }
         }
         private void Save_Click(object sender, RoutedEventArgs e)
         {
@@ -237,6 +315,11 @@ namespace Rashidi.Accountant.Windows.Views
             else if (e.Key == Key.F1 && cmbKind != null) { cmbKind.Focus(); e.Handled = true; }
             else if (e.Key == Key.Enter && gridItems != null && !(gridItems.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
         }
+        private static string NormalizeScannedCode(string value)
+        {
+            var text = (value ?? String.Empty).Trim();
+            return text.Replace("\r", String.Empty).Replace("\n", String.Empty).Replace("\t", String.Empty);
+        }
         private static double N(JObject o, string key) { return o == null || o[key] == null ? 0 : MoneyMath.Safe(o[key]); }
         private static double NText(string text, double fallback) { double n; return MoneyMath.TryParseDoubleInput(text, out n) ? n : fallback; }
 
@@ -248,10 +331,10 @@ namespace Rashidi.Accountant.Windows.Views
         public sealed class ProductPick
         {
             public string Id { get; private set; } public string Name { get; private set; } public string Barcode { get; private set; }
-            public string Unit { get; private set; } public double SalePrice { get; private set; } public double PurchasePrice { get; private set; }
+            public string Unit { get; private set; } public double SalePrice { get; private set; } public double WholesalePrice { get; private set; } public double PurchasePrice { get; private set; }
             public string Display { get { return Name + (String.IsNullOrWhiteSpace(Barcode) ? "" : " • " + Barcode); } }
             public JObject Product { get; private set; }
-            public ProductPick(JObject product) { Product = (JObject)product.DeepClone(); Id = (string)product["id"] ?? ""; Name = (string)product["name"] ?? ""; Barcode = (string)product["barcode"] ?? ""; Unit = (string)product["unit"] ?? "حبة"; SalePrice = N(product, "salePrice"); PurchasePrice = N(product, "purchasePrice"); }
+            public ProductPick(JObject product) { Product = (JObject)product.DeepClone(); Id = (string)product["id"] ?? ""; Name = (string)product["name"] ?? ""; Barcode = (string)product["barcode"] ?? ""; Unit = (string)product["unit"] ?? "حبة"; SalePrice = N(product, "salePrice"); WholesalePrice = N(product, "wholesalePrice"); PurchasePrice = N(product, "purchasePrice"); }
         }
     }
 

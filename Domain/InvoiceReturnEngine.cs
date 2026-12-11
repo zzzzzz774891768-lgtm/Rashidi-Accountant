@@ -62,7 +62,7 @@ namespace Rashidi.Accountant.Windows.Domain
             var byId = working.ToDictionary(x => S(x, "id", ""), x => x, StringComparer.Ordinal);
             var warehouseId = S(invoice, "warehouseId", "WH-MAIN");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var time = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
             // Re-check the inventory available for purchase returns before any local writes.

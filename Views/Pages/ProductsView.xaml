@@ -1,10 +1,101 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ProductsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
-<UserControl.Resources>
-  <Style TargetType="Button"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="DataGrid"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="RowHeight" Value="34"/><Setter Property="AlternatingRowBackground" Value="#F8FAFC"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E2E8F0"/></Style>
-</UserControl.Resources>
-<Grid Margin="6"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-<DockPanel Grid.Row="0"><StackPanel><TextBlock Text="المنتجات والمخزون" FontSize="24" FontWeight="Bold" Foreground="#0F172A"/><TextBlock Text="الأصناف والباركود والكميات والأسعار وحد التنبيه" Foreground="#64748B" Margin="0,3,0,8"/></StackPanel><WrapPanel DockPanel.Dock="Left"><Button Content="+ إضافة صنف" Background="#FBBF24" Click="CreateProduct_Click"/><Button Content="إدارة المخازن" Click="Warehouses_Click"/><Button Content="حركة الصنف" Click="Movement_Click"/></WrapPanel></DockPanel>
-<Border Grid.Row="1" Background="#E2E8F0" CornerRadius="8" Padding="8" Margin="0,0,0,8"><WrapPanel><TextBlock Text="فلاتر المخزون: الفئة • المخزن • الأصناف الناقصة • الباركود" Foreground="#334155" VerticalAlignment="Center"/><CheckBox Content="النواقص فقط" Margin="12,0" VerticalAlignment="Center"/><ComboBox Width="150" Height="28"/></WrapPanel></Border>
-<DataGrid x:Name="gridRecords" Grid.Row="2"><DataGrid.Columns><DataGridTextColumn Header="اسم الصنف" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الباركود" Binding="{Binding Barcode}" Width="1.2*"/><DataGridTextColumn Header="الفئة" Binding="{Binding Type}" Width="1*"/><DataGridTextColumn Header="الكمية" Binding="{Binding Quantity}" Width=".8*"/><DataGridTextColumn Header="سعر البيع" Binding="{Binding Total}" Width="1*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1*"/></DataGrid.Columns></DataGrid></Grid>
+<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ProductsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
+  <UserControl.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="2"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/>
+      <Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style TargetType="DataGrid">
+      <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="RowHeight" Value="38"/>
+      <Setter Property="AlternatingRowBackground" Value="#F8FAFC"/><Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/><Setter Property="EnableRowVirtualization" Value="True"/>
+      <Setter Property="EnableColumnVirtualization" Value="True"/>
+      <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+      <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+      <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+    </Style>
+    <Style TargetType="DataGridRow">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Status}" Value="منخفض المخزون"><Setter Property="Foreground" Value="#B45309"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
+        <DataTrigger Binding="{Binding Status}" Value="نفد المخزون"><Setter Property="Foreground" Value="#B91C1C"/><Setter Property="FontWeight" Value="Bold"/></DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="2"/></Style>
+    <Style TargetType="ComboBox"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="2"/></Style>
+  </UserControl.Resources>
+  <Grid Margin="6">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,8">
+      <StackPanel DockPanel.Dock="Right">
+        <TextBlock Text="المنتجات والمخازن" FontSize="24" FontWeight="Bold" Foreground="#0F172A"/>
+        <TextBlock Text="الأصناف والفئات والمخازن والباركود والكميات والأسعار وحركة المخزون" Foreground="#64748B" Margin="0,3,0,0"/>
+      </StackPanel>
+      <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left">
+        <Button x:Name="btnNewProduct" Content="＋ صنف جديد" Background="#FBBF24" Click="CreateProduct_Click"/>
+        <Button x:Name="btnNewComposite" Content="＋ صنف مركّب" Click="CreateComposite_Click"/>
+        <Button x:Name="btnEditProduct" Content="تعديل المحدد" Click="EditProduct_Click"/>
+        <Button x:Name="btnCategories" Content="الفئات" Click="Categories_Click"/>
+        <Button x:Name="btnWarehouses" Content="المخازن" Click="Warehouses_Click"/>
+        <Button x:Name="btnTransfer" Content="تحويل مخزني" Click="Transfer_Click"/>
+        <Button x:Name="btnAdjust" Content="تسوية جرد" Click="Adjustment_Click"/>
+        <Button x:Name="btnMovement" Content="حركة الصنف" Click="Movement_Click"/>
+      </WrapPanel>
+    </DockPanel>
+    <Border Grid.Row="1" Background="#E2E8F0" CornerRadius="9" Padding="8" Margin="0,0,0,8">
+      <StackPanel>
+        <WrapPanel VerticalAlignment="Center">
+          <TextBlock Text="بحث الصنف" VerticalAlignment="Center" Margin="2,0"/>
+          <TextBox x:Name="txtSearch" Width="210" ToolTip="بحث بالاسم أو الكود أو الباركود" TextChanged="Filter_Changed"/>
+          <TextBlock Text="الفئة" VerticalAlignment="Center" Margin="6,0,2,0"/>
+          <ComboBox x:Name="cmbCategory" Width="150" SelectionChanged="Filter_Changed"/>
+          <TextBlock Text="المخزن" VerticalAlignment="Center" Margin="6,0,2,0"/>
+          <ComboBox x:Name="cmbWarehouse" Width="160" SelectionChanged="Filter_Changed"/>
+          <TextBlock Text="حالة المخزون" VerticalAlignment="Center" Margin="6,0,2,0"/>
+          <ComboBox x:Name="cmbStockState" Width="140" SelectionChanged="Filter_Changed"/>
+          <TextBlock Text="الترتيب" VerticalAlignment="Center" Margin="6,0,2,0"/>
+          <ComboBox x:Name="cmbSort" Width="130" SelectionChanged="Filter_Changed"/>
+        </WrapPanel>
+        <WrapPanel VerticalAlignment="Center" Margin="0,5,0,0">
+          <TextBlock Text="قارئ باركود USB" VerticalAlignment="Center" Margin="2,0"/>
+          <TextBox x:Name="txtBarcodeScanner" Width="220" ToolTip="امسح الباركود واضغط Enter من القارئ" KeyDown="BarcodeScanner_KeyDown"/>
+          <Button Content="بحث بالباركود" Click="BarcodeLookup_Click"/>
+          <Button x:Name="btnShowArchived" Content="عرض المؤرشف والمحذوف" Click="Archived_Click"/>
+          <Button x:Name="btnArchiveSelected" Content="أرشفة / حذف المحدد" Click="Archive_Click"/>
+          <Button x:Name="btnRestoreSelected" Content="استعادة المحدد" Click="Restore_Click" Visibility="Collapsed"/>
+          <TextBlock x:Name="txtFilterHint" Text="الباركود يعمل مع القارئ الذي يرسل Enter بعد المسح" Foreground="#64748B" VerticalAlignment="Center" Margin="8,0"/>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <DataGrid x:Name="gridRecords" Grid.Row="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="اسم الصنف" Binding="{Binding Name}" Width="2*"/>
+        <DataGridTextColumn Header="كود الصنف" Binding="{Binding Code}" Width=".9*"/>
+        <DataGridTextColumn Header="الباركود" Binding="{Binding Barcode}" Width="1.1*"/>
+        <DataGridTextColumn Header="الفئة" Binding="{Binding Category}" Width="1*"/>
+        <DataGridTextColumn Header="الوحدة" Binding="{Binding Unit}" Width=".7*"/>
+        <DataGridTextColumn Header="الكمية الحالية" Binding="{Binding Quantity}" Width=".9*"/>
+        <DataGridTextColumn x:Name="colCost" Header="متوسط التكلفة" Binding="{Binding Cost}" Width="1*"/>
+        <DataGridTextColumn Header="سعر البيع" Binding="{Binding SalePrice}" Width=".9*"/>
+        <DataGridTextColumn Header="سعر الجملة" Binding="{Binding WholesalePrice}" Width=".9*"/>
+        <DataGridTextColumn Header="حد التنبيه" Binding="{Binding MinStock}" Width=".8*"/>
+        <DataGridTextColumn Header="المخزن" Binding="{Binding Warehouse}" Width="1*"/>
+        <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width=".8*"/>
+      </DataGrid.Columns>
+    </DataGrid>
+    <Border Grid.Row="3" Background="#F1F5F9" CornerRadius="7" Padding="8" Margin="0,8,0,0">
+      <DockPanel>
+        <TextBlock x:Name="txtProductSummary" Text="عدد الأصناف: 0" FontWeight="SemiBold" Foreground="#0F172A"/>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+          <TextBlock x:Name="txtProductValue" Text="قيمة المخزون بالتكلفة: —" Foreground="#334155" Margin="8,0"/>
+          <TextBlock x:Name="txtProductSaleValue" Text="قيمة المخزون بسعر البيع: —" Foreground="#334155" Margin="8,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
 </UserControl>

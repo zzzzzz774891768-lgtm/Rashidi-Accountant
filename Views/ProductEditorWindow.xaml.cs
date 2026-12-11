@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Input;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Domain;
 
@@ -12,153 +13,233 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private readonly JObject _store;
         private readonly JObject _existingProduct;
+        private readonly List<JObject> _products;
+        private bool _initializing;
+        private readonly bool _canViewCost;
+        private readonly double _initialPurchasePrice;
         public JObject Product { get; private set; }
         public string NewCategory { get; private set; }
         public string SelectedWarehouseId { get; private set; }
         public double RequestedQuantity { get; private set; }
+        public bool PostOpeningStockJournal { get; private set; }
         public bool IsEditing { get { return _existingProduct != null; } }
 
-        public ProductEditorWindow(JObject store) : this(store, null, null, "", 0) { }
-        public ProductEditorWindow(JObject store, string initialName, double initialPurchasePrice) : this(store, null, null, initialName, initialPurchasePrice) { }
-        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses) : this(store, warehouses, null, "", 0) { }
-        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, JObject existingProduct) : this(store, warehouses, existingProduct, "", 0) { }
+        public ProductEditorWindow(JObject store) : this(store, null, null, null, "", 0d, "", true) { }
+        public ProductEditorWindow(JObject store, string initialName, double initialPurchasePrice) : this(store, null, null, null, initialName, initialPurchasePrice, "", true) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses) : this(store, warehouses, null, null, "", 0d, "", true) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, JObject existingProduct) : this(store, warehouses, null, existingProduct, "", 0d, "", true) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, IEnumerable<JObject> products) : this(store, warehouses, products, null, "", 0d, "", true) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, IEnumerable<JObject> products, JObject existingProduct) : this(store, warehouses, products, existingProduct, "", 0d, "", true) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, IEnumerable<JObject> products, bool canViewCost) : this(store, warehouses, products, null, "", 0d, "", canViewCost) { }
+        public ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, IEnumerable<JObject> products, JObject existingProduct, bool canViewCost) : this(store, warehouses, products, existingProduct, "", 0d, "", canViewCost) { }
+        public ProductEditorWindow(JObject store, string initialName, double initialPurchasePrice, IEnumerable<JObject> warehouses, IEnumerable<JObject> products, string initialBarcode)
+            : this(store, warehouses, products, null, initialName, initialPurchasePrice, initialBarcode, true) { }
+        public ProductEditorWindow(JObject store, string initialName, double initialPurchasePrice, IEnumerable<JObject> warehouses, IEnumerable<JObject> products, string initialBarcode, bool canViewCost)
+            : this(store, warehouses, products, null, initialName, initialPurchasePrice, initialBarcode, canViewCost) { }
 
-        private ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, JObject existingProduct, string initialName, double initialPurchasePrice)
+        private ProductEditorWindow(JObject store, IEnumerable<JObject> warehouses, IEnumerable<JObject> products,
+            JObject existingProduct, string initialName, double initialPurchasePrice, string initialBarcode, bool canViewCost)
         {
             InitializeComponent();
-            _store = store ?? new JObject();
+            _initializing = true;
+            _store = store == null ? new JObject() : (JObject)store.DeepClone();
             _existingProduct = existingProduct == null ? null : (JObject)existingProduct.DeepClone();
+            _products = (products ?? Enumerable.Empty<JObject>()).Where(x => x != null).Select(x => (JObject)x.DeepClone()).ToList();
+            _canViewCost = canViewCost;
+            _initialPurchasePrice = IsFiniteNonNegative(initialPurchasePrice) ? initialPurchasePrice : 0d;
+            if (!_canViewCost)
+            {
+                lblPurchase.Visibility = Visibility.Collapsed;
+                txtPurchase.Visibility = Visibility.Collapsed;
+                txtPurchase.IsEnabled = false;
+            }
             Title = IsEditing ? "تعديل بيانات الصنف" : "إضافة صنف جديد";
             txtTitle.Text = IsEditing ? "تعديل بيانات الصنف" : "بيانات الصنف الجديد";
 
             var categories = _store["productCategories"] as JArray ?? new JArray("عام");
-            foreach (var c in categories) cmbCategory.Items.Add(c.ToString());
+            foreach (var category in categories.Where(x => x != null).Select(x => x.ToString()).Distinct(StringComparer.OrdinalIgnoreCase))
+                cmbCategory.Items.Add(category);
             cmbCategory.Text = "عام";
 
             var activeWarehouses = (warehouses ?? Enumerable.Empty<JObject>())
                 .Where(w => w != null && !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived")).ToList();
-            if (activeWarehouses.Count == 0) activeWarehouses.Add(new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي" });
+            if (activeWarehouses.Count == 0)
+                activeWarehouses.Add(new JObject { ["id"] = "WH-MAIN", ["name"] = "المخزن الرئيسي", ["isDefault"] = true });
             foreach (var warehouse in activeWarehouses)
             {
-                var item = new System.Windows.Controls.ComboBoxItem
+                cmbWarehouse.Items.Add(new WarehouseChoice
                 {
-                    Content = warehouse["name"] == null ? (warehouse["id"] == null ? "المخزن الرئيسي" : warehouse["id"].ToString()) : warehouse["name"].ToString(),
-                    Tag = warehouse["id"] == null ? "WH-MAIN" : warehouse["id"].ToString()
-                };
-                cmbWarehouse.Items.Add(item);
+                    Id = S(warehouse, "id", "WH-MAIN"),
+                    Name = S(warehouse, "name", S(warehouse, "id", "المخزن الرئيسي"))
+                });
             }
+            cmbWarehouse.DisplayMemberPath = "Name";
+            cmbWarehouse.SelectedValuePath = "Id";
 
             if (IsEditing)
             {
-                txtName.Text = Value(_existingProduct, "name");
-                txtBarcode.Text = Value(_existingProduct, "barcode");
-                txtPurchase.Text = MoneyMath.D(_existingProduct, "purchasePrice").ToString(CultureInfo.InvariantCulture);
-                txtSale.Text = MoneyMath.D(_existingProduct, "salePrice").ToString(CultureInfo.InvariantCulture);
-                txtMinimum.Text = MoneyMath.D(_existingProduct, "minStock").ToString(CultureInfo.InvariantCulture);
-                txtUnit.Text = String.IsNullOrWhiteSpace(Value(_existingProduct, "unit")) ? "حبة" : Value(_existingProduct, "unit");
-                txtDescription.Text = Value(_existingProduct, "description");
-                cmbCategory.Text = String.IsNullOrWhiteSpace(Value(_existingProduct, "category")) ? "عام" : Value(_existingProduct, "category");
-                var qtyMap = _existingProduct["warehouseQty"] as JObject;
-                var preferredWarehouse = qtyMap == null ? "WH-MAIN" : (qtyMap.Properties().FirstOrDefault() == null ? "WH-MAIN" : qtyMap.Properties().First().Name);
+                chkOpeningStockJournal.Visibility = Visibility.Collapsed;
+                txtName.Text = S(_existingProduct, "name");
+                txtCode.Text = S(_existingProduct, "code");
+                txtBarcode.Text = S(_existingProduct, "barcode");
+                txtPurchase.Text = _canViewCost ? N(_existingProduct, "purchasePrice").ToString(CultureInfo.InvariantCulture) : String.Empty;
+                txtSale.Text = N(_existingProduct, "salePrice").ToString(CultureInfo.InvariantCulture);
+                txtWholesale.Text = N(_existingProduct, "wholesalePrice").ToString(CultureInfo.InvariantCulture);
+                txtMinimum.Text = N(_existingProduct, "minStock").ToString(CultureInfo.InvariantCulture);
+                txtUnit.Text = String.IsNullOrWhiteSpace(S(_existingProduct, "unit")) ? "حبة" : S(_existingProduct, "unit");
+                txtDescription.Text = S(_existingProduct, "description");
+                cmbCategory.Text = String.IsNullOrWhiteSpace(S(_existingProduct, "category")) ? "عام" : S(_existingProduct, "category");
+                var preferredWarehouse = S(_store, "defaultWarehouseId", "WH-MAIN");
+                var map = _existingProduct["warehouseQty"] as JObject;
+                if (map != null)
+                {
+                    var nonZero = map.Properties().FirstOrDefault(p => MoneyMath.Safe(p.Value) > 0.000001d);
+                    if (map[preferredWarehouse] == null && nonZero != null) preferredWarehouse = nonZero.Name;
+                }
                 SelectWarehouse(preferredWarehouse);
-                txtQuantity.Text = CurrentSelectedWarehouseQuantity().ToString(CultureInfo.InvariantCulture);
+                txtQuantity.Text = SelectedWarehouseQuantity().ToString(CultureInfo.InvariantCulture);
+                if (MoneyMath.B(_existingProduct, "isComposite"))
+                {
+                    txtQuantity.IsEnabled = false;
+                    cmbWarehouse.IsEnabled = false;
+                    txtQuantity.Text = "0";
+                }
             }
             else
             {
-                txtName.Text = initialName ?? "";
-                txtPurchase.Text = initialPurchasePrice.ToString(CultureInfo.InvariantCulture);
-                SelectWarehouse("WH-MAIN");
+                txtName.Text = initialName ?? String.Empty;
+                txtPurchase.Text = _canViewCost ? _initialPurchasePrice.ToString(CultureInfo.InvariantCulture) : String.Empty;
+                txtBarcode.Text = initialBarcode ?? String.Empty;
+                txtCode.Text = ProductCatalogEngine.GenerateNextCode(_products);
+                SelectWarehouse(S(_store, "defaultWarehouseId", "WH-MAIN"));
                 txtQuantity.Text = "0";
             }
+            _initializing = false;
+            txtQuantity.GotKeyboardFocus += delegate { txtQuantity.SelectAll(); };
+        }
 
-            cmbWarehouse.SelectionChanged += Warehouse_SelectionChanged;
-            txtQuantity.GotKeyboardFocus += (sender, args) => txtQuantity.SelectAll();
+        public void SetOpeningStockJournalOptionVisible(bool visible)
+        {
+            chkOpeningStockJournal.Visibility = visible && !IsEditing ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void SetOpeningQuantityEnabled(bool enabled)
+        {
+            if (IsEditing) return;
+            txtQuantity.IsEnabled = enabled;
+            if (!enabled) txtQuantity.Text = "0";
         }
 
         private void SelectWarehouse(string id)
         {
-            foreach (System.Windows.Controls.ComboBoxItem item in cmbWarehouse.Items)
-            {
-                if (String.Equals(Convert.ToString(item.Tag, CultureInfo.InvariantCulture), id, StringComparison.Ordinal))
-                {
-                    cmbWarehouse.SelectedItem = item;
-                    return;
-                }
-            }
-            if (cmbWarehouse.Items.Count > 0) cmbWarehouse.SelectedIndex = 0;
-        }
-
-        private double CurrentSelectedWarehouseQuantity()
-        {
-            if (_existingProduct == null) return 0d;
-            var item = cmbWarehouse.SelectedItem as System.Windows.Controls.ComboBoxItem;
-            var warehouseId = item == null || item.Tag == null ? "WH-MAIN" : item.Tag.ToString();
-            var map = _existingProduct["warehouseQty"] as JObject;
-            return map == null || map[warehouseId] == null
-                ? (warehouseId == "WH-MAIN" ? MoneyMath.D(_existingProduct, "currentQty") : 0d)
-                : MoneyMath.Safe(map[warehouseId]);
+            var match = cmbWarehouse.Items.OfType<WarehouseChoice>().FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
+            if (match == null) match = cmbWarehouse.Items.OfType<WarehouseChoice>().FirstOrDefault(x => String.Equals(x.Id, "WH-MAIN", StringComparison.Ordinal)) ?? cmbWarehouse.Items.OfType<WarehouseChoice>().FirstOrDefault();
+            cmbWarehouse.SelectedItem = match;
         }
 
         private void Warehouse_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            if (!IsEditing) return;
-            txtQuantity.Text = CurrentSelectedWarehouseQuantity().ToString(CultureInfo.InvariantCulture);
+            if (_initializing || !IsEditing || MoneyMath.B(_existingProduct, "isComposite")) return;
+            txtQuantity.Text = SelectedWarehouseQuantity().ToString(CultureInfo.InvariantCulture);
         }
+
+        private double SelectedWarehouseQuantity()
+        {
+            if (_existingProduct == null) return 0d;
+            var choice = cmbWarehouse.SelectedItem as WarehouseChoice;
+            var warehouseId = choice == null ? "WH-MAIN" : choice.Id;
+            var map = _existingProduct["warehouseQty"] as JObject;
+            return map == null || map[warehouseId] == null
+                ? (warehouseId == "WH-MAIN" ? N(_existingProduct, "currentQty") : 0d)
+                : MoneyMath.Safe(map[warehouseId]);
+        }
+
+        private void GenerateCode_Click(object sender, RoutedEventArgs e)
+        {
+            txtCode.Text = ProductCatalogEngine.GenerateNextCode(_products);
+            txtCode.SelectAll(); txtCode.Focus();
+        }
+        private void FocusBarcode_Click(object sender, RoutedEventArgs e) { txtBarcode.Focus(); txtBarcode.SelectAll(); }
+        private void GenerateBarcode_Click(object sender, RoutedEventArgs e)
+        {
+            try { txtBarcode.Text = ProductCatalogEngine.GenerateNextBarcode(_products); txtBarcode.Focus(); txtBarcode.SelectAll(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "توليد الباركود", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+        private void Barcode_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { txtName.Focus(); e.Handled = true; } }
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            double purchase, sale, minimum, quantity;
+            double purchase = 0d, sale = 0d, wholesale = 0d, minimum = 0d, quantity = 0d;
             if (String.IsNullOrWhiteSpace(txtName.Text)) { MessageBox.Show("اسم الصنف مطلوب."); return; }
-            if (!Number(txtPurchase.Text, out purchase) || !Number(txtSale.Text, out sale) || !Number(txtMinimum.Text, out minimum) || !Number(txtQuantity.Text, out quantity) || purchase < 0 || sale < 0 || minimum < 0 || quantity < 0 || Double.IsNaN(quantity) || Double.IsInfinity(quantity)) { MessageBox.Show("أدخل أسعاراً وكمية وحداً أدنى صحيحاً غير سالب."); return; }
+            if ((_canViewCost && !Number(txtPurchase.Text, out purchase)) || !Number(txtSale.Text, out sale) || !Number(txtWholesale.Text, out wholesale) ||
+                !Number(txtMinimum.Text, out minimum) || !Number(txtQuantity.Text, out quantity) ||
+                sale < 0 || wholesale < 0 || minimum < 0 ||
+                (quantity < 0 && (!IsEditing || Math.Abs(quantity - SelectedWarehouseQuantity()) > 0.000001d)))
+            { MessageBox.Show("أدخل أسعاراً وحداً أدنى صحيحين وكمية غير سالبة، أو اترك رصيد المخزن السالب الحالي دون تغيير."); return; }
+            if (!_canViewCost)
+                purchase = IsEditing ? N(_existingProduct, "purchasePrice") : _initialPurchasePrice;
+            if (purchase < 0 || !IsFiniteNonNegative(purchase))
+            { MessageBox.Show("قيمة تكلفة الشراء غير صالحة."); return; }
             var category = String.IsNullOrWhiteSpace(cmbCategory.Text) ? "عام" : cmbCategory.Text.Trim();
-            var warehouseItem = cmbWarehouse.SelectedItem as System.Windows.Controls.ComboBoxItem;
-            var warehouseId = warehouseItem == null || warehouseItem.Tag == null ? "WH-MAIN" : warehouseItem.Tag.ToString();
+            var warehouse = cmbWarehouse.SelectedItem as WarehouseChoice;
+            var warehouseId = warehouse == null ? "WH-MAIN" : warehouse.Id;
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var id = IsEditing ? Value(_existingProduct, "id") : "PRD-" + now + "-" + Guid.NewGuid().ToString("N").Substring(0, 5);
+            var id = IsEditing ? S(_existingProduct, "id") : "PRD-" + now.ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
 
             if (IsEditing)
             {
+                if (MoneyMath.B(_existingProduct, "isComposite"))
+                { MessageBox.Show("هذا صنف مركب. عدّل مكوناته من محرر الأصناف المركبة."); return; }
                 Product = (JObject)_existingProduct.DeepClone();
+                Product["code"] = String.IsNullOrWhiteSpace(txtCode.Text) ? ProductCatalogEngine.GenerateNextCode(_products) : txtCode.Text.Trim();
                 Product["name"] = txtName.Text.Trim();
                 Product["barcode"] = txtBarcode.Text.Trim();
-                Product["purchasePrice"] = purchase;
-                Product["lastPurchasePrice"] = purchase;
+                if (_canViewCost)
+                {
+                    Product["purchasePrice"] = purchase;
+                    Product["lastPurchasePrice"] = purchase;
+                }
                 Product["salePrice"] = sale;
+                Product["wholesalePrice"] = wholesale;
                 Product["minStock"] = minimum;
                 Product["category"] = category;
                 Product["unit"] = String.IsNullOrWhiteSpace(txtUnit.Text) ? "حبة" : txtUnit.Text.Trim();
-                Product["description"] = txtDescription.Text ?? "";
+                Product["description"] = txtDescription.Text ?? String.Empty;
                 Product["updatedAt"] = now;
-                SelectedWarehouseId = warehouseId;
                 RequestedQuantity = quantity;
             }
             else
             {
-                Product = new JObject {
-                    ["id"] = id, ["code"] = "", ["barcode"] = txtBarcode.Text.Trim(), ["name"] = txtName.Text.Trim(),
-                    ["category"] = category, ["unit"] = String.IsNullOrWhiteSpace(txtUnit.Text) ? "حبة" : txtUnit.Text.Trim(),
-                    ["purchasePrice"] = purchase, ["salePrice"] = sale, ["lastPurchasePrice"] = purchase, ["avgCost"] = purchase,
-                    ["minStock"] = minimum, ["openingQty"] = quantity, ["currentQty"] = quantity,
-                    ["warehouseQty"] = new JObject { [warehouseId] = quantity }, ["supplierId"] = "",
+                Product = new JObject
+                {
+                    ["id"] = id, ["code"] = String.IsNullOrWhiteSpace(txtCode.Text) ? ProductCatalogEngine.GenerateNextCode(_products) : txtCode.Text.Trim(),
+                    ["barcode"] = txtBarcode.Text.Trim(), ["name"] = txtName.Text.Trim(), ["category"] = category,
+                    ["unit"] = String.IsNullOrWhiteSpace(txtUnit.Text) ? "حبة" : txtUnit.Text.Trim(),
+                    ["purchasePrice"] = purchase, ["salePrice"] = sale, ["wholesalePrice"] = wholesale,
+                    ["lastPurchasePrice"] = purchase, ["avgCost"] = purchase, ["minStock"] = minimum,
+                    ["openingQty"] = quantity, ["currentQty"] = quantity,
+                    ["warehouseQty"] = new JObject { [warehouseId] = quantity }, ["supplierId"] = String.Empty,
                     ["addedDate"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    ["description"] = txtDescription.Text, ["isArchived"] = false, ["isDeleted"] = false,
+                    ["description"] = txtDescription.Text ?? String.Empty, ["isArchived"] = false, ["isDeleted"] = false,
                     ["isComposite"] = false, ["compositeComponents"] = new JArray(), ["updatedAt"] = now
                 };
-                SelectedWarehouseId = warehouseId;
                 RequestedQuantity = quantity;
             }
+            SelectedWarehouseId = warehouseId;
+            PostOpeningStockJournal = !IsEditing && chkOpeningStockJournal.IsChecked == true;
+            try { ProductCatalogEngine.ValidateProduct(Product, _products); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "بيانات الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
 
-            var exists = (_store["productCategories"] as JArray ?? new JArray("عام")).Any(x => String.Equals(x.ToString(), category, StringComparison.OrdinalIgnoreCase));
-            NewCategory = exists ? null : category;
+            var categories = _store["productCategories"] as JArray ?? new JArray("عام");
+            NewCategory = categories.Any(x => String.Equals(x.ToString(), category, StringComparison.OrdinalIgnoreCase)) ? null : category;
             DialogResult = true;
         }
 
-        private static string Value(JObject node, string key) { return node == null || node[key] == null ? "" : node[key].ToString(); }
-        private static bool Number(string s, out double value)
-        {
-            var normalized = (s ?? "").Replace('٠', '0').Replace('١', '1').Replace('٢', '2').Replace('٣', '3').Replace('٤', '4').Replace('٥', '5').Replace('٦', '6').Replace('٧', '7').Replace('٨', '8').Replace('٩', '9').Replace('۰', '0').Replace('۱', '1').Replace('۲', '2').Replace('۳', '3').Replace('۴', '4').Replace('۵', '5').Replace('۶', '6').Replace('۷', '7').Replace('۸', '8').Replace('۹', '9').Replace('٫', '.').Replace('٬', ',');
-            return Double.TryParse(normalized, NumberStyles.Any, CultureInfo.InvariantCulture, out value) || Double.TryParse(normalized, NumberStyles.Any, CultureInfo.CurrentCulture, out value);
-        }
+        private static double N(JObject node, string key) { return MoneyMath.D(node, key); }
+        private static string S(JObject node, string key, string fallback = "") { return node == null || node[key] == null ? fallback : node[key].ToString(); }
+        private static bool Number(string text, out double value) { return MoneyMath.TryParseDoubleInput(text, out value) && !Double.IsNaN(value) && !Double.IsInfinity(value); }
+        private static bool IsFiniteNonNegative(double value) { return !Double.IsNaN(value) && !Double.IsInfinity(value) && value >= 0d; }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
+        private sealed class WarehouseChoice { public string Id { get; set; } public string Name { get; set; } }
     }
 }
