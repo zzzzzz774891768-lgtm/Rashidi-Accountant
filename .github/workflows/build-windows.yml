@@ -61,9 +61,9 @@ jobs:
       - name: Verify compiled payload
         shell: pwsh
         run: |
-          $exe = '.\bin\Release\Rashidi.Accountant.Windows.exe'
-          $sqlite = '.\bin\Release\SQLite.Interop.dll'
-          $cfg = '.\bin\Release\Configuration\firebase.json'
+          $exe = '.\bin\Release\x86\Rashidi.Accountant.Windows.exe'
+          $sqlite = '.\bin\Release\x86\x86\SQLite.Interop.dll'
+          $cfg = '.\bin\Release\x86\Configuration\firebase.json'
           if (!(Test-Path $exe)) { throw "Missing application executable: $exe" }
           if (!(Test-Path $sqlite)) { throw "Missing x86 SQLite native provider: $sqlite" }
           if (!(Test-Path $cfg)) { throw "Missing Firebase configuration: $cfg" }
@@ -89,7 +89,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path .\artifacts | Out-Null
-          Compress-Archive -Path .\bin\Release\* -DestinationPath .\artifacts\Rashidi-Accountant-Portable-x86.zip -Force
+          Compress-Archive -Path .\bin\Release\x86\* -DestinationPath .\artifacts\Rashidi-Accountant-Portable-x86.zip -Force
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
