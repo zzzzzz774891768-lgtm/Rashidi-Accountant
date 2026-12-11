@@ -21,6 +21,7 @@
 <DataGridTextColumn x:Name="colRemaining" Header="المتبقي" Binding="{Binding RemainingAmount}" Width="0.9*"/>
 <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="0.8*"/>
 </DataGrid.Columns></DataGrid>
+<TextBlock x:Name="txtEmpty" Grid.Row="2" Text="لا توجد فواتير في القائمة الحالية. أزل الفلاتر أو أنشئ فاتورة جديدة." Foreground="#64748B" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Visible"/>
 <Border Grid.Row="3" Background="#E2E8F0" CornerRadius="7" Padding="8" Margin="0,7,0,0"><TextBlock x:Name="txtSummary" Text="عدد الفواتير: 0 • الإجمالي: 0.00 • المدفوع: 0.00 • المتبقي: 0.00" FontWeight="SemiBold" Foreground="#0F172A"/></Border>
 </Grid>
 </UserControl>

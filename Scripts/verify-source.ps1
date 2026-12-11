@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -118,6 +118,15 @@ if ($authCode -notmatch 'SaveProtectedSession\(null\)') { throw 'Local mode must
 $mainCode = Get-Content (Join-Path $root 'Views/MainWindow.xaml.cs') -Raw
 if ($mainCode -notmatch '_session\.IsLocal \|\| _sessions == null') { throw 'Local mode must reject cloud-only device management calls.' }
 if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBanner\.Visibility = Visibility\.Visible') { throw 'Optional collection sync warnings must stay visible in the top sync banner.' }
+if ($mainCode -notmatch 'NormalizeInvoiceKind\(JObject invoice\)' -or $mainCode -notmatch 'NormalizeInvoiceKind\(o\)') { throw 'Invoice list must normalize Android/Windows kind and type values before filtering.' }
+$accountsViewCode = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
+if ($accountsViewCode -notmatch 'AccountOpenRequested\?\.Invoke\(account\)' -or $accountsViewCode -notmatch 'DispatcherPriority\.Background') { throw 'Account row click must defer ledger navigation until the DataGrid selection event completes.' }
+$invoiceViewCode = Get-Content (Join-Path $root 'Views/Pages/InvoicesView.xaml.cs') -Raw
+if ($invoiceViewCode -notmatch 'gridRecords\.ItemsSource = _invoiceRows' -or $invoiceViewCode -notmatch 'gridRecords\.Items\.Refresh\(\)') { throw 'Invoice DataGrid must refresh its dedicated row source after save/filter/sync.' }
+$productViewCode = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml.cs') -Raw
+if ($productViewCode -notmatch 'btnDeleteProduct\.IsEnabled = selected') { throw 'Product delete action must follow current selection state.' }
+if ($localStoreText -notmatch 'PRAGMA busy_timeout=60000' -or $localStoreText -notmatch 'currentJournalMode' -or $localStoreText -notmatch 'DatabaseLocks\.GetOrAdd') { throw 'SQLite lock prevention requires long busy timeout, per-file process lock, and one-time WAL initialization.' }
+if ($workflow -notmatch 'verify-stage7-data-ui\.py') { throw 'GitHub Actions must run stage 7 account/invoice/SQLite regressions before build.' }
 $syncText = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
 if ($syncText -notmatch 'coreCollections' -or $syncText -notmatch 'SyncWarning\?\.Invoke' -or $syncText -notmatch 'continue;') { throw 'Optional pull failures must not block required Firebase collections.' }
 $mainXaml = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw

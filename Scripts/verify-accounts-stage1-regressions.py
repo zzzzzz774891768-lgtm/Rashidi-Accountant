@@ -2,9 +2,11 @@
 """Focused static regressions for the Accounts stage; not a compiler or runtime test."""
 from pathlib import Path
 import re
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
-ANDROID = Path(__import__('os').environ.get('RASHIDI_ANDROID_CATALOG', '/mnt/data/stage4_work/android/app/src/main/java/com/rashidi/accountant/data/models/CatalogsAndDefaults.kt'))
+ANDROID_ROOT = Path(os.environ.get('RASHIDI_ANDROID_SOURCE', '/mnt/data/stage4_work/android'))
+ANDROID = Path(os.environ.get('RASHIDI_ANDROID_CATALOG', str(ANDROID_ROOT / 'app/src/main/java/com/rashidi/accountant/data/models/CatalogsAndDefaults.kt')))
 
 def read(rel):
     return (ROOT / rel).read_text(encoding='utf-8-sig', errors='replace')
@@ -26,20 +28,23 @@ cs_block = workspace.split('private static string[][] GetDefaultAccountDefinitio
 cs_rows = re.findall(r'new\[\]\s*\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"', cs_block)
 check(len(cs_rows) == 22, 'Windows default chart defines exactly 22 core accounts')
 
-android_src = ANDROID.read_text(encoding='utf-8-sig')
-android_block = android_src.split('fun getCleanStructuralAccountsV38', 1)[1].split('return list.filter', 1)[0]
-android_rows = []
-for line in android_block.splitlines():
-    if "Account(id" not in line:
-        continue
-    record_match = re.search(r'Account\((.*)\),?\s*$', line.strip())
-    if not record_match:
-        continue
-    fields = dict(re.findall(r'(id|code|name|category|nature)\s*=\s*"([^"]*)"', record_match.group(1)))
-    if all(key in fields for key in ("id", "code", "name", "category", "nature")):
-        android_rows.append(tuple(fields[key] for key in ("id", "code", "name", "category", "nature")))
-check(len(android_rows) == 22, 'Android V1.3.76 reference chart defines exactly 22 core accounts')
-check(cs_rows == android_rows, 'Windows core account IDs/codes/names/categories/natures exactly match Android V1.3.76')
+if ANDROID.exists():
+    android_src = ANDROID.read_text(encoding='utf-8-sig')
+    android_block = android_src.split('fun getCleanStructuralAccountsV38', 1)[1].split('return list.filter', 1)[0]
+    android_rows = []
+    for line in android_block.splitlines():
+        if "Account(id" not in line:
+            continue
+        record_match = re.search(r'Account\((.*)\),?\s*$', line.strip())
+        if not record_match:
+            continue
+        fields = dict(re.findall(r'(id|code|name|category|nature)\s*=\s*"([^"]*)"', record_match.group(1)))
+        if all(key in fields for key in ("id", "code", "name", "category", "nature")):
+            android_rows.append(tuple(fields[key] for key in ("id", "code", "name", "category", "nature")))
+    check(len(android_rows) == 22, 'Android V1.3.76 reference chart defines exactly 22 core accounts')
+    check(cs_rows == android_rows, 'Windows core account IDs/codes/names/categories/natures exactly match Android V1.3.76')
+else:
+    print('SKIP: Android chart parity source not available; set RASHIDI_ANDROID_SOURCE or RASHIDI_ANDROID_CATALOG.')
 
 check('if (accounts.Any(a => String.Equals((string)a["id"], item[0], StringComparison.Ordinal))' in workspace,
       'default repair preserves existing IDs including soft-deleted records')

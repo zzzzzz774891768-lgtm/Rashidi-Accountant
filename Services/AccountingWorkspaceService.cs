@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -652,32 +652,39 @@ namespace Rashidi.Accountant.Windows.Services
 
         public void ArchiveProduct(string productId)
         {
-            var product = ReadCollection("products").FirstOrDefault(p => (string)p["id"] == productId && !MoneyMath.B(p, "isDeleted"));
-            if (product == null) throw new InvalidOperationException("الصنف غير موجود.");
-            var stockMap = product["warehouseQty"] as JObject;
-            var hasQty = Math.Abs(MoneyMath.D(product, "currentQty")) > 0.000001d ||
-                (stockMap != null && stockMap.Properties().Any(x => Math.Abs(MoneyMath.Safe(x.Value)) > 0.000001d));
-            var referenced = ReadCollection("invoices").Where(i => !MoneyMath.B(i, "isDeleted")).Any(i => (i["items"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
-            var usedByComposite = ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && MoneyMath.B(p, "isComposite")).Any(p => (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
-            var hasMovement = ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && (string)m["productId"] == productId);
+            var product = ReadCollection("products").FirstOrDefault(p => String.Equals((string)p["id"], productId, StringComparison.Ordinal) && !MoneyMath.B(p, "isDeleted"));
+            if (product == null) throw new InvalidOperationException("الصنف غير موجود أو محذوف.");
+            if (MoneyMath.B(product, "isArchived")) throw new InvalidOperationException("الصنف مؤرشف بالفعل.");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            product["isArchived"] = true;
+            product["isDeleted"] = false;
+            product["archivedAt"] = now;
             product["updatedAt"] = now;
-            if (hasQty || referenced || usedByComposite || hasMovement)
-            {
-                // Keep records that affect stock or historical documents; remove them from active catalog only.
-                product["isArchived"] = true;
-                product["isDeleted"] = false;
-                product.Remove("deletedAt");
-                product["archivedAt"] = now;
-            }
-            else
-            {
-                // Unreferenced products can be soft-deleted and synchronized as tombstones.
-                product["isDeleted"] = true;
-                product["isArchived"] = false;
-                product["deletedAt"] = now;
-                product.Remove("archivedAt");
-            }
+            product.Remove("deletedAt");
+            _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
+        }
+
+        public void DeleteUnusedProduct(string productId)
+        {
+            var product = ReadCollection("products").FirstOrDefault(p => String.Equals((string)p["id"], productId, StringComparison.Ordinal));
+            if (product == null || MoneyMath.B(product, "isDeleted")) throw new InvalidOperationException("الصنف غير موجود أو محذوف مسبقاً.");
+            if (MoneyMath.B(product, "isArchived")) throw new InvalidOperationException("الصنف مؤرشف؛ استعده قبل الحذف أو اتركه في الأرشيف.");
+            var warehouseQty = product["warehouseQty"] as JObject;
+            var hasStock = Math.Abs(MoneyMath.D(product, "currentQty")) > 0.000001d ||
+                (warehouseQty != null && warehouseQty.Properties().Any(x => Math.Abs(MoneyMath.Safe(x.Value)) > 0.000001d));
+            var referencedByInvoice = ReadCollection("invoices").Where(i => !MoneyMath.B(i, "isDeleted"))
+                .Any(i => (i["items"] as JArray ?? new JArray()).OfType<JObject>().Any(line => String.Equals((string)line["productId"], productId, StringComparison.Ordinal)));
+            var usedByComposite = ReadCollection("products").Where(p => !String.Equals((string)p["id"], productId, StringComparison.Ordinal) && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived") && MoneyMath.B(p, "isComposite"))
+                .Any(p => (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>().Any(line => String.Equals((string)line["productId"], productId, StringComparison.Ordinal)));
+            var hasMovements = ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && String.Equals((string)m["productId"], productId, StringComparison.Ordinal));
+            if (hasStock || referencedByInvoice || usedByComposite || hasMovements)
+                throw new InvalidOperationException("لا يمكن حذف الصنف لأنه يملك كمية مخزنية أو فواتير أو حركات أو يُستخدم في صنف مركب. استخدم زر أرشفة الصنف للحفاظ على السجل التاريخي.");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            product["isDeleted"] = true;
+            product["isArchived"] = false;
+            product["deletedAt"] = now;
+            product["updatedAt"] = now;
+            product.Remove("archivedAt");
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
         }
 

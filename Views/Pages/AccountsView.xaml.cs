@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -27,8 +27,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
     {
         private readonly Dictionary<string, Button> _categoryButtons = new Dictionary<string, Button>(StringComparer.OrdinalIgnoreCase);
         private string _selectedCategory = "all";
+        private bool _listMode;
         public DataGrid RecordsGrid { get { return gridRecords; } }
         public CloudRow SelectedAccount { get { return gridRecords == null ? null : gridRecords.SelectedItem as CloudRow; } }
+        public bool IsListMode { get { return _listMode; } }
         public event Action<CloudRow> AccountOpenRequested;
         public event Action<string> AccountSearchRequested;
         public event Action<string> CategorySelected;
@@ -152,8 +154,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 txtTrialDifference.Foreground = new SolidColorBrush(Math.Abs(diff) < 0.005 ? ColorFromHex("#047857") : ColorFromHex("#B91C1C"));
         }
 
-        public void SetSelectedCategory(string id, string title, bool archived)
+        public void SetSelectedCategory(string id, string title, bool archived, bool listMode)
         {
+            _listMode = listMode;
             _selectedCategory = String.IsNullOrWhiteSpace(id) ? "all" : id;
             txtSelectedCategory.Text = archived ? "الحسابات المؤرشفة" : (String.IsNullOrWhiteSpace(title) ? "جميع الحسابات" : title);
             foreach (var item in _categoryButtons)
@@ -165,8 +168,13 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
             txtArchiveHint.Text = archived ? "وضع الأرشيف: الاستعادة تعيد الحساب للقائمة النشطة دون حذف تاريخه." : "";
             RestoreSelectedButtonEnabled = archived;
-            dailyExpenseQuickPanel.Visibility = !archived && _selectedCategory == "daily_expense" && _canUseQuickExpenses ? Visibility.Visible : Visibility.Collapsed;
-            operatingExpenseBreakdownPanel.Visibility = !archived && _selectedCategory == "expense" ? Visibility.Visible : Visibility.Collapsed;
+            // Selecting a category switches to a focused account-list view. This prevents the
+            // cards and summary panels from squeezing the actual account list off small screens.
+            categorySection.Visibility = _listMode ? Visibility.Collapsed : Visibility.Visible;
+            overviewCards.Visibility = _listMode ? Visibility.Collapsed : Visibility.Visible;
+            btnBackToCategories.Visibility = _listMode ? Visibility.Visible : Visibility.Collapsed;
+            dailyExpenseQuickPanel.Visibility = !_listMode && !archived && _selectedCategory == "daily_expense" && _canUseQuickExpenses ? Visibility.Visible : Visibility.Collapsed;
+            operatingExpenseBreakdownPanel.Visibility = !_listMode && !archived && _selectedCategory == "expense" ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private bool RestoreSelectedButtonEnabled
@@ -237,6 +245,17 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private static readonly HashSet<string> _coreCategoryIds = new HashSet<string>(new[] { "all", "customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue" }, StringComparer.OrdinalIgnoreCase);
 
+        public void FocusAccountList()
+        {
+            if (gridRecords == null) return;
+            gridRecords.Focus();
+            if (gridRecords.Items.Count > 0)
+            {
+                var first = gridRecords.Items[0];
+                gridRecords.ScrollIntoView(first);
+            }
+        }
+
         public void SetTableSummary(int count, string debit, string credit, string difference, bool archived)
         {
             txtTableSummary.Text = (archived ? "حسابات مؤرشفة: " : "حسابات معروضة: ") + count.ToString("N0") +
@@ -298,7 +317,11 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (account == null) return;
             if (gridRecords != null && !Object.ReferenceEquals(gridRecords.SelectedItem, account))
                 gridRecords.SelectedItem = account;
-            AccountOpenRequested?.Invoke(account);
+            // Let DataGrid finish committing the selected row before opening a modal ledger.
+            // Opening ShowDialog directly inside PreviewMouseLeftButtonUp can interrupt the
+            // selection pipeline on some WPF/.NET Framework builds.
+            gridRecords.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+                new Action(() => AccountOpenRequested?.Invoke(account)));
         }
 
         private void OpenSelected_Click(object sender, RoutedEventArgs e)
@@ -342,6 +365,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (button == null || button.Tag == null) return;
             var id = button.Tag.ToString();
             if (id.StartsWith("custom:", StringComparison.Ordinal)) id = id.Substring(7);
+            _listMode = true;
+            categorySection.Visibility = Visibility.Collapsed;
+            overviewCards.Visibility = Visibility.Collapsed;
+            btnBackToCategories.Visibility = Visibility.Visible;
             CategorySelected?.Invoke(id);
         }
         private void SortAccounts_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -356,8 +383,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var button = sender as Button;
             if (button != null && button.Tag != null) BalanceFilterSelected?.Invoke(button.Tag.ToString());
         }
-        private void CategoryFilter_Click(object sender, RoutedEventArgs e) { CategorySelected?.Invoke("archived"); }
+        private void CategoryFilter_Click(object sender, RoutedEventArgs e) { _listMode = true; CategorySelected?.Invoke("archived"); }
         private void RestoreSelected_Click(object sender, RoutedEventArgs e) { AccountActionRequested?.Invoke("restore"); }
+        private void BackToCategories_Click(object sender, RoutedEventArgs e) { _listMode = false; _selectedCategory = "all"; CategorySelected?.Invoke("all"); }
 
         private static string S(JObject o, string key) { return o == null || o[key] == null || o[key].Type == JTokenType.Null ? "" : o[key].ToString(); }
         private static bool Flag(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }

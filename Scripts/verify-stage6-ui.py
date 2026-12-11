@@ -46,19 +46,23 @@ require('_section == "accounts"' in main_cs and "DataGrid_DoubleClick" in main_c
         "Double-click on an account goes to its ledger, not the generic editor")
 require("PreviewMouseRightButtonDown=\"GridRecords_PreviewMouseRightButtonDown\"" in accounts_xaml and "row.IsSelected = true" in accounts_cs,
         "Right-click selects the row before displaying its account context menu")
+require('x:Name="btnBackToCategories"' in accounts_xaml and "categorySection.Visibility = _listMode" in accounts_cs and "overviewCards.Visibility = _listMode" in accounts_cs,
+        "Selecting an account category opens a focused account-list page with a back-to-categories action")
 
 # Product deletion/archive is explicit, permission-gated, reversible and synchronized.
 products_xaml = read("Views/Pages/ProductsView.xaml")
 products_cs = read("Views/Pages/ProductsView.xaml.cs")
 workspace = read("Services/AccountingWorkspaceService.cs")
-require('x:Name="btnArchiveSelected"' in products_xaml and 'Click="Archive_Click"' in products_xaml,
-        "Product page exposes the delete/archive action")
-require("ArchiveProductRequested" in products_cs and "RestoreProductRequested" in products_cs,
-        "Product delete/archive/restore buttons raise real events")
-require("ArchiveSelectedProduct()" in main_cs and "RequireSensitiveActionPin(\"أرشفة أو حذف الصنف\")" in main_cs,
-        "MainWindow applies permission and PIN checks before product deletion/archive")
-require("_workspace.ArchiveProduct(row.Id)" in main_cs and "_workspace.RestoreProduct(row.Id)" in main_cs,
-        "Product page routes deletion and restore to the workspace service")
+require('x:Name="btnArchiveSelected"' in products_xaml and 'Click="Archive_Click"' in products_xaml and
+        'x:Name="btnDeleteProduct"' in products_xaml and 'Click="Delete_Click"' in products_xaml,
+        "Product page exposes separate delete and archive actions")
+require("ArchiveProductRequested" in products_cs and "DeleteProductRequested" in products_cs and "RestoreProductRequested" in products_cs,
+        "Product delete/archive/restore buttons raise separate real events")
+require("ArchiveSelectedProduct()" in main_cs and 'RequireSensitiveActionPin("أرشفة الصنف")' in main_cs and
+        "DeleteSelectedProduct()" in main_cs and 'RequireSensitiveActionPin("حذف الصنف")' in main_cs,
+        "MainWindow applies separate permission/PIN checks before product delete and archive")
+require("_workspace.ArchiveProduct(row.Id)" in main_cs and "_workspace.DeleteUnusedProduct(row.Id)" in main_cs and "_workspace.RestoreProduct(row.Id)" in main_cs,
+        "Product page routes deletion, archive and restore to dedicated workspace operations")
 for token in ['product["isDeleted"] = true', 'product["isArchived"] = false', 'LocalMutation.Upsert("products"']:
     require(token in workspace, "Product deletion creates a synchronized soft-delete tombstone: " + token)
 require('product["isArchived"] = true' in workspace and 'product["isDeleted"] = false' in workspace,
@@ -67,6 +71,8 @@ require('product.Remove("deletedAt")' in workspace and 'product.Remove("archived
         "Restoring a product removes stale delete/archive timestamps")
 require("_productsArchivedMode" in main_cs and "productInArchive" in main_cs,
         "Archive view separates active products from archived/deleted products")
+require("DeleteUnusedProduct" in workspace and "referencedByInvoice" in workspace and "usedByComposite" in workspace and "hasMovements" in workspace,
+        "Delete is rejected for products with stock, invoice history, movement history or composite usage")
 
 # Single owner of the grid double-click route prevents two product editors opening at once.
 require('MouseDoubleClick="Grid_MouseDoubleClick"' not in products_xaml,

@@ -39,6 +39,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler<string> BarcodeScanned;
         public event EventHandler ArchivedModeChanged;
         public event EventHandler ArchiveProductRequested;
+        public event EventHandler DeleteProductRequested;
         public event EventHandler RestoreProductRequested;
 
         public ProductsView()
@@ -111,6 +112,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             btnTransfer.IsEnabled = canManageProducts;
             btnAdjust.IsEnabled = canAdjustStock;
             btnArchiveSelected.IsEnabled = canManageProducts;
+            btnDeleteProduct.IsEnabled = canManageProducts;
             btnRestoreSelected.IsEnabled = canManageProducts;
             btnMovement.IsEnabled = true;
         }
@@ -238,6 +240,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             txtProductSaleValue.Text = "قيمة المخزون بسعر البيع: " + retailValue.ToString("N2", CultureInfo.InvariantCulture);
             btnShowArchived.Content = _showArchived ? "عرض الأصناف النشطة" : "عرض المؤرشف والمحذوف";
             btnArchiveSelected.Visibility = _showArchived ? Visibility.Collapsed : Visibility.Visible;
+            btnDeleteProduct.Visibility = _showArchived ? Visibility.Collapsed : Visibility.Visible;
             btnRestoreSelected.Visibility = _showArchived ? Visibility.Visible : Visibility.Collapsed;
             btnNewProduct.IsEnabled = !_showArchived && _canManageProducts;
             btnNewComposite.IsEnabled = !_showArchived && _canManageProducts;
@@ -245,6 +248,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             btnEditProduct.IsEnabled = SelectedProduct != null && !_showArchived && _canManageProducts;
             btnMovement.IsEnabled = SelectedProduct != null;
             btnArchiveSelected.IsEnabled = SelectedProduct != null && !_showArchived && _canManageProducts;
+            btnDeleteProduct.IsEnabled = SelectedProduct != null && !_showArchived && _canManageProducts;
             btnRestoreSelected.IsEnabled = SelectedProduct != null && _showArchived && _canManageProducts;
         }
 
@@ -270,6 +274,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             btnMovement.IsEnabled = selected;
             btnAdjust.IsEnabled = selected && _canAdjustStock && !_showArchived;
             btnArchiveSelected.IsEnabled = selected && _canManageProducts && !_showArchived;
+            btnDeleteProduct.IsEnabled = selected && _canManageProducts && !_showArchived;
             btnRestoreSelected.IsEnabled = selected && _canManageProducts && _showArchived;
         }
         private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -290,6 +295,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var h = ArchivedModeChanged; if (h != null) h(this, EventArgs.Empty);
         }
         private void Archive_Click(object sender, RoutedEventArgs e) { var h = ArchiveProductRequested; if (h != null) h(this, EventArgs.Empty); }
+        private void Delete_Click(object sender, RoutedEventArgs e) { var h = DeleteProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void Restore_Click(object sender, RoutedEventArgs e) { var h = RestoreProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void BarcodeLookup_Click(object sender, RoutedEventArgs e) { RaiseBarcode(); }
         private void BarcodeScanner_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { RaiseBarcode(); e.Handled = true; } }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 namespace Rashidi.Accountant.Windows.Views.Pages
@@ -6,11 +8,44 @@ namespace Rashidi.Accountant.Windows.Views.Pages
     public partial class InvoicesView : UserControl, IWorkspaceRecordsPage
     {
         public DataGrid RecordsGrid { get { return gridRecords; } }
+        public void SetRows(IEnumerable<CloudRow> rows)
+        {
+            var snapshot = (rows ?? Enumerable.Empty<CloudRow>()).Where(row => row != null).ToList();
+            // Replace the collection in one assignment. Some WPF DataGrid builds retained a
+            // stale view after a page navigation/rebind, leaving the count updated but rows blank.
+            _invoiceRows = new System.Collections.ObjectModel.ObservableCollection<CloudRow>(snapshot);
+            gridRecords.ItemsSource = null;
+            gridRecords.ItemsSource = _invoiceRows;
+            gridRecords.IsEnabled = true;
+            gridRecords.Visibility = _invoiceRows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (txtEmpty != null)
+            {
+                txtEmpty.Text = _invoiceRows.Count == 0
+                    ? "لا توجد فواتير مطابقة للفلاتر الحالية. ألغِ التصفية أو أنشئ فاتورة جديدة."
+                    : String.Empty;
+                txtEmpty.Visibility = _invoiceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            txtSummary.Text = "عدد الفواتير المعروضة: " + _invoiceRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            gridRecords.Items.Refresh();
+            gridRecords.UpdateLayout();
+            if (_invoiceRows.Count > 0)
+            {
+                // Force a refresh after the containing page has completed its current layout pass.
+                gridRecords.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!gridRecords.IsLoaded) return;
+                    gridRecords.Visibility = Visibility.Visible;
+                    gridRecords.Items.Refresh();
+                    gridRecords.UpdateLayout();
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+        }
         public Action<string> SectionSelected;
         public Action<string, string> DateRangeChanged;
         public Action<string> PaymentFilterSelected;
         public Action<string> StatusFilterSelected;
         private bool _isReady;
+        private System.Collections.ObjectModel.ObservableCollection<CloudRow> _invoiceRows = new System.Collections.ObjectModel.ObservableCollection<CloudRow>();
         private bool _quotationMode;
         public string FromDate { get { return dpFrom.SelectedDate.HasValue ? dpFrom.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
         public string ToDate { get { return dpTo.SelectedDate.HasValue ? dpTo.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
@@ -94,6 +129,6 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         }
         private void Tab_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) SectionSelected?.Invoke(b.Tag.ToString()); }
 
-        public InvoicesView() { InitializeComponent(); _isReady = true; }
+        public InvoicesView() { InitializeComponent(); gridRecords.ItemsSource = _invoiceRows; _isReady = true; }
     }
 }

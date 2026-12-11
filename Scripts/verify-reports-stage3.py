@@ -78,7 +78,7 @@ check('ApplyReportPermissions(HasPermission("view_reports"), HasPermission("view
 check('view.IsReportAllowed(reportKey)' in main and 'if (!IsReportAllowed(key)) return;' in view, 'Report execution and report selection both enforce permission checks')
 check('await Task.Run(() => ReportsEngine.Build' in main, 'Report aggregation runs off the WPF UI thread')
 check('PageHost.Content != view' in main and 'view.SelectedReportKey != reportKey' in main, 'Stale asynchronous report results cannot overwrite a newer page or report')
-check('if (!(page is ReportsView) && !(page is ProductsView)) pageWithGrid.RecordsGrid.ItemsSource = _rows;' in main, 'ReportsView and ProductsView filtered ICollectionViews are not overwritten by the general workspace row collection')
+check('if (!(page is ReportsView) && !(page is ProductsView) && !(page is InvoicesView)) pageWithGrid.RecordsGrid.ItemsSource = _rows;' in main, 'ReportsView, ProductsView and InvoicesView dedicated row sources are not overwritten by the general workspace row collection')
 check('OpenReportRow(reportView)' in main and 'OpenAccountDetail(account)' in main and 'ProductMovementWindow' in main, 'Report double-click opens linked account, invoice or product detail where applicable')
 check('key == "cashboxes_banks_rep" || key == "cashflow_rep"' in main, 'Cashbox, bank and wallet report rows open the matching account statement on double-click')
 check('view.GetVisibleRows()' in main and 'txtRowSearch' in view and 'row.PaymentMethod' in main and 'row.InvoiceReference' in main, 'CSV export uses the filtered rows and includes the report detail fields')

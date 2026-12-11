@@ -36,40 +36,34 @@ namespace Rashidi.Accountant.Windows.Services
 
         public void QueueUpsert(string collection, string id, JObject node)
         {
-            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Upsert(collection, id, node) }); return; }
-            EnsureWritePermission(collection);
-            if (String.IsNullOrWhiteSpace(collection) || String.IsNullOrWhiteSpace(id)) throw new ArgumentException("اسم المجموعة والمعرف مطلوبان.");
+            if (String.IsNullOrWhiteSpace(collection) || String.IsNullOrWhiteSpace(id))
+                throw new ArgumentException("اسم المجموعة والمعرف مطلوبان.");
+            if (node == null) throw new ArgumentNullException("node");
             if (node["id"] == null) node["id"] = id;
             if (node["updatedAt"] == null) node["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var raw = node.ToString(Newtonsoft.Json.Formatting.None);
-            _local.SaveNode(collection, id, raw, ReadUpdatedAt(node));
-            _local.Enqueue(collection, id, "UPSERT", raw);
+            // The local row and its cloud outbox operation must commit together.
+            // Separate SaveNode/Enqueue calls could leave an unsynchronized local record.
+            CommitBatch(new List<LocalMutation> { LocalMutation.Upsert(collection, id, node) });
         }
+
         public void QueueStorePatch(JObject patch)
         {
-            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Patch("store", "__root__", patch) }); return; }
-            EnsureWritePermission("store");
             if (patch == null || !patch.HasValues) throw new ArgumentException("تحديث إعداد المحل فارغ.");
-            var currentRaw = _local.GetNode("store", "__root__");
-            JObject current;
-            try { current = String.IsNullOrWhiteSpace(currentRaw) ? new JObject() : JObject.Parse(currentRaw); }
-            catch { current = new JObject(); }
-            current.Merge(patch, new JsonMergeSettings { MergeArrayHandling = MergeArrayHandling.Replace, MergeNullValueHandling = MergeNullValueHandling.Merge });
-            _local.SaveNode("store", "__root__", current.ToString(Newtonsoft.Json.Formatting.None), ReadUpdatedAt(current));
-            _local.Enqueue("store", "__root__", "PATCH", patch.ToString(Newtonsoft.Json.Formatting.None));
+            // LocalStore merges the patch and inserts its outbox record in one transaction.
+            CommitBatch(new List<LocalMutation> { LocalMutation.Patch("store", "__root__", patch) });
         }
 
         public void QueueDelete(string collection, string id)
         {
-            if (_localOnly) { CommitBatch(new List<LocalMutation> { LocalMutation.Delete(collection, id) }); return; }
-            EnsureWritePermission(collection);
-            var raw = _local.GetNode(collection, id);
-            if (String.IsNullOrWhiteSpace(raw)) throw new InvalidOperationException("العنصر غير موجود محلياً.");
-            var node = JObject.Parse(raw); node["isDeleted"] = true; node["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var rawDeleted = node.ToString(Newtonsoft.Json.Formatting.None);
-            _local.SaveNode(collection, id, rawDeleted, ReadUpdatedAt(node));
-            _local.Enqueue(collection, id, "DELETE", rawDeleted);
+            if (String.IsNullOrWhiteSpace(collection) || String.IsNullOrWhiteSpace(id))
+                throw new ArgumentException("اسم المجموعة والمعرف مطلوبان.");
+            if (String.IsNullOrWhiteSpace(_local.GetNode(collection, id)))
+                throw new InvalidOperationException("العنصر غير موجود محلياً.");
+            // DELETE is represented locally as a soft-delete tombstone and uploaded through
+            // Firebase's atomic multi-location delete_items protocol.
+            CommitBatch(new List<LocalMutation> { LocalMutation.Delete(collection, id) });
         }
+
         public Dictionary<string, string> GetCollection(string collection) { return _local.GetCollection(collection); }
         public string GetNode(string collection, string id) { return _local.GetNode(collection, id); }
 
@@ -211,9 +205,7 @@ namespace Rashidi.Accountant.Windows.Services
                     : (localKnownEpoch > 0 && serverWipeEpoch > localKnownEpoch) || (serverWipeEpoch > 0 && (item.CreatedAt <= 0 || serverWipeEpoch >= item.CreatedAt));
                 if (stale)
                 {
-                    _local.RemovePending(item.Seq);
-                    if (!_local.HasPending(item.Collection, item.Id)) _local.RemoveNode(item.Collection, item.Id);
-                    _local.SetMeta("roomWipeEpoch", serverWipeEpoch.ToString());
+                    _local.RemovePendingAndNodeIfNoNewer(item.Seq, item.Collection, item.Id, serverWipeEpoch);
                     continue;
                 }
                 _local.SetMeta("roomWipeEpoch", serverWipeEpoch.ToString());
@@ -281,13 +273,15 @@ namespace Rashidi.Accountant.Windows.Services
                 }
                 if (collection == "store" || collection == "meta" || collection == "roomWipeMeta" || collection == "deleted_items")
                 {
-                    var id = "__root__";
-                    if (!_local.HasPending(collection, id))
-                        _local.SaveNode(collection, id, (remote ?? JValue.CreateNull()).ToString(Newtonsoft.Json.Formatting.None), ReadUpdatedAt(remote as JObject));
+                    var rootRaw = (remote ?? JValue.CreateNull()).ToString(Newtonsoft.Json.Formatting.None);
+                    _local.ApplyRemoteNodes(collection, new List<KeyValuePair<string, string>> {
+                        new KeyValuePair<string, string>("__root__", rootRaw)
+                    });
                     continue;
                 }
                 var obj = remote as JObject;
                 if (obj == null) continue;
+                var remoteNodes = new List<KeyValuePair<string, string>>();
                 foreach (var p in obj.Properties())
                 {
                     var incoming = p.Value;
@@ -297,16 +291,9 @@ namespace Rashidi.Accountant.Windows.Services
                         if (!String.IsNullOrWhiteSpace(str) && (str.StartsWith("{") || str.StartsWith("[")))
                         { try { incoming = JToken.Parse(str); } catch { } }
                     }
-                    var existingRaw = _local.GetNode(collection, p.Name);
-                    if (_local.HasPending(collection, p.Name)) continue;
-                    if (existingRaw != null)
-                    {
-                        JObject existing = null;
-                        try { existing = JObject.Parse(existingRaw); } catch { /* إصلاح الكاش المحلي التالف بكتابة النسخة السحابية بدلاً من إسقاط المزامنة كلها. */ }
-                        if (existing != null && ReadUpdatedAt(existing) > ReadUpdatedAt(incoming as JObject)) continue;
-                    }
-                    _local.SaveNode(collection, p.Name, incoming.ToString(Newtonsoft.Json.Formatting.None), ReadUpdatedAt(incoming as JObject));
+                    remoteNodes.Add(new KeyValuePair<string, string>(p.Name, incoming.ToString(Newtonsoft.Json.Formatting.None)));
                 }
+                _local.ApplyRemoteNodes(collection, remoteNodes);
             }
             // Reconcile the source room tombstone map with the local cache so a remotely deleted item is not shown again.
             var deletedRaw = _local.GetNode("deleted_items", "__root__");
@@ -314,15 +301,7 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 JObject deleted;
                 try { deleted = JObject.Parse(deletedRaw); } catch { deleted = new JObject(); }
-                foreach (var collection in deleted.Properties())
-                {
-                    var ids = collection.Value as JObject; if (ids == null) continue;
-                    foreach (var item in ids.Properties())
-                    {
-                        if (item.Value == null || item.Value.Type == JTokenType.Null || item.Value.ToString() == "false") continue;
-                        if (!_local.HasPending(collection.Name, item.Name)) _local.RemoveNode(collection.Name, item.Name);
-                    }
-                }
+                _local.ApplyRemoteTombstones(deleted);
             }
         }
 
