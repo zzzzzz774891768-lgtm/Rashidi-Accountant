@@ -160,7 +160,7 @@ if ($accountsSource -notmatch 'capital_drawings' -or $accountsSource -notmatch '
 if ($mainXaml -match 'cmbTypeFilter|كل الأنواع|للعرض فقط') { throw 'The generic all-types filter/read-only menu labels must not be present.' }
 $productEditorXaml = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml') -Raw
 $productEditorCode = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml.cs') -Raw
-if ($productEditorXaml -notmatch 'txtQuantity' -or $productEditorXaml -notmatch 'cmbWarehouse' -or $mainCode -notmatch 'StockAdjustmentEngine.Build') { throw 'Product create/edit must include warehouse quantity and stock adjustment posting.' }
+if ($productEditorXaml -notmatch 'txtQuantity' -or $productEditorXaml -notmatch 'cmbWarehouse' -or (Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw) -notmatch 'StockAdjustmentEngine.Build') { throw 'Product create/edit must include warehouse quantity and stock adjustment posting.' }
 foreach ($path in @('<OutputPath>bin\Debug\x86\</OutputPath>','<OutputPath>bin\Release\x86\</OutputPath>','<Link>x86\SQLite.Interop.dll</Link>','CopySQLiteInteropToX86Output')) { if ($projectText -notmatch [regex]::Escape($path)) { throw "x86 output/native SQLite copy missing: $path" } }
 if ($mainCode -notmatch 'SafeFireAndForget') { throw 'Fire-and-forget UI tasks must have a safe exception sink.' }
 
