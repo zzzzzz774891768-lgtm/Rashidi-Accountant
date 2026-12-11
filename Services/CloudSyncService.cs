@@ -95,9 +95,29 @@ namespace Rashidi.Accountant.Windows.Services
                     bool closingArchiveOnly = keys.All(k => k == "deletedClosingIdsV37" || k == "storeUpdatedAt") && has("manage_daily_closing");
                     if (!invoiceCounterOnly && !categoryOnly && !closingArchiveOnly) throw new UnauthorizedAccessException("لا تملك صلاحية تحديث إعدادات المحل هذه.");
                 }
-                else EnsureWritePermission(mutation.Collection);
+                else if (!IsDailyServiceInvoiceMutationAllowed(mutation)) EnsureWritePermission(mutation.Collection);
             }
             _local.ApplyBatch(mutations);
+        }
+
+        private bool IsDailyServiceInvoiceMutationAllowed(LocalMutation mutation)
+        {
+            if (mutation == null || _activeSession == null) return false;
+            var isOwner = _activeSession.IsOwner && !_activeSession.IsSubUser;
+            var permissions = _activeSession.Permissions ?? new Dictionary<string, bool>();
+            var canManageServices = isOwner || (permissions.ContainsKey("manage_service_orders") && permissions["manage_service_orders"]);
+            if (!canManageServices) return false;
+            if (mutation.Collection == "printingCopyRecordsV31") return true;
+            if (mutation.Collection == "invoices" && (mutation.Id ?? String.Empty).StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal)) return true;
+            if (mutation.Collection == "transactions" && (mutation.Id ?? String.Empty).StartsWith("TX-PRG-DAILY-", StringComparison.Ordinal)) return true;
+            JObject node;
+            try { node = String.IsNullOrWhiteSpace(mutation.RawJson) ? new JObject() : JObject.Parse(mutation.RawJson); }
+            catch { return false; }
+            if (mutation.Collection == "invoices") return MoneyMath.B(node, "isProgrammingAndPrintingDailyInvoiceV31");
+            if (mutation.Collection == "transactions")
+                return (node["invoiceId"]?.ToString() ?? String.Empty).StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal) &&
+                    String.Equals(node["type"]?.ToString(), "sale_invoice", StringComparison.Ordinal);
+            return false;
         }
 
         private void EnsureWritePermission(string collection)
@@ -123,6 +143,7 @@ namespace Rashidi.Accountant.Windows.Services
                 case "dailyJournalEntries": allowed = isOwner || has("manage_daily_journal"); break;
                 case "dailyClosings": allowed = isOwner || has("manage_daily_closing"); break;
                 case "serviceOrders": allowed = isOwner || has("manage_service_orders"); break;
+                case "printingCopyRecordsV31": allowed = isOwner || has("manage_service_orders"); break;
                 case "users": allowed = isOwner || has("manage_users"); break;
                 case "devices": allowed = isOwner || has("manage_cloud_devices"); break;
                 case "auditLogs": allowed = isOwner; break;

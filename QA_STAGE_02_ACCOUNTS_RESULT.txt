@@ -1,0 +1,43 @@
+RASHIDI ACCOUNTANT WINDOWS - STAGE 02 ACCOUNTS
+==============================================
+
+STATIC CHECKS
+-------------
+PASS: Scripts/verify-source.py
+PASS: Scripts/verify-delivery-stage1.py
+PASS: Scripts/verify-accounts-stage2.py
+PASS: AccountsView.xaml XML parse
+PASS: AccountEditorWindow.xaml XML parse
+PASS: AccountDetailWindow.xaml XML parse
+PASS: C# delimiter checks (via verify-source.py)
+PASS: explicit csproj file coverage (via verify-source.py)
+
+SCOPE
+-----
+9 core account categories + all accounts card
+Custom category create/edit/archive/restore/delete wiring
+Account editor fields, unique account name/code validation
+Atomic account + balanced opening transaction persistence
+Opening balance de-duplication in central balance engine
+Ledger period opening and running balance
+Permission-checked read-only linked-invoice preview
+Ledger debit/credit/invoice/voucher filters
+Account search, balance filters, sorting and recent activity
+Category permissions and statement/export/WhatsApp permissions
+Safe archive, restore and soft delete
+Protected core accounts
+
+LIMITATIONS
+-----------
+- This is structural/static verification, not compilation or runtime testing.
+- No MSBuild, dotnet, csc, Mono, NuGet or PowerShell toolchain was available.
+- Release x86 build was not executed.
+- WPF screen interaction and actual SQLite/Firebase data were not runtime-tested.
+- True PDF export is deferred to the shared PDF engine stage; current ledger output is WPF print only.
+- Linked invoice rows open a permission-checked read-only invoice preview directly from the account ledger; invoice edits/deletes remain on the source invoice screen to preserve stock/account links.
+- Editing is enabled for two-line manual journals; composite journal editing is not enabled in this ledger window.
+
+RESULT
+------
+ACCOUNTS STAGE 02 STATIC ACCEPTANCE: PASS
+PRODUCTION BUILD / RUNTIME: NOT VERIFIED

@@ -214,13 +214,12 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public static string GetDeviceId(LocalStore local = null)
         {
-            // Derive the ID from machine-level values, never from a profile file that Deep Freeze can roll back.
-            // MachineGuid + computer name is deterministic across restarts and Deep Freeze restores.
+            // MachineGuid alone is the stable machine identity required by the Android parity contract.
+            // A computer rename must not silently create a second registered device.
             var machineGuid = ReadMachineGuid();
-            var machineName = (Environment.MachineName ?? "UNKNOWN").Trim().ToUpperInvariant();
             var seed = !String.IsNullOrWhiteSpace(machineGuid)
-                ? "MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant() + "|COMPUTERNAME|" + machineName
-                : "FALLBACK|" + machineName + "|" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "").ToUpperInvariant();
+                ? "MACHINEGUID|" + machineGuid.Trim().ToUpperInvariant()
+                : "FALLBACK|" + (Environment.MachineName ?? "UNKNOWN").Trim().ToUpperInvariant() + "|" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "").ToUpperInvariant();
             using (var sha = SHA256.Create())
             {
                 var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(seed));
@@ -350,6 +349,89 @@ namespace Rashidi.Accountant.Windows.Services
                 ["deleted_items/devices/" + safeId] = new JObject { [".sv"] = "timestamp" }
             };
             await _db.PatchAsync(FirebasePaths.BaseRoom(session.OwnerRoomKey), token, updates).ConfigureAwait(false);
+        }
+
+        public async Task<JObject> CreateSubUserAsync(FirebaseSession owner, string name, string email, string password, string roleLabel, IDictionary<string, bool> permissions)
+        {
+            EnsureOwnerForDestructiveAction(owner);
+            if (String.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("اسم المستخدم مطلوب.");
+            email = (email ?? String.Empty).Trim().ToLowerInvariant();
+            if (email.Length == 0 || !email.Contains("@")) throw new InvalidOperationException("أدخل بريداً إلكترونياً صحيحاً للمستخدم.");
+            if (String.IsNullOrWhiteSpace(password) || password.Length < 6) throw new InvalidOperationException("كلمة المرور يجب ألا تقل عن 6 أحرف.");
+            var normalized = GranularPermissionCatalog.Normalize(permissions);
+            var created = await _auth.SignUpAsync(email, password, name.Trim()).ConfigureAwait(false);
+            var uid = created.Uid;
+            if (String.IsNullOrWhiteSpace(uid)) throw new InvalidOperationException("لم يُرجع Firebase معرف المستخدم الجديد.");
+            var room = FirebasePaths.NormalizeRoomKey(owner.OwnerRoomKey);
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var permissionJson = new JObject(); foreach (var pair in normalized) permissionJson[pair.Key] = pair.Value;
+            var user = new JObject
+            {
+                ["id"] = uid, ["firebaseUid"] = uid, ["name"] = name.Trim(), ["email"] = email,
+                ["roleLabel"] = String.IsNullOrWhiteSpace(roleLabel) ? "مستخدم فرعي" : roleLabel.Trim(),
+                ["isOwner"] = false, ["isSubUser"] = true, ["active"] = true, ["isSuspended"] = false,
+                ["isDeleted"] = false, ["forceLogout"] = false, ["canAccess"] = true,
+                ["ownerUid"] = owner.Uid, ["ownerRoomKey"] = room, ["permissions"] = permissionJson, ["updatedAt"] = now
+            };
+            var directory = new JObject
+            {
+                ["firebaseUid"] = uid, ["ownerUid"] = owner.Uid, ["ownerRoomKey"] = room,
+                ["email"] = email, ["name"] = name.Trim(), ["isOwner"] = false, ["isSubUser"] = true,
+                ["permissions"] = permissionJson.DeepClone(), ["updatedAt"] = now
+            };
+            try
+            {
+                var ownerToken = await GetFreshTokenAsync(owner).ConfigureAwait(false);
+                // Tombstone cleanup is best-effort, matching the Android runCatching path.
+                try { await _db.DeleteAsync(FirebasePaths.RoomNode(room, "deleted_items/users/" + FirebasePaths.Sanitize(uid)), ownerToken).ConfigureAwait(false); } catch { }
+                await _db.PutAsync(FirebasePaths.RoomItem(room, "users", uid), ownerToken, user).ConfigureAwait(false);
+                await _db.PutAsync(FirebasePaths.UserDirectory(email), ownerToken, directory).ConfigureAwait(false);
+                return user;
+            }
+            catch
+            {
+                try { var ownerToken = await GetFreshTokenAsync(owner).ConfigureAwait(false); await _db.DeleteAsync(FirebasePaths.RoomItem(room, "users", uid), ownerToken).ConfigureAwait(false); } catch { }
+                try { var ownerToken = await GetFreshTokenAsync(owner).ConfigureAwait(false); await _db.DeleteAsync(FirebasePaths.UserDirectory(email), ownerToken).ConfigureAwait(false); } catch { }
+                try { await _auth.DeleteCurrentUserAsync(created.IdToken).ConfigureAwait(false); } catch { }
+                throw;
+            }
+        }
+
+        public async Task UpdateSubUserAsync(FirebaseSession owner, JObject user)
+        {
+            EnsureOwnerForDestructiveAction(owner);
+            if (user == null || String.IsNullOrWhiteSpace((string)user["id"])) throw new InvalidOperationException("سجل المستخدم غير صالح.");
+            var uid = (string)user["firebaseUid"] ?? (string)user["id"];
+            var normalized = GranularPermissionCatalog.Normalize(ReadPermissions(user["permissions"] as JObject));
+            var permissionJson = new JObject(); foreach (var pair in normalized) permissionJson[pair.Key] = pair.Value;
+            var active = user["active"] == null || user["active"].Value<bool>();
+            var suspended = user["isSuspended"] != null && user["isSuspended"].Value<bool>();
+            var forceLogout = user["forceLogout"] != null && user["forceLogout"].Value<bool>();
+            var canAccess = active && !suspended && !forceLogout && !(user["isDeleted"] != null && user["isDeleted"].Value<bool>());
+            var patch = new JObject
+            {
+                ["roleLabel"] = (string)user["roleLabel"] ?? "مستخدم فرعي", ["permissions"] = permissionJson,
+                ["active"] = active, ["isSuspended"] = suspended, ["forceLogout"] = forceLogout,
+                ["canAccess"] = canAccess, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+            var token = await GetFreshTokenAsync(owner).ConfigureAwait(false);
+            var room = FirebasePaths.NormalizeRoomKey(owner.OwnerRoomKey);
+            await _db.PatchAsync(FirebasePaths.RoomItem(room, "users", uid), token, patch).ConfigureAwait(false);
+            var email = (string)user["email"];
+            if (!String.IsNullOrWhiteSpace(email))
+            {
+                var directoryPatch = new JObject { ["permissions"] = permissionJson, ["updatedAt"] = patch["updatedAt"].DeepClone() };
+                await _db.PatchAsync(FirebasePaths.UserDirectory(email), token, directoryPatch).ConfigureAwait(false);
+            }
+        }
+
+        public async Task SetSubUserSuspendedAsync(FirebaseSession owner, JObject user, bool suspended)
+        {
+            if (user == null) throw new ArgumentNullException("user");
+            var updated = (JObject)user.DeepClone();
+            updated["active"] = !suspended; updated["isSuspended"] = suspended;
+            updated["forceLogout"] = suspended; updated["isDeleted"] = false;
+            await UpdateSubUserAsync(owner, updated).ConfigureAwait(false);
         }
 
         public async Task SendPasswordResetAsync(string email) { await _auth.SendPasswordResetAsync(email).ConfigureAwait(false); }

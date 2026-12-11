@@ -16,14 +16,28 @@
                         <ComboBoxItem Content="رأس المال" Tag="capital"/><ComboBoxItem Content="السحوبات" Tag="drawings"/>
                         <ComboBoxItem Content="مصروف تشغيلي" Tag="expense"/><ComboBoxItem Content="مصروف يومي" Tag="daily_expense"/><ComboBoxItem Content="إيراد" Tag="revenue"/>
                     </ComboBox>
-                    <TextBlock Text="الكود المحاسبي"/><TextBox x:Name="txtCode" Margin="0,4,0,12"/>
-                    <TextBlock Text="رقم الهاتف"/><TextBox x:Name="txtPhone" Margin="0,4,0,12"/>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,6,0"><TextBlock Text="الكود المحاسبي"/><TextBox x:Name="txtCode" Margin="0,4,0,12"/></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0"><TextBlock Text="رقم الحساب"/><TextBox x:Name="txtAccountNumber" Margin="0,4,0,12"/></StackPanel>
+                    </Grid>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,6,0"><TextBlock Text="رقم الهاتف"/><TextBox x:Name="txtPhone" Margin="0,4,0,12"/></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0"><TextBlock Text="البريد الإلكتروني"/><TextBox x:Name="txtEmail" Margin="0,4,0,12"/></StackPanel>
+                    </Grid>
+                    <TextBlock Text="العنوان"/><TextBox x:Name="txtAddress" Margin="0,4,0,12"/>
                     <TextBlock Text="سقف الدين / الائتمان"/><TextBox x:Name="txtCreditLimit" Text="0" Margin="0,4,0,12"/>
                     <TextBlock Text="مدة الاستحقاق بالأيام"/><TextBox x:Name="txtDueDays" Text="30" Margin="0,4,0,12"/>
                     <TextBlock Text="نوع المصروف (للمصروفات)"/><TextBox x:Name="txtExpenseType" Margin="0,4,0,12"/>
                     <TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" AcceptsReturn="True" Height="72" TextWrapping="Wrap" Margin="0,4,0,12"/>
                     <TextBlock Text="الرصيد الافتتاحي"/><TextBox x:Name="txtOpening" Text="0" Margin="0,4,0,8"/>
-                    <TextBlock x:Name="txtOpeningHint" Text="سيُرحّل الرصيد الافتتاحي تلقائياً بقيد مزدوج متوازن مقابل حساب الأرباح المحتجزة ACC-CAP-RETAINED." Foreground="#166534" TextWrapping="Wrap"/>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,6,8"><TextBlock Text="طبيعة الرصيد"/><ComboBox x:Name="cmbOpeningMode" Margin="0,4,0,0" MinHeight="30" SelectionChanged="OpeningMode_SelectionChanged">
+                            <ComboBoxItem Content="له / دائن" Tag="lahu"/>
+                            <ComboBoxItem Content="عليه / مدين" Tag="alayh" IsSelected="True"/>
+                        </ComboBox></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="6,0,0,8"><TextBlock Text="الحساب المقابل"/><ComboBox x:Name="cmbOpeningCounter" Margin="0,4,0,0" MinHeight="30" DisplayMemberPath="Content"/></StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="txtOpeningHint" Text="سيُرحّل الرصيد الافتتاحي بقيد مزدوج متوازن. اختر طبيعة الرصيد والحساب المقابل." Foreground="#166534" TextWrapping="Wrap"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>

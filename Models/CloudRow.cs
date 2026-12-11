@@ -12,6 +12,9 @@ namespace Rashidi.Accountant.Windows.Models
         public string Quantity { get; set; }
         public string Total { get; set; }
         public string Status { get; set; }
+        public string InvoiceReference { get; set; }
+        public string Time { get; set; }
         public string RawJson { get; set; }
+        public long LastActivityAt { get; set; }
     }
 }

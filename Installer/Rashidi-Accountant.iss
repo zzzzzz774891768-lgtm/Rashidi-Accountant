@@ -1,4 +1,4 @@
-﻿#define AppName "محاسب الراشدي"
+#define AppName "محاسب الراشدي"
 #define AppVersion "0.1.0"
 #define AppPublisher "Rashidi Accountant"
 #define AppExeName "Rashidi.Accountant.Windows.exe"
@@ -30,7 +30,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "إنشاء اختصار على سطح المكتب"; GroupDescription: "اختصارات إضافية:"; Flags: unchecked
 
 [Files]
-Source: "..\bin\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\bin\Release\x86\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"

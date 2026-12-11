@@ -5,6 +5,6 @@
 </UserControl.Resources>
 <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <StackPanel><TextBlock Text="المساعد الذكي" FontSize="24" FontWeight="Bold" Foreground="#0F172A"/><TextBlock Text="Gemini • OpenRouter • Groq — لا تُرسل مفاتيح API أو بيانات حساسة داخل المحادثة." Foreground="#64748B" Margin="0,3,0,8"/></StackPanel>
-<Border Grid.Row="1" Background="White" CornerRadius="12" Padding="14"><ScrollViewer><StackPanel x:Name="conversationPanel"><TextBlock Text="جهّز موصل الذكاء الاصطناعي من الإعدادات قبل إرسال الأسئلة. تُمرر للمزود ملخصات محدودة وآمنة فقط بعد تمكين التكامل." Foreground="#64748B" TextWrapping="Wrap"/></StackPanel></ScrollViewer></Border>
+<Border Grid.Row="1" Background="White" CornerRadius="12" Padding="14"><ScrollViewer><StackPanel x:Name="conversationPanel"><TextBlock Text="يعمل التحليل المحلي مباشرة على بيانات هذا الجهاز ولا يرسلها إلى أي مزود خارجي. اسأل عن المبيعات أو الأرباح أو المخزون أو المصروفات أو الديون." Foreground="#64748B" TextWrapping="Wrap"/></StackPanel></ScrollViewer></Border>
 <DockPanel Grid.Row="2" Margin="0,8,0,0"><Button DockPanel.Dock="Left" Content="إرسال" Background="#FBBF24" Click="Send_Click"/><TextBox x:Name="txtPrompt" Height="42" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center"/></DockPanel></Grid>
 </UserControl>

@@ -121,7 +121,7 @@ if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBann
 $syncText = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
 if ($syncText -notmatch 'coreCollections' -or $syncText -notmatch 'SyncWarning\?\.Invoke' -or $syncText -notmatch 'continue;') { throw 'Optional pull failures must not block required Firebase collections.' }
 $mainXaml = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
-foreach ($token in @('WindowState="Maximized"','MinWidth="960"','MinHeight="600"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
+foreach ($token in @('WindowState="Maximized"','MinWidth="1024"','MinHeight="680"','x:Name="syncErrorBanner"','x:Name="txtSyncError"','x:Name="btnSyncNow"')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "MainWindow regression: $token" } }
 $appCode = Get-Content (Join-Path $root 'App.xaml.cs') -Raw
 foreach ($handler in @('DispatcherUnhandledException','AppDomain.CurrentDomain.UnhandledException','TaskScheduler.UnobservedTaskException')) { if ($appCode -notmatch [regex]::Escape($handler)) { throw "Global exception handling missing: $handler" } }
 $invoiceEditor = Get-Content (Join-Path $root 'Views/InvoiceEditorWindow.xaml.cs') -Raw
@@ -138,7 +138,7 @@ foreach ($token in @('ComputeSignedLineDelta','PartyVoucherWindow','PrintDocumen
 $accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
 $mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
-foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
+foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ طلبات البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
 $dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel">')
 $statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
 if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }
@@ -152,8 +152,15 @@ $manualJournalCode = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xam
 foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_journal')) { if ($manualJournalCode -notmatch [regex]::Escape($token)) { throw "Manual journal validation/persistence missing: $token" } }
 if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw) -notmatch 'ManualJournal_Click') { throw 'Account detail must open the manual journal editor.' }
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
-foreach ($token in @('LoadExisting','BuildOpeningTransaction','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
-if ($mainXaml -notmatch 'capital_drawings' -or $mainXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups.' }
+foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
+$accountsXaml = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml') -Raw
+if ($accountsXaml -notmatch 'capital_drawings' -or $accountsXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups in AccountsView.' }
+if ($mainXaml -match 'cmbTypeFilter|كل الأنواع|للعرض فقط') { throw 'The generic all-types filter/read-only menu labels must not be present.' }
+$productEditorXaml = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml') -Raw
+$productEditorCode = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml.cs') -Raw
+if ($productEditorXaml -notmatch 'txtQuantity' -or $productEditorXaml -notmatch 'cmbWarehouse' -or $mainCode -notmatch 'StockAdjustmentEngine.Build') { throw 'Product create/edit must include warehouse quantity and stock adjustment posting.' }
+foreach ($path in @('<OutputPath>bin\Debug\x86\</OutputPath>','<OutputPath>bin\Release\x86\</OutputPath>','<Link>x86\SQLite.Interop.dll</Link>','CopySQLiteInteropToX86Output')) { if ($projectText -notmatch [regex]::Escape($path)) { throw "x86 output/native SQLite copy missing: $path" } }
+if ($mainCode -notmatch 'SafeFireAndForget') { throw 'Fire-and-forget UI tasks must have a safe exception sink.' }
 
 # Independent page-host architecture: MainWindow has no shared named DataGrid.
 if ($mainXaml -notmatch 'x:Name="PageHost"' -or $mainXaml -notmatch '<ContentControl') { throw 'MainWindow must host dedicated section pages using ContentControl.' }

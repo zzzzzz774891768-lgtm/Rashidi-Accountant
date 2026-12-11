@@ -1,12 +1,56 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.SettingsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
-<UserControl.Resources>
-  <Style TargetType="Button"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="DataGrid"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="RowHeight" Value="34"/><Setter Property="AlternatingRowBackground" Value="#F8FAFC"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#E2E8F0"/></Style>
-</UserControl.Resources>
-<Grid Margin="6"><Grid.ColumnDefinitions><ColumnDefinition Width="285"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-<TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="إعدادات محاسب الراشدي" FontSize="24" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
-<Border Grid.Row="1" Grid.Column="0" Background="#0F172A" CornerRadius="10" Padding="8" Margin="0,0,8,0"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><Button Content="👤 الحساب والملف الشخصي" Tag="account_profile" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🏪 بيانات المحل والبيانات الشخصية" Tag="personal" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🎨 المظهر واللغة" Tag="language" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🏷️ الفئات وأنواع الخدمات" Tag="categories_and_services" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🔒 الإغلاق اليومي والسنوي" Tag="daily_closing_settings" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🖨️ الفواتير والطباعة" Tag="printing" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🔔 الإشعارات والتنبيهات" Tag="notifications" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="💬 واتساب" Tag="whatsapp" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🤖 الذكاء الاصطناعي" Tag="ai_assistant" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="🔐 الأمان وقفل PIN" Tag="security" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="👥 المستخدمون والصلاحيات" Tag="users" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="📦 الأرشفة واستعادة المحذوفات" Tag="archive" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="⚙️ إدارة النظام" Tag="system" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="✨ الملخص الذكي" Tag="smart_recap" Click="Section_Click" HorizontalContentAlignment="Right"/><Button Content="👨‍💻 المطور والدعم الفني" Tag="developer" Click="Section_Click" HorizontalContentAlignment="Right"/></StackPanel></ScrollViewer></Border>
-<Border Grid.Row="1" Grid.Column="1" Background="White" CornerRadius="10" Padding="16"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock x:Name="txtSettingsPageTitle" Text="بيانات المحل" FontSize="20" FontWeight="Bold" Foreground="#0F172A"/><TextBlock x:Name="txtSettingsSectionDescription" Text="بيانات المحل الأساسية والضريبة." Foreground="#64748B" Margin="0,3,0,14"/>
-<TextBlock Text="اسم المحل"/><TextBox x:Name="txtSettingsStoreName" Margin="0,3,0,10" Height="32"/><TextBlock Text="اسم المالك"/><TextBox x:Name="txtSettingsOwnerName" Margin="0,3,0,10" Height="32"/><TextBlock Text="العملة الافتراضية"/><TextBox x:Name="txtSettingsCurrency" Text="YER" Margin="0,3,0,10" Height="32"/><CheckBox x:Name="chkSettingsTax" Content="تفعيل الضريبة" Margin="0,4"/><TextBlock Text="نسبة الضريبة %"/><TextBox x:Name="txtSettingsTaxRate" Text="0" Margin="0,3,0,10" Height="32"/><CheckBox x:Name="chkTaxInclusive" Content="الضريبة مشمولة داخل السعر" Margin="0,4"/><CheckBox x:Name="chkDarkTheme" Content="تفعيل الوضع الليلي" Margin="0,4"/><WrapPanel Margin="0,12"><Button Content="حفظ الإعدادات" Background="#FBBF24" Click="Save_Click"/><Button Content="تعيين / تغيير رمز PIN" Click="Pin_Click"/><Button Content="قفل التطبيق الآن" Background="#0F172A" Foreground="White" Click="Lock_Click"/></WrapPanel>
-<TextBlock x:Name="txtSettingsStatus" Foreground="#64748B" TextWrapping="Wrap"/></StackPanel></ScrollViewer></Border></Grid>
+<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.SettingsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FlowDirection="RightToLeft" Background="#F4F6F9" FontFamily="Segoe UI">
+ <UserControl.Resources>
+  <Style TargetType="Button"><Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="TextBox"><Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
+  <Style TargetType="ComboBox"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
+ </UserControl.Resources>
+ <Grid Margin="6">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="275"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="إعدادات محاسب الراشدي" FontSize="24" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+  <Border Grid.Row="1" Grid.Column="0" Background="#0F172A" CornerRadius="10" Padding="8" Margin="0,0,8,0">
+   <DockPanel LastChildFill="True">
+    <TextBox x:Name="txtSettingsSearch" DockPanel.Dock="Top" Margin="2,2,2,8" Height="34" ToolTip="ابحث في أقسام الإعدادات" TextChanged="SearchSettings_TextChanged"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="settingsNavigation">
+     <Button Content="👤 ملف الحساب والنشاط التجاري" Tag="account_profile" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🎨 الإعدادات الشخصية والمظهر" Tag="personal" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🌐 اللغة والعملة والضريبة" Tag="language" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🏷️ الفئات والخدمات والخصائص" Tag="categories_and_services" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🧾 إعدادات اليومية والإغلاق" Tag="daily_closing_settings" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🖨️ الطباعة والفواتير وPDF" Tag="printing" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🔔 التنبيهات والإشعارات" Tag="notifications" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="💬 واتساب والرسائل الجاهزة" Tag="whatsapp" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🤖 إعدادات المساعد الذكي" Tag="ai_assistant" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🔐 الأمان وقفل التطبيق" Tag="security" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="👥 المستخدمون والصلاحيات" Tag="users" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="📦 الأرشيف والنسخ الاحتياطي" Tag="archive" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="⚙️ النظام والمخزون والمزامنة" Tag="system" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="✨ الملخص الذكي" Tag="smart_recap" Click="Section_Click" HorizontalContentAlignment="Right"/>
+     <Button Content="🧰 المطور والتشخيص" Tag="developer" Click="Section_Click" HorizontalContentAlignment="Right"/>
+    </StackPanel></ScrollViewer>
+   </DockPanel>
+  </Border>
+  <Border Grid.Row="1" Grid.Column="1" Background="White" CornerRadius="10" Padding="16">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Grid.Row="0"><TextBlock x:Name="txtSettingsPageTitle" Text="ملف الحساب والنشاط التجاري" FontSize="20" FontWeight="Bold" Foreground="#0F172A"/><TextBlock x:Name="txtSettingsSectionDescription" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,12"/></StackPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="sectionFieldsHost"/></ScrollViewer>
+    <StackPanel Grid.Row="2">
+     <WrapPanel Margin="0,10,0,0">
+      <Button Content="حفظ القسم الحالي" Background="#FBBF24" Click="Save_Click"/>
+      <Button Content="تعيين / تغيير رمز PIN" Click="Pin_Click"/>
+      <Button Content="قفل التطبيق الآن" Background="#0F172A" Foreground="White" Click="Lock_Click"/>
+      <Button x:Name="btnManageUsers" Content="فتح إدارة المستخدمين والصلاحيات الأربعين" Click="ManageUsers_Click" Visibility="Collapsed" Background="#DBEAFE" Foreground="#1E40AF"/>
+      <Button x:Name="btnBackup" Content="إنشاء نسخة احتياطية JSON" Click="Backup_Click" Visibility="Collapsed"/>
+      <Button x:Name="btnRestore" Content="استعادة نسخة احتياطية" Click="Restore_Click" Visibility="Collapsed"/>
+      <Button x:Name="btnRunDiagnostics" Content="فحص سلامة البيانات" Click="Diagnostics_Click" Visibility="Collapsed"/>
+     </WrapPanel>
+     <TextBlock x:Name="txtSettingsStatus" Foreground="#64748B" TextWrapping="Wrap" Margin="3,5,3,0"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+ </Grid>
 </UserControl>

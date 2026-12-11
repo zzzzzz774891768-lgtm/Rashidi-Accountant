@@ -41,13 +41,13 @@ namespace Rashidi.Accountant.Windows.Views
             var map = p["warehouseQty"] as JObject; var current = map != null && map[wh] != null ? MoneyMath.Safe(map[wh]) : wh == "WH-MAIN" ? MoneyMath.D(p, "currentQty") : 0d;
             txtCurrent.Text = current.ToString("0.###", CultureInfo.InvariantCulture);
             double desired; var unitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, _store, 0);
-            txtImpact.Text = Double.TryParse(txtNewQty.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out desired) ? "أثر القيمة التقريبي: " + ((desired - current) * unitCost).ToString("N2", CultureInfo.InvariantCulture) : "أدخل الكمية الفعلية لمعرفة أثر القيمة.";
+            txtImpact.Text = MoneyMath.TryParseDoubleInput(txtNewQty.Text, out desired) ? "أثر القيمة التقريبي: " + ((desired - current) * unitCost).ToString("N2", CultureInfo.InvariantCulture) : "أدخل الكمية الفعلية لمعرفة أثر القيمة.";
         }
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                double qty; if (!Double.TryParse(txtNewQty.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out qty)) throw new InvalidOperationException("أدخل كمية فعلية صحيحة بالأرقام الإنجليزية.");
+                double qty; if (!MoneyMath.TryParseDoubleInput(txtNewQty.Text, out qty)) throw new InvalidOperationException("أدخل كمية فعلية صحيحة.");
                 _workspace.AdjustStock(cmbProduct.SelectedValue == null ? "" : cmbProduct.SelectedValue.ToString(), cmbWarehouse.SelectedValue == null ? "WH-MAIN" : cmbWarehouse.SelectedValue.ToString(), qty, txtReason.Text, _canManageAccounts, _userName);
                 DialogResult = true; Close();
             }

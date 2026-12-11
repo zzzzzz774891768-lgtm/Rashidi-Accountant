@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Services;
+using Rashidi.Accountant.Windows.Domain;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -23,7 +24,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            try { double amount; if (!Double.TryParse(txtAmount.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out amount)) throw new InvalidOperationException("أدخل مبلغاً صحيحاً بالأرقام الإنجليزية."); _workspace.SaveDailyJournalEntry(_id, txtName.Text, amount, txtDate.Text.Trim(), txtTime.Text.Trim(), txtDetails.Text); DialogResult = true; Close(); }
+            try { double amount; if (!MoneyMath.TryParseDoubleInput(txtAmount.Text, out amount)) throw new InvalidOperationException("أدخل مبلغاً رقمياً صحيحاً."); _workspace.SaveDailyJournalEntry(_id, txtName.Text, amount, txtDate.Text.Trim(), txtTime.Text.Trim(), txtDetails.Text); DialogResult = true; Close(); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ قيد اليومية", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; Close(); }

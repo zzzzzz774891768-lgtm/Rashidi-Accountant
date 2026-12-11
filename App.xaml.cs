@@ -19,7 +19,7 @@ namespace Rashidi.Accountant.Windows
         protected override void OnStartup(StartupEventArgs e)
         {
             // Windows 7 SP1 may not negotiate TLS 1.2 by default. Set protocols before any Firebase HTTP client is created.
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls;
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
             ServicePointManager.Expect100Continue = false;
             base.OnStartup(e);
         }
@@ -61,9 +61,9 @@ namespace Rashidi.Accountant.Windows
         {
             try
             {
-                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant", "Logs");
+                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant", "logs");
                 Directory.CreateDirectory(folder);
-                var path = Path.Combine(folder, "application-errors.log");
+                var path = Path.Combine(folder, "crash_log.txt");
                 File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | " + source + Environment.NewLine +
                     (exception == null ? "Unknown error" : exception.ToString()) + Environment.NewLine + "----------------------------------------" + Environment.NewLine);
             }

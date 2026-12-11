@@ -4,18 +4,24 @@
         Title="كشف الحساب" Width="1180" Height="760" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F1F5F9">
     <Grid Margin="18">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Border Background="#0F172A" CornerRadius="12" Padding="16">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock x:Name="txtAccountName" Text="الحساب" FontSize="24" FontWeight="Bold" Foreground="#FBBF24"/>
-                    <TextBlock x:Name="txtAccountMeta" Text="الفئة • الكود • الهاتف" Foreground="#E2E8F0" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="txtAccountMeta" Text="الفئة • الكود • الهاتف" Foreground="#E2E8F0" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="760"/>
+                    <TextBlock x:Name="txtCreditWarning" Text="تنبيه: تجاوز العميل الحد الائتماني المحدد." Foreground="White" Background="#B91C1C" Padding="7,4" Margin="0,7,0,0" FontWeight="Bold" Visibility="Collapsed" TextWrapping="Wrap"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
                     <TextBlock Text="الرصيد الحالي" Foreground="#CBD5E1" HorizontalAlignment="Center"/>
                     <TextBlock x:Name="txtCurrentBalance" Text="0.00" FontSize="25" FontWeight="Bold" Foreground="White"/>
                     <TextBlock x:Name="txtBalanceStatus" Text="متزن" Foreground="#34D399" HorizontalAlignment="Center"/>
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <Button Content="نسخ الرصيد" Click="CopyBalance_Click" Padding="6,3" FontSize="10" Margin="2" Background="#334155" Foreground="White"/>
+                        <Button Content="نسخ رقم الحساب" Click="CopyAccountNumber_Click" Padding="6,3" FontSize="10" Margin="2" Background="#334155" Foreground="White"/>
+                        <Button Content="نسخ الهاتف" Click="CopyPhone_Click" Padding="6,3" FontSize="10" Margin="2" Background="#334155" Foreground="White"/>
+                    </WrapPanel>
                 </StackPanel>
             </Grid>
         </Border>
@@ -25,28 +31,63 @@
             <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="سقف الدين" Foreground="#64748B"/><TextBlock x:Name="txtCreditLimit" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
             <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="الاستحقاق" Foreground="#64748B"/><TextBlock x:Name="txtDueDays" Text="0 يوم" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
         </WrapPanel>
-        <DataGrid x:Name="gridLedger" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+        <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,0,0,8">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="من" VerticalAlignment="Center" Margin="4" Foreground="#475569"/>
+                <TextBox x:Name="txtFromDate" Width="112" Margin="3" ToolTip="YYYY-MM-DD"/>
+                <TextBlock Text="إلى" VerticalAlignment="Center" Margin="4" Foreground="#475569"/>
+                <TextBox x:Name="txtToDate" Width="112" Margin="3" ToolTip="YYYY-MM-DD"/>
+                <ComboBox x:Name="cmbLedgerType" Width="150" Margin="3" SelectedIndex="0">
+                    <ComboBoxItem Content="كل الحركات" Tag="all"/>
+                    <ComboBoxItem Content="فواتير المبيعات" Tag="sales"/>
+                    <ComboBoxItem Content="فواتير المشتريات" Tag="purchases"/>
+                    <ComboBoxItem Content="الفواتير فقط" Tag="invoices_only"/>
+                    <ComboBoxItem Content="السندات فقط" Tag="vouchers_only"/>
+                    <ComboBoxItem Content="المدين فقط" Tag="debit_only"/>
+                    <ComboBoxItem Content="الدائن فقط" Tag="credit_only"/>
+                    <ComboBoxItem Content="سندات القبض" Tag="payments_in"/>
+                    <ComboBoxItem Content="سندات الصرف" Tag="payments_out"/>
+                    <ComboBoxItem Content="المصروفات" Tag="expenses"/>
+                </ComboBox>
+                <TextBox x:Name="txtLedgerSearch" Width="190" Margin="3" ToolTip="بحث في البيان أو المرجع"/>
+                <Button Content="تطبيق التصفية" Click="ApplyFilters_Click" Background="#DBEAFE" Foreground="#1D4ED8"/>
+                <Button Content="مسح" Click="ClearFilters_Click" Background="#F1F5F9" Foreground="#334155"/>
+            </WrapPanel>
+        </Border>
+        <DataGrid x:Name="gridLedger" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                   AlternatingRowBackground="#F8FAFC" RowBackground="White" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  BorderBrush="#E2E8F0" Background="White" FontSize="13">
+                  BorderBrush="#E2E8F0" Background="White" FontSize="13" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                  PreviewMouseRightButtonDown="GridLedger_PreviewMouseRightButtonDown" MouseDoubleClick="GridLedger_MouseDoubleClick">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding Date}" Width="1.15*"/>
                 <DataGridTextColumn Header="رقم المرجع / السند" Binding="{Binding Reference}" Width="1.25*"/>
                 <DataGridTextColumn Header="نوع الحركة" Binding="{Binding Type}" Width="1.1*"/>
-                <DataGridTextColumn Header="البيان والتفاصيل" Binding="{Binding Description}" Width="2.5*"/>
+                <DataGridTextColumn Header="البيان والتفاصيل" Binding="{Binding Description}" Width="2.0*"/>
+                <DataGridTextColumn Header="الحساب المقابل" Binding="{Binding Counterpart}" Width="1.25*"/>
+                <DataGridTextColumn Header="المستخدم" Binding="{Binding UserName}" Width=".8*"/>
                 <DataGridTextColumn Header="مدين / عليه" Binding="{Binding Debit}" Width="1*"/>
                 <DataGridTextColumn Header="دائن / له" Binding="{Binding Credit}" Width="1*"/>
                 <DataGridTextColumn Header="الرصيد التراكمي" Binding="{Binding Balance}" Width="1.15*"/>
             </DataGrid.Columns>
         </DataGrid>
-        <DockPanel Grid.Row="3" Margin="0,12,0,0">
-            <Button DockPanel.Dock="Left" Content="إغلاق" Click="Close_Click" Background="#E2E8F0"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="💵 سند قبض / صرف" Click="Voucher_Click" Background="#059669" Foreground="White"/>
-                <Button Content="📑 قيد مزدوج يدوي" Click="ManualJournal_Click" Background="#FEF3C7" Foreground="#92400E"/>
-                <Button Content="✏ تعديل البيانات" Click="Edit_Click" Background="#E2E8F0"/>
-                <Button Content="🖨 طباعة كشف A4" Click="Print_Click" Background="#0F172A" Foreground="White"/>
-                <Button Content="💬 واتساب" Click="WhatsApp_Click" Background="#DCFCE7" Foreground="#166534"/>
+        <DockPanel Grid.Row="4" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right">
+                <TextBlock x:Name="txtPreviousBalance" Text="الرصيد السابق: 0.00" Foreground="#64748B" FontWeight="SemiBold"/>
+                <TextBlock x:Name="txtPeriodSummary" Text="الحركات المعروضة: 0" Foreground="#64748B" FontSize="10"/>
             </StackPanel>
+            <Button DockPanel.Dock="Left" Content="إغلاق" Click="Close_Click" Background="#E2E8F0"/>
+            <WrapPanel HorizontalAlignment="Right" MaxWidth="850">
+                <Button x:Name="btnAccountInvoice" Content="＋ فاتورة لهذا الحساب" Click="AccountInvoice_Click" Background="#1D4ED8" Foreground="White"/>
+                <Button Content="💵 سند قبض / صرف" x:Name="btnVoucher" Click="Voucher_Click" Background="#059669" Foreground="White"/>
+                <Button Content="📑 قيد مزدوج جديد" x:Name="btnManualJournal" Click="ManualJournal_Click" Background="#FEF3C7" Foreground="#92400E"/>
+                <Button Content="✏ تعديل البيانات" x:Name="btnEditAccount" Click="Edit_Click" Background="#E2E8F0"/>
+                <Button x:Name="btnArchiveAccount" Content="أرشفة" Click="ArchiveAccount_Click" Background="#F3E8FF" Foreground="#6B21A8"/>
+                <Button x:Name="btnRestoreAccount" Content="استعادة" Click="RestoreAccount_Click" Background="#DCFCE7" Foreground="#166534" Visibility="Collapsed"/>
+                <Button x:Name="btnDeleteAccount" Content="حذف آمن" Click="DeleteAccount_Click" Background="#FEE2E2" Foreground="#991B1B"/>
+                <Button x:Name="btnPrintLedger" Content="🖨 طباعة كشف" Click="Print_Click" Background="#0F172A" Foreground="White"/>
+                <Button Content="💬 واتساب" x:Name="btnWhatsApp" Click="WhatsApp_Click" Background="#DCFCE7" Foreground="#166534"/>
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </Window>

@@ -1,0 +1,29 @@
+<Window x:Class="Rashidi.Accountant.Windows.Views.NewSubUserWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="إضافة مستخدم فرعي" Width="520" Height="500" MinWidth="470" MinHeight="450"
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F4F6F9"
+        FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip">
+    <Grid Margin="18">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="إنشاء مستخدم جديد" FontSize="22" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
+                <TextBlock Text="اسم المستخدم"/><TextBox x:Name="txtName" Height="34" Margin="0,4,0,10"/>
+                <TextBlock Text="البريد الإلكتروني المستخدم لتسجيل الدخول"/><TextBox x:Name="txtEmail" Height="34" Margin="0,4,0,10"/>
+                <TextBlock Text="كلمة المرور (6 أحرف على الأقل)"/><PasswordBox x:Name="txtPassword" Height="34" Margin="0,4,0,10"/>
+                <TextBlock Text="الدور الوظيفي"/><ComboBox x:Name="cmbRole" Height="34" Margin="0,4,0,10" SelectionChanged="Role_Changed">
+                    <ComboBoxItem Content="كاشير"/><ComboBoxItem Content="محاسب"/><ComboBoxItem Content="فني صيانة"/><ComboBoxItem Content="مستخدم مخصص"/>
+                </ComboBox>
+                <Border Background="#EFF6FF" CornerRadius="8" Padding="10" Margin="0,5">
+                    <TextBlock x:Name="txtPresetInfo" Text="سيتم تطبيق صلاحيات الدور المحدد، ويمكن تعديل الصلاحيات الأربعين بعد الإنشاء." TextWrapping="Wrap" Foreground="#1E40AF"/>
+                </Border>
+                <TextBlock x:Name="txtError" Foreground="#DC2626" TextWrapping="Wrap" Margin="0,8"/>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,12,0,0">
+            <Button Content="إنشاء المستخدم" Click="Save_Click" Padding="15,7" Background="#16A34A" Foreground="White"/>
+            <Button Content="إلغاء" Click="Cancel_Click" Padding="15,7"/>
+        </StackPanel>
+    </Grid>
+</Window>

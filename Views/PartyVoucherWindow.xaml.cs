@@ -49,7 +49,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { DialogResult = false; e.Handled = true; } }
-        private static double Parse(string s) { double n; return Double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out n) || Double.TryParse(s, NumberStyles.Any, CultureInfo.CurrentCulture, out n) ? n : 0; }
+        private static double Parse(string s) { double n; return MoneyMath.TryParseDoubleInput(s, out n) ? n : 0; }
         private static bool Flag(JObject o, string key) { return o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : o[key].ToString() == "true"); }
         public sealed class CounterPick { public string Id { get; private set; } public string Name { get; private set; } public string Category { get; private set; } public CounterPick(string id, string name, string category) { Id = id; Name = name; Category = category; } }
     }

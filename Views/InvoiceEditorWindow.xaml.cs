@@ -28,12 +28,14 @@ namespace Rashidi.Accountant.Windows.Views
         private string _newCategory;
         private bool _initializing;
         private readonly bool _wholesaleMode;
+        private readonly string _initialPartyId;
         public ObservableCollection<InvoiceLineRow> Lines { get { return _lines; } }
 
-        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false)
+        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false, string initialPartyId = null)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _wholesaleMode = wholesaleMode;
+            _initialPartyId = initialPartyId ?? String.Empty;
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             _editId = existing == null ? null : (string)existing["id"];
             _userName = userName ?? "";
@@ -67,6 +69,7 @@ namespace Rashidi.Accountant.Windows.Views
             RefreshWholesaleVisibility();
             RefreshParties();
             SelectDefaults();
+            if (!String.IsNullOrWhiteSpace(_initialPartyId)) SelectPick(cmbParty, _initialPartyId);
             _initializing = false;
             UpdateTotals(); UpdateNewProductButton();
         }
@@ -235,7 +238,7 @@ namespace Rashidi.Accountant.Windows.Views
             else if (e.Key == Key.Enter && gridItems != null && !(gridItems.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
         }
         private static double N(JObject o, string key) { return o == null || o[key] == null ? 0 : MoneyMath.Safe(o[key]); }
-        private static double NText(string text, double fallback) { double n; return Double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out n) || Double.TryParse(text, NumberStyles.Any, CultureInfo.CurrentCulture, out n) ? n : fallback; }
+        private static double NText(string text, double fallback) { double n; return MoneyMath.TryParseDoubleInput(text, out n) ? n : fallback; }
 
         public sealed class PickItem
         {

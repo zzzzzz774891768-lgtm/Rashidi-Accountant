@@ -123,6 +123,21 @@ namespace Rashidi.Accountant.Windows.Infrastructure
             using (var db = Open()) using (var cmd = db.CreateCommand()) { cmd.CommandText = "SELECT value FROM local_meta WHERE key=@k"; cmd.Parameters.AddWithValue("@k", key); return Convert.ToString(cmd.ExecuteScalar()); }
         }
 
+        public string IntegrityCheck()
+        {
+            using (var db = Open()) using (var cmd = db.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA integrity_check";
+                var result = Convert.ToString(cmd.ExecuteScalar());
+                return String.IsNullOrWhiteSpace(result) ? "لم تُرجع SQLite نتيجة" : result;
+            }
+        }
+        public string DatabasePath { get { return _dbPath; } }
+        public long DatabaseSizeBytes
+        {
+            get { try { return File.Exists(_dbPath) ? new FileInfo(_dbPath).Length : 0L; } catch { return 0L; } }
+        }
+
         public void ClearCollections(IEnumerable<string> collections, long newWipeEpoch)
         {
             var names = (collections ?? new string[0]).Where(x => !String.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).ToList();

@@ -10,7 +10,7 @@ namespace Rashidi.Accountant.Windows.Infrastructure
     public sealed class FirebaseAuthClient
     {
         private readonly FirebaseConfig _config;
-        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
         public FirebaseAuthClient(FirebaseConfig config) { _config = config; }
         private string AuthUrl(string action) { return "https://identitytoolkit.googleapis.com/v1/" + action + "?key=" + Uri.EscapeDataString(_config.ApiKey); }
         private static StringContent JsonContent(JObject value) { return new StringContent(value.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json"); }

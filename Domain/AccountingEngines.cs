@@ -9,9 +9,41 @@ namespace Rashidi.Accountant.Windows.Domain
     public static class MoneyMath
     {
         public static decimal Round(decimal value, int scale = 2) { return Math.Round(value, Math.Max(0, Math.Min(6, scale)), MidpointRounding.AwayFromZero); }
-        public static double Safe(JToken token) { double x; return Double.TryParse(token == null ? "" : token.ToString(), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out x) && !Double.IsNaN(x) && !Double.IsInfinity(x) ? x : 0d; }
+        public static double Safe(JToken token) { double x; return TryParseDoubleInput(token == null ? "" : token.ToString(), out x) ? x : 0d; }
         public static double D(JObject o, string key) { return o == null ? 0d : Safe(o[key]); }
         public static bool B(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }
+
+        /// <summary>Normalizes Arabic/Persian numerals and decimal separators before invariant parsing.</summary>
+        public static string NormalizeNumericText(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value)) return String.Empty;
+            var chars = value.Trim().ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                var c = chars[i];
+                if (c >= '\u0660' && c <= '\u0669') chars[i] = (char)('0' + (c - '\u0660'));
+                else if (c >= '\u06F0' && c <= '\u06F9') chars[i] = (char)('0' + (c - '\u06F0'));
+                else if (c == '\u066B') chars[i] = '.';       // Arabic decimal separator
+                else if (c == '\u066C' || c == '\u2009' || c == '\u202F') chars[i] = ','; // grouping
+                else if (c == '\u2212' || c == '\uFE63') chars[i] = '-';
+            }
+            return new String(chars).Replace("٫", ".").Replace("٬", ",");
+        }
+        public static bool TryParseDoubleInput(string value, out double result)
+        {
+            var normalized = NormalizeNumericText(value);
+            return Double.TryParse(normalized, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out result) && !Double.IsNaN(result) && !Double.IsInfinity(result);
+        }
+        public static bool TryParseDecimalInput(string value, out decimal result)
+        {
+            var normalized = NormalizeNumericText(value);
+            return Decimal.TryParse(normalized, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out result);
+        }
+        public static bool TryParseIntInput(string value, out int result)
+        {
+            var normalized = NormalizeNumericText(value);
+            return Int32.TryParse(normalized, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out result);
+        }
     }
 
     public static class DoubleEntryAndBalanceEngine
@@ -36,35 +68,108 @@ namespace Rashidi.Accountant.Windows.Domain
             }
             return debit > 0 && credit > 0 && Math.Abs(debit - credit) < 0.005m;
         }
-        public static double ComputeSignedLineDelta(JObject account, JObject transaction, double debit, double credit, bool hasCustomerLineInTx, bool? debitPartyOverride = null)
+        public static bool IsDebitPartyAccount(JObject account)
+        {
+            if (account == null) return false;
+            var category = account["category"] == null ? "" : account["category"].ToString();
+            var nature = account["nature"] == null ? "debit" : account["nature"].ToString();
+            if (category == "customer" || category == "drawings") return true;
+            if (!String.Equals(nature, "debit", StringComparison.OrdinalIgnoreCase)) return false;
+            // Android only treats an explicitly custom_* category with debit nature as a debit party.
+            // Unknown standard categories must not silently inherit customer/debt sign semantics.
+            return category.StartsWith("custom_", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsInvertedDebitPartyTransaction(JObject transaction, IDictionary<string, JObject> accountsById)
+        {
+            if (transaction == null) return false;
+            var supplierCash = MoneyMath.B(transaction, "supplierCashLahuAlayhV39");
+            if (supplierCash)
+            {
+                var partyId = transaction["partyId"] == null ? "" : transaction["partyId"].ToString();
+                JObject party;
+                var hasCustomerParty = partyId.Length > 0 && accountsById != null && accountsById.TryGetValue(partyId, out party) &&
+                    (String.Equals((string)party["category"], "customer", StringComparison.OrdinalIgnoreCase) || String.Equals((string)party["category"], "customers", StringComparison.OrdinalIgnoreCase)) && partyId != "ACC-CUST-CASH";
+                if (!hasCustomerParty)
+                {
+                    var lines = transaction["lines"] as JArray ?? new JArray();
+                    hasCustomerParty = lines.OfType<JObject>().Any(line =>
+                    {
+                        var id = line["accountId"] == null ? "" : line["accountId"].ToString();
+                        JObject account;
+                        return id.Length > 0 && id != "ACC-CUST-CASH" && accountsById != null && accountsById.TryGetValue(id, out account) &&
+                            (String.Equals((string)account["category"], "customer", StringComparison.OrdinalIgnoreCase) || String.Equals((string)account["category"], "customers", StringComparison.OrdinalIgnoreCase));
+                    });
+                }
+                if (hasCustomerParty) return true;
+            }
+            var mode = transaction["lahuAlayhMode"];
+            if (mode == null || mode.Type == JTokenType.Null) return false;
+            var explicitPartyId = transaction["partyId"] == null ? "" : transaction["partyId"].ToString();
+            JObject explicitParty;
+            if (explicitPartyId.Length > 0 && accountsById != null && accountsById.TryGetValue(explicitPartyId, out explicitParty))
+                return IsDebitPartyAccount(explicitParty);
+            var txLines = transaction["lines"] as JArray ?? new JArray();
+            return txLines.OfType<JObject>().Any(line =>
+            {
+                var id = line["accountId"] == null ? "" : line["accountId"].ToString();
+                JObject account;
+                return id.Length > 0 && accountsById != null && accountsById.TryGetValue(id, out account) && IsDebitPartyAccount(account);
+            });
+        }
+
+        public static double ComputeSignedLineDelta(JObject account, JObject transaction, double debit, double credit, bool invertedDebitPartyTransaction, bool? debitPartyOverride = null)
         {
             if (account == null) return 0;
-            var category = account["category"]?.ToString() ?? ""; var nature = account["nature"]?.ToString() ?? "debit";
-            bool debitParty = debitPartyOverride ?? (category == "customer" || category == "drawings" || (nature == "debit" && category.StartsWith("custom_", StringComparison.Ordinal)));
-            var lahuAlayh = transaction?["lahuAlayhMode"] == null || transaction["lahuAlayhMode"].Type == JTokenType.Null;
-            bool supplierCash = MoneyMath.B(transaction, "supplierCashLahuAlayhV39");
-            if (debitParty && (lahuAlayh || !hasCustomerLineInTx)) return credit - debit;
-            if (category == "capital" && hasCustomerLineInTx && !lahuAlayh && (!supplierCash || !String.IsNullOrWhiteSpace(transaction["partyId"]?.ToString()))) return debit - credit;
-            if (supplierCash && new[] { "cashbox", "bank", "wallet" }.Contains(category)) return credit - debit;
-            if (category == "bank" || category == "wallet") return debit - credit;
-            if (nature == "debit") return debit - credit;
+            var category = account["category"] == null ? "" : account["category"].ToString();
+            var nature = account["nature"] == null ? "debit" : account["nature"].ToString();
+            var debitParty = debitPartyOverride ?? IsDebitPartyAccount(account);
+            var mode = transaction == null ? null : transaction["lahuAlayhMode"];
+            var hasLahuAlayhMode = mode != null && mode.Type != JTokenType.Null;
+            var supplierCash = MoneyMath.B(transaction, "supplierCashLahuAlayhV39");
+            if (debitParty && (!hasLahuAlayhMode || !invertedDebitPartyTransaction)) return credit - debit;
+            if (category == "capital" && invertedDebitPartyTransaction && (!supplierCash || !String.IsNullOrWhiteSpace(transaction == null || transaction["partyId"] == null ? "" : transaction["partyId"].ToString()))) return debit - credit;
+            if (supplierCash && (category == "cashbox" || category == "bank" || category == "wallet")) return credit - debit;
+            if (category == "bank" || category == "wallet" || String.Equals(nature, "debit", StringComparison.OrdinalIgnoreCase)) return debit - credit;
             return credit - debit;
         }
-        public static Dictionary<string, double> ComputeAccountBalances(IEnumerable<JObject> accounts, IEnumerable<JObject> transactions)
+
+        public static Dictionary<string, double> ComputeAccountBalances(IEnumerable<JObject> accounts, IEnumerable<JObject> transactions, bool includeArchivedTransactions = false)
         {
-            var list = (accounts ?? Enumerable.Empty<JObject>()).Where(a => a != null).ToList();
-            var byId = list.ToDictionary(a => a["id"]?.ToString() ?? "", a => a, StringComparer.Ordinal);
-            var balances = list.ToDictionary(a => a["id"]?.ToString() ?? "", a => MoneyMath.D(a, "openingBalance"), StringComparer.Ordinal);
-            foreach (var tx in transactions ?? Enumerable.Empty<JObject>())
+            var list = (accounts ?? Enumerable.Empty<JObject>()).Where(a => a != null && !MoneyMath.B(a, "isDeleted")).ToList();
+            var byId = list.Where(a => !String.IsNullOrWhiteSpace(a["id"] == null ? "" : a["id"].ToString()))
+                .GroupBy(a => a["id"].ToString(), StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var txList = (transactions ?? Enumerable.Empty<JObject>()).Where(tx => tx != null && !MoneyMath.B(tx, "isDeleted") && (includeArchivedTransactions || !MoneyMath.B(tx, "isArchived")) && !MoneyMath.B(tx, "openingBalanceAlreadyCarriedForward") && String.IsNullOrWhiteSpace(tx["annualClosingId"] == null ? "" : tx["annualClosingId"].ToString())).ToList();
+            var explicitOpeningTargets = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var tx in txList)
             {
-                if (MoneyMath.B(tx, "isDeleted") || MoneyMath.B(tx, "isArchived")) continue;
-                var lines = tx["lines"] as JArray; if (lines == null) continue;
-                bool hasCustomer = lines.OfType<JObject>().Any(l => { JObject a; return byId.TryGetValue(l["accountId"]?.ToString() ?? "", out a) && (a["category"]?.ToString() == "customer" || a["category"]?.ToString() == "customers"); });
+                var type = tx["type"] == null ? "" : tx["type"].ToString();
+                if (!String.Equals(type, "opening", StringComparison.OrdinalIgnoreCase) && !String.Equals(type, "opening_balance", StringComparison.OrdinalIgnoreCase)) continue;
+                var targetId = tx["partyId"] == null ? "" : tx["partyId"].ToString();
+                if (String.IsNullOrWhiteSpace(targetId))
+                {
+                    var counterId = tx["counterAccountId"] == null ? "" : tx["counterAccountId"].ToString();
+                    var lines = tx["lines"] as JArray ?? new JArray();
+                    targetId = lines.OfType<JObject>().Select(line => line["accountId"] == null ? "" : line["accountId"].ToString()).FirstOrDefault(accountId => accountId.Length > 0 && accountId != counterId) ?? "";
+                }
+                if (targetId.Length > 0) explicitOpeningTargets.Add(targetId);
+            }
+            var balances = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var pair in byId)
+                balances[pair.Key] = explicitOpeningTargets.Contains(pair.Key) ? 0d : MoneyMath.D(pair.Value, "openingBalance");
+
+            foreach (var tx in txList)
+            {
+                var lines = tx["lines"] as JArray;
+                if (lines == null) continue;
+                var inverted = IsInvertedDebitPartyTransaction(tx, byId);
                 foreach (var line in lines.OfType<JObject>())
                 {
-                    var id = line["accountId"]?.ToString() ?? ""; JObject account;
+                    var id = line["accountId"] == null ? "" : line["accountId"].ToString();
+                    JObject account;
                     if (!byId.TryGetValue(id, out account) || !balances.ContainsKey(id)) continue;
-                    var delta = ComputeSignedLineDelta(account, tx, MoneyMath.D(line, "debit"), MoneyMath.D(line, "credit"), hasCustomer);
+                    var delta = ComputeSignedLineDelta(account, tx, MoneyMath.D(line, "debit"), MoneyMath.D(line, "credit"), inverted);
                     balances[id] += delta;
                 }
             }

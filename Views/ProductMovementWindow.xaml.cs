@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using Newtonsoft.Json.Linq;
+
+namespace Rashidi.Accountant.Windows.Views
+{
+    public sealed class ProductMovementRow
+    {
+        public string Date { get; set; }
+        public string Warehouse { get; set; }
+        public string WarehouseId { get; set; }
+        public string Type { get; set; }
+        public string Reference { get; set; }
+        public string Incoming { get; set; }
+        public string Outgoing { get; set; }
+        public string Balance { get; set; }
+        public string Notes { get; set; }
+    }
+
+    public partial class ProductMovementWindow : Window
+    {
+        private readonly JObject _product;
+        private readonly List<JObject> _movements;
+        private readonly List<ProductMovementRow> _allRows = new List<ProductMovementRow>();
+        private bool _loaded;
+
+        public ProductMovementWindow(JObject product, IEnumerable<JObject> movements, IEnumerable<JObject> warehouses)
+        {
+            InitializeComponent();
+            _product = product == null ? new JObject() : (JObject)product.DeepClone();
+            _movements = (movements ?? Enumerable.Empty<JObject>()).Where(x => x != null && !Flag(x, "isDeleted") && !Flag(x, "isArchived") && S(x, "productId") == S(_product, "id")).Select(x => (JObject)x.DeepClone()).ToList();
+            txtProductName.Text = S(_product, "name", "الصنف");
+            txtProductInfo.Text = "الكود: " + S(_product, "barcode", S(_product, "code", "—")) + "   •   الوحدة: " + S(_product, "unit", "حبة");
+            var activeWarehouses = (warehouses ?? Enumerable.Empty<JObject>()).Where(x => x != null && !Flag(x, "isDeleted") && !Flag(x, "isArchived")).ToList();
+            activeWarehouses.Insert(0, new JObject { ["id"] = "all", ["name"] = "كل المخازن" });
+            cmbWarehouse.ItemsSource = activeWarehouses.Select(x => new WarehouseChoice { Id = S(x, "id"), Name = S(x, "name", S(x, "id")) }).ToList();
+            cmbWarehouse.DisplayMemberPath = "Name"; cmbWarehouse.SelectedValuePath = "Id"; cmbWarehouse.SelectedValue = "all";
+            BuildRows(); _loaded = true; ApplyFilter();
+        }
+
+        private void BuildRows()
+        {
+            _allRows.Clear();
+            var stockMap = _product["warehouseQty"] as JObject ?? new JObject { ["WH-MAIN"] = Num(_product, "currentQty") };
+            var grouped = _movements.GroupBy(x => S(x, "warehouseId", "WH-MAIN"));
+            var movementIds = new HashSet<string>(_movements.Select(x => S(x, "id")), StringComparer.Ordinal);
+            foreach (var group in grouped)
+            {
+                var list = group.OrderBy(x => S(x, "date")).ThenBy(x => S(x, "time")).ThenBy(x => S(x, "id")).ToList();
+                var finalQty = Num(stockMap, group.Key);
+                var deltaTotal = list.Sum(x => Num(x, "qtyChange"));
+                var running = finalQty - deltaTotal;
+                foreach (var movement in list)
+                {
+                    var delta = Num(movement, "qtyChange");
+                    running += delta;
+                    _allRows.Add(new ProductMovementRow
+                    {
+                        Date = S(movement, "date") + (String.IsNullOrWhiteSpace(S(movement, "time")) ? "" : " " + S(movement, "time")),
+                        WarehouseId = group.Key,
+                        Warehouse = group.Key,
+                        Type = S(movement, "type", "حركة مخزون"),
+                        Reference = S(movement, "docRef", S(movement, "id")),
+                        Incoming = delta > 0 ? F(delta) : "—",
+                        Outgoing = delta < 0 ? F(Math.Abs(delta)) : "—",
+                        Balance = F(running),
+                        Notes = S(movement, "notes")
+                    });
+                }
+            }
+            _allRows.Sort((a, b) => String.Compare(a.Date, b.Date, StringComparison.Ordinal));
+            var totalIn = _movements.Where(x => Num(x, "qtyChange") > 0).Sum(x => Num(x, "qtyChange"));
+            var totalOut = _movements.Where(x => Num(x, "qtyChange") < 0).Sum(x => Math.Abs(Num(x, "qtyChange")));
+            txtIn.Text = F(totalIn); txtOut.Text = F(totalOut); txtBalance.Text = F(Num(_product, "currentQty"));
+            if (_movements.Count == 0)
+            {
+                _allRows.Add(new ProductMovementRow { Date = "—", Warehouse = "—", Type = "لا توجد حركات مخزون مسجلة", Reference = "—", Incoming = "—", Outgoing = "—", Balance = F(Num(_product, "currentQty")), Notes = "قد تكون الكمية مستوردة كرصيد افتتاحي قبل إنشاء سجل حركات المخزون." });
+            }
+        }
+
+        private void ApplyFilter()
+        {
+            var warehouseId = cmbWarehouse.SelectedValue == null ? "all" : cmbWarehouse.SelectedValue.ToString();
+            var q = (txtSearch.Text ?? String.Empty).Trim();
+            var rows = _allRows.Where(x => (warehouseId == "all" || x.WarehouseId == warehouseId) &&
+                (q.Length == 0 || String.Join(" ", x.Date, x.Type, x.Reference, x.Notes, x.Warehouse).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            var choices = cmbWarehouse.ItemsSource as IEnumerable<WarehouseChoice>;
+            if (choices != null) foreach (var row in rows) { var w = choices.FirstOrDefault(x => x.Id == row.WarehouseId); if (w != null) row.Warehouse = w.Name; }
+            gridMovements.ItemsSource = rows;
+            txtCount.Text = "عدد الحركات: " + rows.Count.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private void Warehouse_Changed(object sender, SelectionChangedEventArgs e) { if (_loaded) ApplyFilter(); }
+        private void Search_Changed(object sender, TextChangedEventArgs e) { if (_loaded) ApplyFilter(); }
+        private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
+        private static bool Flag(JObject o, string key) { return o[key] != null && (o[key].Type == JTokenType.Boolean ? (bool)o[key] : o[key].ToString() == "1"); }
+        private static string S(JObject o, string key, string fallback = "") { return o == null || o[key] == null ? fallback : o[key].ToString(); }
+        private static double Num(JObject o, string key) { double value; return o != null && Double.TryParse(S(o, key), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ? value : 0d; }
+        private static string F(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }
+        private sealed class WarehouseChoice { public string Id { get; set; } public string Name { get; set; } }
+    }
+}

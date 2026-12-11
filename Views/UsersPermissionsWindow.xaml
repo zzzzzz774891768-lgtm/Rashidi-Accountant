@@ -1,0 +1,63 @@
+<Window x:Class="Rashidi.Accountant.Windows.Views.UsersPermissionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="المستخدمون والصلاحيات التفصيلية" Width="1180" Height="820" MinWidth="980" MinHeight="680"
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F4F6F9"
+        FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip">
+    <Grid Margin="14">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock Text="إدارة المستخدمين والصلاحيات الأربعين" FontSize="23" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                <Button Content="＋ مستخدم جديد" Click="Create_Click" Padding="13,7" Background="#16A34A" Foreground="White"/>
+                <Button Content="تحديث القائمة" Click="Refresh_Click" Padding="13,7"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="360"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,8,0">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="المستخدمون الفرعيون" FontWeight="Bold" FontSize="16" Margin="6,4,6,10"/>
+                    <DataGrid x:Name="gridUsers" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" SelectionChanged="Users_SelectionChanged" HeadersVisibility="Column" RowHeight="38" CanUserSortColumns="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="الاسم" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="الدور" Binding="{Binding RoleLabel}" Width="100"/>
+                            <DataGridTextColumn Header="الحالة" Binding="{Binding StateLabel}" Width="82"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0">
+                        <TextBlock x:Name="txtSelectedName" Text="حدد مستخدماً من القائمة" FontSize="19" FontWeight="Bold" Foreground="#0F172A"/>
+                        <TextBlock x:Name="txtSelectedEmail" Foreground="#64748B" Margin="0,2,0,8"/>
+                    </StackPanel>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,8">
+                        <TextBox x:Name="txtRoleLabel" Width="220" Height="32" VerticalContentAlignment="Center" ToolTip="المسمى الوظيفي"/>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <Button Content="تحديد الكل" Click="SelectAll_Click"/>
+                            <Button Content="إلغاء الكل" Click="ClearAll_Click"/>
+                            <Button Content="كاشير" Click="CashierPreset_Click"/>
+                            <Button Content="محاسب" Click="AccountantPreset_Click"/>
+                            <Button Content="فني صيانة" Click="TechnicianPreset_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <WrapPanel x:Name="permissionsHost"/>
+                    </ScrollViewer>
+                    <DockPanel Grid.Row="3" Margin="0,9,0,0">
+                        <TextBlock x:Name="txtStatus" TextWrapping="Wrap" Foreground="#64748B" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <Button Content="حفظ الصلاحيات" Click="Save_Click" Background="#1D4ED8" Foreground="White" Padding="14,7"/>
+                            <Button x:Name="btnToggleAccess" Content="تعطيل المستخدم" Click="ToggleAccess_Click" Padding="12,7"/>
+                            <Button Content="فرض تسجيل الخروج" Click="ForceLogout_Click" Padding="12,7"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="2" Text="ملاحظة: حذف حساب Firebase Auth نهائياً يتطلب Cloud Function الموثقة في تطبيق أندرويد؛ هذه الشاشة تدعم التعطيل وفرض تسجيل الخروج وتغيير الصلاحيات دون حذف غير آمن." Foreground="#92400E" TextWrapping="Wrap" Margin="4,10,4,0"/>
+    </Grid>
+</Window>

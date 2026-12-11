@@ -217,6 +217,9 @@ for token in [
 ]:
     if token not in csproj_text:
         fail(f"SQLite reference path regression: {token}")
+for token in [r"<OutputPath>bin\Debug\x86\</OutputPath>", r"<OutputPath>bin\Release\x86\</OutputPath>", r"<Link>x86\SQLite.Interop.dll</Link>", "CopySQLiteInteropToX86Output", "DestinationFolder=\"$(TargetDir)x86\""]:
+    if token not in csproj_text:
+        fail(f"x86 output layout regression: {token}")
 
 local_store = (ROOT / "Infrastructure/LocalStore.cs").read_text(encoding="utf-8-sig")
 party_voucher = (ROOT / "Views/PartyVoucherWindow.xaml.cs").read_text(encoding="utf-8-sig")
@@ -253,7 +256,7 @@ if "SaveProtectedSession(null)" not in auth_cs:
     fail("Local trial must clear a cached cloud session to permit explicit cloud-account switching")
 main_xaml = (ROOT / "Views/MainWindow.xaml").read_text(encoding="utf-8-sig")
 main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
-for token in ['WindowState="Maximized"', 'MinWidth="960"', 'MinHeight="600"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
+for token in ['WindowState="Maximized"', 'MinWidth="1024"', 'MinHeight="680"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
     if token not in main_xaml:
         fail(f"MainWindow layout/error banner missing {token}")
 if "ShowSyncError" not in main_cs or "PageHost" not in main_xaml or "IWorkspaceRecordsPage" not in main_cs:
@@ -300,7 +303,7 @@ if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
     fail("Dashboard must not display statistical KPIs or recap metrics")
 if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
     fail("Daily statistics must have a separate panel from the Dashboard")
-for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات اليومية", "⚖️ التسوية الجردية", "🛠️ البرمجة والصيانة", "🖨️ الطباعة والتصوير"]:
+for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات اليومية", "⚖️ التسوية الجردية", "🛠️ طلبات البرمجة والصيانة", "🖨️ الطباعة والتصوير"]:
     if token not in main_xaml:
         fail(f"seven-tab top navigation item missing: {token}")
 workspace_text = workspace
@@ -327,8 +330,10 @@ if dashboard is None:
 uniform = next((n for n in dashboard.iter() if n.tag.endswith("UniformGrid")), None)
 if uniform is None or sum(1 for n in list(uniform) if n.tag.endswith("Border")) != 7:
     fail("Dashboard must contain exactly seven work cards")
-if "capital_drawings" not in main_xaml or "رأس المال والسحوبات" not in main_xaml or "capital_drawings" not in main_cs:
-    fail("Capital and drawings must be presented as one of the nine account category groups")
+accounts_page_xaml = (ROOT / "Views/Pages/AccountsView.xaml").read_text(encoding="utf-8-sig")
+accounts_page_cs = (ROOT / "Views/Pages/AccountsView.xaml.cs").read_text(encoding="utf-8-sig")
+if "capital_drawings" not in accounts_page_xaml + accounts_page_cs or "رأس المال والسحوبات" not in accounts_page_cs or "capital_drawings" not in main_cs:
+    fail("Capital and drawings must be presented as one of the nine account category groups in AccountsView")
 manual_xaml = (ROOT / "Views/ManualJournalWindow.xaml").read_text(encoding="utf-8-sig")
 manual_cs = (ROOT / "Views/ManualJournalWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["ValidateJournalLinesBalanced", "SaveTransaction", "manual_journal"]:
@@ -336,7 +341,18 @@ for token in ["ValidateJournalLinesBalanced", "SaveTransaction", "manual_journal
         fail(f"Manual double-entry workflow missing {token}")
 if "ManualJournal_Click" not in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "ManualJournal_Click" not in account_detail:
     fail("Account detail must expose the validated manual journal action")
-for token in ["LoadExisting", "_workspace.SaveAccount(Account)", "SaveAccountWithOpeningTransaction", "BuildOpeningTransaction"]:
+product_editor_xaml = (ROOT / "Views/ProductEditorWindow.xaml").read_text(encoding="utf-8-sig")
+product_editor_cs = (ROOT / "Views/ProductEditorWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["txtQuantity", "cmbWarehouse", "RequestedQuantity", "SelectedWarehouseId"]:
+    if token not in product_editor_xaml + product_editor_cs:
+        fail(f"Product editor quantity/warehouse support missing: {token}")
+if "StockAdjustmentEngine.Build" not in main_cs or "opening_stock" in main_cs or '"type"] = "opening"' not in main_cs:
+    fail("Product quantity edits/opening stock must use the stock engine and Android opening transaction type")
+if "السيولة:" in (ROOT / "Views/Pages/DashboardView.xaml").read_text(encoding="utf-8-sig"):
+    fail("Dashboard must not display liquidity or financial KPI")
+if 'Columns="4"' not in (ROOT / "Views/Pages/DashboardView.xaml").read_text(encoding="utf-8-sig"):
+    fail("Dashboard must use a four-card first row")
+for token in ["LoadExisting", "_workspace.SaveAccount(Account)", "SaveAccountWithOpeningTransaction", "PartyTransactionEngine.Build"]:
     if token not in account_editor_cs:
         fail(f"Structured account create/edit workflow missing {token}")
 workspace_text = workspace
@@ -382,6 +398,30 @@ if "SetMeta(\"ui.darkTheme\"" not in main_cs or "GetMeta(\"ui.darkTheme\"" not i
     fail("Theme preference must persist locally and restore on startup")
 if "ChangePin_Click" not in main_cs or "LockRequested" not in (ROOT / "Views/Pages/SettingsView.xaml.cs").read_text(encoding="utf-8-sig"):
     fail("Settings must separate PIN setup/change from immediate app lock")
+
+# Accounts stage: the core account directory, editors, ledger, permissions and safe lifecycle must be wired.
+for token in ["BuildCoreCategoryCards", "SetCategorySummaries", "SetCustomCategories", "SetTableSummary", "GridRecords_PreviewMouseRightButtonDown", "SortAccounts_SelectionChanged"]:
+    if token not in accounts_page_cs:
+        fail(f"Accounts page workflow missing: {token}")
+for token in ["customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue"]:
+    if token not in accounts_page_cs:
+        fail(f"Accounts page is missing core category: {token}")
+for token in ["txtFromDate", "txtToDate", "cmbLedgerType", "txtLedgerSearch", "txtPreviousBalance", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning"]:
+    detail_xaml = (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig")
+    detail_cs = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
+    if token not in detail_xaml + detail_cs:
+        fail(f"Account ledger feature missing: {token}")
+for token in ["IsInvertedDebitPartyTransaction", "ComputeSignedLineDelta", "ComputeAccountBalances", "explicitOpeningTargets"]:
+    if token not in (ROOT / "Domain/AccountingEngines.cs").read_text(encoding="utf-8-sig"):
+        fail(f"Account balance engine invariant missing: {token}")
+for token in ["ArchiveAccount", "RestoreAccount", "DeleteUnusedAccount", "CoreProtectedAccountIds", "SaveAccountWithOpeningTransaction"]:
+    if token not in workspace_text:
+        fail(f"Safe account lifecycle/opening balance missing: {token}")
+for token in ["SortAccountRows", "CanViewAccountCategory", "OpenInvoiceForAccount", "AccountMatchesBalanceFilter"]:
+    if token not in main_cs:
+        fail(f"Accounts workflow/permission feature missing: {token}")
+if "page.RecordsGrid.IsReadOnly = true" not in main_cs:
+    fail("Accounts list must not expose unsaved inline edits")
 
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

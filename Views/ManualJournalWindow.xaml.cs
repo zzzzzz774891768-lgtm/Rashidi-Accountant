@@ -13,11 +13,13 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private readonly AccountingWorkspaceService _workspace;
         private readonly FirebaseSession _session;
+        private readonly JObject _existing;
 
-        public ManualJournalWindow(AccountingWorkspaceService workspace, FirebaseSession session)
+        public ManualJournalWindow(AccountingWorkspaceService workspace, FirebaseSession session, JObject existing = null)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _session = session ?? throw new ArgumentNullException("session");
+            _existing = existing == null ? null : (JObject)existing.DeepClone();
             InitializeComponent();
             var accounts = _workspace.ReadCollection("accounts")
                 .Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived") && (a["active"] == null || MoneyMath.B(a, "active")))
@@ -28,6 +30,25 @@ namespace Rashidi.Accountant.Windows.Views
             cmbCredit.ItemsSource = accounts;
             if (accounts.Count > 0) { cmbDebit.SelectedIndex = 0; cmbCredit.SelectedIndex = accounts.Count > 1 ? 1 : 0; }
             txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (_existing != null) LoadExisting();
+        }
+
+        private void LoadExisting()
+        {
+            if (!String.Equals((string)_existing["type"], "manual_journal", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("يمكن تعديل القيود اليدوية البسيطة فقط من كشف الحساب.");
+            var lines = (_existing["lines"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+            if (lines.Count != 2) throw new InvalidOperationException("هذا القيد مركب أو متعدد الأطراف؛ لا يمكن تحريره في محرر القيد البسيط.");
+            var debitLine = lines.FirstOrDefault(x => MoneyMath.D(x, "debit") > 0.005d);
+            var creditLine = lines.FirstOrDefault(x => MoneyMath.D(x, "credit") > 0.005d);
+            if (debitLine == null || creditLine == null) throw new InvalidOperationException("تركيب القيد غير صالح للتحرير.");
+            cmbDebit.SelectedValue = (string)debitLine["accountId"];
+            cmbCredit.SelectedValue = (string)creditLine["accountId"];
+            txtAmount.Text = MoneyMath.D(debitLine, "debit").ToString("0.##", CultureInfo.InvariantCulture);
+            txtDate.Text = (string)_existing["date"] ?? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            txtDescription.Text = (string)_existing["description"] ?? String.Empty;
+            txtJournalHeader.Text = "تعديل القيد اليدوي";
+            Title = "تعديل قيد مزدوج";
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -39,8 +60,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (String.IsNullOrWhiteSpace(debit) || String.IsNullOrWhiteSpace(credit)) throw new InvalidOperationException("اختر الحساب المدين والحساب الدائن.");
                 if (debit == credit) throw new InvalidOperationException("يجب أن يكون الحساب المدين مختلفاً عن الحساب الدائن.");
                 double amount;
-                if (!Double.TryParse(txtAmount.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out amount) &&
-                    !Double.TryParse(txtAmount.Text.Trim(), NumberStyles.Any, CultureInfo.CurrentCulture, out amount))
+                if (!MoneyMath.TryParseDoubleInput(txtAmount.Text, out amount))
                     throw new InvalidOperationException("أدخل مبلغاً رقمياً صحيحاً.");
                 if (amount <= 0 || Double.IsNaN(amount) || Double.IsInfinity(amount) || amount > 1000000000000d)
                     throw new InvalidOperationException("المبلغ يجب أن يكون أكبر من صفر وضمن الحد المسموح.");
@@ -58,36 +78,37 @@ namespace Rashidi.Accountant.Windows.Views
                 };
                 if (!DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines))
                     throw new InvalidOperationException("القيد غير متوازن؛ تم إلغاء الحفظ.");
-                var tx = new JObject
+                var tx = _existing == null ? new JObject() : (JObject)_existing.DeepClone();
+                if (_existing == null)
                 {
-                    ["id"] = "TX-MANUAL-" + now + "-" + suffix,
-                    ["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                    ["timestamp"] = now,
-                    ["type"] = "manual_journal",
-                    ["typeLabel"] = "قيد مزدوج يدوي",
-                    ["fromAccountId"] = debit,
-                    ["toAccountId"] = credit,
-                    ["partyId"] = JValue.CreateNull(),
-                    ["counterAccountId"] = credit,
-                    ["amount"] = MoneyMath.Round((decimal)amount),
-                    ["description"] = description,
-                    ["user"] = _session.Name ?? _session.Email ?? "",
-                    ["createdByUid"] = _session.Uid ?? "",
-                    ["docRef"] = "JRN-" + suffix,
-                    ["invoiceId"] = JValue.CreateNull(),
-                    ["dailyClosingId"] = JValue.CreateNull(),
-                    ["djEntryId"] = JValue.CreateNull(),
-                    ["lahuAlayhMode"] = JValue.CreateNull(),
-                    ["supplierCashLahuAlayhV39"] = false,
-                    ["syncStatus"] = "pending",
-                    ["lines"] = lines,
-                    ["isArchived"] = false,
-                    ["isDeleted"] = false,
-                    ["annualClosingId"] = JValue.CreateNull(),
-                    ["closedFiscalYear"] = JValue.CreateNull(),
-                    ["updatedAt"] = now
-                };
+                    tx["id"] = "TX-MANUAL-" + now + "-" + suffix;
+                    tx["type"] = "manual_journal";
+                    tx["typeLabel"] = "قيد مزدوج يدوي";
+                    tx["user"] = _session.Name ?? _session.Email ?? "";
+                    tx["createdByUid"] = _session.Uid ?? "";
+                    tx["docRef"] = "JRN-" + suffix;
+                    tx["invoiceId"] = JValue.CreateNull();
+                    tx["dailyClosingId"] = JValue.CreateNull();
+                    tx["djEntryId"] = JValue.CreateNull();
+                    tx["isArchived"] = false;
+                    tx["isDeleted"] = false;
+                    tx["annualClosingId"] = JValue.CreateNull();
+                    tx["closedFiscalYear"] = JValue.CreateNull();
+                }
+                tx["date"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                tx["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+                tx["timestamp"] = now;
+                tx["fromAccountId"] = debit;
+                tx["toAccountId"] = credit;
+                tx["partyId"] = JValue.CreateNull();
+                tx["counterAccountId"] = credit;
+                tx["amount"] = MoneyMath.Round((decimal)amount);
+                tx["description"] = description;
+                tx["lahuAlayhMode"] = JValue.CreateNull();
+                tx["supplierCashLahuAlayhV39"] = false;
+                tx["syncStatus"] = "pending";
+                tx["lines"] = lines;
+                tx["updatedAt"] = now;
                 _workspace.SaveTransaction(tx);
                 DialogResult = true;
             }

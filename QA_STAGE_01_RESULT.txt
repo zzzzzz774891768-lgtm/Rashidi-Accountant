@@ -1,0 +1,21 @@
+INFO: 62 C# files; 35 XAML files; XML parse passed.
+PASS: .NET Framework 4.8 target
+PASS: C# language version 7.3
+PASS: x86 target and Prefer32Bit=false
+PASS: 18 report calculation keys are present
+PASS: 15 settings sections are defined
+PASS: 40 unique granular permission keys are defined
+PASS: service and printing save workflows exist
+PASS: service and printing delete workflows exist
+PASS: service/printing records rebuild daily invoice and journal
+PASS: dedicated sales/purchase return workflow exists
+PASS: reports are connected to the main window
+PASS: user permission editor and catalog are present
+PASS: local PIN lock and SHA-256 hashing are present
+PASS: printing record amount is treated as fixed price, not price times paper count
+PASS: obsolete all-types/read-only labels are absent
+PASS: no TODO or NotImplementedException markers
+PASS: main window uses dedicated page host
+INFO: 7 buttons start disabled in MainWindow.xaml and require runtime-state review.
+BLOCKED: build/runtime tools unavailable: msbuild, dotnet, mono, csc, nuget, pwsh, powershell
+RESULT: STAGE 1 STATIC CHECKS PASSED; this does not mean Release x86 compiled or the 525 requirements passed.

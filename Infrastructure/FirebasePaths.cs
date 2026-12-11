@@ -70,7 +70,7 @@ namespace Rashidi.Accountant.Windows.Infrastructure
             if (transactions) cols.Add("transactions");
             if (new[] { "view_daily_journal", "manage_daily_journal" }.Any(has)) cols.Add("dailyJournalEntries");
             if (new[] { "view_daily_closing", "manage_daily_closing", "view_reports", "view_statistics", "view_annual_closing", "perform_annual_closing", "view_annual_archive" }.Any(has)) cols.Add("dailyClosings");
-            if (has("manage_service_orders")) cols.Add("serviceOrders");
+            if (has("manage_service_orders")) { cols.Add("serviceOrders"); cols.Add("printingCopyRecordsV31"); }
             if (has("manage_users")) cols.Add("users");
             if (has("manage_cloud_devices")) cols.Add("devices");
             if (isOwner) cols.Add("auditLogs");

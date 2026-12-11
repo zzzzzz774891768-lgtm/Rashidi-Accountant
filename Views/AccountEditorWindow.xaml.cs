@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,12 +16,27 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly JObject _existing;
         public JObject Account { get; private set; }
 
-        public AccountEditorWindow(AccountingWorkspaceService workspace, JObject existing = null)
+        public AccountEditorWindow(AccountingWorkspaceService workspace, JObject existing = null, string initialCategory = null)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             InitializeComponent();
+            var customCategories = _workspace.ReadStore()["customAccountCategories"] as JArray ?? new JArray();
+            foreach (var categoryNode in customCategories.OfType<JObject>().Where(x => !Flag(x, "isArchived") && !Flag(x, "isDeleted")))
+            {
+                var categoryId = S(categoryNode, "id");
+                if (String.IsNullOrWhiteSpace(categoryId)) continue;
+                cmbCategory.Items.Add(new ComboBoxItem { Content = (S(categoryNode, "emoji").Length > 0 ? S(categoryNode, "emoji") + " " : "⭐ ") + S(categoryNode, "name"), Tag = categoryId });
+            }
             if (_existing != null) LoadExisting();
+            else
+            {
+                if (!String.IsNullOrWhiteSpace(initialCategory))
+                    foreach (var item in cmbCategory.Items.OfType<ComboBoxItem>()) if (String.Equals(Convert.ToString(item.Tag), initialCategory, StringComparison.Ordinal)) { item.IsSelected = true; break; }
+                if (cmbCategory.SelectedItem == null && cmbCategory.Items.Count > 0) cmbCategory.SelectedIndex = 0;
+                cmbCategory.SelectionChanged += Category_SelectionChanged;
+                PopulateCounterAccounts();
+            }
         }
 
         private void LoadExisting()
@@ -30,6 +46,9 @@ namespace Rashidi.Accountant.Windows.Views
             txtName.Text = S(_existing, "name");
             txtCode.Text = S(_existing, "code");
             txtPhone.Text = S(_existing, "phone");
+            txtEmail.Text = S(_existing, "email");
+            txtAddress.Text = S(_existing, "address");
+            txtAccountNumber.Text = S(_existing, "accountNumber");
             txtCreditLimit.Text = MoneyMath.D(_existing, "creditLimit").ToString("0.##", CultureInfo.InvariantCulture);
             txtDueDays.Text = MoneyMath.D(_existing, "dueDays").ToString("0", CultureInfo.InvariantCulture);
             txtExpenseType.Text = S(_existing, "expType");
@@ -41,6 +60,10 @@ namespace Rashidi.Accountant.Windows.Views
                 item.IsSelected = String.Equals(item.Tag == null ? "" : item.Tag.ToString(), S(_existing, "category"), StringComparison.OrdinalIgnoreCase);
             cmbCategory.IsEnabled = false;
             txtOpeningHint.Text = "الرصيد الافتتاحي التاريخي محفوظ ولا يمكن تغييره من محرر البيانات. استخدم القيد المزدوج لتعديله.";
+            cmbOpeningMode.IsEnabled = false;
+            cmbOpeningCounter.IsEnabled = false;
+            txtAccountNumber.IsEnabled = true;
+            PopulateCounterAccounts();
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -55,16 +78,16 @@ namespace Rashidi.Accountant.Windows.Views
                 var opening = _existing == null ? Parse(txtOpening.Text) : 0d;
                 var creditLimit = Parse(txtCreditLimit.Text);
                 int dueDays;
-                if (!Int32.TryParse(txtDueDays.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out dueDays) || dueDays < 0 || dueDays > 3650)
+                if (!MoneyMath.TryParseIntInput(txtDueDays.Text, out dueDays) || dueDays < 0 || dueDays > 3650)
                     throw new InvalidOperationException("مدة الاستحقاق يجب أن تكون بين صفر و3650 يوماً.");
-                if (creditLimit < 0 || opening > 1000000000000d || opening < -1000000000000d)
-                    throw new InvalidOperationException("تحقق من سقف الدين والرصيد الافتتاحي.");
+                if (creditLimit < 0 || opening < 0 || opening > 1000000000000d)
+                    throw new InvalidOperationException("سقف الدين والرصيد الافتتاحي يجب ألا يكونا سالبين، وتحقق من الحد الأعلى.");
                 var all = _workspace.ReadCollection("accounts");
                 var currentId = _existing == null ? "" : S(_existing, "id");
                 if (all.Any(a => S(a, "id") != currentId && String.Equals(S(a, "name"), name, StringComparison.OrdinalIgnoreCase) && !Flag(a, "isDeleted")))
                     throw new InvalidOperationException("يوجد حساب بالاسم نفسه.");
                 var code = txtCode.Text.Trim();
-                if (String.IsNullOrWhiteSpace(code)) code = _existing == null ? "ACC-WIN-" + Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant() : currentId;
+                if (String.IsNullOrWhiteSpace(code)) code = _existing == null ? GenerateSequentialCode(category, all) : S(_existing, "code");
                 if (all.Any(a => S(a, "id") != currentId && String.Equals(S(a, "code"), code, StringComparison.OrdinalIgnoreCase) && !Flag(a, "isDeleted")))
                     throw new InvalidOperationException("الكود المحاسبي مستخدم بالفعل.");
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -80,9 +103,14 @@ namespace Rashidi.Accountant.Windows.Views
                 Account["code"] = code;
                 Account["name"] = name;
                 Account["category"] = category;
-                Account["nature"] = category == "supplier" || category == "capital" || category == "revenue" ? "credit" : "debit";
+                var customCategory = (_workspace.ReadStore()["customAccountCategories"] as JArray ?? new JArray()).OfType<JObject>().FirstOrDefault(x => S(x, "id") == category && !Flag(x, "isArchived"));
+                Account["nature"] = customCategory == null ? (category == "supplier" || category == "capital" || category == "revenue" ? "credit" : "debit") : S(customCategory, "nature");
                 Account["phone"] = txtPhone.Text.Trim();
                 Account["whatsapp"] = txtPhone.Text.Trim();
+                Account["email"] = txtEmail.Text.Trim();
+                Account["address"] = txtAddress.Text.Trim();
+                var accountNumber = txtAccountNumber.Text.Trim();
+                Account["accountNumber"] = String.IsNullOrWhiteSpace(accountNumber) ? code : accountNumber;
                 Account["creditLimitEnabled"] = creditLimit > 0;
                 Account["creditLimit"] = creditLimit;
                 Account["dueDays"] = dueDays;
@@ -97,35 +125,19 @@ namespace Rashidi.Accountant.Windows.Views
                 else
                 {
                     JObject openingTransaction = null;
-                    if (Math.Abs(opening) > 0.000001d)
+                    if (opening > 0.000001d)
                     {
-                        var contra = all.FirstOrDefault(a => S(a, "id") == "ACC-CAP-RETAINED" && !Flag(a, "isDeleted") && !Flag(a, "isArchived"));
-                        if (contra == null) throw new InvalidOperationException("حساب الأرباح المحتجزة ACC-CAP-RETAINED غير موجود. أعد تهيئة دليل الحسابات قبل تسجيل رصيد افتتاحي.");
-                        var accountsForPosting = all.Where(a => !Flag(a, "isDeleted")).ToList();
+                        var accountsForPosting = all.Where(a => !Flag(a, "isDeleted") && !Flag(a, "isArchived") && (a["active"] == null || Flag(a, "active"))).ToList();
                         accountsForPosting.Add(Account);
-                        var naturalMode = category == "expense" || category == "daily_expense" ? "alayh" : "lahu";
-                        if (opening < 0) naturalMode = naturalMode == "lahu" ? "alayh" : "lahu";
-                        if (category == "cashbox" || category == "bank" || category == "wallet")
-                        {
-                            var cashLines = opening > 0
-                                ? new JArray
-                                {
-                                    new JObject { ["accountId"] = S(Account, "id"), ["debit"] = Math.Abs(opening), ["credit"] = 0d, ["memo"] = "رصيد افتتاحي نقدي" },
-                                    new JObject { ["accountId"] = "ACC-CAP-RETAINED", ["debit"] = 0d, ["credit"] = Math.Abs(opening), ["memo"] = "مقابل الرصيد الافتتاحي" }
-                                }
-                                : new JArray
-                                {
-                                    new JObject { ["accountId"] = "ACC-CAP-RETAINED", ["debit"] = Math.Abs(opening), ["credit"] = 0d, ["memo"] = "مقابل الرصيد الافتتاحي" },
-                                    new JObject { ["accountId"] = S(Account, "id"), ["debit"] = 0d, ["credit"] = Math.Abs(opening), ["memo"] = "رصيد افتتاحي دائن" }
-                                };
-                            openingTransaction = BuildOpeningTransaction(cashLines, S(Account, "id"), "ACC-CAP-RETAINED", Math.Abs(opening), naturalMode, name);
-                        }
-                        else
-                        {
-                            openingTransaction = PartyTransactionEngine.Build(accountsForPosting, S(Account, "id"), naturalMode, Math.Abs(opening), "ACC-CAP-RETAINED",
-                                DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "رصيد افتتاحي للحساب " + name,
-                                "Windows", "", true);
-                        }
+                        var modeItem = cmbOpeningMode.SelectedItem as ComboBoxItem;
+                        var openingMode = modeItem == null || modeItem.Tag == null ? "alayh" : modeItem.Tag.ToString();
+                        var counterItem = cmbOpeningCounter.SelectedItem as ComboBoxItem;
+                        var counterId = counterItem == null || counterItem.Tag == null ? "" : counterItem.Tag.ToString();
+                        if (String.IsNullOrWhiteSpace(counterId)) throw new InvalidOperationException("اختر الحساب المقابل للرصيد الافتتاحي.");
+                        if (category == "cashbox" || category == "bank" || category == "wallet") openingMode = "lahu";
+                        openingTransaction = PartyTransactionEngine.Build(accountsForPosting, S(Account, "id"), openingMode, opening,
+                            counterId, DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "رصيد افتتاحي للحساب " + name,
+                            "Windows", "", true);
                     }
                     _workspace.SaveAccountWithOpeningTransaction(Account, openingTransaction);
                 }
@@ -134,35 +146,86 @@ namespace Rashidi.Accountant.Windows.Views
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
 
-        private static JObject BuildOpeningTransaction(JArray lines, string targetId, string contraId, double amount, string mode, string accountName)
+        private void Category_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var suffix = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
-            return new JObject
+            if (_existing != null || cmbCategory == null || !IsLoaded) return;
+            PopulateCounterAccounts();
+        }
+
+        private void OpeningMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateOpeningModeOptions();
+        }
+
+        private void UpdateOpeningModeOptions()
+        {
+            if (txtOpeningHint == null) return;
+            var category = SelectedCategory();
+            if (category == "cashbox" || category == "bank" || category == "wallet")
             {
-                ["id"] = "TX-OPENING-" + now + "-" + suffix,
-                ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                ["timestamp"] = now,
-                ["type"] = "opening", ["typeLabel"] = "رصيد افتتاحي للصندوق",
-                ["fromAccountId"] = mode == "lahu" ? contraId : targetId,
-                ["toAccountId"] = mode == "lahu" ? targetId : contraId, ["partyId"] = targetId,
-                ["counterAccountId"] = contraId, ["amount"] = MoneyMath.Round((decimal)amount),
-                ["description"] = "رصيد افتتاحي للحساب " + accountName,
-                ["user"] = "Windows", ["createdByUid"] = "", ["docRef"] = "OPEN-" + suffix,
-                ["invoiceId"] = JValue.CreateNull(), ["dailyClosingId"] = JValue.CreateNull(), ["djEntryId"] = JValue.CreateNull(),
-                ["lahuAlayhMode"] = mode, ["supplierCashLahuAlayhV39"] = false,
-                ["syncStatus"] = "pending", ["lines"] = lines,
-                ["isArchived"] = false, ["isDeleted"] = false,
-                ["annualClosingId"] = JValue.CreateNull(), ["closedFiscalYear"] = JValue.CreateNull(), ["updatedAt"] = now
-            };
+                foreach (var item in cmbOpeningMode.Items.OfType<ComboBoxItem>()) item.IsSelected = String.Equals(Convert.ToString(item.Tag), "lahu", StringComparison.Ordinal);
+                cmbOpeningMode.IsEnabled = false;
+                txtOpeningHint.Text = "أرصدة الصناديق والبنوك والمحافظ تُسجّل كرصيد نقدي مدين (له)، ويُرحّل الطرف المقابل في قيد مزدوج.";
+            }
+            else
+            {
+                cmbOpeningMode.IsEnabled = _existing == null;
+                txtOpeningHint.Text = "اختر هل الرصيد الافتتاحي له أم عليه، وحدد الحساب المقابل. سيُحفظ الطرفان في قيد مزدوج متوازن.";
+            }
+        }
+
+        private void PopulateCounterAccounts()
+        {
+            if (cmbOpeningCounter == null) return;
+            var category = SelectedCategory();
+            var all = _workspace.ReadCollection("accounts").Where(a => !Flag(a, "isDeleted") && !Flag(a, "isArchived") && (a["active"] == null || Flag(a, "active"))).ToList();
+            var cashLike = new[] { "cashbox", "bank", "wallet" };
+            IEnumerable<JObject> eligible;
+            if (category == "cashbox") eligible = all.Where(a => cashLike.Contains(S(a, "category")) && S(a, "id") != (_existing == null ? "" : S(_existing, "id")));
+            else if (category == "bank" || category == "wallet") eligible = all.Where(a => S(a, "id") != (_existing == null ? "" : S(_existing, "id")));
+            else eligible = all.Where(a => cashLike.Contains(S(a, "category")) || S(a, "category") == "capital");
+            var choices = eligible.OrderBy(a => S(a, "name"), StringComparer.CurrentCulture).ToList();
+            cmbOpeningCounter.Items.Clear();
+            foreach (var account in choices)
+                cmbOpeningCounter.Items.Add(new ComboBoxItem { Content = S(account, "name") + " • " + S(account, "code"), Tag = S(account, "id") });
+            var store = _workspace.ReadStore();
+            var preferred = S(store, "defaultCashboxId");
+            var retained = choices.FirstOrDefault(a => S(a, "id") == "ACC-CAP-RETAINED");
+            var preferredAccount = choices.FirstOrDefault(a => S(a, "id") == preferred) ?? retained ?? choices.FirstOrDefault();
+            if (preferredAccount != null)
+            {
+                foreach (var item in cmbOpeningCounter.Items.OfType<ComboBoxItem>())
+                    if (String.Equals(Convert.ToString(item.Tag), S(preferredAccount, "id"), StringComparison.Ordinal)) { item.IsSelected = true; break; }
+            }
+            UpdateOpeningModeOptions();
+        }
+
+        private string SelectedCategory()
+        {
+            var item = cmbCategory == null ? null : cmbCategory.SelectedItem as ComboBoxItem;
+            return item == null || item.Tag == null ? "customer" : item.Tag.ToString();
+        }
+
+        private static string GenerateSequentialCode(string category, System.Collections.Generic.IList<JObject> accounts)
+        {
+            var prefix = category == "cashbox" ? "11" : category == "customer" ? "12" : category == "bank" ? "14" : category == "wallet" ? "15" : category == "supplier" ? "21" : category == "capital" || category == "drawings" ? "31" : category == "revenue" ? "41" : category == "expense" || category == "daily_expense" ? "52" : "90";
+            var used = new System.Collections.Generic.HashSet<string>((accounts ?? new System.Collections.Generic.List<JObject>()).Select(a => S(a, "code")).Where(x => x.Length > 0), StringComparer.OrdinalIgnoreCase);
+            var max = 0;
+            foreach (var code in used)
+            {
+                int number;
+                if (code.StartsWith(prefix, StringComparison.Ordinal) && Int32.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number > max) max = number;
+            }
+            var next = Math.Max(Int32.Parse(prefix, CultureInfo.InvariantCulture) * 100 + 1, max + 1);
+            while (used.Contains(next.ToString(CultureInfo.InvariantCulture))) next++;
+            return next.ToString(CultureInfo.InvariantCulture);
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
         private static double Parse(string s)
         {
             double n;
-            if (Double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out n) || Double.TryParse(s, NumberStyles.Any, CultureInfo.CurrentCulture, out n))
+            if (MoneyMath.TryParseDoubleInput(s, out n))
                 return Double.IsNaN(n) || Double.IsInfinity(n) ? 0d : n;
             if (String.IsNullOrWhiteSpace(s)) return 0d;
             throw new InvalidOperationException("أدخل مبلغاً رقمياً صحيحاً.");

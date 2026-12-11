@@ -1,16 +1,272 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using Newtonsoft.Json.Linq;
+
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
+    public sealed class AccountCategoryCardData
+    {
+        public string Id { get; set; }
+        public string Title { get; set; }
+        public string Icon { get; set; }
+        public string Description { get; set; }
+        public int Count { get; set; }
+        public string BalanceText { get; set; }
+        public bool IsRestricted { get; set; }
+        public string Accent { get; set; }
+    }
+
     public partial class AccountsView : UserControl, IWorkspaceRecordsPage
     {
+        private readonly Dictionary<string, Button> _categoryButtons = new Dictionary<string, Button>(StringComparer.OrdinalIgnoreCase);
+        private string _selectedCategory = "all";
         public DataGrid RecordsGrid { get { return gridRecords; } }
-        public Action<string> CategorySelected;
+        public event Action<string> CategorySelected;
+        public event Action<string> BalanceFilterSelected;
+        public event Action<string> SortSelected;
+        public event Action<string> AccountActionRequested;
         public event EventHandler CreateAccountRequested;
-        private void CreateAccount_Click(object sender, RoutedEventArgs e) { CreateAccountRequested?.Invoke(this, EventArgs.Empty); }
-        private void CategoryButton_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) CategorySelected?.Invoke(b.Tag.ToString()); }
+        public event EventHandler CreateCustomCategoryRequested;
+        public event Action<string> EditCustomCategoryRequested;
+        public event Action<string> ArchiveCustomCategoryRequested;
+        public event Action<string> DeleteCustomCategoryRequested;
+        public event Action<string> RestoreCustomCategoryRequested;
+        public event Action<string> RestoreAccountRequested;
 
-        public AccountsView() { InitializeComponent(); }
+        public AccountsView()
+        {
+            InitializeComponent();
+            BuildCoreCategoryCards();
+            BuildContextMenu();
+        }
+
+        private void BuildCoreCategoryCards()
+        {
+            AddCategoryCard(new AccountCategoryCardData { Id = "all", Title = "جميع الحسابات", Icon = "▦", Description = "دليل الحسابات الكامل", Accent = "#1D4ED8" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "👥", Description = "الذمم المدينة وأرصدة العملاء", Accent = "#0F766E" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "🚚", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "cashbox", Title = "الصناديق النقدية", Icon = "▣", Description = "النقد المتاح والصندوق الرئيسي", Accent = "#B45309" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "🏛", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "wallet", Title = "المحافظ الإلكترونية", Icon = "▤", Description = "المحافظ وأرصدة الدفع الإلكتروني", Accent = "#7C3AED" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "capital_drawings", Title = "رأس المال والسحوبات", Icon = "◆", Description = "رأس المال والإضافات والمسحوبات", Accent = "#0F766E" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "expense", Title = "المصروفات التشغيلية", Icon = "↘", Description = "الإيجار والرواتب والكهرباء وغيرها", Accent = "#DC2626" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "daily_expense", Title = "المصروفات اليومية", Icon = "▤", Description = "المصروفات النثرية واليومية", Accent = "#D97706" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "revenue", Title = "الإيرادات والمبيعات", Icon = "↗", Description = "المبيعات والمردودات والإيرادات الأخرى", Accent = "#15803D" });
+        }
+
+        private void AddCategoryCard(AccountCategoryCardData data)
+        {
+            var cardContent = new StackPanel { Margin = new Thickness(1) };
+            var head = new DockPanel();
+            var icon = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(ColorFromHex(data.Accent)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = data.Icon, Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            head.Children.Add(icon);
+            var title = new TextBlock { Text = data.Title, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#172B45")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            head.Children.Add(title);
+            cardContent.Children.Add(head);
+            var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
+            cardContent.Children.Add(count);
+            var balance = new TextBlock { Text = "—", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(data.Accent)), TextTrimming = TextTrimming.CharacterEllipsis };
+            cardContent.Children.Add(balance);
+            var description = new TextBlock { Text = data.Description, FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
+            cardContent.Children.Add(description);
+            var border = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(9), Child = cardContent };
+            var button = new Button { Tag = data.Id, Width = 184, Height = 91, Margin = new Thickness(3), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = data.Description };
+            button.Click += CategoryButton_Click;
+            button.MouseEnter += (s, e) => { button.BorderBrush = new SolidColorBrush(ColorFromHex(data.Accent)); button.BorderThickness = new Thickness(2); };
+            button.MouseLeave += (s, e) => { if (_selectedCategory != data.Id) { button.BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")); button.BorderThickness = new Thickness(1); } };
+            categoryCards.Children.Add(button);
+            _categoryButtons[data.Id] = button;
+            button.Resources["CountText"] = count;
+            button.Resources["BalanceText"] = balance;
+        }
+
+        public void SetCategorySummaries(IEnumerable<AccountCategoryCardData> summaries)
+        {
+            if (summaries == null) return;
+            foreach (var summary in summaries)
+            {
+                Button button;
+                if (!_categoryButtons.TryGetValue(summary.Id ?? "", out button)) continue;
+                var countText = button.Resources["CountText"] as TextBlock;
+                var balanceText = button.Resources["BalanceText"] as TextBlock;
+                if (countText != null) countText.Text = summary.IsRestricted ? "الحسابات محمية بالصلاحية" : summary.Count.ToString("N0") + " حساب نشط";
+                if (balanceText != null) balanceText.Text = summary.IsRestricted ? "🔒 الرصيد مخفي" : (summary.BalanceText ?? "—");
+                button.ToolTip = summary.Description;
+                button.IsEnabled = !summary.IsRestricted;
+                button.Opacity = summary.IsRestricted ? 0.7 : 1.0;
+            }
+        }
+
+        public void SetOverview(string count, string debit, string credit, string difference)
+        {
+            txtAccountsCount.Text = count ?? "0";
+            txtDebitTotal.Text = debit ?? "0.00";
+            txtCreditTotal.Text = credit ?? "0.00";
+            txtTrialDifference.Text = difference ?? "0.00";
+            double diff;
+            if (Double.TryParse(difference, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out diff))
+                txtTrialDifference.Foreground = new SolidColorBrush(Math.Abs(diff) < 0.005 ? ColorFromHex("#047857") : ColorFromHex("#B91C1C"));
+        }
+
+        public void SetSelectedCategory(string id, string title, bool archived)
+        {
+            _selectedCategory = String.IsNullOrWhiteSpace(id) ? "all" : id;
+            txtSelectedCategory.Text = archived ? "الحسابات المؤرشفة" : (String.IsNullOrWhiteSpace(title) ? "جميع الحسابات" : title);
+            foreach (var item in _categoryButtons)
+            {
+                var selected = String.Equals(item.Key, _selectedCategory, StringComparison.OrdinalIgnoreCase);
+                item.Value.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#1D4ED8" : "#DCE5F0"));
+                item.Value.BorderThickness = new Thickness(selected ? 2 : 1);
+            }
+            txtArchiveHint.Text = archived ? "وضع الأرشيف: الاستعادة تعيد الحساب للقائمة النشطة دون حذف تاريخه." : "";
+            RestoreSelectedButtonEnabled = archived;
+        }
+
+        private bool RestoreSelectedButtonEnabled
+        {
+            set
+            {
+                if (btnRestoreSelected != null) btnRestoreSelected.IsEnabled = value;
+            }
+        }
+
+        public void SetCustomCategories(IEnumerable<JObject> categories)
+        {
+            if (customCategoriesPanel == null) return;
+            customCategoriesPanel.Children.Clear();
+            if (archivedCustomCategoriesPanel != null) archivedCustomCategoriesPanel.Children.Clear();
+            var activeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var hasArchived = false;
+            foreach (var category in categories ?? Enumerable.Empty<JObject>())
+            {
+                if (category == null || Flag(category, "isDeleted")) continue;
+                var id = S(category, "id");
+                if (String.IsNullOrWhiteSpace(id)) continue;
+                if (Flag(category, "isArchived"))
+                {
+                    hasArchived = true;
+                    if (archivedCustomCategoriesPanel != null)
+                    {
+                        var restoreButton = new Button { Content = "استعادة: " + S(category, "name"), Tag = id, Margin = new Thickness(3), Padding = new Thickness(9, 5, 9, 5), Background = new SolidColorBrush(ColorFromHex("#F3E8FF")), Foreground = new SolidColorBrush(ColorFromHex("#6B21A8")), BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), ToolTip = "استعادة هذا التصنيف المخصص" };
+                        restoreButton.Click += (sender, args) => RestoreCustomCategoryRequested?.Invoke(Convert.ToString(restoreButton.Tag));
+                        archivedCustomCategoriesPanel.Children.Add(restoreButton);
+                    }
+                    continue;
+                }
+                if (String.IsNullOrWhiteSpace(id)) continue;
+                activeIds.Add(id);
+                var name = S(category, "name");
+                var emoji = String.IsNullOrWhiteSpace(S(category, "emoji")) ? "📂" : S(category, "emoji");
+                var accent = String.IsNullOrWhiteSpace(S(category, "accentColorHex")) ? "#7C3AED" : S(category, "accentColorHex");
+                var content = new StackPanel { Margin = new Thickness(1) };
+                var header = new DockPanel();
+                header.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(ColorFromHex(accent)), Child = new TextBlock { Text = emoji, Foreground = Brushes.White, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+                header.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Bold, FontSize = 12, Foreground = new SolidColorBrush(ColorFromHex("#5B21B6")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+                content.Children.Add(header);
+                var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
+                var balance = new TextBlock { Text = "—", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(accent)), TextTrimming = TextTrimming.CharacterEllipsis };
+                content.Children.Add(count); content.Children.Add(balance);
+                content.Children.Add(new TextBlock { Text = S(category, "nature") == "credit" ? "تصنيف بطبيعة دائنة" : "تصنيف بطبيعة مدينة", FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), Margin = new Thickness(0, 4, 0, 0) });
+                var border = new Border { Background = new SolidColorBrush(ColorFromHex("#FAF8FF")), BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(9), Child = content };
+                var button = new Button { Tag = "custom:" + id, Width = 184, Height = 91, Margin = new Thickness(3), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = name };
+                button.Click += CategoryButton_Click;
+                button.MouseEnter += (s, e) => { button.BorderBrush = new SolidColorBrush(ColorFromHex(accent)); button.BorderThickness = new Thickness(2); };
+                button.MouseLeave += (s, e) => { if (_selectedCategory != id) { button.BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")); button.BorderThickness = new Thickness(1); } };
+                var menu = new ContextMenu();
+                var edit = new MenuItem { Header = "تعديل التصنيف" }; edit.Click += (s, e) => EditCustomCategoryRequested?.Invoke(id);
+                var archive = new MenuItem { Header = "أرشفة التصنيف" }; archive.Click += (s, e) => ArchiveCustomCategoryRequested?.Invoke(id);
+                var delete = new MenuItem { Header = "حذف التصنيف ونقل الحسابات" }; delete.Click += (s, e) => DeleteCustomCategoryRequested?.Invoke(id);
+                menu.Items.Add(edit); menu.Items.Add(archive); menu.Items.Add(delete); button.ContextMenu = menu;
+                customCategoriesPanel.Children.Add(button);
+                _categoryButtons[id] = button;
+                button.Resources["CountText"] = count;
+                button.Resources["BalanceText"] = balance;
+            }
+            foreach (var stale in _categoryButtons.Keys.Where(key => !_coreCategoryIds.Contains(key) && !activeIds.Contains(key)).ToList())
+                _categoryButtons.Remove(stale);
+            if (txtArchivedCustomCategoriesTitle != null) txtArchivedCustomCategoriesTitle.Visibility = hasArchived ? Visibility.Visible : Visibility.Collapsed;
+            if (archivedCustomCategoriesPanel != null) archivedCustomCategoriesPanel.Visibility = hasArchived ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static readonly HashSet<string> _coreCategoryIds = new HashSet<string>(new[] { "all", "customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue" }, StringComparer.OrdinalIgnoreCase);
+
+        public void SetTableSummary(int count, string debit, string credit, string difference, bool archived)
+        {
+            txtTableSummary.Text = (archived ? "حسابات مؤرشفة: " : "حسابات معروضة: ") + count.ToString("N0") +
+                " • أرصدة مدينة: " + (debit ?? "0.00") + " • أرصدة دائنة: " + (credit ?? "0.00") +
+                " • الفرق: " + (difference ?? "0.00");
+        }
+
+        private void BuildContextMenu()
+        {
+            var menu = new ContextMenu();
+            AddMenu(menu, "فتح كشف الحساب", "open");
+            AddMenu(menu, "تسجيل سند قبض / صرف", "voucher");
+            AddMenu(menu, "تعديل بيانات الحساب", "edit");
+            menu.Items.Add(new Separator());
+            AddMenu(menu, "أرشفة الحساب", "archive");
+            AddMenu(menu, "استعادة الحساب", "restore");
+            AddMenu(menu, "حذف الحساب المنطقي", "delete");
+            gridRecords.ContextMenu = menu;
+        }
+
+        private void AddMenu(ContextMenu menu, string header, string action)
+        {
+            var item = new MenuItem { Header = header, Tag = action };
+            item.Click += (s, e) => { var menuItem = s as MenuItem; if (menuItem != null) AccountActionRequested?.Invoke(menuItem.Tag.ToString()); };
+            menu.Items.Add(item);
+        }
+
+        private void GridRecords_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
+            if (row != null) { row.IsSelected = true; row.Focus(); }
+        }
+
+        private static T FindVisualParent<T>(DependencyObject child) where T : DependencyObject
+        {
+            while (child != null)
+            {
+                var candidate = child as T;
+                if (candidate != null) return candidate;
+                child = child is Visual || child is Visual3D ? VisualTreeHelper.GetParent(child) : LogicalTreeHelper.GetParent(child);
+            }
+            return null;
+        }
+
+        private void CreateAccount_Click(object sender, RoutedEventArgs e) { CreateAccountRequested?.Invoke(this, EventArgs.Empty); }
+        private void CreateCustomCategory_Click(object sender, RoutedEventArgs e) { CreateCustomCategoryRequested?.Invoke(this, EventArgs.Empty); }
+        private void CategoryButton_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button == null || button.Tag == null) return;
+            var id = button.Tag.ToString();
+            if (id.StartsWith("custom:", StringComparison.Ordinal)) id = id.Substring(7);
+            CategorySelected?.Invoke(id);
+        }
+        private void SortAccounts_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var selected = cmbSortAccounts == null ? null : cmbSortAccounts.SelectedItem as ComboBoxItem;
+            var tag = selected == null || selected.Tag == null ? "default" : selected.Tag.ToString();
+            SortSelected?.Invoke(tag);
+        }
+
+        private void BalanceFilter_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null && button.Tag != null) BalanceFilterSelected?.Invoke(button.Tag.ToString());
+        }
+        private void CategoryFilter_Click(object sender, RoutedEventArgs e) { CategorySelected?.Invoke("archived"); }
+        private void RestoreSelected_Click(object sender, RoutedEventArgs e) { AccountActionRequested?.Invoke("restore"); }
+
+        private static string S(JObject o, string key) { return o == null || o[key] == null || o[key].Type == JTokenType.Null ? "" : o[key].ToString(); }
+        private static bool Flag(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }
+        private static Color ColorFromHex(string hex) { try { return (Color)ColorConverter.ConvertFromString(hex); } catch { return Colors.Gray; } }
     }
 }

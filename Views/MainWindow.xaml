@@ -1,7 +1,7 @@
 <Window x:Class="Rashidi.Accountant.Windows.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="محاسب الراشدي" Height="820" Width="1440" MinHeight="600" MinWidth="960" WindowState="Maximized"
+        Title="محاسب الراشدي" Height="820" Width="1440" MinHeight="680" MinWidth="1024" WindowState="Maximized"
         WindowStartupLocation="CenterScreen" Background="#F1F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI"
         Loaded="Window_Loaded" Closing="Window_Closing">
     <Grid x:Name="rootGrid" Background="#F1F5F9">
@@ -49,7 +49,7 @@
                     <Button x:Name="btnTabInvoices" Tag="invoices" Content="🧾 الفواتير" Width="110" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
                     <Button x:Name="btnTabStatistics" Tag="statistics" Content="📈 الإحصائيات اليومية" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
                     <Button x:Name="btnTabStockAdjustment" Tag="stockAdjustment" Content="⚖️ التسوية الجردية" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
-                    <Button x:Name="btnTabServices" Tag="services" Content="🛠️ البرمجة والصيانة" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
+                    <Button x:Name="btnTabServices" Tag="services" Content="🛠️ طلبات البرمجة والصيانة" Width="160" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
                     <Button x:Name="btnTabPrinting" Tag="printing" Content="🖨️ الطباعة والتصوير" Width="132" Height="43" Margin="2" Background="Transparent" Foreground="#475569" Click="TopTab_Click" />
                 </StackPanel>
             </ScrollViewer>
@@ -83,7 +83,7 @@
                         <TextBlock Text="اختر القسم المطلوب للانتقال مباشرة إلى سجلاته وعملياته." Foreground="#64748B" Margin="0,3,0,0" />
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <UniformGrid Columns="3" Rows="3">
+                        <UniformGrid Columns="4" Rows="2">
                             <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
                                 <StackPanel>
                                     <TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
@@ -177,6 +177,7 @@
                             <Button x:Name="btnDelete" Content="حذف" Background="#FFE4E6" Foreground="#BE123C" Click="Delete_Click" IsEnabled="False" />
                             <Button x:Name="btnStockAdjust" Content="تسوية جرد" Background="#FEF3C7" Foreground="#92400E" Click="StockAdjust_Click" Visibility="Collapsed" />
                             <Button x:Name="btnSettleJournal" Content="تسديد قيد اليومية" Background="#DCFCE7" Foreground="#166534" Click="SettleJournal_Click" Visibility="Collapsed" IsEnabled="False" />
+                            <Button x:Name="btnDailyClose" Content="إغلاق اليومية وجرد الصندوق" Background="#DBEAFE" Foreground="#1E40AF" Click="DailyClosing_Click" Visibility="Collapsed" />
                             <Button x:Name="btnArchiveJournal" Content="أرشفة القيد" Background="#E2E8F0" Click="ArchiveJournal_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnArchiveClosing" Content="أرشفة الإقفال" Background="#E2E8F0" Click="ArchiveClosing_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnDeleteClosing" Content="حذف الإقفال نهائياً" Background="#FFE4E6" Foreground="#BE123C" Click="DeleteClosing_Click" Visibility="Collapsed" IsEnabled="False" />
@@ -197,23 +198,7 @@
                                 <TextBox x:Name="txtDateFrom" Width="112" Height="30" ToolTip="تاريخ البداية YYYY-MM-DD" TextChanged="Filter_TextChanged" />
                                 <TextBlock Text="إلى" Foreground="#475569" VerticalAlignment="Center" Margin="5,0" />
                                 <TextBox x:Name="txtDateTo" Width="112" Height="30" ToolTip="تاريخ النهاية YYYY-MM-DD" TextChanged="Filter_TextChanged" />
-                                <TextBlock Text="النوع" Foreground="#475569" VerticalAlignment="Center" Margin="5,0" />
-                                <ComboBox x:Name="cmbTypeFilter" Width="145" Height="30" SelectedIndex="0" SelectionChanged="Filter_SelectionChanged">
-                                    <ComboBoxItem Content="كل الأنواع" Tag="all" />
-                                    <ComboBoxItem Content="بيع" Tag="sale" />
-                                    <ComboBoxItem Content="جملة" Tag="wholesale" />
-                                    <ComboBoxItem Content="شراء" Tag="purchase" />
-                                    <ComboBoxItem Content="مرتجع" Tag="sale_return" />
-                                    <ComboBoxItem Content="عميل" Tag="customer" />
-                                    <ComboBoxItem Content="مورد" Tag="supplier" />
-                                    <ComboBoxItem Content="صندوق" Tag="cashbox" />
-                                    <ComboBoxItem Content="بنك" Tag="bank" />
-                                    <ComboBoxItem Content="محفظة" Tag="wallet" />
-                                    <ComboBoxItem Content="رأس المال والسحوبات" Tag="capital_drawings" />
-                                    <ComboBoxItem Content="مصروف تشغيلي" Tag="expense" />
-                                    <ComboBoxItem Content="مصروف يومي" Tag="daily_expense" />
-                                    <ComboBoxItem Content="إيرادات" Tag="revenue" />
-                                </ComboBox>
+                                <TextBlock Text="تصفية الحسابات من بطاقات التصنيف داخل الصفحة" Foreground="#64748B" VerticalAlignment="Center" Margin="8,0" />
                             </WrapPanel>
                         </DockPanel>
                     </Border>
@@ -239,34 +224,12 @@
                     </StackPanel>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="10,0,10,14">
-                            <TextBlock Text="الحساب والمزامنة" Foreground="#FBBF24" FontWeight="Bold" Margin="8,10,8,5" />
-                            <Button Content="🔐 تسجيل الدخول / تبديل الحساب" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="SwitchAccount_Click" />
-                            <Button Content="مزامنة الآن ☁" Background="#1D4ED8" Foreground="White" HorizontalContentAlignment="Right" Click="Refresh_Click" />
-                            <Separator Background="#334155" Margin="5,8" />
-                            <TextBlock Text="الإدارة والإعدادات" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
+                            <TextBlock Text="الحساب والخدمات" Foreground="#FBBF24" FontWeight="Bold" Margin="8,10,8,5" />
+                            <Button Content="🔐 تسجيل الدخول / الحساب الشخصي" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="SwitchAccount_Click" />
+                            <Button Content="☁ المزامنة" Background="#1D4ED8" Foreground="White" HorizontalContentAlignment="Right" Click="Refresh_Click" />
                             <Button Content="🤖 الذكاء الاصطناعي" Tag="aiAssistant" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="📊 قسم الحالة والمعلومات" Tag="systemStatus" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                             <Button Content="⚙️ الإعدادات" Tag="settings" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="المستخدمون الفرعيون" Tag="users" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="الأجهزة المتصلة" Tag="devices" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="سجل التدقيق" Tag="auditLogs" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="النسخ الاحتياطي JSON" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Backup_Click" />
-                            <Button Content="استعادة JSON" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Restore_Click" />
-                            <Separator Background="#334155" Margin="5,8" />
-                            <TextBlock Text="الأدوات والخدمات" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
-                            <Button Content="التقارير ورأس المال والمركز المالي" Tag="reports" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="التسوية المخزنية (تالف / زيادة)" Tag="products" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="طلبات البرمجة والصيانة" Tag="serviceOrders" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="سجل الطباعة والتصوير اليومية" Tag="printingCopyRecordsV31" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
-                            <Button Content="مركز المزامنة والتعليمات" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Refresh_Click" />
-                            <TextBlock Text="المساعد الذكي AI: يحتاج نقل موصلات Gemini وOpenRouter وGroq ومحرك الاستعلام المحاسبي." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
-                            <TextBlock Text="المحادثات والدردشة: نموذج الرسائل والتزامن اللحظي غير منقول بعد." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
-                            <TextBlock Text="تسجيل عمليات الطباعة الجديدة يحتاج نقل محرك Android المتخصص؛ السجل الحالي للعرض فقط." Foreground="#94A3B8" Margin="9,7" TextWrapping="Wrap" FontSize="11" />
-                            <Separator Background="#334155" Margin="5,8" />
-                            <TextBlock Text="التخصيص والحماية" Foreground="#FBBF24" FontWeight="Bold" Margin="8,5" />
-                            <Button x:Name="btnTheme" Content="◐ الوضع الليلي" Background="#1E293B" Foreground="White" HorizontalContentAlignment="Right" Click="ThemeToggle_Click" />
-                            <Button Content="🔒 قفل التطبيق الآن" Background="#881337" Foreground="White" HorizontalContentAlignment="Right" Click="LockApp_Click" />
-                            <Button Content="تسجيل الخروج" Background="#881337" Foreground="White" HorizontalContentAlignment="Right" Click="SignOut_Click" />
+                            <Button Content="📊 قسم الحالة ومركز التحكم" Tag="systemStatus" Background="Transparent" Foreground="#E2E8F0" HorizontalContentAlignment="Right" Click="Navigate_Click" />
                         </StackPanel>
                     </ScrollViewer>
                     <Border Grid.Row="2" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="12">

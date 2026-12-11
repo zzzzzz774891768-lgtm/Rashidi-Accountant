@@ -20,6 +20,7 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly bool _setupMode;
         private readonly bool _changeMode;
         private readonly DispatcherTimer _countdown;
+        private bool _authenticated;
 
         public PinLockWindow(LocalStore local) : this(local, false) { }
 
@@ -60,6 +61,14 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            // The mandatory lock dialog is not dismissible by the close button, Alt+F4,
+            // application shutdown, or a DialogResult=false path until PIN verification.
+            if (!_setupMode && !_changeMode && !_authenticated)
+            {
+                e.Cancel = true;
+                txtMessage.Text = "يجب إدخال رمز PIN الصحيح لفتح التطبيق.";
+                return;
+            }
             _countdown.Stop();
         }
 
@@ -75,6 +84,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (!String.Equals(newPin, txtConfirmPin.Password ?? String.Empty, StringComparison.Ordinal))
                 { txtMessage.Text = "رمزا PIN غير متطابقين."; return; }
                 SavePin(newPin);
+                _authenticated = true;
                 DialogResult = true; return;
             }
 
@@ -96,11 +106,13 @@ namespace Rashidi.Accountant.Windows.Views
                 if (!String.Equals(newPin, txtConfirmPin.Password ?? String.Empty, StringComparison.Ordinal))
                 { txtMessage.Text = "تأكيد رمز PIN الجديد غير مطابق."; return; }
                 SavePin(newPin);
+                _authenticated = true;
                 DialogResult = true; return;
             }
 
             _local.SetMeta("security.pin.failed", "0");
             _local.SetMeta("security.pin.locked_until", "0");
+            _authenticated = true;
             DialogResult = true;
         }
 
@@ -161,11 +173,25 @@ namespace Rashidi.Accountant.Windows.Views
             if (left == null || right == null || left.Length != right.Length) return false;
             var diff = 0; for (var i = 0; i < left.Length; i++) diff |= left[i] ^ right[i]; return diff == 0;
         }
-        private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_setupMode && !_changeMode)
+            {
+                txtMessage.Text = "لا يمكن تجاوز قفل التطبيق. أدخل رمز PIN الصحيح للمتابعة.";
+                txtPin.Focus();
+                return;
+            }
+            DialogResult = false;
+        }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Enter) { Confirm_Click(this, new RoutedEventArgs()); e.Handled = true; }
-            if (e.Key == Key.Escape) { Cancel_Click(this, new RoutedEventArgs()); e.Handled = true; }
+            if (e.Key == Key.Escape)
+            {
+                if (_setupMode || _changeMode) Cancel_Click(this, new RoutedEventArgs());
+                else txtMessage.Text = "لا يمكن تجاوز قفل التطبيق. أدخل رمز PIN الصحيح للمتابعة.";
+                e.Handled = true;
+            }
         }
     }
 }
