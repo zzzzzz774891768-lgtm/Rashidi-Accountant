@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Text;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -173,6 +175,7 @@ namespace Rashidi.Accountant.Windows.Views
             btnEditAccount.IsEnabled = (_session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"))) && !isArchived;
             btnWhatsApp.IsEnabled = _session.Can("send_whatsapp") && (!String.IsNullOrWhiteSpace((string)_account["phone"]) || !String.IsNullOrWhiteSpace((string)_account["whatsapp"]));
             btnPrintLedger.IsEnabled = _session.Can("export_share_pdf");
+            btnExportPdf.IsEnabled = _session.Can("export_share_pdf");
         }
 
         private static bool IsOpeningForAccount(JObject tx, string accountId)
@@ -466,6 +469,60 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_changed != null) _changed();
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تحديث الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+
+
+        private void ExportPdf_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير كشف الحساب إلى PDF."); return; }
+            try
+            {
+                var store = _workspace.ReadStore() ?? new JObject();
+                var storeName = First(store, "name", "storeName");
+                if (String.IsNullOrWhiteSpace(storeName)) storeName = "محاسب الراشدي";
+                var accountName = (string)_account["name"] ?? "حساب";
+                var invalid = Path.GetInvalidFileNameChars();
+                var safeName = new string(("كشف_حساب_" + accountName).Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
+                if (safeName.Length > 90) safeName = safeName.Substring(0, 90);
+                var dialog = new SaveFileDialog
+                {
+                    Title = "تصدير كشف الحساب PDF",
+                    Filter = "ملف PDF (*.pdf)|*.pdf",
+                    DefaultExt = ".pdf",
+                    AddExtension = true,
+                    OverwritePrompt = true,
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    FileName = safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf"
+                };
+                if (dialog.ShowDialog(this) != true) return;
+
+                var pdfRows = _rows.Select(row => new PdfExportService.StatementRow
+                {
+                    Date = row.Date, Reference = row.Reference, Type = row.Type, Description = row.Description,
+                    Counterpart = row.Counterpart, UserName = row.UserName, Debit = row.Debit, Credit = row.Credit, Balance = row.Balance
+                }).ToList();
+                var currency = First(store, "currencySymbol", "currency", "currencyCode");
+                if (String.IsNullOrWhiteSpace(currency)) currency = "ر.ي";
+                var periodFrom = String.IsNullOrWhiteSpace(txtFromDate.Text) ? "البداية" : txtFromDate.Text.Trim();
+                var periodTo = String.IsNullOrWhiteSpace(txtToDate.Text) ? "حتى الآن" : txtToDate.Text.Trim();
+                var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + txtPeriodSummary.Text;
+                PdfExportService.ExportAccountStatement(dialog.FileName, storeName, First(store, "address"), First(store, "phone"),
+                    accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
+                    txtBalanceStatus.Text, currency, _session.Name, pdfRows);
+
+                var info = new FileInfo(dialog.FileName);
+                if (!info.Exists || info.Length < 1024) throw new InvalidDataException("ملف PDF الناتج غير مكتمل أو فارغ.");
+                using (var stream = new FileStream(dialog.FileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    var signature = new byte[8];
+                    if (stream.Read(signature, 0, signature.Length) != signature.Length || Encoding.ASCII.GetString(signature, 0, 8) != "%PDF-1.4")
+                        throw new InvalidDataException("توقيع ملف PDF غير صحيح.");
+                }
+                if (MessageBox.Show("تم تصدير كشف الحساب بنجاح.\nالحجم: " + (info.Length / 1024d).ToString("N0", CultureInfo.InvariantCulture) + " كيلوبايت\nهل تريد فتح الملف الآن؟",
+                    "تم تصدير PDF", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                    Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تصدير كشف الحساب إلى PDF: " + ex.GetBaseException().Message, "تصدير PDF", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
         private void Print_Click(object sender, RoutedEventArgs e)

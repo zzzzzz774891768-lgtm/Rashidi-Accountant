@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 namespace Rashidi.Accountant.Windows.Views.Pages
@@ -7,13 +8,46 @@ namespace Rashidi.Accountant.Windows.Views.Pages
     {
         public event Action<string> NavigateRequested;
         public event Action<string> NewRequested;
-        public DashboardView() { InitializeComponent(); }
-        public void SetMetrics(string accounts, string sales, string purchases, string products, string journal)
+        public event Action DailyClosingRequested;
+        public DashboardView()
         {
-            txtAccountMetric.Text = accounts ?? ""; txtSalesMetric.Text = sales ?? ""; txtPurchasesMetric.Text = purchases ?? "";
-            txtProductsMetric.Text = products ?? ""; txtJournalMetric.Text = journal ?? "";
+            InitializeComponent();
+            txtWelcomeDate.Text = DateTime.Today.ToString("dddd، dd MMMM yyyy", CultureInfo.GetCultureInfo("ar-YE"));
         }
-        private void Navigate_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) NavigateRequested?.Invoke(b.Tag.ToString()); }
-        private void New_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) NewRequested?.Invoke(b.Tag.ToString()); }
+        public void SetMetrics(string accounts, string sales, string purchases, string products, string journal, string transactions, string closing)
+        {
+            txtAccountMetric.Text = accounts ?? String.Empty;
+            txtSalesMetric.Text = sales ?? String.Empty;
+            txtPurchasesMetric.Text = purchases ?? String.Empty;
+            txtProductsMetric.Text = products ?? String.Empty;
+            txtJournalMetric.Text = journal ?? String.Empty;
+            txtTransactionsMetric.Text = transactions ?? String.Empty;
+            txtDailyClosingMetric.Text = closing ?? String.Empty;
+        }
+        public void SetClosingAvailable(bool available, bool canManage)
+        {
+            btnCloseToday.IsEnabled = available && canManage;
+            btnCloseToday.Content = available ? "إغلاق اليوم" : "تم إغلاق اليوم";
+        }
+        public void SetSectionPermissions(bool canViewJournal, bool canViewTransactions, bool canViewClosings)
+        {
+            btnOpenJournal.Visibility = canViewJournal ? Visibility.Visible : Visibility.Collapsed;
+            btnNewJournalEntry.Visibility = canViewJournal ? Visibility.Visible : Visibility.Collapsed;
+            btnQuickJournalNew.Visibility = canViewJournal ? Visibility.Visible : Visibility.Collapsed;
+            btnOpenTransactions.Visibility = canViewTransactions ? Visibility.Visible : Visibility.Collapsed;
+            btnDailyClosings.Visibility = canViewClosings ? Visibility.Visible : Visibility.Collapsed;
+            btnDailyClosings.IsEnabled = canViewClosings;
+        }
+        private void Navigate_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null && button.Tag != null) NavigateRequested?.Invoke(button.Tag.ToString());
+        }
+        private void New_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null && button.Tag != null) NewRequested?.Invoke(button.Tag.ToString());
+        }
+        private void DailyClosing_Click(object sender, RoutedEventArgs e) { DailyClosingRequested?.Invoke(); }
     }
 }

@@ -181,6 +181,8 @@ $workflowText = Get-Content (Join-Path $root '.github/workflows/build-windows.ym
 $installerText = Get-Content (Join-Path $root 'Installer/Rashidi-Accountant.iss') -Raw
 if (-not $workflowText.Contains('.\bin\Release\x86\Rashidi.Accountant.Windows.exe') -or -not $workflowText.Contains('.\bin\Release\x86\*') -or -not $installerText.Contains('..\bin\Release\x86\*')) { throw 'Build, portable ZIP and installer must all use the bin\Release\x86 output directory.' }
 if ($workflowText.Contains('.\bin\Release\Rashidi.Accountant.Windows.exe') -or $installerText.Contains('..\bin\Release\*')) { throw 'Legacy non-x86 output paths must not be used in build or installer scripts.' }
+$stage8Verifier = Join-Path $root 'Scripts/verify-stage8-home-journal-pdf.py'
+if (!(Test-Path $stage8Verifier) -or $workflowText -notmatch 'verify-stage8-home-journal-pdf\.py') { throw 'Stage 8 home/journal/account PDF regression verifier must exist and run before build.' }
 if ($mainCode -notmatch 'SafeFireAndForget') { throw 'Fire-and-forget UI tasks must have a safe exception sink.' }
 $accountsCodeBehind = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
 if ($accountsXaml -notmatch 'Click="OpenRow_Click"' -or $accountsXaml -notmatch 'PreviewKeyDown="GridRecords_PreviewKeyDown"' -or $accountsCodeBehind -notmatch 'AccountOpenRequested' -or $mainCode -notmatch 'accounts.AccountOpenRequested' -or $mainCode -notmatch 'OpenAccountRow') { throw 'Each account row must open its ledger by row button, Enter, or double-click through MainWindow.' }

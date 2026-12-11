@@ -55,8 +55,8 @@
             </WrapPanel>
         </Border>
         <DataGrid x:Name="gridLedger" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  AlternatingRowBackground="#F8FAFC" RowBackground="White" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  BorderBrush="#E2E8F0" Background="White" FontSize="13" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  AlternatingRowBackground="#F8FAFC" RowBackground="White" HeadersVisibility="Column" GridLinesVisibility="All"
+                  BorderBrush="#CBD5E1" BorderThickness="1" Background="White" FontSize="13" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
                   PreviewMouseRightButtonDown="GridLedger_PreviewMouseRightButtonDown" MouseDoubleClick="GridLedger_MouseDoubleClick">
             <DataGrid.Columns>
@@ -85,7 +85,7 @@
                 <Button x:Name="btnArchiveAccount" Content="أرشفة" Click="ArchiveAccount_Click" Background="#F3E8FF" Foreground="#6B21A8"/>
                 <Button x:Name="btnRestoreAccount" Content="استعادة" Click="RestoreAccount_Click" Background="#DCFCE7" Foreground="#166534" Visibility="Collapsed"/>
                 <Button x:Name="btnDeleteAccount" Content="حذف آمن" Click="DeleteAccount_Click" Background="#FEE2E2" Foreground="#991B1B"/>
-                <Button x:Name="btnPrintLedger" Content="🖨 طباعة كشف" Click="Print_Click" Background="#0F172A" Foreground="White"/>
+                <Button x:Name="btnExportPdf" Content="📄 تصدير PDF" Click="ExportPdf_Click" Background="#1D4ED8" Foreground="White"/><Button x:Name="btnPrintLedger" Content="🖨 طباعة كشف" Click="Print_Click" Background="#0F172A" Foreground="White"/>
                 <Button Content="💬 واتساب" x:Name="btnWhatsApp" Click="WhatsApp_Click" Background="#DCFCE7" Foreground="#166534"/>
             </WrapPanel>
         </DockPanel>

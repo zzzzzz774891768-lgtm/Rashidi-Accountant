@@ -1,14 +1,97 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.DashboardView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
-  <Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <StackPanel><TextBlock Text="الرئيسية" FontSize="25" FontWeight="Bold" Foreground="#0F172A"/><TextBlock Text="الوصول السريع إلى أقسام المحاسبة دون عرض إحصائيات أو تحصيلات في الصفحة الرئيسية." Foreground="#64748B" Margin="0,3,0,10"/></StackPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><UniformGrid Columns="4">
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold"/><TextBlock x:Name="txtAccountMetric" Text="عدد الحسابات النشطة: —" Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="فتح قسم الحسابات" Tag="accounts" Click="Navigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ حساب جديد" Tag="accounts" Click="New_Click" Background="#FBBF24"/></WrapPanel></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="🧾 المبيعات" FontSize="18" FontWeight="Bold"/><TextBlock x:Name="txtSalesMetric" Text="عدد فواتير اليوم: —" Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="عرض فواتير البيع" Tag="sales" Click="Navigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة بيع جديدة" Tag="sales" Click="New_Click" Background="#FBBF24"/></WrapPanel></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="🛒 المشتريات" FontSize="18" FontWeight="Bold"/><TextBlock x:Name="txtPurchasesMetric" Text="عدد فواتير اليوم: —" Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="عرض فواتير الشراء" Tag="purchases" Click="Navigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة شراء جديدة" Tag="purchases" Click="New_Click" Background="#FBBF24"/></WrapPanel></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="📊 التقارير" FontSize="18" FontWeight="Bold"/><TextBlock Text="18 تقريراً مالياً ومخزنياً بالفترة" Foreground="#64748B" Margin="0,7"/><Button Content="فتح قسم التقارير" Tag="reports" Click="Navigate_Click" Background="#0F172A" Foreground="White" HorizontalAlignment="Right"/></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="📦 المنتجات" FontSize="18" FontWeight="Bold"/><TextBlock x:Name="txtProductsMetric" Text="إجمالي الأصناف: —" Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="الأصناف والمخزون" Tag="products" Click="Navigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ صنف جديد" Tag="products" Click="New_Click" Background="#FBBF24"/></WrapPanel></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="📒 اليومية" FontSize="18" FontWeight="Bold"/><TextBlock x:Name="txtJournalMetric" Text="عدد حركات اليومية اليوم: —" Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="فتح اليومية" Tag="dailyJournalEntries" Click="Navigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ قيد يومية" Tag="dailyJournalEntries" Click="New_Click" Background="#FBBF24"/></WrapPanel></StackPanel></Border>
-      <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1"><StackPanel><TextBlock Text="🏷️ الجملة والعروض والمرتجعات" FontSize="18" FontWeight="Bold"/><TextBlock Text="وصول مباشر إلى الفواتير المتخصصة وعروض الأسعار." Foreground="#64748B" Margin="0,7"/><WrapPanel><Button Content="فواتير الجملة" Tag="wholesale" Click="Navigate_Click"/><Button Content="عروض الأسعار" Tag="quotations" Click="Navigate_Click"/><Button Content="مرتجعات البيع" Tag="returns" Click="Navigate_Click"/></WrapPanel></StackPanel></Border>
-    </UniformGrid></ScrollViewer>
-  </Grid>
+<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.DashboardView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FlowDirection="RightToLeft" Background="#F1F5F9" FontFamily="Segoe UI">
+ <UserControl.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="3"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#0F172A"/>
+  </Style>
+  <Style x:Key="PrimaryAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#0F172A"/><Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style x:Key="AccentAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#FBBF24"/><Setter Property="Foreground" Value="#0F172A"/>
+  </Style>
+ </UserControl.Resources>
+ <Grid Margin="12">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border Background="#0F172A" CornerRadius="16" Padding="20" Margin="0,0,0,12">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel>
+     <TextBlock Text="مرحباً بك في محاسب الراشدي" FontSize="24" FontWeight="Bold" Foreground="White"/>
+     <TextBlock Text="إدارة الحسابات والفواتير والمخزون والعمليات اليومية من مكان واحد." Foreground="#CBD5E1" Margin="0,5,0,0"/>
+     <TextBlock x:Name="txtWelcomeDate" Text="" Foreground="#FBBF24" FontSize="11" Margin="0,7,0,0"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button Content="＋ فاتورة مبيعات" Tag="sales" Click="New_Click" Style="{StaticResource AccentAction}"/>
+     <Button x:Name="btnQuickJournalNew" Content="＋ تذكير يومية" Tag="dailyJournalEntries" Click="New_Click" Style="{StaticResource PrimaryAction}"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <UniformGrid Columns="4" Rows="2">
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/>
+      <TextBlock x:Name="txtAccountMetric" Text="الحسابات النشطة: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <WrapPanel><Button Content="فتح الحسابات" Tag="accounts" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/><Button Content="＋ حساب جديد" Tag="accounts" Click="New_Click" Style="{StaticResource AccentAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="🧾 المبيعات" FontSize="18" FontWeight="Bold" Foreground="#166534"/>
+      <TextBlock x:Name="txtSalesMetric" Text="فواتير البيع اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <WrapPanel><Button Content="سجل المبيعات" Tag="sales" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/><Button Content="＋ فاتورة بيع" Tag="sales" Click="New_Click" Style="{StaticResource AccentAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="🛒 المشتريات" FontSize="18" FontWeight="Bold" Foreground="#1D4ED8"/>
+      <TextBlock x:Name="txtPurchasesMetric" Text="فواتير الشراء اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <WrapPanel><Button Content="سجل المشتريات" Tag="purchases" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/><Button Content="＋ فاتورة شراء" Tag="purchases" Click="New_Click" Style="{StaticResource AccentAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="📊 التقارير" FontSize="18" FontWeight="Bold" Foreground="#6D28D9"/>
+      <TextBlock Text="18 تقريراً مالياً ومخزنياً مع تحديد الفترة." Foreground="#64748B" Margin="0,7,0,9" TextWrapping="Wrap"/>
+      <Button Content="فتح التقارير" Tag="reports" Click="Navigate_Click" Style="{StaticResource PrimaryAction}" HorizontalAlignment="Right"/>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="📦 المنتجات والمخزون" FontSize="18" FontWeight="Bold" Foreground="#C2410C"/>
+      <TextBlock x:Name="txtProductsMetric" Text="الأصناف النشطة: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <WrapPanel><Button Content="الأصناف والمخازن" Tag="products" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/><Button Content="＋ صنف جديد" Tag="products" Click="New_Click" Style="{StaticResource AccentAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="📒 دفتر اليومية" FontSize="18" FontWeight="Bold" Foreground="#0E7490"/>
+      <TextBlock x:Name="txtJournalMetric" Text="تذكيرات اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <WrapPanel><Button x:Name="btnOpenJournal" Content="فتح دفتر اليومية" Tag="dailyJournalEntries" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/><Button x:Name="btnNewJournalEntry" Content="＋ تذكير" Tag="dailyJournalEntries" Click="New_Click" Style="{StaticResource AccentAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#BFDBFE" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="💳 المعاملات اليومية" FontSize="18" FontWeight="Bold" Foreground="#1D4ED8"/>
+      <TextBlock x:Name="txtTransactionsMetric" Text="الحركات المالية اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <TextBlock Text="الفواتير والسندات والمصروفات والقيود الفعلية." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <Button x:Name="btnOpenTransactions" Content="عرض المعاملات اليومية" Tag="dailyTransactions" Click="Navigate_Click" Style="{StaticResource PrimaryAction}" HorizontalAlignment="Right"/>
+     </StackPanel>
+    </Border>
+    <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#FDE68A" BorderThickness="1">
+     <StackPanel>
+      <TextBlock Text="🔒 الإغلاق اليومي" FontSize="18" FontWeight="Bold" Foreground="#92400E"/>
+      <TextBlock x:Name="txtDailyClosingMetric" Text="حالة إغلاق اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
+      <TextBlock Text="جرد الصندوق واعتماد فرق العجز أو الزيادة." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <WrapPanel><Button x:Name="btnCloseToday" Content="إغلاق اليوم" Click="DailyClosing_Click" Style="{StaticResource AccentAction}"/><Button x:Name="btnDailyClosings" Content="سجل الإغلاقات" Tag="dailyClosings" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+   </UniformGrid>
+  </ScrollViewer>
+ </Grid>
 </UserControl>

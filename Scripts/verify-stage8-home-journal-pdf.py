@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Stage 08 static acceptance checks: home layout, journal separation and account PDF export.
+This is source/XAML verification only. It does not compile C#, run WPF or execute SQLite/Firebase.
+"""
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+PASS = 0
+FAIL = 0
+
+def read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8-sig", errors="replace")
+
+def check(label, condition):
+    global PASS, FAIL
+    if condition:
+        PASS += 1
+        print("PASS:", label)
+    else:
+        FAIL += 1
+        print("FAIL:", label)
+
+# The live dashboard is DashboardView, not the hidden legacy panel in MainWindow.
+dashboard_xaml = read("Views/Pages/DashboardView.xaml")
+dashboard_cs = read("Views/Pages/DashboardView.xaml.cs")
+main = read("Views/MainWindow.xaml.cs")
+main_xaml = read("Views/MainWindow.xaml")
+journal_xaml = read("Views/Pages/JournalView.xaml")
+journal_cs = read("Views/Pages/JournalView.xaml.cs")
+transactions_xaml = read("Views/Pages/DailyTransactionsView.xaml")
+transactions_cs = read("Views/Pages/DailyTransactionsView.xaml.cs")
+closings_xaml = read("Views/Pages/DailyClosingsView.xaml")
+closing_cs = read("Views/Pages/DailyClosingsView.xaml.cs")
+account_xaml = read("Views/AccountDetailWindow.xaml")
+account_cs = read("Views/AccountDetailWindow.xaml.cs")
+pdf_cs = read("Services/PdfExportService.cs")
+project = read("Rashidi.Accountant.Windows.csproj")
+workflow = read(".github/workflows/build-windows.yml")
+installer = read("Installer/Rashidi-Accountant.iss")
+
+# Parse all XAML files.
+xaml_ok = True
+xaml_files = list(ROOT.rglob("*.xaml"))
+for path in xaml_files:
+    try:
+        ET.parse(path)
+    except Exception as exc:
+        xaml_ok = False
+        print("XAML ERROR:", path.relative_to(ROOT), exc)
+check("All WPF XAML files parse", xaml_ok)
+
+# Home: eight actual task cards, no wholesale/offers/promotions/returns card.
+try:
+    dashboard_root = ET.parse(ROOT / "Views/Pages/DashboardView.xaml").getroot()
+    uniform = next((n for n in dashboard_root.iter() if n.tag.endswith("UniformGrid")), None)
+    card_count = 0 if uniform is None else sum(1 for n in list(uniform) if n.tag.endswith("Border"))
+except Exception:
+    card_count = 0
+check("Dashboard contains the eight requested operational cards", card_count == 8)
+check("Home dashboard excludes wholesale, offers, promotions and returns", not any(term in dashboard_xaml for term in ["الجملة", "عروض الأسعار", "العروض الترويجية", "الحملات", "المرتجعات"]))
+check("Home has dedicated daily journal action", 'Tag="dailyJournalEntries"' in dashboard_xaml and "btnOpenJournal" in dashboard_xaml)
+check("Home has daily transactions action", 'Tag="dailyTransactions"' in dashboard_xaml and "btnOpenTransactions" in dashboard_xaml)
+check("Home has daily closing action and historical closings entry", "btnCloseToday" in dashboard_xaml and "btnDailyClosings" in dashboard_xaml and "DailyClosingRequested" in dashboard_cs)
+check("Dashboard closing action is wired to the real daily closing workflow", "dashboard.DailyClosingRequested" in main and "DailyClosing_Click(this" in main and 'Navigate("dashboard")' in main)
+check("Closing history remains visible to view-only users without granting close permission", "btnDailyClosings.IsEnabled = canViewClosings" in dashboard_cs and "btnDailyClosings.IsEnabled = canManage" not in dashboard_cs)
+
+# Separate pages and purpose boundaries.
+check("Daily Journal page is dedicated to reminders/obligations", "دفتر مستقل للتذكيرات والالتزامات اليومية" in journal_xaml and "لا ينشئ قيداً مالياً ولا يغيّر رصيد الصندوق" in journal_xaml)
+check("Daily Journal page does not contain transaction/closing tabs", "dailyTransactions" not in journal_xaml and "dailyClosings" not in journal_xaml and "transactions" not in journal_xaml)
+check("Daily Journal screen is routed to JournalView", 'case "dailyJournalEntries": return new JournalView();' in main)
+check("Daily transactions screen has its own dedicated view", 'case "transactions": case "dailyTransactions": return new DailyTransactionsView();' in main)
+check("Daily closing history has its own dedicated view", 'case "dailyClosings": return new DailyClosingsView();' in main)
+check("Daily transactions grid shows debit/credit accounts and amounts", all(token in transactions_xaml for token in ["DebitAccount", "CreditAccount", "DebitTotal", "CreditTotal"]))
+check("Daily transactions grid is read-only and has full grid lines", 'IsReadOnly" Value="True' in transactions_xaml and 'GridLinesVisibility" Value="All' in transactions_xaml)
+check("Daily transaction summary displays debit, credit and balancing difference", "dailyTransactionsPage.SetSummary" in main and "إجمالي المدين" in main and "إجمالي الدائن" in main and "فرق التوازن:" in main)
+check("Closing list shows opening, receipts, payments, book and actual balances", all(token in closings_xaml for token in ["OpeningBalance", "Receipts", "Payments", "Total", "ActualBalance", "Difference"]))
+check("No legacy daily closing toolbar button remains in MainWindow", "btnDailyClose" not in main_xaml + main)
+
+# Account statement grid and PDF path.
+check("Account statement table has full horizontal and vertical grid lines", 'GridLinesVisibility="All"' in account_xaml and 'BorderThickness="1"' in account_xaml)
+check("Account statement has a dedicated PDF export button", 'x:Name="btnExportPdf"' in account_xaml and 'Click="ExportPdf_Click"' in account_xaml)
+check("PDF export enforces the export permission", 'Can("export_share_pdf")' in account_cs and 'btnExportPdf.IsEnabled = _session.Can("export_share_pdf")' in account_cs)
+check("PDF export uses a save dialog and sanitized filename", "SaveFileDialog" in account_cs and "Path.GetInvalidFileNameChars" in account_cs)
+check("PDF export calls the dedicated PDF service with filtered ledger rows", "PdfExportService.ExportAccountStatement" in account_cs and "_rows.Select" in account_cs and "periodLabel" in account_cs)
+check("PDF output is checked for a valid PDF 1.4 signature and can be opened", "%PDF-1.4" in account_cs and "Process.Start" in account_cs)
+check("PDF service uses WPF text shaping and RTL Tahoma rendering", "FormattedText" in pdf_cs and "FlowDirection.RightToLeft" in pdf_cs and "new FontFamily(\"Tahoma\")" in pdf_cs)
+check("PDF statement includes bordered alternating rows and a repeated table header on every page", "dc.DrawRectangle(new SolidColorBrush(background), border, rect)" in pdf_cs and "DrawTableRow(dc, ref x, TableTop, HeaderHeight, ColumnHeaders, true, 0)" in pdf_cs)
+check("PDF service generates multiple A4 landscape pages with page footer", "/MediaBox [0 0 842 595]" in pdf_cs and "صفحة " in pdf_cs and "pageCount" in pdf_cs)
+check("PDF service writes a valid PDF xref/trailer and embeds JPEG image streams", ' /Filter /DCTDecode ' in pdf_cs and 'WriteAscii(file, "xref\\n0 "' in pdf_cs and "startxref" in pdf_cs)
+check("PDF table columns are centered on the page rather than clipped to one side", "(PageWidth + ColumnWidths.Sum()) / 2d" in pdf_cs)
+check("PDF pages are rendered and written one at a time to limit x86 memory usage", "Render and write one page at a time" in pdf_cs and "Func<int, byte[]> renderPage" in pdf_cs)
+check("PDF service and new pages are explicitly included in the legacy csproj", all(token in project for token in ["Services\\PdfExportService.cs", "Views\\Pages\\DailyTransactionsView.xaml", "Views\\Pages\\DailyClosingsView.xaml"]))
+check("GitHub workflow runs the Stage 8 verifier before NuGet restore/build", "verify-stage8-home-journal-pdf.py" in workflow and workflow.index("verify-stage8-home-journal-pdf.py") < workflow.index("Restore NuGet packages"))
+check("GitHub and Inno Setup output paths consistently use Release x86", ".\\bin\\Release\\x86\\" in workflow and "..\\bin\\Release\\x86\\" in installer and "bin\\Release\\" not in workflow.replace("bin\\Release\\x86\\", ""))
+
+print("RESULT: %d passed, %d failed" % (PASS, FAIL))
+print("LIMITATION: static XAML/source checks only; no C# compiler, MSBuild, WPF runtime, real PDF rendering or Windows 7 execution is performed by this script.")
+raise SystemExit(1 if FAIL else 0)

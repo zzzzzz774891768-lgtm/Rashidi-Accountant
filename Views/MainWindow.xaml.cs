@@ -458,6 +458,8 @@ namespace Rashidi.Accountant.Windows.Views
 
             if (_section == "serviceOrders") _serviceStatusFilter = "all";
             var page = CreateWorkspacePage(_section);
+            var dailyTransactionsPage = page as DailyTransactionsView;
+            if (dailyTransactionsPage != null) dailyTransactionsPage.SetTitle(_section == "transactions" ? "القيود المحاسبية" : "المعاملات اليومية");
             PageHost.Content = page;
             if (_darkTheme) ApplyThemeRecursive(PageHost);
             var pageWithGrid = page as IWorkspaceRecordsPage;
@@ -493,7 +495,6 @@ namespace Rashidi.Accountant.Windows.Views
             btnVoucher.Visibility = _section == "accounts" ? Visibility.Visible : Visibility.Collapsed;
             btnStockAdjust.Visibility = (_section == "products" || _section == "stockAdjustment") && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
             btnSettleJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
-            btnDailyClose.Visibility = (_section == "dailyJournalEntries" || _section == "dailyTransactions" || _section == "transactions" || _section == "dailyClosings") && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
             btnArchiveJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
             btnKickDevice.Visibility = !_session.IsLocal && _section == "devices" && _session.IsOwner && !_session.IsSubUser ? Visibility.Visible : Visibility.Collapsed;
             btnArchiveClosing.Visibility = _section == "dailyClosings" && HasPermission("manage_daily_closing") ? Visibility.Visible : Visibility.Collapsed;
@@ -519,7 +520,9 @@ namespace Rashidi.Accountant.Windows.Views
                 case "sales": case "wholesale": case "purchases": case "returns": case "quotations": case "invoices": return new InvoicesView();
                 case "products": return new ProductsView();
                 case "stockAdjustment": return new StockAdjustmentView();
-                case "transactions": case "dailyTransactions": case "dailyJournalEntries": case "dailyClosings": return new JournalView();
+                case "transactions": case "dailyTransactions": return new DailyTransactionsView();
+                case "dailyJournalEntries": return new JournalView();
+                case "dailyClosings": return new DailyClosingsView();
                 case "serviceOrders": return new ServiceOrdersView();
                 case "printingCopyRecordsV31": return new PrintingCopyingView();
                 case "reports": return new ReportsView();
@@ -752,8 +755,6 @@ namespace Rashidi.Accountant.Windows.Views
             var journal = page as JournalView;
             if (journal != null)
             {
-                journal.SetMode(_section);
-                journal.SectionSelected += Navigate;
                 journal.FilterSelected += filter =>
                 {
                     if (filter == "today")
@@ -831,6 +832,11 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 dashboard.NavigateRequested += Navigate;
                 dashboard.NewRequested += target => { Navigate(target); if (btnNew.IsEnabled) New_Click(this, new RoutedEventArgs()); };
+                dashboard.DailyClosingRequested += () => DailyClosing_Click(this, new RoutedEventArgs());
+                dashboard.SetSectionPermissions(
+                    HasAnyPermission("view_daily_journal", "manage_daily_journal"),
+                    HasAnyPermission("view_transactions", "view_reports", "view_sales", "view_purchases", "view_accounts", "view_statements", "add_payments", "manage_expenses", "manage_cashboxes", "manage_daily_journal", "view_daily_journal", "manage_daily_closing", "view_daily_closing", "manage_service_orders", "stock_adjustment", "view_capital_report"),
+                    HasAnyPermission("view_daily_closing", "manage_daily_closing"));
             }
         }
 
@@ -1089,13 +1095,20 @@ namespace Rashidi.Accountant.Windows.Views
                 var purchaseInvoices = invoices.Where(i => i["kind"]?.ToString() == "purchase").ToList();
                 var products = ReadObjects("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
                 var todayTransactions = transactions.Count(t => t["date"]?.ToString() == today && !MoneyMath.B(t, "isDeleted") && !MoneyMath.B(t, "isArchived"));
+                var dailyJournalCount = ReadObjects("dailyJournalEntries").Count(j => j["date"]?.ToString() == today && !MoneyMath.B(j, "isDeleted") && !MoneyMath.B(j, "isArchived"));
+                var todayClosing = ReadObjects("dailyClosings").Any(c => c["date"]?.ToString() == today && !MoneyMath.B(c, "isDeleted") && !MoneyMath.B(c, "isArchived"));
                 var dashboard = PageHost.Content as DashboardView;
                 if (dashboard != null)
+                {
                     dashboard.SetMetrics("عدد الحسابات النشطة: " + activeAccounts,
                         "عدد فواتير اليوم: " + saleInvoices.Count,
                         "عدد فواتير الشراء اليوم: " + purchaseInvoices.Count,
                         "إجمالي الأصناف: " + products.Count,
-                        "عدد حركات اليومية اليوم: " + todayTransactions);
+                        "تذكيرات اليومية اليوم: " + dailyJournalCount,
+                        "الحركات المالية اليوم: " + todayTransactions,
+                        todayClosing ? "تم إغلاق صندوق اليوم" : "لم يتم إغلاق صندوق اليوم بعد");
+                    dashboard.SetClosingAvailable(!todayClosing, HasPermission("manage_daily_closing"));
+                }
             }
             catch (Exception ex) { txtPending.Text = "تعذر قراءة مؤشرات الرئيسية: " + ex.Message; }
             return Task.FromResult(0);
@@ -1620,19 +1633,18 @@ namespace Rashidi.Accountant.Windows.Views
                 productsPage.RefreshFilters();
             }
             var journalPage = PageHost.Content as JournalView;
-            if (journalPage != null)
+            if (journalPage != null && _collection == "dailyJournalEntries")
+                journalPage.SetSummary("عدد التذكيرات: " + _rows.Count + " • الإجمالي: " + F(_rows.Sum(r => ParseFirstNumber(r.Total))) + " • المدفوع: " + F(_rows.Sum(r => ParseFirstNumber(r.PaidAmount))) + " • المتبقي: " + F(_rows.Sum(r => ParseFirstNumber(r.RemainingAmount))));
+            var dailyTransactionsPage = PageHost.Content as DailyTransactionsView;
+            if (dailyTransactionsPage != null && _collection == "transactions")
             {
-                if (_collection == "dailyJournalEntries")
-                    journalPage.SetSummary("عدد التذكيرات: " + _rows.Count + " • الإجمالي: " + F(_rows.Sum(r => ParseFirstNumber(r.Total))) + " • المدفوع: " + F(_rows.Sum(r => ParseFirstNumber(r.PaidAmount))) + " • المتبقي: " + F(_rows.Sum(r => ParseFirstNumber(r.RemainingAmount))));
-                else if (_collection == "dailyClosings")
-                    journalPage.SetSummary("عدد الإغلاقات: " + _rows.Count + " • المقبوضات: " + F(_rows.Sum(r => ParseFirstNumber(r.Receipts))) + " • المدفوعات: " + F(_rows.Sum(r => ParseFirstNumber(r.Payments))) + " • صافي فروق الجرد: " + F(_rows.Sum(r => ParseFirstNumber(r.Difference))));
-                else if (_collection == "transactions")
-                {
-                    var debitTotal = _rows.Sum(r => ParseFirstNumber(r.DebitTotal));
-                    var creditTotal = _rows.Sum(r => ParseFirstNumber(r.CreditTotal));
-                    journalPage.SetSummary("عدد المعاملات الفعلية: " + _rows.Count + " • المدين: " + F(debitTotal) + " • الدائن: " + F(creditTotal) + " • فرق التوازن المعروض: " + F(debitTotal - creditTotal));
-                }
+                var debitTotal = _rows.Sum(r => ParseFirstNumber(r.DebitTotal));
+                var creditTotal = _rows.Sum(r => ParseFirstNumber(r.CreditTotal));
+                dailyTransactionsPage.SetSummary("عدد الحركات: " + _rows.Count + " • إجمالي المدين: " + F(debitTotal) + " • إجمالي الدائن: " + F(creditTotal) + " • فرق التوازن: " + F(debitTotal - creditTotal));
             }
+            var dailyClosingsPage = PageHost.Content as DailyClosingsView;
+            if (dailyClosingsPage != null && _collection == "dailyClosings")
+                dailyClosingsPage.SetSummary("عدد الإغلاقات: " + _rows.Count + " • المقبوضات: " + F(_rows.Sum(r => ParseFirstNumber(r.Receipts))) + " • المدفوعات: " + F(_rows.Sum(r => ParseFirstNumber(r.Payments))) + " • صافي فروق الجرد: " + F(_rows.Sum(r => ParseFirstNumber(r.Difference))));
             var displayTotal = _rows.Sum(r => ParseFirstNumber(r.Total));
             if (txtSectionTotals != null) txtSectionTotals.Text = "عدد السجلات: " + _rows.Count + "   •   مجموع القيم الرقمية المعروضة: " + F(displayTotal);
             var invoiceSummaryPage = PageHost.Content as InvoicesView;
@@ -2848,7 +2860,7 @@ namespace Rashidi.Accountant.Windows.Views
                 LoadRows();
                 await TrySyncAsync(false);
                 MessageBox.Show("تم حفظ محضر إغلاق " + date + " بنجاح. الفرق: " + MoneyMath.D(record, "difference").ToString("N2", CultureInfo.InvariantCulture), "تم إغلاق اليومية", MessageBoxButton.OK, MessageBoxImage.Information);
-                if (_section != "dailyClosings") Navigate("dailyClosings");
+                Navigate("dashboard");
             }
             catch (Exception ex) { MessageBox.Show(ex.GetBaseException().Message, "تعذر إغلاق اليومية", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }

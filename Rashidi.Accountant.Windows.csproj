@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -57,6 +57,8 @@
     <Page Include="Views\Pages\ProductsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\Pages\StockAdjustmentView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\Pages\JournalView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\DailyTransactionsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\Pages\DailyClosingsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\Pages\StatisticsView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\Pages\ServiceOrdersView.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\ServiceOrderEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
@@ -97,6 +99,7 @@
     <Compile Include="Views\ProductCatalogManagerWindows.cs" />
     <Compile Include="Views\CompositeProductEditorWindow.cs" />
     <Compile Include="Domain\LocalAssistantEngine.cs" />
+    <Compile Include="Services\PdfExportService.cs" />
     <Compile Include="Views\AuthWindow.xaml.cs"><DependentUpon>AuthWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\ManualJournalWindow.xaml.cs"><DependentUpon>ManualJournalWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
@@ -124,6 +127,8 @@
     <Compile Include="Views\Pages\ProductsView.xaml.cs"><DependentUpon>ProductsView.xaml</DependentUpon></Compile>
     <Compile Include="Views\Pages\StockAdjustmentView.xaml.cs"><DependentUpon>StockAdjustmentView.xaml</DependentUpon></Compile>
     <Compile Include="Views\Pages\JournalView.xaml.cs"><DependentUpon>JournalView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\DailyTransactionsView.xaml.cs"><DependentUpon>DailyTransactionsView.xaml</DependentUpon></Compile>
+    <Compile Include="Views\Pages\DailyClosingsView.xaml.cs"><DependentUpon>DailyClosingsView.xaml</DependentUpon></Compile>
     <Compile Include="Views\Pages\StatisticsView.xaml.cs"><DependentUpon>StatisticsView.xaml</DependentUpon></Compile>
     <Compile Include="Views\Pages\ServiceOrdersView.xaml.cs"><DependentUpon>ServiceOrdersView.xaml</DependentUpon></Compile>
     <Compile Include="Views\ServiceOrderEditorWindow.xaml.cs"><DependentUpon>ServiceOrderEditorWindow.xaml</DependentUpon></Compile>

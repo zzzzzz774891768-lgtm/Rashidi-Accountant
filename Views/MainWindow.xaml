@@ -1,4 +1,4 @@
-﻿<Window x:Class="Rashidi.Accountant.Windows.Views.MainWindow"
+<Window x:Class="Rashidi.Accountant.Windows.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="محاسب الراشدي" Height="820" Width="1440" MinHeight="680" MinWidth="1024" WindowState="Maximized"
@@ -76,66 +76,7 @@
                 <Button Content="عروض الأسعار" Tag="quotations" Background="#DCFCE7" Foreground="#166534" Click="Navigate_Click" />
             </StackPanel>
             <Grid Grid.Row="1">
-                <Grid x:Name="DashboardPanel">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <StackPanel Margin="0,0,0,12">
-                        <TextBlock Text="مساحة العمل الرئيسية" FontSize="25" FontWeight="Bold" Foreground="#0F172A" />
-                        <TextBlock Text="اختر القسم المطلوب للانتقال مباشرة إلى سجلاته وعملياته." Foreground="#64748B" Margin="0,3,0,0" />
-                    </StackPanel>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                        <UniformGrid Columns="4" Rows="2">
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="العملاء والموردون والصناديق والبنوك والمحافظ ورأس المال." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="فتح الحسابات" Tag="accounts" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ حساب جديد" Tag="accounts" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="🧾 المبيعات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="فواتير البيع والتجزئة ومتابعة الدفع والمتبقي." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="عرض المبيعات" Tag="sales" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة بيع" Tag="sales" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="🛒 المشتريات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="فواتير الشراء والتوريد وحسابات الموردين." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="عرض المشتريات" Tag="purchases" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ فاتورة شراء" Tag="purchases" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="📊 التقارير" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="عرض السجلات والملخصات الرقمية المتاحة في إصدار Windows الحالي." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <Button Content="فتح التقارير المتاحة" Tag="reports" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White" HorizontalAlignment="Right"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="📦 المنتجات والمخزون" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="الأصناف والباركود والكميات والأسعار وإدارة المخزون." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="الأصناف والمخزون" Tag="products" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ صنف جديد" Tag="products" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="📒 اليومية" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="دفتر اليومية والقيود المحاسبية والإقفالات اليومية المتاحة." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="دفتر اليومية" Tag="dailyJournalEntries" Click="QuickNavigate_Click" Background="#0F172A" Foreground="White"/><Button Content="+ قيد يومية" Tag="dailyJournalEntries" Click="QuickNew_Click" Background="#FBBF24"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="🏷️ الجملة والعروض والمرتجعات" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
-                                    <TextBlock Text="الوصول إلى فواتير الجملة وعروض الأسعار ومرتجعات البيع." TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,12" />
-                                    <WrapPanel><Button Content="الجملة" Tag="wholesale" Click="QuickNavigate_Click"/><Button Content="عروض الأسعار" Tag="quotations" Click="QuickNavigate_Click"/><Button Content="المرتجعات" Tag="returns" Click="QuickNavigate_Click"/></WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-                    </ScrollViewer>
-                </Grid>
+                <Grid x:Name="DashboardPanel" Visibility="Collapsed" />
 
                 <Grid x:Name="StatisticsPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -178,7 +119,6 @@
                             <Button x:Name="btnDelete" Content="حذف" Background="#FFE4E6" Foreground="#BE123C" Click="Delete_Click" IsEnabled="False" />
                             <Button x:Name="btnStockAdjust" Content="تسوية جرد" Background="#FEF3C7" Foreground="#92400E" Click="StockAdjust_Click" Visibility="Collapsed" />
                             <Button x:Name="btnSettleJournal" Content="تسديد قيد اليومية" Background="#DCFCE7" Foreground="#166534" Click="SettleJournal_Click" Visibility="Collapsed" IsEnabled="False" />
-                            <Button x:Name="btnDailyClose" Content="إغلاق اليومية وجرد الصندوق" Background="#DBEAFE" Foreground="#1E40AF" Click="DailyClosing_Click" Visibility="Collapsed" />
                             <Button x:Name="btnArchiveJournal" Content="أرشفة القيد" Background="#E2E8F0" Click="ArchiveJournal_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnArchiveClosing" Content="أرشفة الإقفال" Background="#E2E8F0" Click="ArchiveClosing_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnDeleteClosing" Content="حذف الإقفال نهائياً" Background="#FFE4E6" Foreground="#BE123C" Click="DeleteClosing_Click" Visibility="Collapsed" IsEnabled="False" />

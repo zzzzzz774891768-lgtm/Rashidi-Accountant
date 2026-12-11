@@ -81,9 +81,11 @@ check('رأس المال: ' in main_cs and 'المسحوبات: ' in main_cs and
 check('MouseDoubleClick="GridLedger_MouseDoubleClick"' in ledger_xaml and '_openInvoice' in ledger_cs and 'InvoiceDetailsWindow' in invoice_preview and 'Views\\InvoiceDetailsWindow.cs' in project,
       'Linked invoice opens a permission-checked read-only preview from the ledger')
 
-# PDF export is intentionally excluded from this stage and remains assigned to the shared PDF engine stage.
+# Account statement now exposes both the desktop print path and the dedicated PDF exporter.
 check('PrintDocument' in ledger_cs or 'PrintDialog' in ledger_cs,
-      'Account statement has a desktop print path (PDF export remains a later shared stage)')
+      'Account statement has a desktop print path')
+check('PdfExportService.ExportAccountStatement' in ledger_cs and 'ExportPdf_Click' in ledger_cs and 'btnExportPdf' in ledger_xaml and 'GridLinesVisibility="All"' in ledger_xaml,
+      'Account statement has a full-gridline PDF export action backed by the PDF service')
 
 print('RESULT: ACCOUNTS STAGE 2 STATIC ACCEPTANCE CHECKS PASSED.')
 print('LIMITATION: This script does not compile C#, run WPF, verify real SQLite/Firebase data, or test actual printer/PDF output.')

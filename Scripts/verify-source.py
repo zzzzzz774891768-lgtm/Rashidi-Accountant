@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Cross-platform structural checks for the legacy explicit-file WPF project.
 This is not a C# compiler and does not replace MSBuild or runtime tests.
 """
@@ -290,7 +290,7 @@ if "isWholesaleSaleV31" not in invoice_editor or "isWholesaleSaleV31" not in mai
 if "_session.IsLocal || _sessions == null" not in main_cs:
     fail("Local trial must guard cloud device-management actions")
 
-# Regression checks for the expanded desktop shell, seven-card dashboard and account opening journal.
+# Regression checks for the expanded desktop shell, eight-card operational dashboard and account opening journal.
 for token in ["QuickNew_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
     if token not in main_cs:
         fail(f"desktop navigation action missing: {token}")
@@ -321,15 +321,30 @@ for token in ["ComputeSignedLineDelta", "PartyVoucherWindow", "PrintDocument", "
     if token not in account_detail:
         fail(f"account statement capability missing: {token}")
 
-# Additional checks for the current account workflow and seven-card desktop landing panel.
+# Additional checks for the current account workflow and eight-card desktop landing panel.
 namespace = "{" + XAML_NS + "}Name"
 main_tree = ET.fromstring(main_xaml)
 dashboard = next((n for n in main_tree.iter() if n.attrib.get(namespace) == "DashboardPanel"), None)
 if dashboard is None:
     fail("DashboardPanel missing")
-uniform = next((n for n in dashboard.iter() if n.tag.endswith("UniformGrid")), None)
-if uniform is None or sum(1 for n in list(uniform) if n.tag.endswith("Border")) != 7:
-    fail("Dashboard must contain exactly seven work cards")
+dashboard_view_path = ROOT / "Views/Pages/DashboardView.xaml"
+if not dashboard_view_path.exists():
+    fail("Active DashboardView is missing")
+dashboard_view_xaml = dashboard_view_path.read_text(encoding="utf-8-sig")
+try:
+    dashboard_view = ET.parse(dashboard_view_path).getroot()
+except Exception as exc:
+    fail(f"invalid active DashboardView XAML: {exc}")
+uniform = next((n for n in dashboard_view.iter() if n.tag.endswith("UniformGrid")), None)
+card_count = 0 if uniform is None else sum(1 for n in list(uniform) if n.tag.endswith("Border"))
+if card_count != 8:
+    fail(f"Active dashboard must contain exactly eight operational cards (accounts, sales, purchases, reports, products, daily journal, daily transactions, daily closing); found {card_count}")
+for forbidden in ["الجملة", "عروض الأسعار", "العروض الترويجية", "الحملات", "المرتجعات"]:
+    if forbidden in dashboard_view_xaml:
+        fail(f"Wholesale/offers/promotions/returns must not appear on the home dashboard: {forbidden}")
+for required_tag in ['Tag="dailyJournalEntries"', 'Tag="dailyTransactions"', 'Tag="dailyClosings"']:
+    if required_tag not in dashboard_view_xaml:
+        fail(f"Home dashboard is missing required daily operations action: {required_tag}")
 accounts_page_xaml = (ROOT / "Views/Pages/AccountsView.xaml").read_text(encoding="utf-8-sig")
 accounts_page_cs = (ROOT / "Views/Pages/AccountsView.xaml.cs").read_text(encoding="utf-8-sig")
 if "capital_drawings" not in accounts_page_xaml + accounts_page_cs or "رأس المال والسحوبات" not in accounts_page_cs or "capital_drawings" not in main_cs:
