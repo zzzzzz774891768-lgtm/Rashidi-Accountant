@@ -75,6 +75,10 @@ jobs:
         shell: pwsh
         run: python ./Scripts/verify-stage7-data-ui.py
 
+      - name: Verify stage 8 home, journal and account PDF regressions
+        shell: pwsh
+        run: python ./Scripts/verify-stage8-home-journal-pdf.py
+
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
