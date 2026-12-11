@@ -33,6 +33,17 @@ namespace Rashidi.Accountant.Windows.Models
         public string Status { get; set; }
         public string InvoiceReference { get; set; }
         public string Time { get; set; }
+        public string Details { get; set; }
+        public string DebitAccount { get; set; }
+        public string CreditAccount { get; set; }
+        public string DebitTotal { get; set; }
+        public string CreditTotal { get; set; }
+        public string User { get; set; }
+        public string OpeningBalance { get; set; }
+        public string ActualBalance { get; set; }
+        public string Difference { get; set; }
+        public string Receipts { get; set; }
+        public string Payments { get; set; }
         public string RawJson { get; set; }
         public long LastActivityAt { get; set; }
     }

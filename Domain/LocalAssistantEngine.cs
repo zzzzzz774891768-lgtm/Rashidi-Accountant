@@ -84,7 +84,7 @@ namespace Rashidi.Accountant.Windows.Domain
             {
                 var report = Build("cashboxes_banks_rep", "2000-01-01", toText, accountList, transactionList, invoiceList, productList, movementList, serviceList, printingList, store, dailyClosings);
                 var rows = report.Rows ?? new List<CloudRow>();
-                return "أرصدة أوعية السيولة حتى " + toText + ":\n" + FormatRows(rows) + "\nالإجمالي وفق أرصدة الحسابات: " + F(report.GrandTotal) + Currency(store, dailyClosings);
+                return "أرصدة أوعية السيولة حتى " + toText + ":\n" + FormatRows(rows) + "\nالإجمالي وفق أرصدة الحسابات: " + F(report.GrandTotal) + Currency(store);
             }
             if (HasAny(question, "اكثر صنف", "أكثر صنف", "الاكثر مبيعا", "الأكثر مبيعاً", "المنتجات"))
             {

@@ -154,7 +154,9 @@ if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Pat
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
 $accountsXaml = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml') -Raw
-if ($accountsXaml -notmatch 'capital_drawings' -or $accountsXaml -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups in AccountsView.' }
+$accountsCodeBehind = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
+$accountsSource = $accountsXaml + "`n" + $accountsCodeBehind
+if ($accountsSource -notmatch 'capital_drawings' -or $accountsSource -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups in AccountsView XAML or code-behind.' }
 if ($mainXaml -match 'cmbTypeFilter|كل الأنواع|للعرض فقط') { throw 'The generic all-types filter/read-only menu labels must not be present.' }
 $productEditorXaml = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml') -Raw
 $productEditorCode = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml.cs') -Raw

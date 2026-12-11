@@ -24,13 +24,25 @@ namespace Rashidi.Accountant.Windows.Domain
                 ? (long)MoneyMath.D(existing, "createdAtTimestamp")
                 : now;
             var entryId = String.IsNullOrWhiteSpace(id) ? "DJ-" + now + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) : id.Trim();
+            var roundedAmount = (double)MoneyMath.Round((decimal)amount);
+            var wasPaid = existing != null && (MoneyMath.B(existing, "isPaid") || String.Equals(S(existing, "status"), "paid", StringComparison.OrdinalIgnoreCase));
+            var previousPaid = existing == null ? 0d : Math.Max(0d, MoneyMath.D(existing, "paidAmount"));
+            // Older Android records may only carry isPaid/status and omit paidAmount.
+            // Preserve the previously paid amount, but never mark an increased amount as paid automatically.
+            if (wasPaid && previousPaid <= 0.005d && existing != null) previousPaid = MoneyMath.D(existing, "amount");
+            var paidAmount = Math.Min(roundedAmount, previousPaid);
+            var remainingAmount = Math.Max(0d, (double)MoneyMath.Round((decimal)(roundedAmount - paidAmount)));
+            var isPaid = remainingAmount <= 0.005d;
+            var paidAt = isPaid && existing != null ? (JToken)(existing["paidAt"] ?? existing["paidDate"] ?? JValue.CreateString(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))) : JValue.CreateNull();
+            var paidDate = isPaid && existing != null ? (JToken)(existing["paidDate"] ?? existing["paidAt"] ?? JValue.CreateString(DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))) : JValue.CreateNull();
             return new JObject {
-                ["id"] = entryId, ["name"] = cleanName, ["amount"] = MoneyMath.Round((decimal)amount),
+                ["id"] = entryId, ["name"] = cleanName, ["amount"] = roundedAmount,
                 ["type"] = "manual_note", ["accountId"] = JValue.CreateNull(), ["txId"] = JValue.CreateNull(),
-                ["settlementTxId"] = JValue.CreateNull(), ["status"] = "unpaid", ["isPaid"] = false,
-                ["date"] = date, ["time"] = time, ["paidAt"] = JValue.CreateNull(), ["paidDate"] = JValue.CreateNull(),
-                ["paidAmount"] = 0d, ["remainingAmount"] = MoneyMath.Round((decimal)amount),
-                ["paidReceiveAccountId"] = JValue.CreateNull(), ["notes"] = cleanDetails, ["details"] = cleanDetails,
+                ["settlementTxId"] = existing == null ? JValue.CreateNull() : (JToken)(existing["settlementTxId"] ?? JValue.CreateNull()),
+                ["status"] = isPaid ? "paid" : paidAmount > 0.005d ? "partially_paid" : "unpaid", ["isPaid"] = isPaid,
+                ["date"] = date, ["time"] = time, ["paidAt"] = paidAt, ["paidDate"] = paidDate,
+                ["paidAmount"] = paidAmount, ["remainingAmount"] = remainingAmount,
+                ["paidReceiveAccountId"] = existing == null ? JValue.CreateNull() : (JToken)(existing["paidReceiveAccountId"] ?? JValue.CreateNull()), ["notes"] = cleanDetails, ["details"] = cleanDetails,
                 ["isManualNoteV30"] = true, ["isManualJournalEntryV31"] = true, ["isNoteOnly"] = true,
                 ["createdAt"] = existing != null && !String.IsNullOrWhiteSpace(S(existing, "createdAt")) ? S(existing, "createdAt") : date,
                 ["createdAtTimestamp"] = cts, ["updatedAtTimestamp"] = now, ["isArchived"] = false,
