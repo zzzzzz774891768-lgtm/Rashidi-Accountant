@@ -1,14 +1,8 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ProductsView"
+﻿<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ProductsView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
   <UserControl.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="2"/>
-      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/>
-      <Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
     <Style TargetType="DataGrid">
       <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
@@ -21,13 +15,15 @@
       <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
     </Style>
     <Style TargetType="DataGridRow">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Foreground" Value="#26384D"/>
       <Style.Triggers>
         <DataTrigger Binding="{Binding Status}" Value="منخفض المخزون"><Setter Property="Foreground" Value="#B45309"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
         <DataTrigger Binding="{Binding Status}" Value="نفد المخزون"><Setter Property="Foreground" Value="#B91C1C"/><Setter Property="FontWeight" Value="Bold"/></DataTrigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#EEF5FD"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#DBEAFE"/><Setter Property="Foreground" Value="#163B68"/></Trigger>
       </Style.Triggers>
     </Style>
-    <Style TargetType="TextBox"><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="2"/></Style>
-    <Style TargetType="ComboBox"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="2"/></Style>
   </UserControl.Resources>
   <Grid Margin="6">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -66,13 +62,13 @@
           <TextBox x:Name="txtBarcodeScanner" Width="220" ToolTip="امسح الباركود واضغط Enter من القارئ" KeyDown="BarcodeScanner_KeyDown"/>
           <Button Content="بحث بالباركود" Click="BarcodeLookup_Click"/>
           <Button x:Name="btnShowArchived" Content="عرض المؤرشف والمحذوف" Click="Archived_Click"/>
-          <Button x:Name="btnArchiveSelected" Content="أرشفة / حذف المحدد" Click="Archive_Click"/>
+          <Button x:Name="btnArchiveSelected" Content="حذف / أرشفة المحدد" ToolTip="الصنف المرتبط بحركات أو فواتير يُؤرشف لحماية السجل؛ والصنف غير المرتبط يُحذف منطقياً." Click="Archive_Click"/>
           <Button x:Name="btnRestoreSelected" Content="استعادة المحدد" Click="Restore_Click" Visibility="Collapsed"/>
           <TextBlock x:Name="txtFilterHint" Text="الباركود يعمل مع القارئ الذي يرسل Enter بعد المسح" Foreground="#64748B" VerticalAlignment="Center" Margin="8,0"/>
         </WrapPanel>
       </StackPanel>
     </Border>
-    <DataGrid x:Name="gridRecords" Grid.Row="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick">
+    <DataGrid x:Name="gridRecords" Grid.Row="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="Grid_SelectionChanged">
       <DataGrid.Columns>
         <DataGridTextColumn Header="اسم الصنف" Binding="{Binding Name}" Width="2*"/>
         <DataGridTextColumn Header="كود الصنف" Binding="{Binding Code}" Width=".9*"/>

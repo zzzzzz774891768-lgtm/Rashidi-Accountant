@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -660,9 +660,24 @@ namespace Rashidi.Accountant.Windows.Services
             var referenced = ReadCollection("invoices").Where(i => !MoneyMath.B(i, "isDeleted")).Any(i => (i["items"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
             var usedByComposite = ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && MoneyMath.B(p, "isComposite")).Any(p => (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>().Any(x => (string)x["productId"] == productId));
             var hasMovement = ReadCollection("stockMovements").Any(m => !MoneyMath.B(m, "isDeleted") && (string)m["productId"] == productId);
-            product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            if (hasQty || referenced || usedByComposite || hasMovement) product["isArchived"] = true;
-            else product["isDeleted"] = true;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            product["updatedAt"] = now;
+            if (hasQty || referenced || usedByComposite || hasMovement)
+            {
+                // Keep records that affect stock or historical documents; remove them from active catalog only.
+                product["isArchived"] = true;
+                product["isDeleted"] = false;
+                product.Remove("deletedAt");
+                product["archivedAt"] = now;
+            }
+            else
+            {
+                // Unreferenced products can be soft-deleted and synchronized as tombstones.
+                product["isDeleted"] = true;
+                product["isArchived"] = false;
+                product["deletedAt"] = now;
+                product.Remove("archivedAt");
+            }
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
         }
 
@@ -673,6 +688,8 @@ namespace Rashidi.Accountant.Windows.Services
             ProductCatalogEngine.ValidateProduct(product, ReadCollection("products"));
             product["isDeleted"] = false;
             product["isArchived"] = false;
+            product.Remove("deletedAt");
+            product.Remove("archivedAt");
             product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("products", productId, product) });
         }

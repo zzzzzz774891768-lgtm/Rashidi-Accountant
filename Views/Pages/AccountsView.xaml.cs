@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Models;
 
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
@@ -27,6 +28,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private readonly Dictionary<string, Button> _categoryButtons = new Dictionary<string, Button>(StringComparer.OrdinalIgnoreCase);
         private string _selectedCategory = "all";
         public DataGrid RecordsGrid { get { return gridRecords; } }
+        public CloudRow SelectedAccount { get { return gridRecords == null ? null : gridRecords.SelectedItem as CloudRow; } }
+        public event Action<CloudRow> AccountOpenRequested;
+        public event Action<string> AccountSearchRequested;
         public event Action<string> CategorySelected;
         public event Action<string> BalanceFilterSelected;
         public event Action<string> SortSelected;
@@ -64,24 +68,30 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private void AddCategoryCard(AccountCategoryCardData data)
         {
-            var cardContent = new StackPanel { Margin = new Thickness(1) };
+            var cardContent = new StackPanel { Margin = new Thickness(3) };
             var head = new DockPanel();
-            var icon = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(ColorFromHex(data.Accent)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = data.Icon, Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var icon = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(ColorFromHex(data.Accent)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = data.Icon, Foreground = Brushes.White, FontSize = 18, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             head.Children.Add(icon);
-            var title = new TextBlock { Text = data.Title, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#172B45")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new TextBlock { Text = data.Title, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#172B45")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             head.Children.Add(title);
             cardContent.Children.Add(head);
-            var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
+            var count = new TextBlock { Text = "0 حساب نشط", FontSize = 11, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
             cardContent.Children.Add(count);
-            var balance = new TextBlock { Text = "—", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(data.Accent)), TextTrimming = TextTrimming.CharacterEllipsis };
+            var balance = new TextBlock { Text = "—", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(data.Accent)), TextTrimming = TextTrimming.CharacterEllipsis };
             cardContent.Children.Add(balance);
-            var description = new TextBlock { Text = data.Description, FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
+            var description = new TextBlock { Text = data.Description, FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
             cardContent.Children.Add(description);
-            var border = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(9), Child = cardContent };
-            var button = new Button { Tag = data.Id, Width = 184, Height = 91, Margin = new Thickness(3), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = data.Description };
+            var border = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(11), Child = cardContent };
+            var button = new Button { Tag = data.Id, Width = 194, Height = 102, Margin = new Thickness(4), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = data.Description };
             button.Click += CategoryButton_Click;
             button.MouseEnter += (s, e) => { button.BorderBrush = new SolidColorBrush(ColorFromHex(data.Accent)); button.BorderThickness = new Thickness(2); };
-            button.MouseLeave += (s, e) => { if (_selectedCategory != data.Id) { button.BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")); button.BorderThickness = new Thickness(1); } };
+            button.MouseLeave += (s, e) =>
+            {
+                var selected = String.Equals(_selectedCategory, data.Id, StringComparison.OrdinalIgnoreCase);
+                button.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#1D4ED8" : "#DCE5F0"));
+                button.BorderThickness = new Thickness(selected ? 2 : 1);
+                button.Background = new SolidColorBrush(ColorFromHex(selected ? "#EFF6FF" : "#FFFFFF"));
+            };
             categoryCards.Children.Add(button);
             _categoryButtons[data.Id] = button;
             button.Resources["CountText"] = count;
@@ -151,6 +161,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var selected = String.Equals(item.Key, _selectedCategory, StringComparison.OrdinalIgnoreCase);
                 item.Value.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#1D4ED8" : "#DCE5F0"));
                 item.Value.BorderThickness = new Thickness(selected ? 2 : 1);
+                item.Value.Background = new SolidColorBrush(ColorFromHex(selected ? "#EFF6FF" : "#FFFFFF"));
             }
             txtArchiveHint.Text = archived ? "وضع الأرشيف: الاستعادة تعيد الحساب للقائمة النشطة دون حذف تاريخه." : "";
             RestoreSelectedButtonEnabled = archived;
@@ -268,6 +279,53 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 child = child is Visual || child is Visual3D ? VisualTreeHelper.GetParent(child) : LogicalTreeHelper.GetParent(child);
             }
             return null;
+        }
+
+        private void GridRecords_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (btnOpenAccount != null) btnOpenAccount.IsEnabled = SelectedAccount != null;
+        }
+
+        private void GridRecords_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e == null || e.ChangedButton != MouseButton.Left) return;
+            var source = e.OriginalSource as DependencyObject;
+            // Buttons inside a row already have their own commands; do not open the ledger twice.
+            if (FindVisualParent<Button>(source) != null) return;
+            var row = FindVisualParent<DataGridRow>(source);
+            if (row == null) return;
+            var account = row.Item as CloudRow;
+            if (account == null) return;
+            if (gridRecords != null && !Object.ReferenceEquals(gridRecords.SelectedItem, account))
+                gridRecords.SelectedItem = account;
+            AccountOpenRequested?.Invoke(account);
+        }
+
+        private void OpenSelected_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = SelectedAccount;
+            if (selected != null) AccountOpenRequested?.Invoke(selected);
+        }
+
+        private void GridRecords_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e == null || e.Key != Key.Enter) return;
+            var selected = SelectedAccount;
+            if (selected == null) return;
+            AccountOpenRequested?.Invoke(selected);
+            e.Handled = true;
+        }
+
+        private void OpenRow_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var row = button == null ? null : button.DataContext as CloudRow;
+            if (row != null) AccountOpenRequested?.Invoke(row);
+        }
+
+        private void AccountSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (AccountSearchRequested != null) AccountSearchRequested(txtAccountSearch == null ? String.Empty : txtAccountSearch.Text ?? String.Empty);
         }
 
         private void CreateAccount_Click(object sender, RoutedEventArgs e) { CreateAccountRequested?.Invoke(this, EventArgs.Empty); }

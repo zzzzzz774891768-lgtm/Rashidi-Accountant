@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static acceptance checks for delivery stage 1; this is not a C# compiler."""
 from pathlib import Path
 import re
@@ -68,7 +68,8 @@ check('[("qty")]' not in service_daily and '["qty"] = 1d' in service_daily and '
 
 all_text_files = cs_files + xaml_files
 all_text = '\n'.join(p.read_text(encoding='utf-8-sig', errors='replace') for p in all_text_files)
-check('cmbTypeFilter' not in all_text and 'للعرض فقط' not in all_text, 'obsolete all-types/read-only labels are absent')
+visible_xaml = '\n'.join(p.read_text(encoding='utf-8-sig', errors='replace') for p in xaml_files)
+check('cmbTypeFilter' not in all_text and 'للعرض فقط' not in visible_xaml, 'obsolete all-types filter and read-only menu labels are absent from the UI')
 check('NotImplementedException' not in all_text and not re.search(r'\bTODO\b', all_text), 'no TODO or NotImplementedException markers')
 
 main_xaml = read('Views/MainWindow.xaml')

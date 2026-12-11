@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -153,16 +153,33 @@ foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_jo
 if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw) -notmatch 'ManualJournal_Click') { throw 'Account detail must open the manual journal editor.' }
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
-$accountsXaml = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml') -Raw
-$accountsCodeBehind = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
+$accountsXamlPath = Join-Path $root 'Views/Pages/AccountsView.xaml'
+$accountsCodePath = Join-Path $root 'Views/Pages/AccountsView.xaml.cs'
+if (!(Test-Path $accountsXamlPath) -or !(Test-Path $accountsCodePath)) { throw 'AccountsView XAML and code-behind must both exist.' }
+$accountsXaml = Get-Content $accountsXamlPath -Raw
+$accountsCodeBehind = Get-Content $accountsCodePath -Raw
 $accountsSource = $accountsXaml + "`n" + $accountsCodeBehind
-if ($accountsSource -notmatch 'capital_drawings' -or $accountsSource -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be one of the nine category groups in AccountsView XAML or code-behind.' }
+if ($accountsSource -notmatch 'capital_drawings' -or $accountsSource -notmatch 'رأس المال والسحوبات') { throw 'Capital and drawings must be verified across AccountsView.xaml and AccountsView.xaml.cs.' }
+if ($accountsXamlPath -notmatch 'AccountsView\.xaml$' -or $accountsCodePath -notmatch 'AccountsView\.xaml\.cs$') { throw 'Both AccountsView XAML and code-behind must be explicitly included in the account verifier.' }
 if ($mainXaml -match 'cmbTypeFilter|كل الأنواع|للعرض فقط') { throw 'The generic all-types filter/read-only menu labels must not be present.' }
 $productEditorXaml = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml') -Raw
 $productEditorCode = Get-Content (Join-Path $root 'Views/ProductEditorWindow.xaml.cs') -Raw
-if ($productEditorXaml -notmatch 'txtQuantity' -or $productEditorXaml -notmatch 'cmbWarehouse' -or (Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw) -notmatch 'StockAdjustmentEngine.Build') { throw 'Product create/edit must include warehouse quantity and stock adjustment posting.' }
+$workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
+if ($productEditorXaml -notmatch 'txtQuantity' -or $productEditorXaml -notmatch 'cmbWarehouse' -or $workspaceText -notmatch 'StockAdjustmentEngine\.Build') { throw 'Product create/edit must include warehouse quantity and stock adjustment posting in AccountingWorkspaceService.' }
+if ($workspaceText.Contains('Formatting.None') -and -not $workspaceText.Contains('Newtonsoft.Json.Formatting.None') -and $workspaceText -notmatch 'using Newtonsoft\.Json;') { throw 'AccountingWorkspaceService must fully qualify Newtonsoft.Json.Formatting.None or import Newtonsoft.Json.' }
 foreach ($path in @('<OutputPath>bin\Debug\x86\</OutputPath>','<OutputPath>bin\Release\x86\</OutputPath>','<Link>x86\SQLite.Interop.dll</Link>','CopySQLiteInteropToX86Output')) { if ($projectText -notmatch [regex]::Escape($path)) { throw "x86 output/native SQLite copy missing: $path" } }
+$workflowText = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
+$installerText = Get-Content (Join-Path $root 'Installer/Rashidi-Accountant.iss') -Raw
+if (-not $workflowText.Contains('.\bin\Release\x86\Rashidi.Accountant.Windows.exe') -or -not $workflowText.Contains('.\bin\Release\x86\*') -or -not $installerText.Contains('..\bin\Release\x86\*')) { throw 'Build, portable ZIP and installer must all use the bin\Release\x86 output directory.' }
+if ($workflowText.Contains('.\bin\Release\Rashidi.Accountant.Windows.exe') -or $installerText.Contains('..\bin\Release\*')) { throw 'Legacy non-x86 output paths must not be used in build or installer scripts.' }
 if ($mainCode -notmatch 'SafeFireAndForget') { throw 'Fire-and-forget UI tasks must have a safe exception sink.' }
+$accountsCodeBehind = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
+if ($accountsXaml -notmatch 'Click="OpenRow_Click"' -or $accountsXaml -notmatch 'PreviewKeyDown="GridRecords_PreviewKeyDown"' -or $accountsCodeBehind -notmatch 'AccountOpenRequested' -or $mainCode -notmatch 'accounts.AccountOpenRequested' -or $mainCode -notmatch 'OpenAccountRow') { throw 'Each account row must open its ledger by row button, Enter, or double-click through MainWindow.' }
+if ($mainCode -notmatch '_section == "accounts"' -or $mainCode -notmatch 'DataGrid_DoubleClick') { throw 'Double-click on an account row must route to AccountDetailWindow rather than the generic editor.' }
+$productViewXamlText = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml') -Raw
+$productViewCodeText = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml.cs') -Raw
+if ($productViewXamlText -notmatch 'btnArchiveSelected' -or $productViewXamlText -notmatch 'Click="Archive_Click"' -or $productViewCodeText -notmatch 'ArchiveProductRequested' -or $mainCode -notmatch 'ArchiveSelectedProduct\(' -or $workspaceText -notmatch 'LocalMutation.Upsert\("products"') { throw 'Product deletion/archive must be wired from the UI through the synchronized workspace tombstone path.' }
+if ($workspaceText -notmatch 'product\["isDeleted"\] = true' -or $workspaceText -notmatch 'product\["isArchived"\] = false' -or $workspaceText -notmatch 'product.Remove\("deletedAt"\)') { throw 'Product delete/archive/restore flags must be mutually exclusive and timestamps reset on restore.' }
 
 # Independent page-host architecture: MainWindow has no shared named DataGrid.
 if ($mainXaml -notmatch 'x:Name="PageHost"' -or $mainXaml -notmatch '<ContentControl') { throw 'MainWindow must host dedicated section pages using ContentControl.' }

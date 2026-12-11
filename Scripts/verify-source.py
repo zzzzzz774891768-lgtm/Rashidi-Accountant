@@ -424,5 +424,52 @@ for token in ["SortAccountRows", "CanViewAccountCategory", "OpenInvoiceForAccoun
 if "page.RecordsGrid.IsReadOnly = true" not in main_cs:
     fail("Accounts list must not expose unsaved inline edits")
 
+
+# Stage 6 regressions: account-ledger navigation, product lifecycle and exact x86 build paths.
+accounts_xaml = (ROOT / "Views/Pages/AccountsView.xaml").read_text(encoding="utf-8-sig")
+accounts_cs = (ROOT / "Views/Pages/AccountsView.xaml.cs").read_text(encoding="utf-8-sig")
+if "capital_drawings" not in accounts_xaml + accounts_cs or "رأس المال والسحوبات" not in accounts_xaml + accounts_cs:
+    fail("Accounts verifier must inspect both AccountsView.xaml and AccountsView.xaml.cs for capital_drawings")
+main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["Click=\"OpenRow_Click\"", "PreviewKeyDown=\"GridRecords_PreviewKeyDown\""]:
+    if token not in accounts_xaml:
+        fail(f"Account rows must expose direct ledger opening through {token}")
+for token in ["AccountOpenRequested", "OpenRow_Click", "GridRecords_PreviewKeyDown"]:
+    if token not in accounts_cs:
+        fail(f"Account view is missing ledger-open handler {token}")
+for token in ["accounts.AccountOpenRequested", "OpenAccountRow", "_section == \"accounts\"", "DataGrid_DoubleClick"]:
+    if token not in main_cs:
+        fail(f"MainWindow account ledger navigation is missing {token}")
+workspace = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding="utf-8-sig")
+if "StockAdjustmentEngine.Build" not in workspace:
+    fail("StockAdjustmentEngine.Build must be verified in AccountingWorkspaceService.cs, its actual implementation file")
+if "Formatting.None" in workspace and "Newtonsoft.Json.Formatting.None" not in workspace and "using Newtonsoft.Json;" not in workspace:
+    fail("AccountingWorkspaceService must qualify Newtonsoft.Json.Formatting.None or import Newtonsoft.Json")
+products_xaml = (ROOT / "Views/Pages/ProductsView.xaml").read_text(encoding="utf-8-sig")
+products_cs = (ROOT / "Views/Pages/ProductsView.xaml.cs").read_text(encoding="utf-8-sig")
+for token in ["btnArchiveSelected", "Click=\"Archive_Click\""]:
+    if token not in products_xaml:
+        fail(f"Product lifecycle UI control is missing {token}")
+for token in ["ArchiveProductRequested", "RestoreProductRequested"]:
+    if token not in products_cs:
+        fail(f"Product lifecycle action is missing {token}")
+for token in ["ArchiveSelectedProduct(", "_workspace.ArchiveProduct(row.Id)", "_workspace.RestoreProduct(row.Id)"]:
+    if token not in main_cs:
+        fail(f"Product delete/archive/restore route is missing {token}")
+for token in ['product["isDeleted"] = true', 'product["isArchived"] = false', 'LocalMutation.Upsert("products"']:
+    if token not in workspace:
+        fail(f"Product tombstone must be explicit and synchronized: {token}")
+if not ('product.Remove("deletedAt")' in workspace and 'product.Remove("archivedAt")' in workspace):
+    fail("Product restore must clear stale deletion/archive timestamps")
+workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
+installer = (ROOT / "Installer/Rashidi-Accountant.iss").read_text(encoding="utf-8-sig")
+for token in [r".\bin\Release\x86\Rashidi.Accountant.Windows.exe", r".\bin\Release\x86\*"]:
+    if token not in workflow:
+        fail(f"GitHub Actions must use the actual Release x86 output directory: {token}")
+if r"..\bin\Release\x86\*" not in installer:
+    fail("Inno Setup must package from ..\\bin\\Release\\x86\\*")
+if r".\bin\Release\Rashidi.Accountant.Windows.exe" in workflow or r"..\bin\Release\*" in installer:
+    fail("Legacy non-x86 output paths must not be used")
+
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

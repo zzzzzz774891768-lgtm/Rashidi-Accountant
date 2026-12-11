@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -544,6 +544,12 @@ namespace Rashidi.Accountant.Windows.Views
                 accounts.BalanceFilterSelected += tag => { _accountBalanceFilter = String.IsNullOrWhiteSpace(tag) ? "all" : tag.Trim(); LoadRows(); };
                 accounts.SortSelected += tag => { _accountSortFilter = String.IsNullOrWhiteSpace(tag) ? "default" : tag.Trim(); LoadRows(); };
                 accounts.AccountActionRequested += HandleAccountAction;
+                accounts.AccountOpenRequested += row => OpenAccountRow(row);
+                accounts.AccountSearchRequested += query =>
+                {
+                    var value = query ?? String.Empty;
+                    if (!String.Equals(txtSearch.Text ?? String.Empty, value, StringComparison.Ordinal)) txtSearch.Text = value;
+                };
                 accounts.CreateAccountRequested += (s, e) => CreateAccountFromAccountsView();
                 accounts.QuickDailyExpenseRequested += note => OpenQuickDailyExpense(note);
                 accounts.SetQuickExpenseAvailability(HasPermission("manage_expenses"));
@@ -1659,6 +1665,15 @@ namespace Rashidi.Accountant.Windows.Views
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح المصروف السريع", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
 
+        private void OpenAccountRow(CloudRow row)
+        {
+            if (row == null) return;
+            JObject account;
+            try { account = JObject.Parse(row.RawJson ?? "{}"); }
+            catch (Exception ex) { MessageBox.Show("تعذر قراءة بيانات الحساب: " + ex.Message, "فتح كشف الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            OpenAccountDetail(account);
+        }
+
         private void HandleAccountAction(string action)
         {
             var row = dataGrid == null ? null : dataGrid.SelectedItem as CloudRow;
@@ -2322,6 +2337,13 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (_section == "dailyTransactions") { OpenUnifiedTransactionDetails(); return; }
             if (_section == "dailyClosings") { OpenSelectedDailyClosingDetails(); return; }
+            if (_section == "accounts")
+            {
+                var activeGrid = sender as DataGrid;
+                var selectedAccountRow = activeGrid == null ? null : activeGrid.SelectedItem as CloudRow;
+                OpenAccountRow(selectedAccountRow);
+                return;
+            }
             EditSelected();
         }
 
@@ -2379,6 +2401,20 @@ namespace Rashidi.Accountant.Windows.Views
             var productsPage = PageHost.Content as ProductsView;
             var selected = productsPage != null ? productsPage.SelectedProduct : (dataGrid == null ? null : dataGrid.SelectedItem as CloudRow);
             if (selected == null) return;
+            if (_collection == "accounts")
+            {
+                JObject account;
+                try { account = JObject.Parse(selected.RawJson ?? "{}"); }
+                catch { MessageBox.Show("تعذر قراءة بيانات الحساب المحدد."); return; }
+                if (!CanManageAccountRecord((string)account["category"])) { MessageBox.Show("لا تملك صلاحية تعديل هذا الحساب."); return; }
+                try
+                {
+                    var accountEditor = new AccountEditorWindow(_workspace, account) { Owner = this };
+                    if (accountEditor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
+                }
+                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تعديل الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                return;
+            }
             if (_collection == "invoices" && _section == "returns")
             {
                 await ProcessReturnForSelectedInvoiceAsync();
@@ -2641,8 +2677,14 @@ namespace Rashidi.Accountant.Windows.Views
             try
             {
                 _workspace.ArchiveProduct(row.Id);
+                var changedProduct = _workspace.ReadCollection("products").FirstOrDefault(x => String.Equals((string)x["id"], row.Id, StringComparison.Ordinal));
+                var archived = changedProduct != null && MoneyMath.B(changedProduct, "isArchived");
                 LoadRows();
-                SafeFireAndForget(TrySyncAsync(false), "مزامنة أرشفة الصنف");
+                MessageBox.Show(archived
+                    ? "تمت أرشفة الصنف؛ احتُفظ بسجلاته التاريخية ومخزونه دون ظهوره في قائمة الأصناف النشطة."
+                    : "تم حذف الصنف منطقياً؛ سيختفي من القائمة النشطة مع بقاء سجل المزامنة.",
+                    archived ? "تمت الأرشفة" : "تم الحذف", MessageBoxButton.OK, MessageBoxImage.Information);
+                SafeFireAndForget(TrySyncAsync(false), "مزامنة حذف أو أرشفة الصنف");
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر أرشفة الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
@@ -2664,7 +2706,8 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void DataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            var selected = dataGrid.SelectedItem as CloudRow;
+            var sourceGrid = sender as DataGrid;
+            var selected = sourceGrid == null ? null : sourceGrid.SelectedItem as CloudRow;
             JObject node = null;
             if (selected != null)
             {
