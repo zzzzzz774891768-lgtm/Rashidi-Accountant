@@ -50,6 +50,31 @@ jobs:
         shell: pwsh
         run: ./Scripts/verify-source.ps1
 
+      - name: Setup Python for operations regression checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Verify cross-platform project structure and stage 6 regressions
+        shell: pwsh
+        run: python ./Scripts/verify-source.py
+
+      - name: Verify account chart and ledger regressions
+        shell: pwsh
+        run: python ./Scripts/verify-accounts-stage1-regressions.py
+
+      - name: Verify stage 6 account navigation and product lifecycle
+        shell: pwsh
+        run: python ./Scripts/verify-stage6-ui.py
+
+      - name: Verify daily journal, transactions and daily closing
+        shell: pwsh
+        run: python ./Scripts/verify-operations-stage5.py
+
+      - name: Verify account navigation, invoice visibility, product deletion and SQLite sync locking
+        shell: pwsh
+        run: python ./Scripts/verify-stage7-data-ui.py
+
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
