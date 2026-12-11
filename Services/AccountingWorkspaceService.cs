@@ -422,7 +422,7 @@ namespace Rashidi.Accountant.Windows.Services
                     var updated = JObject.Parse(stockMutation.RawJson);
                     CopyProductMetadata(product, updated);
                     if (purchasePriceChanged) updated["avgCost"] = product["avgCost"];
-                    stockMutation.RawJson = updated.ToString(Formatting.None);
+                    stockMutation.RawJson = updated.ToString(Newtonsoft.Json.Formatting.None);
                     mutations.AddRange(stockMutations);
                 }
                 else
