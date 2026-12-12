@@ -55,9 +55,9 @@ check("Toolbar and Reports page both gate export with export_share_pdf", '_sessi
 
 # Common PDF layout reproduces the visible Android-style ruled table and supports pagination.
 check("Shared PDF engine has reusable RTL Arabic grid-report export", 'ExportGridReport' in pdf and 'FlowDirection.RightToLeft' in pdf and 'FormattedText' in pdf)
-check("PDF grid draws both horizontal and vertical cell borders", 'dc.DrawRectangle(new SolidColorBrush(background), border, rect)' in pdf and 'new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 0.75)' in pdf)
-check("PDF grid repeats headers on each page and shows page counters", 'DrawDynamicGridRow(dc, ref right, TableTop, HeaderHeight, headers, true' in pdf and 'Math.Ceiling(contentRows.Count / (double)rowsPerPage)' in pdf and 'صفحة ' in pdf)
-check("PDF writer streams A4 page images one at a time and writes valid PDF 1.4", 'Render and write one page at a time' in pdf and 'WriteAscii(file, "%PDF-1.4' in pdf and 'startxref' in pdf)
+check("PDF grid draws Android-style horizontal and vertical black cell rules", 'DrawFullGridTable' in pdf and 'dc.DrawLine(borderPen' in pdf and 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf and 'var outerPen' in pdf)
+check("PDF grid repeats headers on every paginated page and shows page counters", 'DrawFullGridTable(dc, headers, rows, widths' in pdf and 'Math.Ceiling(Math.Max(1, safeRows.Count)' in pdf and 'صفحة ' in pdf)
+check("PDF writer streams crisp A4 portrait page images one at a time and writes valid PDF 1.4", 'Render one page at a time' in pdf and '/MediaBox [0 0 595 842]' in pdf and 'WriteAscii(file, "%PDF-1.4' in pdf and 'startxref' in pdf)
 
 # Daily cash close safeguards and honest interop semantics.
 preview = workspace[workspace.find('public JObject PreviewDailyCashClosing'):workspace.find('public JObject CloseDailyCashbox')]

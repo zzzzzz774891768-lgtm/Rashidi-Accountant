@@ -127,9 +127,9 @@ check('PdfDocumentPreviewWindow.ShowPreview' in main_cs[main_cs.find('private vo
       "Generic record print opens a preview before native print dialog")
 check('new PrintDialog()' in preview_cs and 'PrintDocument(paginator' in preview_cs and 'new SaveFileDialog' in preview_cs,
       "Only the shared preview component invokes SaveFileDialog and PrintDialog after review")
-check('FlowDocumentReader' in preview_cs and 'FlowDocumentReaderViewingMode.Page' in preview_cs and 'FlowDirection.RightToLeft' in preview_cs and 'PageWidth = 1122.52' in preview_cs,
+check('FlowDocumentReader' in preview_cs and 'FlowDocumentReaderViewingMode.Page' in preview_cs and 'FlowDirection.RightToLeft' in preview_cs and 'PageWidth = 793.70' in preview_cs and 'PageHeight = 1122.52' in preview_cs,
       "Preview component uses paginated RTL A4 document reader")
-check('BorderThickness = new Thickness(0.45)' in preview_cs and 'IsHeader = true' in preview_cs and 'CreateRow(safeHeaders, true' in preview_cs and 'لا توجد سجلات مطابقة' in preview_cs,
+check('BorderThickness = new Thickness(1.0)' in preview_cs and 'IsHeader = true' in preview_cs and 'CreateRow(safeHeaders, safeHeaders, true' in preview_cs and 'لا توجد سجلات مطابقة' in preview_cs and 'Brush("#FDE68A")' in preview_cs,
       "Preview component shows bordered rows, page-repeating table header and an empty-state row")
 check('PdfDocumentPreviewWindow.cs' in project and 'Views\\PdfDocumentPreviewWindow.cs' in project,
       "Shared preview implementation is registered in the explicit legacy project")

@@ -58,12 +58,12 @@ check("Independent JSON backup/restore remains separate from report exports", 'E
 
 # Dedicated PDF directory renderer: RTL font shaping, page breaks, grid/border lines.
 check("PDF service exposes directory-row data structure", 'class AccountDirectoryRow' in pdf_cs)
-check("PDF service exports a multi-page account directory and reports the true filtered row count", 'ExportAccountDirectory' in pdf_cs and 'Math.Ceiling(contentRows.Count / (double)rowsPerPage)' in pdf_cs and 'var totalRows = safeRows.Count;' in pdf_cs and 'pageRows, totalRows, pageIndex + 1' in pdf_cs)
-check("Directory PDF repeats a full table header per page", 'DrawDirectoryTableRow(dc, ref x, TableTop, HeaderHeight, DirectoryColumnHeaders, true, 0)' in pdf_cs)
-check("Directory PDF draws full cell borders and alternating rows", 'dc.DrawRectangle(new SolidColorBrush(background), border, rect)' in pdf_cs and 'Color.FromRgb(248, 250, 252)' in pdf_cs)
+check("PDF service exports account directory through paginated shared renderer and preserves filtered count", 'ExportAccountDirectory' in pdf_cs and 'safeRows.Count.ToString("N0"' in pdf_cs and 'ExportGridReport(filePath' in pdf_cs and 'Math.Ceiling(Math.Max(1, safeRows.Count)' in pdf_cs)
+check("Directory PDF repeats the Android-style full table header on every page", 'DrawFullGridTable(dc, headers, rows, widths' in pdf_cs and 'DrawReportHeader(dc, storeName' in pdf_cs)
+check("Directory PDF draws full black cell borders and alternating rows", 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf_cs and 'zebraFill' in pdf_cs and 'outerPen' in pdf_cs)
 check("Directory PDF uses Arabic RTL Tahoma shaping", 'FlowDirection.RightToLeft' in pdf_cs and 'new FontFamily("Tahoma")' in pdf_cs)
 check("Directory PDF uses same PDF 1.4 writer/xref path", 'WritePdf(filePath, pageCount' in pdf_cs and 'startxref' in pdf_cs and 'xref\\n0 ' in pdf_cs)
-check("Directory PDF carries page number and total account count", 'إجمالي الحسابات:' in pdf_cs and 'صفحة ' in pdf_cs)
+check("Directory PDF carries page number and total account count", 'عدد الحسابات:' in pdf_cs and 'DrawFooter(dc, userName, pageNumber, pageCount, totalRows)' in pdf_cs)
 
 # Scrollable account categories and large account lists.
 check("Account category collection has its own vertical scroll area", '<ScrollViewer VerticalScrollBarVisibility="Auto"' in accounts_xaml and 'MaxHeight="250"' in accounts_xaml)

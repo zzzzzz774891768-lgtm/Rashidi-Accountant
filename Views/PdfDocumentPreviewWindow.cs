@@ -103,11 +103,11 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 FlowDirection = FlowDirection.RightToLeft,
                 FontFamily = new FontFamily("Tahoma"),
-                FontSize = 10,
-                PageWidth = 1122.52,
-                PageHeight = 793.70,
-                PagePadding = new Thickness(34),
-                ColumnWidth = 1054,
+                FontSize = 11,
+                PageWidth = 793.70,
+                PageHeight = 1122.52,
+                PagePadding = new Thickness(28, 30, 28, 36),
+                ColumnWidth = 737.70,
                 IsColumnWidthFlexible = false,
                 Background = Brushes.White
             };
@@ -122,15 +122,24 @@ namespace Rashidi.Accountant.Windows.Views
 
             var safeHeaders = headers == null || headers.Count == 0 ? new List<string> { "البيان" } : headers.ToList();
             var safeRows = rows == null ? new List<IList<string>>() : rows.Where(x => x != null).ToList();
-            var table = new Table { CellSpacing = 0, BorderBrush = Brush("#94A3B8"), BorderThickness = new Thickness(0.8), FlowDirection = FlowDirection.RightToLeft };
-            var width = 1054d / safeHeaders.Count;
-            for (var i = 0; i < safeHeaders.Count; i++) table.Columns.Add(new TableColumn { Width = new GridLength(width) });
-            var headerGroup = new TableRowGroup();
-            headerGroup.Rows.Add(CreateRow(safeHeaders, true, 0, safeHeaders.Count));
+            var contentWidth = 737.70;
+            var weights = safeHeaders.Select((header, index) => ColumnWeight(header, index, safeHeaders.Count)).ToList();
+            var totalWeight = Math.Max(1.0, weights.Sum());
+            var table = new Table
+            {
+                CellSpacing = 0,
+                BorderBrush = Brush("#000000"),
+                BorderThickness = new Thickness(1.5),
+                FlowDirection = FlowDirection.RightToLeft
+            };
+            for (var i = 0; i < safeHeaders.Count; i++)
+                table.Columns.Add(new TableColumn { Width = new GridLength(contentWidth * weights[i] / totalWeight) });
+            var headerGroup = new TableRowGroup { IsHeader = true };
+            headerGroup.Rows.Add(CreateRow(safeHeaders, safeHeaders, true, 0, safeHeaders.Count));
             table.RowGroups.Add(headerGroup);
             var bodyGroup = new TableRowGroup();
-            for (var i = 0; i < safeRows.Count; i++) bodyGroup.Rows.Add(CreateRow(safeRows[i], false, i, safeHeaders.Count));
-            if (safeRows.Count == 0) bodyGroup.Rows.Add(CreateRow(new[] { "لا توجد سجلات مطابقة" }, false, 0, safeHeaders.Count));
+            for (var i = 0; i < safeRows.Count; i++) bodyGroup.Rows.Add(CreateRow(safeRows[i], safeHeaders, false, i, safeHeaders.Count));
+            if (safeRows.Count == 0) bodyGroup.Rows.Add(CreateRow(new[] { "لا توجد سجلات مطابقة" }, safeHeaders, false, 0, safeHeaders.Count));
             table.RowGroups.Add(bodyGroup);
             document.Blocks.Add(table);
             document.Blocks.Add(new Paragraph(new Run("تاريخ المعاينة: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm")))
@@ -138,32 +147,62 @@ namespace Rashidi.Accountant.Windows.Views
             return document;
         }
 
-        private static TableRow CreateRow(IList<string> values, bool header, int index, int columnCount)
+        private static TableRow CreateRow(IList<string> values, IList<string> headers, bool header, int index, int columnCount)
         {
+            var isTotal = !header && values != null && values.Any(value => value != null && value.Contains("إجمالي"));
+            var isFinal = !header && values != null && values.Any(value => value != null && value.Contains("صافي رأس المال"));
+            var background = header ? Brush("#FDE68A") : isFinal ? Brush("#FEF3C7") : isTotal ? Brush("#F3F4F6") : (index % 2 == 0 ? Brushes.White : Brush("#F8FAFC"));
             var row = new TableRow
             {
-                Background = header ? Brush("#1E3A8A") : (index % 2 == 0 ? Brush("#F1F5F9") : Brushes.White),
-                FontWeight = header ? FontWeights.Bold : FontWeights.Normal
+                Background = background,
+                FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal
             };
+            var count = Math.Max(1, columnCount);
+            var headerFont = count >= 13 ? 10.0 : count >= 9 ? 11.0 : 11.6;
+            var bodyFont = count >= 13 ? 9.4 : count >= 9 ? 10.4 : 11.2;
             for (var i = 0; i < columnCount; i++)
             {
-                var paragraph = new Paragraph(new Run(values != null && i < values.Count ? values[i] ?? String.Empty : String.Empty))
+                var text = values != null && i < values.Count ? values[i] ?? String.Empty : String.Empty;
+                var paragraph = new Paragraph(new Run(text))
                 {
                     Margin = new Thickness(0),
-                    FontSize = header ? (columnCount > 10 ? 7.1 : 8.5) : (columnCount > 10 ? 6.7 : 8.0),
-                    FontWeight = header ? FontWeights.Bold : FontWeights.Normal,
-                    TextAlignment = TextAlignment.Center,
-                    Foreground = header ? Brushes.White : Brush("#1E293B")
+                    FontSize = header ? headerFont : bodyFont,
+                    LineHeight = (header ? headerFont : bodyFont) + 3,
+                    FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal,
+                    TextAlignment = header ? TextAlignment.Center : CellAlignment(headers != null && i < headers.Count ? headers[i] : String.Empty, text),
+                    Foreground = Brushes.Black
                 };
+                var cellBackground = background;
                 row.Cells.Add(new TableCell(paragraph)
                 {
-                    Padding = new Thickness(4, 4, 4, 4),
-                    BorderBrush = Brush("#CBD5E1"),
-                    BorderThickness = new Thickness(0.45),
-                    Background = header ? Brush("#1E3A8A") : (index % 2 == 0 ? Brush("#F1F5F9") : Brushes.White)
+                    Padding = new Thickness(4, 5, 4, 5),
+                    BorderBrush = Brush("#000000"),
+                    BorderThickness = new Thickness(1.0),
+                    Background = cellBackground
                 });
             }
             return row;
+        }
+
+        private static double ColumnWeight(string rawHeader, int index, int count)
+        {
+            var header = (rawHeader ?? String.Empty).Trim();
+            if (header == "م" || header == "#" || header == "رقم تسلسلي") return 0.58;
+            if (new[] { "البيان", "التفاصيل", "الوصف", "الصنف", "الحساب", "الاسم", "الطرف", "البند", "العميل", "المورد", "الملاحظات", "المنتج" }.Any(token => header.Contains(token))) return 2.35;
+            if (new[] { "التاريخ", "الوقت", "المرجع", "الرقم", "الكمية", "الهاتف" }.Any(token => header.Contains(token))) return 1.05;
+            if (count <= 3 && index == 0) return 2.0;
+            return 1.30;
+        }
+
+        private static TextAlignment CellAlignment(string header, string value)
+        {
+            var h = (header ?? String.Empty).Trim();
+            if (h == "م" || h == "#" || new[] { "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "المدين", "الدائن", "العدد", "الهاتف", "الحالة" }.Any(token => h.Contains(token)))
+                return TextAlignment.Center;
+            var text = (value ?? String.Empty).Trim();
+            if (text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0)))
+                return TextAlignment.Center;
+            return TextAlignment.Right;
         }
 
         private void SavePdf_Click(object sender, RoutedEventArgs e)
