@@ -150,7 +150,7 @@ $accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xam
 foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
 $mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
 foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ طلبات البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
-$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel">')
+$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel"')
 $statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
 if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }
 $dashboardMarkup = $mainXamlText.Substring($dashboardStart, $statsStart - $dashboardStart)
