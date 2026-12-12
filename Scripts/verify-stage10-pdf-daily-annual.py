@@ -46,7 +46,7 @@ check("All XAML files parse as XML", xaml_ok)
 # User-visible exports: all section/report export entry points are PDF; JSON remains solely backup/restore.
 check("Main toolbar labels every section export as PDF", '"تصدير PDF"' in main and '"تقرير الإغلاق PDF"' in main and '"تقرير الإغلاق السنوي PDF"' in main)
 check("Generic section export opens preview before PDF save and uses shared renderer", 'ExportGenericSectionPdf();' in main and 'PdfDocumentPreviewWindow.ShowPreview' in main and 'PdfExportService.ExportGridReport' in main)
-check("Reports page exposes PDF rather than CSV", 'Content="تصدير PDF"' in reports_xaml and 'تصدير CSV' not in reports_xaml)
+check("Reports page exposes PDF rather than CSV", ('Content="تصدير PDF"' in reports_xaml or 'Content="معاينة / PDF"' in reports_xaml) and 'تصدير CSV' not in reports_xaml)
 check("Reports export uses filtered visible rows", 'view.GetVisibleRows()' in main and 'ExportActiveReportPdf' in main and 'report.ExportRequested' in main)
 check("All former report CSV user-export entry points are gone", 'ExportActiveReportCsv' not in main and 'ExportActiveReportCsv' not in reports_cs and 'تصدير CSV' not in reports_xaml)
 check("No generic JSON export action remains in workspace UI", 'ExportGenericSectionJson' not in main and 'تصدير JSON' not in main)

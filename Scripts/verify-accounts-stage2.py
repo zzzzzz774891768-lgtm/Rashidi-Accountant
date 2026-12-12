@@ -54,7 +54,7 @@ for token in ['openingType != "opening"', 'partyId, id', 'accountLine == null', 
 
 for token in ['txtFromDate', 'txtToDate', 'cmbLedgerType', 'txtLedgerSearch', 'txtPreviousBalance', 'txtPeriodSummary', 'Counterpart', 'UserName', 'btnAccountInvoice', 'btnArchiveAccount', 'btnRestoreAccount', 'btnDeleteAccount', 'txtCreditWarning', 'btnPrintLedger']:
     check(token in ledger_xaml + ledger_cs, 'Account ledger component ' + token)
-for token in ['ComputeSignedLineDelta', 'TransactionSortKey', 'periodOpening', 'رصيد سابق / منقول', 'IsOpeningForAccount', 'ComputeAccountBalances', 'MatchesLedgerType', 'debit_only', 'credit_only', 'invoices_only', 'vouchers_only', 'CopyBalance_Click', 'CopyPhone_Click', 'WhatsApp_Click']:
+for token in ['ComputeSignedLineDelta', 'TransactionSortKey', 'periodOpening', 'رصيد سابق / منقول', 'IsOpeningForAccount', 'ComputeAccountBalances', 'MatchesLedgerType', 'alayh_only', 'lahu_only', 'invoices_only', 'vouchers_only', 'CopyBalance_Click', 'CopyPhone_Click', 'WhatsApp_Click']:
     check(token in ledger_cs, 'Account ledger calculation/action ' + token)
 check('if (category == "bank" || category == "wallet")' in ledger_cs,
       'Only bank and wallet ledgers use available/negative balance wording (Android parity)')
@@ -73,8 +73,8 @@ check('page.RecordsGrid.IsReadOnly = true' in main_cs,
       'Account list prevents unpersisted inline edits')
 check('!HasPermission("view_statements")' in main_cs and 'export_share_pdf' in ledger_cs and 'send_whatsapp' in ledger_cs,
       'Statement, printing/export and WhatsApp actions honor granular permissions')
-check('إجمالي الأرصدة المدينة' in accounts_xaml and 'إجمالي الأرصدة الدائنة' in accounts_xaml,
-      'Trial-balance KPI labels explicitly refer to account balances')
+check('إجمالي الأرصدة (له)' in accounts_xaml and 'إجمالي الأرصدة (عليه)' in accounts_xaml,
+      'Account balance KPI labels use له / عليه instead of debit / credit terms')
 check('رأس المال: ' in main_cs and 'المسحوبات: ' in main_cs and 'الصافي: ' in main_cs,
       'Capital and drawings category shows split totals and net amount')
 

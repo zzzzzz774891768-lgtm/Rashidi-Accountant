@@ -57,8 +57,8 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 var debit = cmbDebit.SelectedValue == null ? "" : cmbDebit.SelectedValue.ToString();
                 var credit = cmbCredit.SelectedValue == null ? "" : cmbCredit.SelectedValue.ToString();
-                if (String.IsNullOrWhiteSpace(debit) || String.IsNullOrWhiteSpace(credit)) throw new InvalidOperationException("اختر الحساب المدين والحساب الدائن.");
-                if (debit == credit) throw new InvalidOperationException("يجب أن يكون الحساب المدين مختلفاً عن الحساب الدائن.");
+                if (String.IsNullOrWhiteSpace(debit) || String.IsNullOrWhiteSpace(credit)) throw new InvalidOperationException("اختر الحساب الأول والحساب المقابل.");
+                if (debit == credit) throw new InvalidOperationException("يجب أن يكون الحساب الأول مختلفاً عن الحساب المقابل.");
                 double amount;
                 if (!MoneyMath.TryParseDoubleInput(txtAmount.Text, out amount))
                     throw new InvalidOperationException("أدخل مبلغاً رقمياً صحيحاً.");

@@ -12,8 +12,8 @@
    <DataGrid.Columns>
     <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="105"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="78"/>
     <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="125"/><DataGridTextColumn Header="نوع الحركة" Binding="{Binding Type}" Width="150"/>
-    <DataGridTextColumn Header="البيان" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الحساب المدين" Binding="{Binding DebitAccount}" Width="1.5*"/>
-    <DataGridTextColumn Header="الحساب الدائن" Binding="{Binding CreditAccount}" Width="1.5*"/><DataGridTextColumn Header="مدين" Binding="{Binding DebitTotal}" Width="110"/><DataGridTextColumn Header="دائن" Binding="{Binding CreditTotal}" Width="110"/><DataGridTextColumn Header="المبلغ" Binding="{Binding Total}" Width="115"/>
+    <DataGridTextColumn Header="البيان" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الحساب الأول" Binding="{Binding DebitAccount}" Width="1.5*"/>
+    <DataGridTextColumn Header="الحساب المقابل" Binding="{Binding CreditAccount}" Width="1.5*"/><DataGridTextColumn Header="قيمة الجانب الأول" Binding="{Binding DebitTotal}" Width="110"/><DataGridTextColumn Header="قيمة الجانب المقابل" Binding="{Binding CreditTotal}" Width="110"/><DataGridTextColumn Header="المبلغ" Binding="{Binding Total}" Width="115"/>
     <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/><DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="120"/>
    </DataGrid.Columns>
   </DataGrid>

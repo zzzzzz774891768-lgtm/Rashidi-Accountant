@@ -8,7 +8,7 @@
   <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="18"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
    <TextBlock Text="اسم التصنيف"/><TextBox x:Name="txtName" Height="34" Margin="0,4,0,12"/>
    <TextBlock Text="الأيقونة (رمز تعبيري)"/><TextBox x:Name="txtEmoji" Text="📂" Height="34" Margin="0,4,0,12"/>
-   <TextBlock Text="طبيعة الرصيد"/><ComboBox x:Name="cmbNature" SelectedIndex="0" Margin="0,4,0,12"><ComboBoxItem Content="مدين — مثل العملاء والمصروفات" Tag="debit"/><ComboBoxItem Content="دائن — مثل الموردين والإيرادات" Tag="credit"/></ComboBox>
+   <TextBlock Text="طبيعة الرصيد"/><ComboBox x:Name="cmbNature" SelectedIndex="0" Margin="0,4,0,12"><ComboBoxItem Content="عليه — مبالغ مستحقة على الطرف" Tag="debit"/><ComboBoxItem Content="له — مبالغ مستحقة للطرف" Tag="credit"/></ComboBox>
    <TextBlock Text="اللون"/><ComboBox x:Name="cmbColor" SelectedIndex="0" Margin="0,4,0,12"><ComboBoxItem Content="برتقالي" Tag="#F59E0B"/><ComboBoxItem Content="أزرق" Tag="#2563EB"/><ComboBoxItem Content="أخضر" Tag="#16A34A"/><ComboBoxItem Content="بنفسجي" Tag="#7C3AED"/><ComboBoxItem Content="فيروزي" Tag="#0F766E"/></ComboBox>
    <TextBlock x:Name="txtError" Foreground="#B91C1C" TextWrapping="Wrap"/>
   </StackPanel></ScrollViewer></Border>

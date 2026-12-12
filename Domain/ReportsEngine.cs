@@ -188,18 +188,18 @@ namespace Rashidi.Accountant.Windows.Domain
                     };
                     addPositionRow("position-liquidity", "إجمالي السيولة (الصناديق والبنوك والمحافظ)", liquidity, 0d, "أرصدة الحسابات النشطة حتى " + to);
                     addPositionRow("position-inventory-cost", "قيمة المخزون المتاح بالتكلفة", inventoryCost, 0d, "قيمة المخزون بسعر البيع: " + N(inventorySale));
-                    addPositionRow("position-customer-debt", "ديون لنا عند العملاء", customerReceivables, 0d, "عدد العملاء المدينين: " + debtorCustomers);
-                    addPositionRow("position-supplier-credit", "سلف وأرصدة لنا عند الموردين", supplierReceivables, 0d, "أرصدة دائنة لصالح المنشأة لدى الموردين");
-                    addPositionRow("position-supplier-debt", "مستحقات علينا للموردين", 0d, supplierPayables, "عدد الموردين الدائنين: " + creditorSuppliers);
-                    addPositionRow("position-customer-credit", "أرصدة دائنة للعملاء علينا", 0d, customerPayables, "دفعات مقدمة / أرصدة لصالح العملاء");
+                    addPositionRow("position-customer-debt", "مبالغ مستحقة لنا لدى العملاء", customerReceivables, 0d, "عدد العملاء الذين عليهم رصيد لنا: " + debtorCustomers);
+                    addPositionRow("position-supplier-credit", "مبالغ لنا لدى الموردين", supplierReceivables, 0d, "أرصدة مستحقة لنا لدى الموردين");
+                    addPositionRow("position-supplier-debt", "مبالغ مستحقة علينا للموردين", 0d, supplierPayables, "عدد الموردين الذين لهم رصيد مستحق: " + creditorSuppliers);
+                    addPositionRow("position-customer-credit", "أرصدة مستحقة للعملاء علينا", 0d, customerPayables, "دفعات مقدمة / مبالغ لهم لدى المنشأة");
                     addPositionRow("position-tax", "الضرائب والالتزامات / ضريبة مدخلات مستردة", recoverableTaxAssets, taxLiabilities, "الأصول الضريبية المستردة والالتزامات الضريبية");
-                    if (customAssets > 0.005d) addPositionRow("position-custom-assets", "أصول الفئات المخصصة", customAssets, 0d, "أرصدة الفئات المخصصة ذات الطبيعة المدينة");
-                    if (customLiabilities > 0.005d) addPositionRow("position-custom-liabilities", "التزامات الفئات المخصصة", 0d, customLiabilities, "أرصدة الفئات المخصصة ذات الطبيعة الدائنة");
+                    if (customAssets > 0.005d) addPositionRow("position-custom-assets", "مبالغ لنا ضمن الفئات المخصصة", customAssets, 0d, "أرصدة مستحقة لنا في الفئات المخصصة");
+                    if (customLiabilities > 0.005d) addPositionRow("position-custom-liabilities", "مبالغ علينا ضمن الفئات المخصصة", 0d, customLiabilities, "أرصدة مستحقة للغير ضمن الفئات المخصصة");
                     addPositionRow("position-total", "إجمالي ما لنا / إجمالي ما علينا", assets, liabilities, "صافي المركز المالي = الأصول − الالتزامات");
                     addPositionRow("position-net", netPosition >= 0d ? "صافي المركز المالي (لنا)" : "صافي المركز المالي (علينا)", Math.Max(0d, netPosition), Math.Max(0d, -netPosition), "النتيجة الحالية وفق أرصدة القيود حتى " + to);
                     var periodProfit = EstimateNetProfit(periodInvoices, operatingTransactions, accountsById, dailyClosings.Where(x => InRange(S(x, "date"), from, to)));
                     rows.Add(Row("period-profit", "NET-PROFIT", from + " → " + to, "صافي ربح الفترة (إيضاح مستقل)", "نتيجة الفترة", periodProfit, "", "لا يضاف مرة ثانية إلى صافي المركز المالي الحالي."));
-                    return Result(rows, "تقرير رأس المال والمركز المالي وفق محرك أندرويد: السيولة + المخزون بالتكلفة + ذمم العملاء المدينة + سلف الموردين + الضرائب المستردة + أصول الفئات المخصصة، مطروحاً منها مستحقات الموردين وأرصدة العملاء الدائنة والضرائب والتزامات الفئات المخصصة. يظهر ربح الفترة في سطر مستقل منعاً للازدواج مع الأرصدة الحالية.",
+                    return Result(rows, "تقرير رأس المال والمركز المالي: السيولة + المخزون بالتكلفة + المبالغ المستحقة لنا لدى العملاء والموردين + الضرائب المستردة + الأرصدة التي لنا ضمن الفئات المخصصة، مطروحاً منها المبالغ المستحقة علينا للموردين والعملاء والضرائب والأرصدة المستحقة للغير. يظهر ربح الفترة في سطر مستقل منعاً للازدواج مع الأرصدة الحالية.",
                         Tuple.Create("إجمالي الأصول / ما لنا", assets), Tuple.Create("إجمالي الالتزامات / ما علينا", liabilities), Tuple.Create("صافي المركز المالي", netPosition), Tuple.Create("قيمة المخزون بسعر البيع", inventorySale));
                 }
                 case "profit_loss":
@@ -690,14 +690,14 @@ namespace Rashidi.Accountant.Windows.Domain
                         var agingBreakdown = "0–30: " + N(age0To30) + " • 31–60: " + N(age31To60) +
                             " • 61–90: " + N(age61To90) + " • أكثر من 90: " + N(ageOver90) +
                             (unknownAge > 0.005d ? " • تاريخ غير محدد: " + N(unknownAge) : String.Empty);
-                        rows.Add(Row(partyId, S(party, "phone"), oldestDate, S(party, "name"), isCustomer ? "ذمم عميل" : "مستحق مورد", debt,
-                            ageDays.ToString(CultureInfo.InvariantCulture) + " يوم", agingBreakdown + (isCustomer ? " • عليه للمحل" : " • مستحق للمورد")));
+                        rows.Add(Row(partyId, S(party, "phone"), oldestDate, S(party, "name"), isCustomer ? "مبالغ لنا لدى العميل" : "مبالغ علينا للمورد", debt,
+                            ageDays.ToString(CultureInfo.InvariantCulture) + " يوم", agingBreakdown + (isCustomer ? " • مستحق لنا على العميل" : " • مستحق للمورد لدينا")));
                     }
                     rows = rows.OrderByDescending(x => Parse(x.Total)).ToList();
-                    var customerDebtTotal = rows.Where(x => x.Type == "ذمم عميل").Sum(x => Parse(x.Total));
-                    var supplierDebtTotal = rows.Where(x => x.Type == "مستحق مورد").Sum(x => Parse(x.Total));
-                    return Result(rows, "أعمار الذمم كما في " + to + ". يشمل التقرير ديون العملاء ومستحقات الموردين، ويوزع كل رصيد على الحركات والمدفوعات FIFO مع معالجة الرصيد الافتتاحي وعدم تكرار قيد الافتتاح.",
-                        Tuple.Create("ديون العملاء", customerDebtTotal), Tuple.Create("مستحقات الموردين", supplierDebtTotal), Tuple.Create("عدد الحسابات المدينة", (double)rows.Count));
+                    var customerDebtTotal = rows.Where(x => x.Type == "مبالغ لنا لدى العميل").Sum(x => Parse(x.Total));
+                    var supplierDebtTotal = rows.Where(x => x.Type == "مبالغ علينا للمورد").Sum(x => Parse(x.Total));
+                    return Result(rows, "أعمار المبالغ المستحقة كما في " + to + ". يشمل التقرير المبالغ المستحقة لنا لدى العملاء والمبالغ المستحقة للموردين لدينا، ويوزع كل رصيد على الحركات والمدفوعات FIFO مع معالجة الرصيد الافتتاحي وعدم تكرار قيد الافتتاح.",
+                        Tuple.Create("مبالغ لنا لدى العملاء", customerDebtTotal), Tuple.Create("مبالغ علينا للموردين", supplierDebtTotal), Tuple.Create("عدد الحسابات ذات المبالغ المستحقة", (double)rows.Count));
                 }
                 case "daily_summary_rep":
                 {
@@ -767,7 +767,7 @@ namespace Rashidi.Accountant.Windows.Domain
                     rows.Add(Row("balance-equity-total", "TOTAL-EQUITY", to, "حقوق الملكية وصافي الربح", "إجمالي", equityAccounts + profitToDate));
                     rows.Add(Row("balance-profit", "NET-PROFIT", to, "صافي ربح متراكم حتى نهاية الفترة", "حقوق الملكية", profitToDate));
                     rows.Add(Row("balance-opening-difference", "OPENING-DIFF", to, "فارق الأرصدة الافتتاحية / غير المصنفة", "فرق يحتاج مراجعة", difference));
-                    return Result(rows, "الميزانية في " + to + ": الأصول تشمل السيولة والمخزون وذمم العملاء المدينة والسلف لدى الموردين؛ والخصوم تشمل الموردين والالتزامات وأرصدة العملاء الدائنة المقدمة، وحقوق الملكية تشمل رأس المال والسحوبات وصافي نتيجة النشاط حتى تاريخ التقرير. أي فرق يظهر صراحةً للمراجعة.", Tuple.Create("الأصول", assets), Tuple.Create("الخصوم وحقوق الملكية", liabilitiesEquity), Tuple.Create("فارق التوازن", difference));
+                    return Result(rows, "الميزانية في " + to + ": الأصول تشمل السيولة والمخزون والمبالغ المستحقة لنا لدى العملاء والموردين؛ والخصوم تشمل المبالغ المستحقة علينا للموردين والالتزامات والدفعات المقدمة المستحقة للعملاء، وحقوق الملكية تشمل رأس المال والسحوبات وصافي نتيجة النشاط حتى تاريخ التقرير. أي فرق يظهر صراحةً للمراجعة.", Tuple.Create("الأصول", assets), Tuple.Create("الخصوم وحقوق الملكية", liabilitiesEquity), Tuple.Create("فارق التوازن", difference));
                 }
                 default:
                     return Result(new List<CloudRow>(), "مفتاح التقرير غير معروف.", Tuple.Create("عدد السجلات", 0d));

@@ -74,7 +74,7 @@ check("Daily transactions screen has its own dedicated view", 'case "transaction
 check("Daily closing history has its own dedicated view", 'case "dailyClosings": return new DailyClosingsView();' in main)
 check("Daily transactions grid shows debit/credit accounts and amounts", all(token in transactions_xaml for token in ["DebitAccount", "CreditAccount", "DebitTotal", "CreditTotal"]))
 check("Daily transactions grid is read-only and has full grid lines", 'IsReadOnly" Value="True' in transactions_xaml and 'GridLinesVisibility" Value="All' in transactions_xaml)
-check("Daily transaction summary displays debit, credit and balancing difference", "dailyTransactionsPage.SetSummary" in main and "إجمالي المدين" in main and "إجمالي الدائن" in main and "فرق التوازن:" in main)
+check("Daily transaction summary displays journal-side totals and balancing difference", "dailyTransactionsPage.SetSummary" in main and "إجمالي الجانب الأول" in main and "إجمالي الجانب المقابل" in main and "فرق التوازن:" in main)
 check("Closing list shows opening, receipts, payments, book and actual balances", all(token in closings_xaml for token in ["OpeningBalance", "Receipts", "Payments", "Total", "ActualBalance", "Difference"]))
 check("No legacy daily closing toolbar button remains in MainWindow", "btnDailyClose" not in main_xaml + main)
 

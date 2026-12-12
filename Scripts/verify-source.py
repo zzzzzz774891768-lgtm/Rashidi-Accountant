@@ -402,8 +402,8 @@ reports = (ROOT / "Views/Pages/ReportsView.xaml").read_text(encoding="utf-8-sig"
 settings = (ROOT / "Views/Pages/SettingsView.xaml").read_text(encoding="utf-8-sig")
 if len(re.findall(r'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|customers|suppliers|warehouse_statement_rep|products_perf|sales_by_product_rep|purchases_by_product_rep|low_stock|cashboxes_banks_rep|expenses_rep|daily_journal_rep|cashflow_rep|debt_aging|daily_summary_rep|balance_sheet)"', reports)) != 18:
     fail("ReportsView must declare all 18 report categories")
-if len(re.findall(r'Tag="(?:account_profile|personal|language|categories_and_services|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|system|smart_recap|developer)"', settings)) != 15:
-    fail("SettingsView must declare all 15 settings categories")
+if len(re.findall(r'Tag="(?:account_profile|personal|language|categories_and_services|invoice_defaults|inventory|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|sync|smart_recap|developer)"', settings)) != 17:
+    fail("SettingsView must declare all 17 visible settings categories")
 pin_xaml = (ROOT / "Views/PinLockWindow.xaml").read_text(encoding="utf-8-sig")
 pin_cs = (ROOT / "Views/PinLockWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["SHA256.Create()", "security.pin.failed", "security.pin.locked_until", "failed >= 5", "TimeSpan.FromSeconds(1)", "changePin"]:

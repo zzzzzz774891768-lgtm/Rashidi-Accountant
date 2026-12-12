@@ -76,13 +76,13 @@
                 <StackPanel><TextBlock Text="الحسابات النشطة" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtAccountsCount" Text="0" Foreground="#153A66" FontSize="22" FontWeight="Bold"/></StackPanel>
             </Border>
             <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="إجمالي الأرصدة المدينة" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtDebitTotal" Text="0.00" Foreground="#B45309" FontSize="18" FontWeight="Bold"/></StackPanel>
+                <StackPanel><TextBlock Text="إجمالي الأرصدة (له)" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtDebitTotal" Text="0.00" Foreground="#B45309" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
             <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="إجمالي الأرصدة الدائنة" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtCreditTotal" Text="0.00" Foreground="#047857" FontSize="18" FontWeight="Bold"/></StackPanel>
+                <StackPanel><TextBlock Text="إجمالي الأرصدة (عليه)" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtCreditTotal" Text="0.00" Foreground="#047857" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
             <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="فرق ميزان القيود" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtTrialDifference" Text="0.00" Foreground="#153A66" FontSize="18" FontWeight="Bold"/></StackPanel>
+                <StackPanel><TextBlock Text="فرق ميزان الحسابات" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtTrialDifference" Text="0.00" Foreground="#153A66" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
         </UniformGrid>
 
@@ -135,13 +135,13 @@
                     <ComboBox x:Name="cmbSortAccounts" Width="165" Margin="3" SelectedIndex="0" SelectionChanged="SortAccounts_SelectionChanged" ToolTip="ترتيب الحسابات">
                         <ComboBoxItem Content="الترتيب الافتراضي" Tag="default"/>
                         <ComboBoxItem Content="الاسم أبجدياً" Tag="name"/>
-                        <ComboBoxItem Content="الأعلى مديونية" Tag="debt_desc"/>
+                        <ComboBoxItem Content="الأعلى رصيدًا مستحقًا" Tag="debt_desc"/>
                         <ComboBoxItem Content="الأكثر حركة" Tag="transactions_desc"/>
                         <ComboBoxItem Content="الأحدث نشاطاً" Tag="recent"/>
                     </ComboBox>
                     <Button Content="الكل" Tag="all" Click="BalanceFilter_Click" Background="#DBEAFE" Foreground="#1D4ED8"/>
-                    <Button Content="عليهم / مدين" Tag="debit" Click="BalanceFilter_Click"/>
-                    <Button Content="لهم / دائن" Tag="credit" Click="BalanceFilter_Click"/>
+                    <Button Content="عليه" Tag="alayh" Click="BalanceFilter_Click"/>
+                    <Button Content="له" Tag="lahu" Click="BalanceFilter_Click"/>
                     <Button Content="رصيد صفري" Tag="zero" Click="BalanceFilter_Click"/>
                     <Button Content="الحسابات المؤرشفة" Tag="archived" Click="CategoryFilter_Click" Background="#F1EAFE" Foreground="#6B21A8"/>
                     <Button x:Name="btnRestoreSelected" Content="استعادة المحدد" Click="RestoreSelected_Click" Background="#DCFCE7" Foreground="#166534" IsEnabled="False"/>

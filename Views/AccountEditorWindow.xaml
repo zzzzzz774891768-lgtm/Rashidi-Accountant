@@ -32,8 +32,8 @@
                     <TextBlock Text="الرصيد الافتتاحي"/><TextBox x:Name="txtOpening" Text="0" Margin="0,4,0,8"/>
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,6,8"><TextBlock Text="طبيعة الرصيد"/><ComboBox x:Name="cmbOpeningMode" Margin="0,4,0,0" MinHeight="30" SelectionChanged="OpeningMode_SelectionChanged">
-                            <ComboBoxItem Content="له / دائن" Tag="lahu"/>
-                            <ComboBoxItem Content="عليه / مدين" Tag="alayh" IsSelected="True"/>
+                            <ComboBoxItem Content="له" Tag="lahu"/>
+                            <ComboBoxItem Content="عليه" Tag="alayh" IsSelected="True"/>
                         </ComboBox></StackPanel>
                         <StackPanel Grid.Column="1" Margin="6,0,0,8"><TextBlock Text="الحساب المقابل"/><ComboBox x:Name="cmbOpeningCounter" Margin="0,4,0,0" MinHeight="30" DisplayMemberPath="Content"/></StackPanel>
                     </Grid>

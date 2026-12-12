@@ -55,7 +55,7 @@ check("Final page receives a framed Arabic summary panel and page footer", "Draw
 
 # The preview and printed page settings now use the same portrait geometry and legible grid.
 check("Preview uses the same A4 portrait page dimensions as final PDF", "PageWidth = 793.70" in preview and "PageHeight = 1122.52" in preview)
-check("Preview repeats table header and uses Android golden fill", "IsHeader = true" in preview and 'Brush("#FDE68A")' in preview)
+check("Preview header is added with the WPF-supported TableRowGroup API and Android golden fill", "var headerGroup = new TableRowGroup();" in preview and "headerGroup.Rows.Add(CreateRow(safeHeaders, safeHeaders, true" in preview and 'Brush("#FDE68A")' in preview and "IsHeader = true" not in preview)
 check("Preview uses full black cell borders and zebra/summary highlighting", 'BorderBrush = Brush("#000000")' in preview and 'BorderThickness = new Thickness(1.0)' in preview and 'Brush("#F8FAFC")' in preview and 'Brush("#FEF3C7")' in preview)
 check("Preview typography is increased and adapts to column count", "var headerFont = count >= 13 ? 10.0 : count >= 9 ? 11.0 : 11.6" in preview and "var bodyFont = count >= 13 ? 9.4 : count >= 9 ? 10.4 : 11.2" in preview)
 check("Preview remains the mandatory step before PDF save and print", "ShowDialog()" in preview and "new SaveFileDialog" in preview and "new PrintDialog" in preview)

@@ -170,7 +170,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 foreach (var item in cmbOpeningMode.Items.OfType<ComboBoxItem>()) item.IsSelected = String.Equals(Convert.ToString(item.Tag), "lahu", StringComparison.Ordinal);
                 cmbOpeningMode.IsEnabled = false;
-                txtOpeningHint.Text = "يُسجّل الرصيد النقدي كمدين (له)، ويقابله قيد دائن على الأرباح المحتجزة والأرصدة الافتتاحية (3104).";
+                txtOpeningHint.Text = "يُسجّل الرصيد النقدي في خانة (له)، ويقابله قيد افتتاحي متوازن في حساب الأرباح المحتجزة والأرصدة الافتتاحية (3104).";
             }
             else
             {

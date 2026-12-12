@@ -197,7 +197,7 @@ namespace Rashidi.Accountant.Windows.Views
         private static TextAlignment CellAlignment(string header, string value)
         {
             var h = (header ?? String.Empty).Trim();
-            if (h == "م" || h == "#" || new[] { "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "المدين", "الدائن", "العدد", "الهاتف", "الحالة" }.Any(token => h.Contains(token)))
+            if (h == "م" || h == "#" || new[] { "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "العدد", "الهاتف", "الحالة" }.Any(token => h.Contains(token)))
                 return TextAlignment.Center;
             var text = (value ?? String.Empty).Trim();
             if (text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0)))

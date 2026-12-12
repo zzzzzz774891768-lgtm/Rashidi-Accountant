@@ -41,10 +41,10 @@ settings_text = read('Views/Pages/SettingsView.xaml.cs')
 section_block = settings_text.split('private readonly Dictionary<string, string> _titles',1)[1].split('};',1)[0]
 settings_keys = sorted(set(re.findall(r'\{"([a-z0-9_]+)"\s*,', section_block)))
 expected_settings = sorted([
-    'account_profile','personal','language','categories_and_services','daily_closing_settings',
-    'printing','notifications','whatsapp','ai_assistant','security','users','archive','system',
-    'smart_recap','developer'])
-check(settings_keys == expected_settings, '15 settings sections are defined')
+    'account_profile','personal','language','categories_and_services','invoice_defaults','inventory',
+    'daily_closing_settings','printing','notifications','whatsapp','ai_assistant','security','users',
+    'archive','sync','smart_recap','developer','system'])
+check(settings_keys == expected_settings, '17 settings sections plus the legacy sync alias are defined')
 
 permission_text = read('Models/GranularPermissionCatalog.cs')
 permissions = re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permission_text)

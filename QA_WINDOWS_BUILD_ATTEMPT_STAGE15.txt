@@ -1,0 +1,19 @@
+Windows build verification availability check
+
+Requested source verification command:
+  pwsh -File ./Scripts/verify-source.ps1
+Result: cannot execute; pwsh is not installed in this Linux environment.
+Fallback:
+  powershell -File ./Scripts/verify-source.ps1
+Result: cannot execute; powershell is not installed.
+
+Requested full rebuild:
+  msbuild ./Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:minimal
+Result: cannot execute; msbuild is not installed.
+
+Fallback:
+  dotnet msbuild ./Rashidi.Accountant.Windows.sln /t:Rebuild /p:Configuration=Release /p:Platform=x86
+Result: cannot execute; dotnet is not installed.
+
+Other unavailable C# toolchain commands checked: mono, csc, mcs, xbuild.
+No claim of 0 Error(s) is made. GitHub Actions is configured to run source verification and full Release x86 Rebuild on Windows.

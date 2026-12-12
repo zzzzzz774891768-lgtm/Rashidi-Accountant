@@ -163,7 +163,7 @@ namespace Rashidi.Accountant.Windows.Services
             var name = ((string)category["name"] ?? String.Empty).Trim();
             var nature = (string)category["nature"] ?? "debit";
             if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("معرف التصنيف واسمه مطلوبان.");
-            if (nature != "debit" && nature != "credit") throw new InvalidOperationException("طبيعة الرصيد يجب أن تكون مديناً أو دائناً.");
+            if (nature != "debit" && nature != "credit") throw new InvalidOperationException("حدد طبيعة الرصيد باستخدام (له) أو (عليه).");
             var store = ReadStore();
             var categories = store["customAccountCategories"] as JArray ?? new JArray();
             if (categories.OfType<JObject>().Any(x => (string)x["id"] != id && String.Equals((string)x["name"], name, StringComparison.OrdinalIgnoreCase) && !MoneyMath.B(x, "isArchived")))

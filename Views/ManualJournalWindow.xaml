@@ -9,12 +9,12 @@
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="الحساب المدين"/><ComboBox x:Name="cmbDebit" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,4,0,12" MinHeight="34"/>
-                    <TextBlock Text="الحساب الدائن"/><ComboBox x:Name="cmbCredit" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,4,0,12" MinHeight="34"/>
+                    <TextBlock Text="الحساب الأول"/><ComboBox x:Name="cmbDebit" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,4,0,12" MinHeight="34"/>
+                    <TextBlock Text="الحساب المقابل"/><ComboBox x:Name="cmbCredit" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,4,0,12" MinHeight="34"/>
                     <TextBlock Text="المبلغ"/><TextBox x:Name="txtAmount" Text="0" Margin="0,4,0,12" MinHeight="34"/>
                     <TextBlock Text="التاريخ (YYYY-MM-DD)"/><TextBox x:Name="txtDate" Margin="0,4,0,12" MinHeight="34"/>
                     <TextBlock Text="البيان"/><TextBox x:Name="txtDescription" AcceptsReturn="True" TextWrapping="Wrap" Height="66" Margin="0,4,0,8"/>
-                    <TextBlock Text="لن يُحفظ القيد إلا إذا تطابق إجمالي المدين مع إجمالي الدائن." Foreground="#166534" TextWrapping="Wrap"/>
+                    <TextBlock Text="لن يُحفظ القيد إلا إذا تطابق إجمالي الطرف الأول مع إجمالي الطرف المقابل." Foreground="#166534" TextWrapping="Wrap"/>
                 </StackPanel>
             </ScrollViewer>
         </Border>

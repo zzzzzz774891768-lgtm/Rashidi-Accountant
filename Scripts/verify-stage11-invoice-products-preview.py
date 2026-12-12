@@ -129,8 +129,8 @@ check('new PrintDialog()' in preview_cs and 'PrintDocument(paginator' in preview
       "Only the shared preview component invokes SaveFileDialog and PrintDialog after review")
 check('FlowDocumentReader' in preview_cs and 'FlowDocumentReaderViewingMode.Page' in preview_cs and 'FlowDirection.RightToLeft' in preview_cs and 'PageWidth = 793.70' in preview_cs and 'PageHeight = 1122.52' in preview_cs,
       "Preview component uses paginated RTL A4 document reader")
-check('BorderThickness = new Thickness(1.0)' in preview_cs and 'IsHeader = true' in preview_cs and 'CreateRow(safeHeaders, safeHeaders, true' in preview_cs and 'لا توجد سجلات مطابقة' in preview_cs and 'Brush("#FDE68A")' in preview_cs,
-      "Preview component shows bordered rows, page-repeating table header and an empty-state row")
+check('BorderThickness = new Thickness(1.0)' in preview_cs and 'var headerGroup = new TableRowGroup();' in preview_cs and 'IsHeader = true' not in preview_cs and 'CreateRow(safeHeaders, safeHeaders, true' in preview_cs and 'لا توجد سجلات مطابقة' in preview_cs and 'Brush("#FDE68A")' in preview_cs,
+      "Preview component uses a WPF-valid TableRowGroup header, bordered rows and an empty-state row")
 check('PdfDocumentPreviewWindow.cs' in project and 'Views\\PdfDocumentPreviewWindow.cs' in project,
       "Shared preview implementation is registered in the explicit legacy project")
 check('verify-stage11-invoice-products-preview.py' in workflow,

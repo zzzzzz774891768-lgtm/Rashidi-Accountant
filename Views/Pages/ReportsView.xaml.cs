@@ -24,7 +24,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             { "profit_loss", "تقرير الأرباح والخسائر" },
             { "sales_rep", "تقرير فواتير المبيعات" },
             { "purchases_rep", "تقرير فواتير المشتريات والتوريد" },
-            { "customers", "تقرير ديون وأرصدة العملاء" },
+            { "customers", "تقرير المبالغ المستحقة لنا لدى العملاء" },
             { "suppliers", "تقرير حسابات ومستحقات الموردين" },
             { "warehouse_statement_rep", "تقرير جرد المخازن والأصناف" },
             { "products_perf", "تقرير حركة وأرباح الأصناف" },
@@ -35,7 +35,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             { "expenses_rep", "تقرير المصروفات التشغيلية واليومية" },
             { "daily_journal_rep", "تقرير دفتر اليومية العام" },
             { "cashflow_rep", "تقرير التدفق النقدي" },
-            { "debt_aging", "تقرير أعمار ديون العملاء" },
+            { "debt_aging", "تقرير أعمار المستحقات لنا وعلينا" },
             { "daily_summary_rep", "التقرير الشامل لحركة العمليات" },
             { "balance_sheet", "الميزانية العمومية / قائمة المركز المالي" }
         };

@@ -57,7 +57,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void BuildCoreCategoryCards()
         {
             AddCategoryCard(new AccountCategoryCardData { Id = "all", Title = "جميع الحسابات", Icon = "▦", Description = "دليل الحسابات الكامل", Accent = "#1D4ED8" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "👥", Description = "الذمم المدينة وأرصدة العملاء", Accent = "#0F766E" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "👥", Description = "أرصدة العملاء وما لهم أو عليهم", Accent = "#0F766E" });
             AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "🚚", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
             AddCategoryCard(new AccountCategoryCardData { Id = "cashbox", Title = "الصناديق النقدية", Icon = "▣", Description = "النقد المتاح والصندوق الرئيسي", Accent = "#B45309" });
             AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "🏛", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
@@ -221,7 +221,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
                 var balance = new TextBlock { Text = "—", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(accent)), TextTrimming = TextTrimming.CharacterEllipsis };
                 content.Children.Add(count); content.Children.Add(balance);
-                content.Children.Add(new TextBlock { Text = S(category, "nature") == "credit" ? "تصنيف بطبيعة دائنة" : "تصنيف بطبيعة مدينة", FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), Margin = new Thickness(0, 4, 0, 0) });
+                content.Children.Add(new TextBlock { Text = S(category, "nature") == "credit" ? "الرصيد يميل إلى (له)" : "الرصيد يميل إلى (عليه)", FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), Margin = new Thickness(0, 4, 0, 0) });
                 var border = new Border { Background = new SolidColorBrush(ColorFromHex("#FAF8FF")), BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(9), Child = content };
                 var button = new Button { Tag = "custom:" + id, Width = 184, Height = 91, Margin = new Thickness(3), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = name };
                 button.Click += CategoryButton_Click;
@@ -259,7 +259,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public void SetTableSummary(int count, string debit, string credit, string difference, bool archived)
         {
             txtTableSummary.Text = (archived ? "حسابات مؤرشفة: " : "حسابات معروضة: ") + count.ToString("N0") +
-                " • أرصدة مدينة: " + (debit ?? "0.00") + " • أرصدة دائنة: " + (credit ?? "0.00") +
+                " • له: " + (debit ?? "0.00") + " • عليه: " + (credit ?? "0.00") +
                 " • الفرق: " + (difference ?? "0.00");
         }
 

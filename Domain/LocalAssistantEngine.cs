@@ -62,11 +62,11 @@ namespace Rashidi.Accountant.Windows.Domain
                 var creditors = rows.Where(x => Parse(x.Total) < -0.005d).OrderBy(x => Parse(x.Total)).Take(8).ToList();
                 return "أرصدة حسابات العملاء حتى " + toText + ":\n" +
                     "عدد حسابات العملاء: " + rows.Count.ToString(CultureInfo.InvariantCulture) + "\n" +
-                    "الأرصدة المدينة (لها رصيد على العملاء وفق إشارة الحساب): " + F(rows.Where(x => Parse(x.Total) > 0).Sum(x => Parse(x.Total))) + Currency(store) + "\n" +
-                    "الأرصدة الدائنة: " + F(Math.Abs(rows.Where(x => Parse(x.Total) < 0).Sum(x => Parse(x.Total)))) + Currency(store) + "\n" +
-                    "أعلى الأرصدة الموجبة:\n" + FormatRows(debtors) + "\n" +
-                    (creditors.Count > 0 ? "أعلى الأرصدة السالبة:\n" + FormatRows(creditors) : String.Empty) +
-                    "\nالأرقام حسب إشارة محرك رصيد الحساب؛ راجع كشف الحساب قبل التسوية.";
+                    "مبالغ مستحقة لنا لدى العملاء: " + F(rows.Where(x => Parse(x.Total) > 0).Sum(x => Parse(x.Total))) + Currency(store) + "\n" +
+                    "مبالغ مستحقة علينا: " + F(Math.Abs(rows.Where(x => Parse(x.Total) < 0).Sum(x => Parse(x.Total)))) + Currency(store) + "\n" +
+                    "أكبر المبالغ المستحقة لنا لدى العملاء:\n" + FormatRows(debtors) + "\n" +
+                    (creditors.Count > 0 ? "أكبر المبالغ المستحقة للعملاء لدينا:\n" + FormatRows(creditors) : String.Empty) +
+                    "\nالأرصدة معروضة بصيغة ما لنا وما علينا؛ راجع كشف الحساب قبل التسوية.";
             }
             if (HasAny(question, "ناقص", "نقص", "المخزون", "المخزن", "نفد", "الباركود"))
             {

@@ -46,8 +46,8 @@ namespace Rashidi.Accountant.Windows.Services
             public string Description { get; set; }
             public string Counterpart { get; set; }
             public string UserName { get; set; }
-            public string Debit { get; set; }
-            public string Credit { get; set; }
+            public string Lahu { get; set; }
+            public string Alayh { get; set; }
             public string Balance { get; set; }
         }
 
@@ -66,7 +66,7 @@ namespace Rashidi.Accountant.Windows.Services
             string categoryTitle, string userName, IList<AccountDirectoryRow> rows)
         {
             var safeRows = rows ?? new List<AccountDirectoryRow>();
-            var headers = new List<string> { "م", "اسم الحساب", "التصنيف", "الهاتف", "رقم الحساب", "الرصيد / طبيعته", "الحالة" };
+            var headers = new List<string> { "م", "اسم الحساب", "التصنيف", "الهاتف", "رقم الحساب", "الرصيد (له / عليه)", "الحالة" };
             var gridRows = safeRows.Select(row => (IList<string>)new List<string>
             {
                 row == null ? "-" : row.Number ?? "-",
@@ -91,7 +91,7 @@ namespace Rashidi.Accountant.Windows.Services
             var headers = new List<string>
             {
                 "التاريخ والوقت", "رقم المرجع", "نوع الحركة", "البيان والتفاصيل", "الحساب المقابل",
-                "المستخدم", "مدين / عليه", "دائن / له", "الرصيد التراكمي"
+                "المستخدم", "له", "عليه", "الرصيد التراكمي"
             };
             var gridRows = safeRows.Select(row => (IList<string>)new List<string>
             {
@@ -101,8 +101,8 @@ namespace Rashidi.Accountant.Windows.Services
                 row == null ? "-" : row.Description ?? "-",
                 row == null ? "-" : row.Counterpart ?? "-",
                 row == null ? "-" : row.UserName ?? "-",
-                row == null ? "-" : row.Debit ?? "-",
-                row == null ? "-" : row.Credit ?? "-",
+                row == null ? "-" : row.Lahu ?? "-",
+                row == null ? "-" : row.Alayh ?? "-",
                 row == null ? "-" : row.Balance ?? "-"
             }).ToList();
             var summaryParts = new[]
@@ -358,7 +358,7 @@ namespace Rashidi.Accountant.Windows.Services
         private static bool IsCenterAlignedCell(string header, string value)
         {
             var h = (header ?? String.Empty).Trim();
-            if (h == "م" || h == "#" || ContainsAny(h, "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "المدين", "الدائن", "العدد", "الهاتف", "الحالة"))
+            if (h == "م" || h == "#" || ContainsAny(h, "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "العدد", "الهاتف", "الحالة"))
                 return true;
             var text = (value ?? String.Empty).Trim();
             return text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0));
