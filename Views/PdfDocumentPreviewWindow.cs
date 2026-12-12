@@ -125,7 +125,7 @@ namespace Rashidi.Accountant.Windows.Views
             var table = new Table { CellSpacing = 0, BorderBrush = Brush("#94A3B8"), BorderThickness = new Thickness(0.8), FlowDirection = FlowDirection.RightToLeft };
             var width = 1054d / safeHeaders.Count;
             for (var i = 0; i < safeHeaders.Count; i++) table.Columns.Add(new TableColumn { Width = new GridLength(width) });
-            var headerGroup = new TableRowGroup { IsHeader = true };
+            var headerGroup = new TableRowGroup();
             headerGroup.Rows.Add(CreateRow(safeHeaders, true, 0, safeHeaders.Count));
             table.RowGroups.Add(headerGroup);
             var bodyGroup = new TableRowGroup();
