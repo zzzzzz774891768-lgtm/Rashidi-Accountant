@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using Rashidi.Accountant.Windows.Models;
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
     public partial class InvoicesView : UserControl, IWorkspaceRecordsPage
