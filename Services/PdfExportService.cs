@@ -198,12 +198,12 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
                 DrawText(dc, storeName ?? "محاسب الراشدي", new Rect(Margin, 18, PageWidth - Margin * 2, 28), 18, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
-                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(x => !String.IsNullOrWhiteSpace(x)));
+                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(part => !String.IsNullOrWhiteSpace(part)));
                 DrawText(dc, contact, new Rect(Margin, 48, PageWidth - Margin * 2, 18), 8.5, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
                 DrawText(dc, "كشف حساب", new Rect(Margin, 72, PageWidth - Margin * 2, 30), 17, true, Color.FromRgb(30, 64, 175), TextAlignment.Center);
                 DrawText(dc, accountName ?? "حساب", new Rect(Margin, 103, PageWidth - Margin * 2, 24), 13, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
                 DrawText(dc, accountMeta ?? String.Empty, new Rect(Margin, 128, PageWidth - Margin * 2, 18), 8, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
-                var summary = String.Join("    •    ", new[] { previousBalance, periodSummary, "الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty) }.Where(x => !String.IsNullOrWhiteSpace(x)));
+                var summary = String.Join("    •    ", new[] { previousBalance, periodSummary, "الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty) }.Where(part => !String.IsNullOrWhiteSpace(part)));
                 DrawText(dc, summary, new Rect(Margin, 147, PageWidth - Margin * 2, 20), 8.2, true, Color.FromRgb(30, 41, 59), TextAlignment.Right);
 
                 var right = (PageWidth + ColumnWidths.Sum()) / 2d;
@@ -253,7 +253,7 @@ namespace Rashidi.Accountant.Windows.Services
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
                 DrawText(dc, storeName ?? "محاسب الراشدي", new Rect(Margin, 18, PageWidth - Margin * 2, 28),
                     18, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
-                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(x => !String.IsNullOrWhiteSpace(x)));
+                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(part => !String.IsNullOrWhiteSpace(part)));
                 DrawText(dc, contact, new Rect(Margin, 48, PageWidth - Margin * 2, 18),
                     8.5, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
                 DrawText(dc, "دليل الحسابات المالية", new Rect(Margin, 72, PageWidth - Margin * 2, 30),
