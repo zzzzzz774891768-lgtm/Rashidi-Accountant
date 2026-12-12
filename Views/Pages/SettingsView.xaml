@@ -71,7 +71,7 @@
        <TextBlock Text="الإدارة والحماية" Foreground="#F2B544" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
        <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔐  الأمان وقفل التطبيق" Tag="security" Click="Section_Click"/>
        <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👥  المستخدمون والصلاحيات" Tag="users" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="☁  المزامنة والاتصال" Tag="sync" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="☁  المزامنة والاتصال" Tag="system" Click="Section_Click"/>
        <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🗄️  الأرشيف والنسخ الاحتياطي" Tag="archive" Click="Section_Click"/>
        <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🧰  المطور والتشخيص" Tag="developer" Click="Section_Click"/>
       </StackPanel>
