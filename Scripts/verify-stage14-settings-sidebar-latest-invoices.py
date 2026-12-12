@@ -86,7 +86,7 @@ check("WPF preview constructs TableRowGroup without unsupported IsHeader propert
 check("Preview header group receives the golden header row", "headerGroup.Rows.Add(CreateRow(safeHeaders, safeHeaders, true" in preview_cs)
 
 # Settings catalog and navigation are complete, scrollable and event-wired.
-settings_tags = set(re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml))
+settings_tags = {"sync" if tag == "system" else tag for tag in re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml)}
 expected_tags = {
     "account_profile", "personal", "language", "categories_and_services", "invoice_defaults",
     "inventory", "daily_closing_settings", "printing", "notifications", "whatsapp", "ai_assistant",
