@@ -475,6 +475,17 @@ namespace Rashidi.Accountant.Windows.Views
         private void ExportPdf_Click(object sender, RoutedEventArgs e)
         {
             if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير كشف الحساب إلى PDF."); return; }
+            ShowLedgerDocumentPreview();
+        }
+
+        private void Print_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير أو طباعة كشف الحساب."); return; }
+            ShowLedgerDocumentPreview();
+        }
+
+        private void ShowLedgerDocumentPreview()
+        {
             try
             {
                 var store = _workspace.ReadStore() ?? new JObject();
@@ -484,72 +495,31 @@ namespace Rashidi.Accountant.Windows.Views
                 var invalid = Path.GetInvalidFileNameChars();
                 var safeName = new string(("كشف_حساب_" + accountName).Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
                 if (safeName.Length > 90) safeName = safeName.Substring(0, 90);
-                var dialog = new SaveFileDialog
-                {
-                    Title = "تصدير كشف الحساب PDF",
-                    Filter = "ملف PDF (*.pdf)|*.pdf",
-                    DefaultExt = ".pdf",
-                    AddExtension = true,
-                    OverwritePrompt = true,
-                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                    FileName = safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf"
-                };
-                if (dialog.ShowDialog(this) != true) return;
-
                 var pdfRows = _rows.Select(row => new PdfExportService.StatementRow
                 {
                     Date = row.Date, Reference = row.Reference, Type = row.Type, Description = row.Description,
                     Counterpart = row.Counterpart, UserName = row.UserName, Debit = row.Debit, Credit = row.Credit, Balance = row.Balance
+                }).ToList();
+                var headers = new List<string> { "التاريخ والوقت", "رقم المرجع", "نوع الحركة", "البيان والتفاصيل", "الحساب المقابل", "المستخدم", "مدين / عليه", "دائن / له", "الرصيد التراكمي" };
+                var previewRows = pdfRows.Select(row => (IList<string>)new List<string>
+                {
+                    row.Date, row.Reference, row.Type, row.Description, row.Counterpart, row.UserName, row.Debit, row.Credit, row.Balance
                 }).ToList();
                 var currency = First(store, "currencySymbol", "currency", "currencyCode");
                 if (String.IsNullOrWhiteSpace(currency)) currency = "ر.ي";
                 var periodFrom = String.IsNullOrWhiteSpace(txtFromDate.Text) ? "البداية" : txtFromDate.Text.Trim();
                 var periodTo = String.IsNullOrWhiteSpace(txtToDate.Text) ? "حتى الآن" : txtToDate.Text.Trim();
                 var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + txtPeriodSummary.Text;
-                PdfExportService.ExportAccountStatement(dialog.FileName, storeName, First(store, "address"), First(store, "phone"),
-                    accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
-                    txtBalanceStatus.Text, currency, _session.Name, pdfRows);
-
-                var info = new FileInfo(dialog.FileName);
-                if (!info.Exists || info.Length < 1024) throw new InvalidDataException("ملف PDF الناتج غير مكتمل أو فارغ.");
-                using (var stream = new FileStream(dialog.FileName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                {
-                    var signature = new byte[8];
-                    if (stream.Read(signature, 0, signature.Length) != signature.Length || Encoding.ASCII.GetString(signature, 0, 8) != "%PDF-1.4")
-                        throw new InvalidDataException("توقيع ملف PDF غير صحيح.");
-                }
-                if (MessageBox.Show("تم تصدير كشف الحساب بنجاح.\nالحجم: " + (info.Length / 1024d).ToString("N0", CultureInfo.InvariantCulture) + " كيلوبايت\nهل تريد فتح الملف الآن؟",
-                    "تم تصدير PDF", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                    Process.Start(new ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+                var summary = txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text;
+                PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, txtAccountMeta.Text, summary, headers, previewRows,
+                    safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
+                    {
+                        PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
+                            accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
+                            txtBalanceStatus.Text, currency, _session.Name, pdfRows);
+                    });
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تصدير كشف الحساب إلى PDF: " + ex.GetBaseException().Message, "تصدير PDF", MessageBoxButton.OK, MessageBoxImage.Error); }
-        }
-
-        private void Print_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير أو طباعة كشف الحساب."); return; }
-            try
-            {
-                var document = new FlowDocument { FlowDirection = FlowDirection.RightToLeft, FontFamily = new FontFamily("Segoe UI"), PagePadding = new Thickness(26), ColumnWidth = 720 };
-                document.Blocks.Add(new Paragraph(new Run("كشف حساب: " + _account["name"])) { FontSize = 21, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 7) });
-                document.Blocks.Add(new Paragraph(new Run(txtAccountMeta.Text + " • الرصيد الحالي: " + txtCurrentBalance.Text + " • " + txtBalanceStatus.Text)) { FontSize = 9, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 10) });
-                document.Blocks.Add(new Paragraph(new Run(txtPreviousBalance.Text + " • " + txtPeriodSummary.Text)) { FontSize = 9, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 0, 0, 7) });
-                var table = new Table { CellSpacing = 0, BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)), BorderThickness = new Thickness(0.75) };
-                foreach (var width in new[] { 74d, 76d, 72d, 125d, 92d, 65d, 65d, 65d, 88d }) table.Columns.Add(new TableColumn { Width = new System.Windows.GridLength(width) });
-                var group = new TableRowGroup(); table.RowGroups.Add(group);
-                AddPrintRow(group, new[] { "التاريخ", "المرجع", "النوع", "البيان", "الحساب المقابل", "المستخدم", "مدين", "دائن", "الرصيد" }, true);
-                foreach (var row in _rows)
-                    AddPrintRow(group, new[] { row.Date, row.Reference, row.Type, row.Description, row.Counterpart, row.UserName, row.Debit, row.Credit, row.Balance }, false);
-                document.Blocks.Add(table);
-                document.Blocks.Add(new Paragraph(new Run("صدر التقرير بتاريخ " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))) { FontSize = 8, Foreground = Brushes.Gray, TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 8, 0, 0) });
-                var dialog = new PrintDialog();
-                if (dialog.ShowDialog() == true)
-                {
-                    IDocumentPaginatorSource source = document;
-                    dialog.PrintDocument(source.DocumentPaginator, "كشف حساب " + _account["name"]);
-                }
-            }
-            catch (Exception ex) { MessageBox.Show("تعذرت طباعة كشف الحساب: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة كشف الحساب: " + ex.GetBaseException().Message, "كشف الحساب", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
         private static void AddPrintRow(TableRowGroup group, string[] values, bool header)

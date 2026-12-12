@@ -1,0 +1,28 @@
+STAGE 11 — INVOICES / PRODUCTS / PREVIEW-FIRST PDF & PRINT
+
+Dedicated verifier:
+  Scripts/verify-stage11-invoice-products-preview.py
+  RESULT: 42 passed, 0 failed
+
+Source / structural verification:
+  Scripts/verify-source.py
+  PASS: 70 C# files, 37 XAML files, explicit project coverage, event handlers,
+        C# delimiter sanity, Firebase configuration/paths and workflow structure.
+  XAML XML parse: 37/37 passed.
+
+Scope verified statically:
+  - Invoice list full/focus workspace mode, scroll, virtualization and cell gridlines.
+  - Product list full/focus workspace mode, scroll, virtualization and cell gridlines.
+  - Fullscreen toggle is reset on navigation away.
+  - Invoice and quotation line grids: scroll, virtualization, full gridlines.
+  - Invoice draft, quotation draft, saved invoice, product movement and product catalog preview flows.
+  - Filtered/sorted product export and cost/export permission guards.
+  - Reports, daily/annual closing, generic section export, account directory,
+    account statement, product directory and generic record print converge on the preview component.
+  - SaveFileDialog and PrintDialog exist only in the shared preview component,
+    with JSON SaveFileDialog retained only for backup/restore.
+
+LIMITATION:
+  This is source/XML static verification. C# compilation, WPF runtime rendering,
+  actual PDF raster review, Windows printer output and Release x86 build were not
+  available in the current Linux environment.

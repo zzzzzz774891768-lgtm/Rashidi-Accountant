@@ -143,12 +143,14 @@ foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','p
 $workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 if ($workspaceText -notmatch 'defaultWarehouse' -or $workspaceText -notmatch 'SaveAccountWithOpeningTransaction') { throw 'CS0136/default warehouse or atomic opening journal regression.' }
 $accountDetailText = Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml.cs') -Raw
-foreach ($token in @('ComputeSignedLineDelta','PartyVoucherWindow','PrintDocument','wa.me')) { if ($accountDetailText -notmatch [regex]::Escape($token)) { throw "Account statement action missing: $token" } }
+$previewText = Get-Content (Join-Path $root 'Views/PdfDocumentPreviewWindow.cs') -Raw
+foreach ($token in @('ComputeSignedLineDelta','PartyVoucherWindow','ShowLedgerDocumentPreview','wa.me')) { if ($accountDetailText -notmatch [regex]::Escape($token)) { throw "Account statement action missing: $token" } }
+if ($previewText -notmatch 'PrintDocument' -or $accountDetailText -notmatch 'ShowPreview') { throw 'Account statement must use preview-before-print.' }
 $accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
 $mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
 foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ طلبات البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
-$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel"')
+$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel">')
 $statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
 if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }
 $dashboardMarkup = $mainXamlText.Substring($dashboardStart, $statsStart - $dashboardStart)

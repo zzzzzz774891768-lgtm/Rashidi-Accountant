@@ -24,10 +24,15 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private bool _canSeeCost;
         private bool _canManageProducts;
         private bool _canAdjustStock;
+        private bool _canExportPdf;
+        private bool _focusMode;
         public DataGrid RecordsGrid { get { return gridRecords; } }
         public bool ShowArchived { get { return _showArchived; } }
         public CloudRow SelectedProduct { get { return gridRecords.SelectedItem as CloudRow; } }
         public string SelectedWarehouseId { get { return SelectedValue(cmbWarehouse, "WH-MAIN"); } }
+        public bool CanSeeCost { get { return _canSeeCost; } }
+        public string SummaryText { get { return String.Join(" • ", new[] { txtProductSummary.Text, _canSeeCost ? txtProductValue.Text : String.Empty, txtProductSaleValue.Text }.Where(x => !String.IsNullOrWhiteSpace(x))); } }
+        public List<CloudRow> GetVisibleRows() { return _view == null ? new List<CloudRow>() : _view.Cast<object>().OfType<CloudRow>().ToList(); }
         public event EventHandler CreateProductRequested;
         public event EventHandler CreateCompositeRequested;
         public event EventHandler EditProductRequested;
@@ -41,6 +46,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler ArchiveProductRequested;
         public event EventHandler DeleteProductRequested;
         public event EventHandler RestoreProductRequested;
+        public event EventHandler ExportRequested;
 
         public ProductsView()
         {
@@ -98,11 +104,13 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             RefreshFilters();
         }
 
-        public void SetPermissions(bool canManageProducts, bool canSeeCost, bool canAdjustStock)
+        public void SetPermissions(bool canManageProducts, bool canSeeCost, bool canAdjustStock, bool canExportPdf = true)
         {
             _canSeeCost = canSeeCost;
             _canManageProducts = canManageProducts;
             _canAdjustStock = canAdjustStock;
+            _canExportPdf = canExportPdf;
+            btnExportPdf.IsEnabled = canExportPdf;
             colCost.Visibility = canSeeCost ? Visibility.Visible : Visibility.Collapsed;
             btnNewProduct.IsEnabled = canManageProducts && !_showArchived;
             btnNewComposite.IsEnabled = canManageProducts && !_showArchived;
@@ -298,6 +306,23 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void Delete_Click(object sender, RoutedEventArgs e) { var h = DeleteProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void Restore_Click(object sender, RoutedEventArgs e) { var h = RestoreProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void BarcodeLookup_Click(object sender, RoutedEventArgs e) { RaiseBarcode(); }
+        private void ExportPdf_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_canExportPdf) { MessageBox.Show("لا تملك صلاحية تصدير دليل المنتجات إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            var handler = ExportRequested; if (handler != null) handler(this, EventArgs.Empty);
+        }
+        public void ResetFocusModeUi()
+        {
+            _focusMode = false;
+            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
+        }
+        private void FullScreen_Click(object sender, RoutedEventArgs e)
+        {
+            _focusMode = !_focusMode;
+            var main = Window.GetWindow(this) as MainWindow;
+            if (main != null) main.SetWorkspaceFocusMode(_focusMode);
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+        }
         private void BarcodeScanner_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { RaiseBarcode(); e.Handled = true; } }
         private void RaiseBarcode()
         {

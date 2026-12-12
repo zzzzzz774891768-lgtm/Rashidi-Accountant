@@ -20,15 +20,17 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly IList<JObject> _products;
         private readonly JObject _existing;
         private readonly string _userName;
+        private readonly bool _canExportPdf;
         private readonly ObservableCollection<QuotationLineRow> _lines = new ObservableCollection<QuotationLineRow>();
         private bool _updatingTotal;
         public ObservableCollection<QuotationLineRow> Lines { get { return _lines; } }
 
-        public QuotationEditorWindow(AccountingWorkspaceService workspace, JObject existing, string userName)
+        public QuotationEditorWindow(AccountingWorkspaceService workspace, JObject existing, string userName, bool canExportPdf = true)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             _userName = userName ?? "";
+            _canExportPdf = canExportPdf;
             _products = workspace.ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
             InitializeComponent(); DataContext = this;
             _lines.CollectionChanged += Lines_CollectionChanged;
@@ -109,6 +111,39 @@ namespace Rashidi.Accountant.Windows.Views
         private static string NormalizeScannedCode(string value)
         {
             return (value ?? String.Empty).Trim().Replace("\r", String.Empty).Replace("\n", String.Empty).Replace("\t", String.Empty);
+        }
+
+        private void PreviewPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                gridItems.CommitEdit(DataGridEditingUnit.Cell, true);
+                gridItems.CommitEdit(DataGridEditingUnit.Row, true);
+                if (_lines.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل لمعاينة عرض السعر.");
+                var party = cmbParty.SelectedItem as PartyPick;
+                var headers = new List<string> { "الصنف", "الكمية", "السعر", "الخصم", "الإجمالي" };
+                var rows = _lines.Select(line => (IList<string>)new List<string>
+                {
+                    line.Name, line.Qty.ToString("N3", CultureInfo.InvariantCulture), line.Price.ToString("N2", CultureInfo.InvariantCulture),
+                    line.Discount.ToString("N2", CultureInfo.InvariantCulture), line.Total.ToString("N2", CultureInfo.InvariantCulture)
+                }).ToList();
+                var store = _workspace.ReadStore() ?? new JObject();
+                var number = String.IsNullOrWhiteSpace(txtNumber.Text) ? "مسودة" : txtNumber.Text.Trim();
+                var subtitle = "رقم العرض: " + number + " • التاريخ: " + txtDate.Text + " • صالح حتى: " + txtValidUntil.Text + " • العميل: " + (party == null ? "غير محدد" : party.Name);
+                var summary = txtTotal.Text + " • لا يترتب على عرض السعر أثر مالي أو مخزني قبل تحويله إلى فاتورة • ملاحظات: " + txtNotes.Text;
+                Action<string> export = null;
+                if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
+                    "عرض سعر", subtitle, summary, _userName, headers, rows);
+                PdfDocumentPreviewWindow.ShowPreview(this, "عرض سعر", subtitle, summary, headers, rows, "عرض_سعر_" + number + ".pdf", export);
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة عرض السعر: " + ex.GetBaseException().Message, "معاينة عرض السعر", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+
+        private static string First(JObject obj, params string[] keys)
+        {
+            if (obj == null) return String.Empty;
+            foreach (var key in keys) if (obj[key] != null && obj[key].Type != JTokenType.Null && !String.IsNullOrWhiteSpace(obj[key].ToString())) return obj[key].ToString();
+            return String.Empty;
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)

@@ -2,20 +2,20 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="محاسب الراشدي - تسجيل الدخول" Height="690" Width="520" MinHeight="620" MinWidth="460"
-        WindowStartupLocation="CenterScreen" Background="#F1F5F9" FlowDirection="RightToLeft" FontFamily="Segoe UI"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackgroundBrush}" FlowDirection="RightToLeft" FontFamily="Segoe UI"
         ResizeMode="CanMinimize" Loaded="Window_Loaded">
     <Grid Margin="24">
         <Border Background="White" CornerRadius="18" Padding="26" VerticalAlignment="Center">
             <Border.Effect><DropShadowEffect BlurRadius="25" ShadowDepth="3" Opacity="0.12" /></Border.Effect>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <Border Background="#0F172A" CornerRadius="14" Padding="18" Margin="0,0,0,18">
+                    <Border Background="#142B45" CornerRadius="14" Padding="18" Margin="0,0,0,18">
                         <StackPanel>
                             <TextBlock Text="محاسب الراشدي" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" />
-                            <TextBlock Text="Rashidi Accountant • Windows x86" Foreground="#FBBF24" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                            <TextBlock Text="Rashidi Accountant • Windows x86" Foreground="#F2B544" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0" />
                         </StackPanel>
                     </Border>
-                    <TextBlock x:Name="txtTitle" Text="تسجيل الدخول إلى حسابك" FontSize="22" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,12" />
+                    <TextBlock x:Name="txtTitle" Text="تسجيل الدخول إلى حسابك" FontSize="22" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,12" />
                     <StackPanel x:Name="signupFields" Visibility="Collapsed">
                         <TextBlock Text="اسم المالك" Margin="3,4,3,0" /><TextBox x:Name="txtOwnerName" />
                         <TextBlock Text="اسم المحل" Margin="3,4,3,0" /><TextBox x:Name="txtStoreName" />
@@ -25,10 +25,10 @@
                     <Grid Margin="0,0,0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBox x:Name="txtEmail" Text="" Grid.Column="0" /><Button x:Name="btnGmail" Grid.Column="1" Content="@gmail.com" Background="#E2E8F0" Foreground="#334155" Click="GmailSuffix_Click" ToolTip="إكمال لاحقة Gmail" /></Grid>
                     <TextBlock Text="كلمة المرور" Margin="3,4,3,0" /><PasswordBox x:Name="txtPassword" />
                     <TextBlock x:Name="txtError" Foreground="#E11D48" TextWrapping="Wrap" Margin="4,8,4,4" />
-                    <Button x:Name="btnSubmit" Content="تسجيل الدخول" Background="#FBBF24" Foreground="#0F172A" FontWeight="Bold" Height="44" Click="Submit_Click" />
-                    <Button x:Name="btnLocal" Content="الدخول المحلي (بدون إنترنت / وضع التجربة)" Background="#0F172A" Foreground="White" FontWeight="Bold" Height="42" Click="LocalMode_Click" />
+                    <Button x:Name="btnSubmit" Content="تسجيل الدخول" Background="#F2B544" Foreground="#142B45" FontWeight="Bold" Height="44" Click="Submit_Click" />
+                    <Button x:Name="btnLocal" Content="الدخول المحلي (بدون إنترنت / وضع التجربة)" Background="#142B45" Foreground="White" FontWeight="Bold" Height="42" Click="LocalMode_Click" />
                     <Button x:Name="btnForgot" Content="نسيت كلمة المرور؟ إرسال رابط الاستعادة" Background="Transparent" Foreground="#334155" Click="Forgot_Click" />
-                    <Button x:Name="btnToggle" Content="إنشاء حساب مالك جديد برمز دعوة" Background="#E2E8F0" Foreground="#0F172A" Click="Toggle_Click" />
+                    <Button x:Name="btnToggle" Content="إنشاء حساب مالك جديد برمز دعوة" Background="#E2E8F0" Foreground="#142B45" Click="Toggle_Click" />
                     <TextBlock Text="الدخول المحلي ينشئ قاعدة SQLite مستقلة على هذا الكمبيوتر ولا يتصل بـ Firebase ولا يسجل جهازاً سحابياً. استخدم تسجيل الدخول السحابي لمزامنة بيانات المحل." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="4,14,4,0" />
                 </StackPanel>
             </ScrollViewer>

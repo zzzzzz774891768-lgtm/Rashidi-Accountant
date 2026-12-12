@@ -43,6 +43,7 @@ namespace Rashidi.Accountant.Windows.Views
         private bool _syncing;
         private bool _syncHadWarning;
         private bool _closing;
+        private bool _workspaceFocusMode;
         private bool _showingPinDialog;
         private DateTime _lastUserInputUtc = DateTime.UtcNow;
         private bool _darkTheme;
@@ -396,8 +397,27 @@ namespace Rashidi.Accountant.Windows.Views
             Navigate(target);
             if (btnNew.IsEnabled) New_Click(this, new RoutedEventArgs());
         }
+        public void SetWorkspaceFocusMode(bool enabled)
+        {
+            _workspaceFocusMode = enabled;
+            if (rootGrid == null || rootGrid.RowDefinitions.Count < 4) return;
+            rootGrid.RowDefinitions[0].Height = enabled ? new GridLength(0) : new GridLength(68);
+            rootGrid.RowDefinitions[1].Height = enabled ? new GridLength(0) : new GridLength(60);
+            rootGrid.RowDefinitions[2].Height = enabled ? new GridLength(0) : GridLength.Auto;
+            if (workspaceContentGrid != null)
+                workspaceContentGrid.Margin = enabled ? new Thickness(5) : new Thickness(18, 11, 18, 16);
+        }
+
         private void Navigate(string section)
         {
+            if (_workspaceFocusMode)
+            {
+                SetWorkspaceFocusMode(false);
+                var focusedInvoices = PageHost == null ? null : PageHost.Content as InvoicesView;
+                if (focusedInvoices != null) focusedInvoices.ResetFocusModeUi();
+                var focusedProducts = PageHost == null ? null : PageHost.Content as ProductsView;
+                if (focusedProducts != null) focusedProducts.ResetFocusModeUi();
+            }
             // المخازن جزء من شاشة المنتجات وليست شاشة مستقلة بقائمة بيانات عامة.
             if (String.Equals(section, "warehouses", StringComparison.OrdinalIgnoreCase)) section = "products";
             _section = section ?? "dashboard";
@@ -409,6 +429,8 @@ namespace Rashidi.Accountant.Windows.Views
             { MessageBox.Show("لا تملك صلاحية عرض القيود والمعاملات.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
             if (_section == "dailyClosings" && !HasAnyPermission("view_daily_closing", "manage_daily_closing"))
             { MessageBox.Show("لا تملك صلاحية عرض سجلات الإغلاق اليومي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
+            if (_section == "annualClosings" && !HasAnyPermission("view_annual_archive", "view_annual_closing", "perform_annual_closing"))
+            { MessageBox.Show("لا تملك صلاحية عرض الأرشيف السنوي أو الإغلاق السنوي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
             txtSearch.Text = ""; txtDateFrom.Text = ""; txtDateTo.Text = "";
             if (_section == "dailyTransactions")
             {
@@ -457,6 +479,14 @@ namespace Rashidi.Accountant.Windows.Views
             }
 
             if (_section == "serviceOrders") _serviceStatusFilter = "all";
+            if (btnExport != null)
+            {
+                btnExport.Content = _section == "accounts" ? "تصدير الحسابات PDF" :
+                    _section == "dailyClosings" ? "تقرير الإغلاق PDF" :
+                    _section == "annualClosings" ? "تقرير الإغلاق السنوي PDF" : "تصدير PDF";
+                btnExport.ToolTip = "تصدير السجلات والنتائج المعروضة إلى تقرير PDF عربي متعدد الصفحات بخطوط جدول واضحة";
+                btnExport.IsEnabled = _session.Can("export_share_pdf");
+            }
             var page = CreateWorkspacePage(_section);
             var dailyTransactionsPage = page as DailyTransactionsView;
             if (dailyTransactionsPage != null) dailyTransactionsPage.SetTitle(_section == "transactions" ? "القيود المحاسبية" : "المعاملات اليومية");
@@ -639,6 +669,7 @@ namespace Rashidi.Accountant.Windows.Views
             var products = page as ProductsView;
             if (products != null)
             {
+                products.ExportRequested += (s, e) => ExportProductsPdf(products);
                 products.AttachRows(_rows);
                 products.SetProductContext(ReadObjects("products").ToList());
                 var store = ReadStore();
@@ -649,7 +680,7 @@ namespace Rashidi.Accountant.Windows.Views
                     .Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"))
                     .Select(w => new KeyValuePair<string, string>((string)w["id"] ?? String.Empty, (string)w["name"] ?? (string)w["id"] ?? String.Empty)).ToList();
                 products.SetFilterOptions(categories, warehouses);
-                products.SetPermissions(HasPermission("manage_products"), HasPermission("view_product_cost"), HasPermission("stock_adjustment"));
+                products.SetPermissions(HasPermission("manage_products"), HasPermission("view_product_cost"), HasPermission("stock_adjustment"), HasPermission("export_share_pdf"));
                 products.CreateProductRequested += (s, e) => { if (HasPermission("manage_products")) New_Click(this, new RoutedEventArgs()); };
                 products.CreateCompositeRequested += (s, e) => OpenCompositeProductEditor(null);
                 products.ManageWarehousesRequested += (s, e) => OpenWarehouseManager();
@@ -661,7 +692,7 @@ namespace Rashidi.Accountant.Windows.Views
                     try
                     {
                         var product = JObject.Parse(selectedProduct.RawJson);
-                        var movementWindow = new ProductMovementWindow(product, _workspace.ReadCollection("stockMovements"), _workspace.ReadCollection("warehouses")) { Owner = this };
+                        var movementWindow = new ProductMovementWindow(product, _workspace.ReadCollection("stockMovements"), _workspace.ReadCollection("warehouses"), ReadStore(), _session.Name, HasPermission("export_share_pdf")) { Owner = this };
                         movementWindow.ShowDialog();
                     }
                     catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر عرض حركة الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -686,7 +717,7 @@ namespace Rashidi.Accountant.Windows.Views
                 _activeReportKey = report.SelectedReportKey;
                 report.ReportSelected += key => { _activeReportKey = key; RunActiveReport(report); };
                 report.RunRequested += (s, e) => RunActiveReport(report);
-                report.ExportRequested += (s, e) => ExportActiveReportCsv(report);
+                report.ExportRequested += (s, e) => ExportActiveReportPdf(report);
             }
             var stats = page as StatisticsView;
             if (stats != null) stats.OpenReportsRequested += (s, e) => Navigate("reports");
@@ -1236,29 +1267,66 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
-        private static string CsvField(string value)
+        private void ExportProductsPdf(ProductsView view)
         {
-            var text = value ?? String.Empty;
-            return "\"" + text.Replace("\"", "\"\"") + "\"";
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير دليل المنتجات إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            if (view == null) return;
+            var visible = view.GetVisibleRows();
+            var headers = new List<string> { "اسم الصنف", "الكود", "الباركود", "الفئة", "الوحدة", "الكمية", "سعر البيع", "سعر الجملة", "حد التنبيه", "المخزن", "الحالة" };
+            if (view.CanSeeCost) headers.Insert(6, "متوسط التكلفة");
+            var rows = visible.Select(row =>
+            {
+                var values = new List<string> { row.Name, row.Code, row.Barcode, row.Category, row.Unit, row.Quantity };
+                if (view.CanSeeCost) values.Add(row.Cost);
+                values.AddRange(new[] { row.SalePrice, row.WholesalePrice, row.MinStock, row.Warehouse, row.Status });
+                return (IList<string>)values;
+            }).ToList();
+            var store = ReadStore() ?? new JObject();
+            var summary = view.SummaryText + " • عدد الأصناف المطابقة: " + visible.Count.ToString("N0", CultureInfo.InvariantCulture);
+            var subtitle = "المنتجات والمخازن • يعرض التقرير النتائج بعد تطبيق البحث والفئة والمخزن وحالة المخزون والترتيب";
+            var fileName = "دليل_المنتجات_" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".pdf";
+            PdfDocumentPreviewWindow.ShowPreview(this, "دليل المنتجات والمخازن", subtitle, summary, headers, rows, fileName, path =>
+            {
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
+                    "دليل المنتجات والمخازن", subtitle, summary, _session.Name, headers, rows);
+                VerifyPdfFile(path);
+            });
         }
 
-        private void ExportActiveReportCsv(ReportsView view)
+        private void ExportActiveReportPdf(ReportsView view)
         {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير التقارير إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
             if (_lastReportResult == null || view == null) { MessageBox.Show("اختر تقريراً واعرضه أولاً."); return; }
             var rowsToExport = view.GetVisibleRows();
-            var safeKey = String.IsNullOrWhiteSpace(view.SelectedReportKey) ? "report" : view.SelectedReportKey;
-            var dialog = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = safeKey + "-" + view.FromDate + "-" + view.ToDate + ".csv" };
-            if (dialog.ShowDialog() != true) return;
-            try
+            var headers = new List<string> { "المعرف", "المرجع", "التاريخ", "البيان / الاسم", "النوع", "طريقة الدفع", "الإجمالي", "المدفوع", "المتبقي", "الحالة" };
+            var rows = rowsToExport.Select(row => (IList<string>)new List<string> { row.Id, row.Reference, row.Date, row.Name, row.Type, row.PaymentMethod, row.Total, row.PaidAmount, row.RemainingAmount, row.Status }).ToList();
+            var metrics = new List<string>();
+            if (_lastReportResult.MetricLabels != null)
+                for (var i = 0; i < _lastReportResult.MetricLabels.Length; i++) metrics.Add(_lastReportResult.MetricLabels[i] + ": " + (_lastReportResult.MetricValues != null && i < _lastReportResult.MetricValues.Length ? _lastReportResult.MetricValues[i] : "—"));
+            var summary = String.Join("    •    ", metrics);
+            if (String.IsNullOrWhiteSpace(summary)) summary = "عدد السجلات: " + rowsToExport.Count.ToString("N0", CultureInfo.InvariantCulture);
+            else summary += "    •    عدد السجلات: " + rowsToExport.Count.ToString("N0", CultureInfo.InvariantCulture);
+            var key = String.IsNullOrWhiteSpace(view.SelectedReportKey) ? "report" : view.SelectedReportKey;
+            var title = view.SelectedReportTitle;
+            var subtitle = "الفترة من " + view.FromDate + " إلى " + view.ToDate + " • " + (_lastReportResult.Explanation ?? String.Empty);
+            var store = ReadStore() ?? new JObject();
+            PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, key + "-" + view.FromDate + "-" + view.ToDate + ".pdf", path =>
             {
-                var lines = new List<string>();
-                lines.Add(String.Join(",", new[] { "المعرف", "المرجع", "التاريخ", "الوقت", "الاسم / البيان", "الهاتف", "الباركود", "النوع", "طريقة الدفع", "عدد البنود", "الكمية", "المجموع", "الخصم", "الضريبة", "المدفوع", "المتبقي", "المبلغ", "مرجع الفاتورة", "الحالة" }.Select(CsvField)));
-                foreach (var row in rowsToExport)
-                    lines.Add(String.Join(",", new[] { row.Id, row.Reference, row.Date, row.Time, row.Name, row.Phone, row.Barcode, row.Type, row.PaymentMethod, row.ItemCount, row.Quantity, row.Subtotal, row.Discount, row.Tax, row.PaidAmount, row.RemainingAmount, row.Total, row.InvoiceReference, row.Status }.Select(CsvField)));
-                File.WriteAllText(dialog.FileName, String.Join(Environment.NewLine, lines), new UTF8Encoding(true));
-                MessageBox.Show("تم تصدير " + rowsToExport.Count.ToString(CultureInfo.InvariantCulture) + " سجل إلى CSV بنجاح.", "تصدير التقرير", MessageBoxButton.OK, MessageBoxImage.Information);
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                VerifyPdfFile(path);
+            });
+        }
+
+        private static void VerifyPdfFile(string path)
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists || info.Length < 1024) throw new InvalidDataException("ملف PDF الناتج غير مكتمل أو فارغ.");
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                var signature = new byte[8];
+                if (stream.Read(signature, 0, signature.Length) != signature.Length || Encoding.ASCII.GetString(signature, 0, 8) != "%PDF-1.4")
+                    throw new InvalidDataException("توقيع ملف PDF غير صحيح.");
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تصدير التقرير", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
 
         private JObject ReadStore()
@@ -1408,6 +1476,17 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_collection == "invoices" && _invoiceStatusFilter == "unpaid" && MoneyMath.D(o, "remainingAmount") <= 0.005d) continue;
                 if (_collection == "invoices" && _invoiceStatusFilter == "paid" && MoneyMath.D(o, "remainingAmount") > 0.005d) continue;
                 var row = new CloudRow { Id = kv.Key, Reference = First(o, "number", "invoiceNumber", "docRef", "code"), Name = First(o, "partyName", "customerName", "supplierName", "name", "title", "description", "custName", "storeName", "email"), Date = First(o, "date", "createdAt"), Type = First(o, "kind", "type", "category", "roleLabel"), Quantity = First(o, "currentQty", "qty", "quantity", "paperCount"), Total = First(o, "total", "amount", "price", "salePrice"), Status = First(o, "status", "active", "conditionStatus"), Barcode = First(o, "barcode", "barCode"), Phone = First(o, "phone", "whatsapp", "custPhone"), RawJson = kv.Value };
+                if (_collection == "annualClosings")
+                {
+                    var closedYear = First(o, "year");
+                    row.Reference = "ANNUAL-" + closedYear;
+                    row.Name = "إقفال السنة المالية " + closedYear;
+                    row.Date = First(o, "dateTo", "dateFrom");
+                    row.Type = "إغلاق سنوي";
+                    row.Total = F(MoneyMath.D(o, "netProfitOrLoss"));
+                    row.Status = "مغلقة • " + First(o, "closedBy", "archivedBy", "user");
+                    row.Details = "صافي النتيجة: " + row.Total + " • سيولة: " + F(MoneyMath.D(o, "totalLiquidity"));
+                }
                 if (_collection == "products")
                 {
                     row.Name = First(o, "name");
@@ -1579,8 +1658,9 @@ namespace Rashidi.Accountant.Windows.Views
                     row.OpeningBalance = F(MoneyMath.D(o, "openingCashBalance"));
                     var expectedCash = MoneyMath.D(o, "bookBalance");
                     if (expectedCash == 0d) expectedCash = MoneyMath.D(o, "systemCashBalance");
-                    if (expectedCash == 0d) expectedCash = MoneyMath.D(o, "expectedCashInDrawer");
-                    row.Total = F(expectedCash);
+                    var hasWindowsBookBalance = o["bookBalance"] != null || o["systemCashBalance"] != null;
+                    if (!hasWindowsBookBalance && o["expectedCashInDrawer"] != null) expectedCash = MoneyMath.D(o, "expectedCashInDrawer");
+                    row.Total = F(expectedCash) + (hasWindowsBookBalance ? String.Empty : " • صافي نقد اليوم");
                     var actualCash = MoneyMath.D(o, "actualCashBalance");
                     if (actualCash == 0d) actualCash = MoneyMath.D(o, "actualCashCounted");
                     row.ActualBalance = F(actualCash);
@@ -1589,14 +1669,17 @@ namespace Rashidi.Accountant.Windows.Views
                     {
                         if (o["surplusAmount"] != null || o["deficitAmount"] != null)
                             diff = MoneyMath.D(o, "surplusAmount") - MoneyMath.D(o, "deficitAmount");
-                        else
+                        else if (hasWindowsBookBalance)
                             diff = actualCash - expectedCash;
+                        else
+                            diff = MoneyMath.D(o, "differenceAmount"); // Magnitude only when source record omitted surplus/deficit sign.
                     }
                     row.Difference = F(diff);
                     var receipts = MoneyMath.D(o, "totalReceipts");
-                    if (receipts == 0d) receipts = MoneyMath.D(o, "cashSalesTotal") + MoneyMath.D(o, "servicesDailyTotal") + MoneyMath.D(o, "customerReceiptsTotal");
+                    if (receipts == 0d) receipts = MoneyMath.D(o, "cashSalesTotal") +
+                        (o["customerPaymentsIn"] != null ? MoneyMath.D(o, "customerPaymentsIn") : MoneyMath.D(o, "customerReceiptsTotal"));
                     var payments = MoneyMath.D(o, "totalPayments");
-                    if (payments == 0d) payments = MoneyMath.D(o, "cashPurchases") + MoneyMath.D(o, "customerPaymentsIn") + MoneyMath.D(o, "cashReturnsTotal") + MoneyMath.D(o, "supplierPaymentsTotal") + MoneyMath.D(o, "dailyExpensesTotal") + MoneyMath.D(o, "operationalExpensesTotal");
+                    if (payments == 0d) payments = MoneyMath.D(o, "cashPurchases") + MoneyMath.D(o, "debts") + MoneyMath.D(o, "cashReturnsTotal") + MoneyMath.D(o, "supplierPaymentsTotal") + MoneyMath.D(o, "dailyExpensesTotal") + MoneyMath.D(o, "operationalExpensesTotal");
                     row.Receipts = F(receipts); row.Payments = F(payments);
                     row.User = First(o, "createdBy", "user");
                     row.Status = MoneyMath.B(o, "isArchived") ? "مؤرشف" : "مغلق";
@@ -1822,7 +1905,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (!canView) { MessageBox.Show("لا تملك صلاحية عرض تفاصيل هذه الفاتورة."); return; }
             try
             {
-                var preview = new InvoiceDetailsWindow(invoice) { Owner = owner ?? this };
+                var preview = new InvoiceDetailsWindow(invoice, ReadStore(), _session.Name, HasPermission("export_share_pdf")) { Owner = owner ?? this };
                 preview.ShowDialog();
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -1839,7 +1922,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (MoneyMath.B(account, "isDeleted") || MoneyMath.B(account, "isArchived")) { MessageBox.Show("الحساب محذوف أو مؤرشف؛ استعده قبل إنشاء فاتورة جديدة."); return; }
             try
             {
-                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, false, (string)account["id"]) { Owner = owner ?? this };
+                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, false, (string)account["id"], HasPermission("export_share_pdf")) { Owner = owner ?? this };
                 if (editor.ShowDialog() == true)
                 {
                     LoadRows();
@@ -2153,6 +2236,25 @@ namespace Rashidi.Accountant.Windows.Views
             foreach (var n in names) if (o[n] != null && o[n].Type != JTokenType.Null) { var v = o[n].ToString(); if (v.Length > 0) return v; }
             return "—";
         }
+
+        private static string FormatTimestampOrDate(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value) || value == "—") return "—";
+            DateTime parsed;
+            if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out parsed))
+                return parsed.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            long epoch;
+            if (Int64.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out epoch))
+            {
+                try
+                {
+                    if (epoch > 0 && epoch < 100000000000L) epoch *= 1000L;
+                    return DateTimeOffset.FromUnixTimeMilliseconds(epoch).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                }
+                catch { }
+            }
+            return value;
+        }
         private void Filter_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_collection.Length > 0 && DataPanel.Visibility == Visibility.Visible) LoadRows();
@@ -2222,7 +2324,7 @@ namespace Rashidi.Accountant.Windows.Views
                     return;
                 }
                 var kind = _section == "purchases" ? "purchase" : "sale";
-                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, _section == "wholesale") { Owner = this };
+                var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, _section == "wholesale", null, HasPermission("export_share_pdf")) { Owner = this };
                 if (editor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
                 return;
             }
@@ -2248,7 +2350,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (_collection == "quotations")
             {
-                var quotationEditor = new QuotationEditorWindow(_workspace, null, _session.Name) { Owner = this };
+                var quotationEditor = new QuotationEditorWindow(_workspace, null, _session.Name, HasPermission("export_share_pdf")) { Owner = this };
                 if (quotationEditor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
                 return;
             }
@@ -2364,31 +2466,211 @@ namespace Rashidi.Accountant.Windows.Views
             JObject close;
             try { close = JObject.Parse(row.RawJson ?? "{}"); }
             catch { MessageBox.Show("تعذر قراءة محضر الإغلاق."); return; }
+            var detailRows = BuildDailyClosingReportRows(close);
+            ShowClosingDetailsWindow("تفاصيل الإغلاق اليومي", "محضر " + row.Reference + " • " + row.Date + " • " + row.Name,
+                detailRows, () => ExportDailyClosingPdf(row));
+        }
+
+        private List<IList<string>> BuildDailyClosingReportRows(JObject close)
+        {
+            var result = new List<IList<string>>();
+            Action<string, string, string> add = (section, label, value) => result.Add(new List<string> { section, label, value ?? "—" });
+            // Android V1.3.76 stores expectedCashInDrawer as the day's net cash movement,
+            // while this Windows cash-count workflow stores the ledger closing balance.
+            // Never mix those meanings when opening a migrated closing record.
+            var androidCustomerReceipts = close["customerPaymentsIn"] != null
+                ? MoneyMath.D(close, "customerPaymentsIn") : MoneyMath.D(close, "customerReceiptsTotal");
             var receipts = close["totalReceipts"] == null
-                ? MoneyMath.D(close, "customerReceiptsTotal") + MoneyMath.D(close, "cashSalesTotal") + MoneyMath.D(close, "servicesDailyTotal")
+                ? MoneyMath.D(close, "cashSalesTotal") + androidCustomerReceipts
                 : MoneyMath.D(close, "totalReceipts");
             var payments = close["totalPayments"] == null
-                ? MoneyMath.D(close, "cashPurchases") + MoneyMath.D(close, "customerPaymentsIn") + MoneyMath.D(close, "cashReturnsTotal") + MoneyMath.D(close, "supplierPaymentsTotal") + MoneyMath.D(close, "dailyExpensesTotal") + MoneyMath.D(close, "operationalExpensesTotal")
+                ? MoneyMath.D(close, "cashPurchases") + MoneyMath.D(close, "debts") + MoneyMath.D(close, "cashReturnsTotal") + MoneyMath.D(close, "supplierPaymentsTotal") + MoneyMath.D(close, "dailyExpensesTotal") + MoneyMath.D(close, "operationalExpensesTotal")
                 : MoneyMath.D(close, "totalPayments");
-            var bookBalance = close["bookBalance"] == null ? (close["systemCashBalance"] == null ? MoneyMath.D(close, "expectedCashInDrawer") : MoneyMath.D(close, "systemCashBalance")) : MoneyMath.D(close, "bookBalance");
+            var hasWindowsBookBalance = close["bookBalance"] != null || close["systemCashBalance"] != null;
+            var bookBalance = close["bookBalance"] != null ? MoneyMath.D(close, "bookBalance") : MoneyMath.D(close, "systemCashBalance");
             var actualBalance = close["actualCashBalance"] == null ? MoneyMath.D(close, "actualCashCounted") : MoneyMath.D(close, "actualCashBalance");
-            var difference = close["difference"] == null
-                ? (close["surplusAmount"] != null || close["deficitAmount"] != null
+            var difference = close["difference"] != null ? MoneyMath.D(close, "difference") :
+                (close["surplusAmount"] != null || close["deficitAmount"] != null
                     ? MoneyMath.D(close, "surplusAmount") - MoneyMath.D(close, "deficitAmount")
-                    : actualBalance - bookBalance)
-                : MoneyMath.D(close, "difference");
-            var text = "محضر الإغلاق: " + row.Reference + Environment.NewLine +
-                "التاريخ: " + row.Date + " " + row.Time + Environment.NewLine +
-                "الصندوق: " + row.Name + Environment.NewLine +
-                "الرصيد الافتتاحي: " + F(MoneyMath.D(close, "openingCashBalance")) + Environment.NewLine +
-                "المقبوضات: " + F(receipts) + Environment.NewLine +
-                "المدفوعات: " + F(payments) + Environment.NewLine +
-                "الرصيد الدفتري: " + F(bookBalance) + Environment.NewLine +
-                "الجرد الفعلي: " + F(actualBalance) + Environment.NewLine +
-                "الفرق: " + F(difference) + Environment.NewLine +
-                "المستخدم: " + ((string)close["createdBy"] ?? "") + Environment.NewLine +
-                "ملاحظات: " + ((string)close["notes"] ?? "");
-            MessageBox.Show(text, "تفاصيل محضر الإغلاق اليومي", MessageBoxButton.OK, MessageBoxImage.Information);
+                    : close["differenceAmount"] != null ? (actualBalance >= bookBalance ? MoneyMath.D(close, "differenceAmount") : -MoneyMath.D(close, "differenceAmount"))
+                    : hasWindowsBookBalance ? actualBalance - bookBalance : 0d);
+            add("بيانات المحضر", "رقم الإغلاق", First(close, "number", "id"));
+            add("بيانات المحضر", "التاريخ", First(close, "date"));
+            add("بيانات المحضر", "الوقت", First(close, "time"));
+            add("بيانات المحضر", "الصندوق", First(close, "cashboxName", "cashboxId"));
+            add("بيانات المحضر", "المستخدم", First(close, "createdBy", "user"));
+            add("أرصدة الإغلاق", "الرصيد الافتتاحي", F(MoneyMath.D(close, "openingCashBalance")));
+            add("أرصدة الإغلاق", "إجمالي المقبوضات", F(receipts));
+            add("أرصدة الإغلاق", "إجمالي المدفوعات", F(payments));
+            if (hasWindowsBookBalance) add("أرصدة الإغلاق", "الرصيد الدفتري الختامي", F(bookBalance));
+            else if (close["expectedCashInDrawer"] != null) add("حساب أندرويد اليومي", "صافي النقد المتوقع لليوم (ليس رصيداً ختامياً)", F(MoneyMath.D(close, "expectedCashInDrawer")));
+            if (close["actualCashBalance"] != null || close["actualCashCounted"] != null) add("أرصدة الإغلاق", "الجرد الفعلي", F(actualBalance));
+            if (close["difference"] != null || close["differenceAmount"] != null || close["surplusAmount"] != null || close["deficitAmount"] != null || hasWindowsBookBalance)
+                add("أرصدة الإغلاق", "فرق الجرد / التسوية", F(difference));
+            // These Android V1.3.76 breakdowns are printed when they exist in migrated records.
+            var androidFields = new[]
+            {
+                new[] { "cashSalesTotal", "المبيعات النقدية" }, new[] { "servicesDailyTotal", "خدمات اليوم" },
+                new[] { "generalExpenses", "المصروفات العامة" }, new[] { "dailyExpenses", "المصروفات اليومية" },
+                new[] { "cashPurchases", "المشتريات النقدية" }, new[] { "debts", "المديونيات" },
+                new[] { "extraBalance", "الرصيد / الأرباح الإضافية" }, new[] { "cashReturnsTotal", "مرتجعات المبيعات النقدية" },
+                new[] { "customerReceiptsTotal", "تسديدات العملاء" }, new[] { "customerPaymentsIn", "دفعات العملاء من الصندوق" },
+                new[] { "supplierPaymentsTotal", "دفعات الموردين" }, new[] { "dailyExpensesTotal", "إجمالي المصروفات اليومية" },
+                new[] { "operationalExpensesTotal", "المصروفات التشغيلية" }, new[] { "creditSalesTotal", "المبيعات الآجلة غير النقدية" },
+                new[] { "creditTelecomTotal", "اتصالات آجلة غير نقدية" }, new[] { "customPositiveTotal", "الحقول المخصصة الإضافية" },
+                new[] { "customNegativeTotal", "الحقول المخصصة الخصمية" }, new[] { "totalAdditions", "إجمالي الإضافات" },
+                new[] { "totalDeductions", "إجمالي الخصومات" }, new[] { "netAmount", "صافي الإغلاق" },
+                new[] { "transferAmount", "مبلغ التحويل" }, new[] { "settlementDelta", "فرق التسوية المرحّل" }
+            };
+            foreach (var item in androidFields)
+                if (close[item[0]] != null) add("تفاصيل العمليات", item[1], F(MoneyMath.D(close, item[0])));
+            if (close["actualCashCounted"] != null && close["actualCashBalance"] == null)
+                add("أرصدة الإغلاق", "الجرد الفعلي (حقل أندرويد)", F(MoneyMath.D(close, "actualCashCounted")));
+            add("التسوية والتحويل", "حساب التحويل / الوجهة", First(close, "transferToAccountId", "transferTargetName"));
+            add("التسوية والتحويل", "معرّف قيد التسوية", First(close, "settlementTxId"));
+            add("التسوية والتحويل", "معرّف قيد التحويل", First(close, "transferTxId"));
+            add("حالة المحضر", "الأرشفة", MoneyMath.B(close, "isArchived") ? "مؤرشف" : "نشط");
+            add("حالة المحضر", "السنة المالية", First(close, "closedFiscalYear", "annualClosingId"));
+            add("ملاحظات", "ملاحظات الإغلاق", First(close, "notes"));
+            return result;
+        }
+
+        private void ExportDailyClosingPdf(CloudRow row)
+        {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير محضر الإغلاق اليومي إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            if (row == null) return;
+            JObject close;
+            try { close = JObject.Parse(row.RawJson ?? "{}"); }
+            catch { MessageBox.Show("تعذر قراءة محضر الإغلاق."); return; }
+            var store = ReadStore() ?? new JObject();
+            var headers = new List<string> { "المجموعة", "البند", "القيمة" };
+            var rows = BuildDailyClosingReportRows(close);
+            var title = "محضر الإغلاق اليومي";
+            var subtitle = "التاريخ: " + row.Date + " • الصندوق: " + row.Name + " • المرجع: " + row.Reference;
+            var summary = ((close["bookBalance"] != null || close["systemCashBalance"] != null) ? "الرصيد الدفتري الختامي: " : "صافي النقد المتوقع لليوم: ") + row.Total + " • الجرد الفعلي: " + row.ActualBalance + " • فرق الجرد / التسوية: " + row.Difference;
+            PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, "إغلاق_يومي_" + SafePdfFileName(First(close, "date", row.Date)) + ".pdf", path =>
+            {
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                VerifyPdfFile(path);
+            });
+        }
+
+        private List<IList<string>> BuildAnnualClosingReportRows(JObject record)
+        {
+            var rows = new List<IList<string>>();
+            Action<string, string, double> add = (section, label, value) => rows.Add(new List<string> { section, label, F(value) });
+            var year = First(record, "year");
+            rows.Add(new List<string> { "بيانات الإغلاق", "السنة المالية", year });
+            rows.Add(new List<string> { "بيانات الإغلاق", "الفترة", First(record, "dateFrom") + " إلى " + First(record, "dateTo") });
+            rows.Add(new List<string> { "بيانات الإغلاق", "نفذ بواسطة", First(record, "closedBy", "archivedBy") });
+            rows.Add(new List<string> { "بيانات الإغلاق", "تاريخ الاعتماد", FormatTimestampOrDate(First(record, "closedAt", "archivedAt")) });
+            add("الإيرادات", "إجمالي المبيعات", MoneyMath.D(record, "grossSales"));
+            add("الإيرادات", "مرتجعات المبيعات", MoneyMath.D(record, "salesReturns"));
+            add("الإيرادات", "خصومات المبيعات", MoneyMath.D(record, "salesDiscounts"));
+            add("الإيرادات", "صافي المبيعات", MoneyMath.D(record, "netSales"));
+            add("الإيرادات", "تكلفة البضاعة المباعة", MoneyMath.D(record, "cogs"));
+            add("الإيرادات", "ربح المبيعات", MoneyMath.D(record, "salesProfit"));
+            add("الإيرادات", "أرباح البرمجة والطباعة", MoneyMath.D(record, "programmingProfit"));
+            add("الإيرادات", "إيرادات الأرصدة الإضافية", MoneyMath.D(record, "additionalBalanceProfit"));
+            add("الإيرادات", "إجمالي الإيرادات", MoneyMath.D(record, "totalRevenue"));
+            add("المصروفات والخسائر", "المصروفات التشغيلية", MoneyMath.D(record, "operatingExpenses"));
+            add("المصروفات والخسائر", "المصروفات اليومية", MoneyMath.D(record, "dailyExpenses"));
+            add("المصروفات والخسائر", "تسويات المخزون", MoneyMath.D(record, "inventoryAdjustments"));
+            add("المصروفات والخسائر", "إجمالي المصروفات", MoneyMath.D(record, "totalExpenses"));
+            add("النتيجة", "صافي الربح / الخسارة", MoneyMath.D(record, "netProfitOrLoss"));
+            add("المركز المالي", "قيمة المخزون", MoneyMath.D(record, "inventoryValue"));
+            add("المركز المالي", "ذمم العملاء", MoneyMath.D(record, "customerReceivables"));
+            add("المركز المالي", "مستحقات الموردين", MoneyMath.D(record, "supplierPayables"));
+            add("المركز المالي", "دفعات الموردين المقدمة", MoneyMath.D(record, "supplierAdvances"));
+            add("المركز المالي", "الصناديق النقدية", MoneyMath.D(record, "cashboxBalance"));
+            add("المركز المالي", "الأرصدة البنكية", MoneyMath.D(record, "bankBalance"));
+            add("المركز المالي", "المحافظ الإلكترونية", MoneyMath.D(record, "walletBalance"));
+            add("المركز المالي", "إجمالي السيولة", MoneyMath.D(record, "totalLiquidity"));
+            var netCapital = record["netCapital"] != null
+                ? MoneyMath.D(record, "netCapital")
+                : MoneyMath.D(record, "totalLiquidity") + MoneyMath.D(record, "inventoryValue") + MoneyMath.D(record, "customerReceivables") + MoneyMath.D(record, "supplierAdvances") - MoneyMath.D(record, "supplierPayables");
+            add("المركز المالي", "صافي رأس المال للسنة الجديدة", netCapital);
+            var carry = record["carryForwardRows"] as JArray ?? new JArray();
+            foreach (var item in carry.OfType<JObject>())
+                rows.Add(new List<string> { "ترحيل الأرصدة", First(item, "category"), First(item, "accountName") + " | افتتاحي: " + F(MoneyMath.D(item, "openingBalance")) + " | حركة: " + F(MoneyMath.D(item, "netMovement")) + " | ختامي: " + F(MoneyMath.D(item, "closingBalance")) });
+            rows.Add(new List<string> { "الأرشيف", "فواتير المبيعات والمرتجعات", First(record, "archivedSalesCount") });
+            rows.Add(new List<string> { "الأرشيف", "فواتير المشتريات والمرتجعات", First(record, "archivedPurchasesCount") });
+            rows.Add(new List<string> { "الأرشيف", "الفواتير الآجلة", First(record, "archivedCreditCount") });
+            rows.Add(new List<string> { "الأرشيف", "سجلات المصروفات", First(record, "archivedExpensesCount") });
+            rows.Add(new List<string> { "إحصاءات", "عدد الفواتير الداخلة في الإغلاق", First(record, "invoiceCount") });
+            rows.Add(new List<string> { "إحصاءات", "عدد القيود الداخلة في الإغلاق", First(record, "transactionCount") });
+            return rows;
+        }
+
+        private void ExportAnnualClosingPdf(CloudRow row)
+        {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير التقرير السنوي إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            if (row == null) return;
+            JObject record;
+            try { record = JObject.Parse(row.RawJson ?? "{}"); }
+            catch { MessageBox.Show("تعذر قراءة سجل الإغلاق السنوي."); return; }
+            var year = First(record, "year");
+            var reportNetCapital = record["netCapital"] != null ? MoneyMath.D(record, "netCapital") : MoneyMath.D(record, "totalLiquidity") + MoneyMath.D(record, "inventoryValue") + MoneyMath.D(record, "customerReceivables") + MoneyMath.D(record, "supplierAdvances") - MoneyMath.D(record, "supplierPayables");
+            var store = ReadStore() ?? new JObject();
+            var headers = new List<string> { "القسم", "البند", "القيمة / التفاصيل" };
+            var rows = BuildAnnualClosingReportRows(record);
+            var title = "التقرير السنوي الختامي";
+            var subtitle = "السنة المالية " + year + " • " + First(record, "dateFrom") + " إلى " + First(record, "dateTo");
+            var summary = "صافي النتيجة: " + F(MoneyMath.D(record, "netProfitOrLoss")) + " • إجمالي السيولة: " + F(MoneyMath.D(record, "totalLiquidity")) + " • قيمة المخزون: " + F(MoneyMath.D(record, "inventoryValue")) + " • صافي رأس المال: " + F(reportNetCapital);
+            PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, "الإغلاق_السنوي_" + SafePdfFileName(year) + ".pdf", path =>
+            {
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                VerifyPdfFile(path);
+            });
+        }
+
+        private void OpenSelectedAnnualClosingDetails()
+        {
+            var row = dataGrid == null ? null : dataGrid.SelectedItem as CloudRow;
+            if (row == null) return;
+            JObject record;
+            try { record = JObject.Parse(row.RawJson ?? "{}"); }
+            catch { MessageBox.Show("تعذر قراءة سجل الإغلاق السنوي."); return; }
+            ShowClosingDetailsWindow("تفاصيل الإغلاق السنوي", "السنة المالية " + First(record, "year") + " • " + First(record, "dateFrom") + " إلى " + First(record, "dateTo"),
+                BuildAnnualClosingReportRows(record), () => ExportAnnualClosingPdf(row));
+        }
+
+        private sealed class ClosingDetailRow
+        {
+            public string Section { get; set; }
+            public string Field { get; set; }
+            public string Value { get; set; }
+        }
+
+        private void ShowClosingDetailsWindow(string title, string subtitle, IList<IList<string>> rows, Action exportPdf)
+        {
+            var window = new Window { Title = title, Width = 980, Height = 740, MinWidth = 720, MinHeight = 520,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, FlowDirection = FlowDirection.RightToLeft,
+                FontFamily = new System.Windows.Media.FontFamily("Segoe UI"), Background = new SolidColorBrush(Color.FromRgb(244, 247, 251)) };
+            var root = new DockPanel { Margin = new Thickness(16), LastChildFill = true };
+            var header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+            header.Children.Add(new TextBlock { Text = title, FontSize = 23, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)) });
+            header.Children.Add(new TextBlock { Text = subtitle ?? String.Empty, FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(0, 4, 0, 0) });
+            DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
+            var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
+            var export = new Button { Content = "📄 تصدير PDF", Padding = new Thickness(18, 10, 18, 10), Background = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, Margin = new Thickness(3), IsEnabled = _session.Can("export_share_pdf"), ToolTip = "يتطلب صلاحية export_share_pdf" };
+            export.Click += (sender, args) => exportPdf();
+            var close = new Button { Content = "إغلاق", Padding = new Thickness(18, 10, 18, 10), Margin = new Thickness(3), IsCancel = true };
+            close.Click += (sender, args) => window.Close();
+            footer.Children.Add(export); footer.Children.Add(close);
+            DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserSortColumns = true,
+                HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.All,
+                RowHeight = 38, AlternatingRowBackground = new SolidColorBrush(Color.FromRgb(248, 250, 252)),
+                Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                ItemsSource = (rows ?? new List<IList<string>>()).Select(r => new ClosingDetailRow
+                { Section = r.Count > 0 ? r[0] : String.Empty, Field = r.Count > 1 ? r[1] : String.Empty, Value = r.Count > 2 ? r[2] : String.Empty }).ToList() };
+            grid.Columns.Add(new DataGridTextColumn { Header = "القسم", Binding = new System.Windows.Data.Binding("Section"), Width = new DataGridLength(1.0, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "البند / الحساب", Binding = new System.Windows.Data.Binding("Field"), Width = new DataGridLength(2.0, DataGridLengthUnitType.Star) });
+            grid.Columns.Add(new DataGridTextColumn { Header = "القيمة / التفاصيل", Binding = new System.Windows.Data.Binding("Value"), Width = new DataGridLength(2.0, DataGridLengthUnitType.Star) });
+            root.Children.Add(grid);
+            window.Content = root;
+            window.ShowDialog();
         }
 
         private void Edit_Click(object sender, RoutedEventArgs e) { EditSelected(); }
@@ -2402,6 +2684,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (_section == "dailyTransactions") { OpenUnifiedTransactionDetails(); return; }
             if (_section == "dailyClosings") { OpenSelectedDailyClosingDetails(); return; }
+            if (_section == "annualClosings") { OpenSelectedAnnualClosingDetails(); return; }
             if (_section == "accounts")
             {
                 var activeGrid = sender as DataGrid;
@@ -2438,7 +2721,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (product == null) { MessageBox.Show("الصنف غير موجود أو تم حذفه."); return; }
                 try
                 {
-                    var movementWindow = new ProductMovementWindow(product, _workspace.ReadCollection("stockMovements"), _workspace.ReadCollection("warehouses")) { Owner = this };
+                    var movementWindow = new ProductMovementWindow(product, _workspace.ReadCollection("stockMovements"), _workspace.ReadCollection("warehouses"), ReadStore(), _session.Name, HasPermission("export_share_pdf")) { Owner = this };
                     movementWindow.ShowDialog();
                 }
                 catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح حركة الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -2494,7 +2777,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (!CanEditInvoiceRecord(selectedInvoiceForEdit)) { MessageBox.Show("لا تملك صلاحية تعديل هذه الفاتورة، أو أن نوعها غير قابل للتعديل من هذه الشاشة."); return; }
                 try
                 {
-                    var editor = new InvoiceEditorWindow(_workspace, kind, selectedInvoiceForEdit, _session.Name) { Owner = this };
+                    var editor = new InvoiceEditorWindow(_workspace, kind, selectedInvoiceForEdit, _session.Name, false, null, HasPermission("export_share_pdf")) { Owner = this };
                     if (editor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
                 }
                 catch (Exception ex) { MessageBox.Show(ex.Message); }
@@ -2556,7 +2839,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 if (String.Equals(JObject.Parse(selected.RawJson)["status"]?.ToString(), "converted", StringComparison.OrdinalIgnoreCase))
                 { MessageBox.Show("عرض السعر محوّل بالفعل إلى فاتورة ولا يمكن تعديل بنوده بعد التحويل.", "عرض سعر محوّل", MessageBoxButton.OK, MessageBoxImage.Information); return; }
-                var quoteEditor = new QuotationEditorWindow(_workspace, JObject.Parse(selected.RawJson), _session.Name) { Owner = this };
+                var quoteEditor = new QuotationEditorWindow(_workspace, JObject.Parse(selected.RawJson), _session.Name, HasPermission("export_share_pdf")) { Owner = this };
                 if (quoteEditor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
                 return;
             }
@@ -3033,10 +3316,96 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void Export_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = _collection + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".json" };
-            if (dlg.ShowDialog() != true) return;
-            try { File.WriteAllText(dlg.FileName, new JArray(_rows.Select(r => { try { return JToken.Parse(r.RawJson); } catch { return JValue.CreateString(r.RawJson); } })).ToString(Formatting.Indented), new UTF8Encoding(false)); }
-            catch (Exception ex) { MessageBox.Show(ex.Message); }
+            if (!_session.Can("export_share_pdf"))
+            {
+                MessageBox.Show("لا تملك صلاحية تصدير الملفات إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (_section == "accounts") { ExportAccountsPdf(); return; }
+            var reportView = PageHost == null ? null : PageHost.Content as ReportsView;
+            if (reportView != null) { ExportActiveReportPdf(reportView); return; }
+            if (_section == "dailyClosings")
+            {
+                var selectedClosing = dataGrid == null ? null : dataGrid.SelectedItem as CloudRow;
+                if (selectedClosing != null) { ExportDailyClosingPdf(selectedClosing); return; }
+            }
+            if (_section == "annualClosings")
+            {
+                var selectedAnnual = dataGrid == null ? null : dataGrid.SelectedItem as CloudRow;
+                if (selectedAnnual != null) { ExportAnnualClosingPdf(selectedAnnual); return; }
+            }
+            ExportGenericSectionPdf();
+        }
+
+        private void ExportGenericSectionPdf()
+        {
+            var sourceRows = _rows.ToList();
+            var headers = new List<string> { "م", "المرجع", "التاريخ", "الاسم / البيان", "النوع", "المبلغ", "مدين", "دائن", "الحالة" };
+            var rows = sourceRows.Select((row, index) => (IList<string>)new List<string>
+            {
+                (index + 1).ToString("N0", CultureInfo.InvariantCulture), String.IsNullOrWhiteSpace(row.Reference) ? row.Id : row.Reference,
+                String.Join(" ", new[] { row.Date, row.Time }.Where(x => !String.IsNullOrWhiteSpace(x))),
+                String.IsNullOrWhiteSpace(row.Name) ? row.Details : row.Name, row.Type, row.Total, row.DebitTotal, row.CreditTotal, row.Status
+            }).ToList();
+            var store = ReadStore() ?? new JObject();
+            var title = txtSectionTitle.Text; var subtitle = txtSectionSubtitle.Text;
+            var summary = "السجلات المعروضة بعد تطبيق البحث والتاريخ والتصنيفات: " + sourceRows.Count.ToString("N0", CultureInfo.InvariantCulture);
+            PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows,
+                SafePdfFileName(title) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".pdf", path =>
+                {
+                    PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                    VerifyPdfFile(path);
+                });
+        }
+
+        private static string SafePdfFileName(string value)
+        {
+            var invalid = Path.GetInvalidFileNameChars();
+            var safe = new string((value ?? "تقرير").Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
+            return String.IsNullOrWhiteSpace(safe) ? "تقرير" : safe;
+        }
+
+        private void ExportAccountsPdf()
+        {
+            if (!_session.Can("export_share_pdf")) { MessageBox.Show("لا تملك صلاحية تصدير دليل الحسابات إلى PDF.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            var sourceRows = _rows.ToList();
+            if (sourceRows.Count == 0) { MessageBox.Show("لا توجد حسابات مطابقة للتصفية الحالية لتصديرها.", "تصدير الحسابات", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            var categoryTitle = ResolveAccountExportCategoryTitle();
+            var directoryRows = sourceRows.Select((row, index) => new PdfExportService.AccountDirectoryRow
+            {
+                Number = (index + 1).ToString("N0", CultureInfo.InvariantCulture), Name = row.Name, Category = row.Type,
+                Phone = String.IsNullOrWhiteSpace(row.Phone) ? "—" : row.Phone, AccountNumber = String.IsNullOrWhiteSpace(row.Reference) ? "—" : row.Reference,
+                Balance = row.Total, Status = row.Status
+            }).ToList();
+            var headers = new List<string> { "م", "اسم الحساب", "التصنيف", "الهاتف", "رقم الحساب", "الرصيد", "الحالة" };
+            var rows = directoryRows.Select(x => (IList<string>)new List<string> { x.Number, x.Name, x.Category, x.Phone, x.AccountNumber, x.Balance, x.Status }).ToList();
+            var store = ReadStore() ?? new JObject();
+            var storeName = First(store, "name", "storeName"); if (String.IsNullOrWhiteSpace(storeName) || storeName == "—") storeName = "محاسب الراشدي";
+            var summary = "عدد الحسابات: " + rows.Count.ToString("N0", CultureInfo.InvariantCulture) + " • النتائج وفق التصنيف والبحث ومرشح الرصيد الحالي";
+            var title = "دليل الحسابات"; var subtitle = categoryTitle;
+            PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows,
+                SafePdfFileName("دليل_الحسابات_" + categoryTitle) + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
+                {
+                    PdfExportService.ExportAccountDirectory(path, storeName, First(store, "address"), First(store, "phone"), categoryTitle, _session.Name, directoryRows);
+                    VerifyPdfFile(path);
+                });
+        }
+
+        private string ResolveAccountExportCategoryTitle()
+        {
+            if (_accountCategoryFilter == "archived") return "الحسابات المؤرشفة";
+            var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "all", "جميع الحسابات" }, { "customer", "العملاء" }, { "supplier", "الموردون" },
+                { "cashbox", "الصناديق النقدية" }, { "bank", "البنوك والمصارف" }, { "wallet", "المحافظ الإلكترونية" },
+                { "capital_drawings", "رأس المال والسحوبات" }, { "expense", "المصروفات التشغيلية" },
+                { "daily_expense", "المصروفات اليومية" }, { "revenue", "الإيرادات والمبيعات" }
+            };
+            string title;
+            if (titles.TryGetValue(_accountCategoryFilter ?? "all", out title)) return title;
+            var custom = (ReadStore()["customAccountCategories"] as JArray ?? new JArray()).OfType<JObject>()
+                .FirstOrDefault(item => String.Equals((string)item["id"], _accountCategoryFilter, StringComparison.Ordinal));
+            return custom == null ? (_accountCategoryFilter ?? "الحسابات") : ((string)custom["name"] ?? _accountCategoryFilter);
         }
         private async void Backup_Click(object sender, RoutedEventArgs e)
         {
@@ -3103,18 +3472,19 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void Print_Click(object sender, RoutedEventArgs e)
         {
-            var row = dataGrid.SelectedItem as CloudRow; if (row == null) { MessageBox.Show("حدد سجلاً للطباعة."); return; }
+            var row = dataGrid == null ? null : dataGrid.SelectedItem as CloudRow;
+            if (row == null) { MessageBox.Show("حدد سجلاً للطباعة."); return; }
             try
             {
-                var o = JObject.Parse(row.RawJson); var doc = new FlowDocument { FlowDirection = FlowDirection.RightToLeft, FontFamily = new FontFamily("Segoe UI"), PagePadding = new Thickness(35), ColumnWidth = 680 };
-                doc.Blocks.Add(new Paragraph(new Run(ReadStore()["name"]?.ToString() ?? "محاسب الراشدي")) { FontSize = 22, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center });
-                doc.Blocks.Add(new Paragraph(new Run(txtSectionTitle.Text + " • " + row.Id)) { FontSize = 15, TextAlignment = TextAlignment.Center });
-                var table = new Table(); doc.Blocks.Add(table); table.Columns.Add(new TableColumn { Width = new GridLength(180) }); table.Columns.Add(new TableColumn { Width = new GridLength(440) });
-                var group = new TableRowGroup(); table.RowGroups.Add(group);
-                foreach (var p in o.Properties()) { var r = new TableRow(); group.Rows.Add(r); r.Cells.Add(new TableCell(new Paragraph(new Run(p.Name)))); r.Cells.Add(new TableCell(new Paragraph(new Run(p.Value.ToString(Formatting.None))))); }
-                var pd = new PrintDialog(); if (pd.ShowDialog() == true) { IDocumentPaginatorSource source = doc; pd.PrintDocument(source.DocumentPaginator, "Rashidi Accountant"); }
+                JObject record;
+                try { record = JObject.Parse(row.RawJson ?? "{}"); } catch { record = new JObject(); }
+                var headers = new List<string> { "الحقل", "القيمة" };
+                var rows = record.Properties().Select(p => (IList<string>)new List<string> { p.Name, p.Value == null || p.Value.Type == JTokenType.Null ? String.Empty : p.Value.ToString(Formatting.None) }).ToList();
+                var summary = "المعرف: " + row.Id + " • المرجع: " + row.Reference + " • التاريخ: " + row.Date;
+                PdfDocumentPreviewWindow.ShowPreview(this, txtSectionTitle.Text + " — " + (row.Name ?? row.Id), txtSectionSubtitle.Text,
+                    summary, headers, rows, "سجل_" + SafePdfFileName(row.Id) + ".pdf", null);
             }
-            catch (Exception ex) { MessageBox.Show("تعذرت الطباعة: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الطباعة: " + ex.GetBaseException().Message, "معاينة الطباعة", MessageBoxButton.OK, MessageBoxImage.Error); }
         }
         private void WhatsApp_Click(object sender, RoutedEventArgs e)
         {

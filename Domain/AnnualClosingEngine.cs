@@ -31,6 +31,7 @@ namespace Rashidi.Accountant.Windows.Domain
         public double BankBalance { get; set; }
         public double WalletBalance { get; set; }
         public double TotalLiquidity { get; set; }
+        public double NetCapital { get; set; }
         public int InvoiceCount { get; set; }
         public int TransactionCount { get; set; }
         public int ArchivedSalesCount { get; set; }
@@ -166,6 +167,7 @@ namespace Rashidi.Accountant.Windows.Domain
             var productList = Active(products).ToList();
             var movementList = Active(stockMovements).ToList();
             result.InventoryValue = InventoryValueAt(productList, movementList, dateTo, store);
+            result.NetCapital = result.TotalLiquidity + result.InventoryValue + result.CustomerReceivables + result.SupplierAdvances - result.SupplierPayables;
             var openingInventory = InventoryValueAt(productList, movementList, DateTime.ParseExact(dateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), store);
             BuildCarryForwardRows(result, allActiveAccounts, result.InventoryValue, openingInventory);
 
@@ -197,6 +199,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 ["supplierPayables"] = estimate.SupplierPayables, ["supplierAdvances"] = estimate.SupplierAdvances,
                 ["cashboxBalance"] = estimate.CashboxBalance, ["bankBalance"] = estimate.BankBalance,
                 ["walletBalance"] = estimate.WalletBalance, ["totalLiquidity"] = estimate.TotalLiquidity,
+                ["netCapital"] = estimate.NetCapital, ["invoiceCount"] = estimate.InvoiceCount, ["transactionCount"] = estimate.TransactionCount,
                 ["carryForwardRows"] = estimate.CarryForwardRows ?? new JArray(),
                 ["archivedAt"] = closedAt, ["archivedBy"] = closedBy ?? String.Empty,
                 ["archivedSalesCount"] = estimate.ArchivedSalesCount, ["archivedPurchasesCount"] = estimate.ArchivedPurchasesCount,

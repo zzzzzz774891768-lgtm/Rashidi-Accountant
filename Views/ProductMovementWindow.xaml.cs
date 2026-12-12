@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Services;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -27,11 +28,17 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly List<JObject> _movements;
         private readonly List<ProductMovementRow> _allRows = new List<ProductMovementRow>();
         private bool _loaded;
+        private readonly JObject _store;
+        private readonly string _userName;
+        private readonly bool _canExportPdf;
 
-        public ProductMovementWindow(JObject product, IEnumerable<JObject> movements, IEnumerable<JObject> warehouses)
+        public ProductMovementWindow(JObject product, IEnumerable<JObject> movements, IEnumerable<JObject> warehouses, JObject store = null, string userName = null, bool canExportPdf = true)
         {
             InitializeComponent();
             _product = product == null ? new JObject() : (JObject)product.DeepClone();
+            _store = store == null ? new JObject() : (JObject)store.DeepClone();
+            _userName = userName ?? String.Empty;
+            _canExportPdf = canExportPdf;
             _movements = (movements ?? Enumerable.Empty<JObject>()).Where(x => x != null && !Flag(x, "isDeleted") && !Flag(x, "isArchived") && S(x, "productId") == S(_product, "id")).Select(x => (JObject)x.DeepClone()).ToList();
             txtProductName.Text = S(_product, "name", "الصنف");
             txtProductInfo.Text = "الكود: " + S(_product, "barcode", S(_product, "code", "—")) + "   •   الوحدة: " + S(_product, "unit", "حبة");
@@ -97,6 +104,23 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void Warehouse_Changed(object sender, SelectionChangedEventArgs e) { if (_loaded) ApplyFilter(); }
         private void Search_Changed(object sender, TextChangedEventArgs e) { if (_loaded) ApplyFilter(); }
+        private void PreviewPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var rows = (gridMovements.ItemsSource as IEnumerable<ProductMovementRow> ?? Enumerable.Empty<ProductMovementRow>()).ToList();
+                var headers = new List<string> { "التاريخ", "المخزن", "نوع الحركة", "رقم المستند", "الوارد", "المنصرف", "الرصيد بعد الحركة", "البيان" };
+                var values = rows.Select(x => (IList<string>)new List<string> { x.Date, x.Warehouse, x.Type, x.Reference, x.Incoming, x.Outgoing, x.Balance, x.Notes }).ToList();
+                var subtitle = "الصنف: " + S(_product, "name") + " • الكود: " + S(_product, "code", S(_product, "barcode")) + " • " + (cmbWarehouse.Text ?? "كل المخازن");
+                var summary = "الوارد: " + txtIn.Text + " • المنصرف: " + txtOut.Text + " • الرصيد الحالي: " + txtBalance.Text + " • عدد الحركات المعروضة: " + rows.Count.ToString(CultureInfo.InvariantCulture);
+                Action<string> export = null;
+                if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, S(_store, "name", S(_store, "storeName", "محاسب الراشدي")), S(_store, "address"), S(_store, "phone"),
+                    "كشف حركة الصنف", subtitle, summary, _userName, headers, values);
+                PdfDocumentPreviewWindow.ShowPreview(this, "كشف حركة الصنف", subtitle, summary, headers, values,
+                    "حركة_" + S(_product, "name", "الصنف") + ".pdf", export);
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة حركة الصنف: " + ex.GetBaseException().Message, "حركة الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
         private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
         private static string MovementTypeLabel(string type)
         {

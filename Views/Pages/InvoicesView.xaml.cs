@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using Rashidi.Accountant.Windows.Models;
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
     public partial class InvoicesView : UserControl, IWorkspaceRecordsPage
@@ -48,6 +47,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private bool _isReady;
         private System.Collections.ObjectModel.ObservableCollection<CloudRow> _invoiceRows = new System.Collections.ObjectModel.ObservableCollection<CloudRow>();
         private bool _quotationMode;
+        private bool _focusMode;
         public string FromDate { get { return dpFrom.SelectedDate.HasValue ? dpFrom.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
         public string ToDate { get { return dpTo.SelectedDate.HasValue ? dpTo.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
         public string PaymentFilter { get { var item = cmbPaymentFilter.SelectedItem as ComboBoxItem; return item == null || item.Tag == null ? "all" : item.Tag.ToString(); } }
@@ -129,6 +129,18 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
         }
         private void Tab_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) SectionSelected?.Invoke(b.Tag.ToString()); }
+        public void ResetFocusModeUi()
+        {
+            _focusMode = false;
+            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
+        }
+        private void FullScreen_Click(object sender, RoutedEventArgs e)
+        {
+            _focusMode = !_focusMode;
+            var main = Window.GetWindow(this) as MainWindow;
+            if (main != null) main.SetWorkspaceFocusMode(_focusMode);
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+        }
 
         public InvoicesView() { InitializeComponent(); gridRecords.ItemsSource = _invoiceRows; _isReady = true; }
     }

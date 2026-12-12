@@ -31,13 +31,15 @@ namespace Rashidi.Accountant.Windows.Views
         private bool _updatingTotals;
         private readonly bool _wholesaleMode;
         private readonly string _initialPartyId;
+        private readonly bool _canExportPdf;
         public ObservableCollection<InvoiceLineRow> Lines { get { return _lines; } }
 
-        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false, string initialPartyId = null)
+        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false, string initialPartyId = null, bool canExportPdf = true)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _wholesaleMode = wholesaleMode;
             _initialPartyId = initialPartyId ?? String.Empty;
+            _canExportPdf = canExportPdf;
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             _editId = existing == null ? null : (string)existing["id"];
             _userName = userName ?? "";
@@ -287,6 +289,48 @@ namespace Rashidi.Accountant.Windows.Views
             }
             finally { _updatingTotals = false; }
         }
+        private void PreviewDraft_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (gridItems != null)
+                {
+                    gridItems.CommitEdit(DataGridEditingUnit.Cell, true);
+                    gridItems.CommitEdit(DataGridEditingUnit.Row, true);
+                }
+                if (_lines.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل لمعاينة الفاتورة.");
+                UpdateTotals();
+                var party = cmbParty.SelectedItem as PickItem;
+                var payment = (cmbPayment.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "غير محدد";
+                var number = String.IsNullOrWhiteSpace(txtNumber.Text) ? "مسودة غير مرقمة" : txtNumber.Text.Trim();
+                var kindLabel = Kind == "purchase" ? "فاتورة مشتريات" : Kind == "sale_return" ? "مرتجع مبيعات" : (chkWholesale.IsChecked == true ? "فاتورة مبيعات جملة" : "فاتورة مبيعات");
+                var headers = new List<string> { "الصنف", "الوحدة", "الكمية", "سعر الوحدة", "خصم البند", "الإجمالي" };
+                var rows = _lines.Select(line => (IList<string>)new List<string>
+                {
+                    line.Name, line.Unit, line.Qty.ToString("N3", CultureInfo.InvariantCulture), line.Price.ToString("N2", CultureInfo.InvariantCulture),
+                    line.Discount.ToString("N2", CultureInfo.InvariantCulture), line.Total.ToString("N2", CultureInfo.InvariantCulture)
+                }).ToList();
+                var store = _workspace.ReadStore() ?? new JObject();
+                var partyName = party == null ? "غير محدد" : party.Name;
+                var selectedWarehouse = cmbWarehouse.SelectedItem as PickItem;
+                var subtitle = "رقم المستند: " + number + " • التاريخ: " + txtDate.Text.Trim() + " • الطرف: " + partyName + " • الدفع: " + payment + " • المخزن: " + (selectedWarehouse == null ? "غير محدد" : selectedWarehouse.Name);
+                var summary = txtSubtotal.Text + " • " + txtTotal.Text + " • المدفوع: " + txtPaid.Text + " • المتبقي: " + txtRemaining.Text + " • الخصم العام: " + txtDiscount.Text + " • الضريبة: " + txtTax.Text + " • ملاحظات: " + txtNotes.Text;
+                var fileName = kindLabel.Replace(" ", "_") + "_" + (number == "مسودة غير مرقمة" ? "مسودة" : number) + ".pdf";
+                Action<string> export = null;
+                if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
+                    kindLabel, subtitle, summary, _userName, headers, rows);
+                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel, subtitle, summary, headers, rows, fileName, export);
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+
+        private static string First(JObject obj, params string[] keys)
+        {
+            if (obj == null) return String.Empty;
+            foreach (var key in keys) if (obj[key] != null && obj[key].Type != JTokenType.Null && !String.IsNullOrWhiteSpace(obj[key].ToString())) return obj[key].ToString();
+            return String.Empty;
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             try

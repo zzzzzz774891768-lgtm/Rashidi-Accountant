@@ -21,7 +21,13 @@ for relative in ["App.xaml", "Views/MainWindow.xaml", "Views/Pages/AccountsView.
     ET.parse(ROOT / relative)
     print("PASS: XAML parses: " + relative)
 app = read("App.xaml")
-for token in ['<Style TargetType="Button">', '<Style TargetType="TextBox">', '<Style TargetType="ComboBox">', '<Style TargetType="DataGridCell">', '<Style TargetType="DataGridColumnHeader">']:
+for token in [
+    '<Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"',
+    '<Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}"',
+    '<Style TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}"',
+    '<Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}"',
+    '<Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}"',
+]:
     require(token in app, "Global design system contains " + token)
 require("BasedOn=\"{StaticResource {x:Type Button}}\"" not in read("Views/Pages/AccountsView.xaml"),
         "AccountsView does not self-reference its implicit Button style")

@@ -3,19 +3,19 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="مرتجع فاتورة أصلية" Width="980" Height="650" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" FontFamily="Segoe UI"
-        Background="#F4F6F9" ResizeMode="CanResize">
+        Background="{StaticResource AppBackgroundBrush}" ResizeMode="CanResize">
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="إرجاع أصناف من الفاتورة الأصلية" FontSize="23" FontWeight="Bold" Foreground="#0F172A"/>
+            <TextBlock Text="إرجاع أصناف من الفاتورة الأصلية" FontSize="23" FontWeight="Bold" Foreground="#142B45"/>
             <TextBlock x:Name="txtInvoiceSummary" Margin="0,5,0,0" Foreground="#475569"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
             <TextBlock Text="أدخل كمية الإرجاع لكل صنف. الصفر يعني عدم إرجاع الصنف. سيتم تحديث الفاتورة الأصلية وإنشاء قيد مرتجع وحركات مخزون متوازنة في عملية واحدة." TextWrapping="Wrap" Foreground="#9A3412"/>
         </Border>
-        <DataGrid x:Name="gridLines" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" AlternatingRowBackground="#F8FAFC" RowHeight="38" Background="White" BorderBrush="#CBD5E1" GridLinesVisibility="All" HeadersVisibility="Column" IsReadOnly="False">
+        <DataGrid x:Name="gridLines" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" AlternatingRowBackground="#F7F9FC" RowHeight="38" Background="White" BorderBrush="#CBD5E1" GridLinesVisibility="All" HeadersVisibility="Column" IsReadOnly="False">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="الصنف" Binding="{Binding Name}" Width="2*" IsReadOnly="True"/>
                 <DataGridTextColumn Header="الكمية الأصلية" Binding="{Binding OriginalQuantity, StringFormat=N3}" Width="*" IsReadOnly="True"/>

@@ -81,7 +81,7 @@ check('PageHost.Content != view' in main and 'view.SelectedReportKey != reportKe
 check('if (!(page is ReportsView) && !(page is ProductsView) && !(page is InvoicesView)) pageWithGrid.RecordsGrid.ItemsSource = _rows;' in main, 'ReportsView, ProductsView and InvoicesView dedicated row sources are not overwritten by the general workspace row collection')
 check('OpenReportRow(reportView)' in main and 'OpenAccountDetail(account)' in main and 'ProductMovementWindow' in main, 'Report double-click opens linked account, invoice or product detail where applicable')
 check('key == "cashboxes_banks_rep" || key == "cashflow_rep"' in main, 'Cashbox, bank and wallet report rows open the matching account statement on double-click')
-check('view.GetVisibleRows()' in main and 'txtRowSearch' in view and 'row.PaymentMethod' in main and 'row.InvoiceReference' in main, 'CSV export uses the filtered rows and includes the report detail fields')
+check('view.GetVisibleRows()' in main and 'txtRowSearch' in view and 'row.PaymentMethod' in main and 'row.InvoiceReference' in main, 'PDF export uses the filtered rows and includes the report detail fields')
 check('last_month' in view and 'yesterday' in view and 'GetVisibleRows' in view and 'DateRange_Changed' in view and 'SelectedDateChanged="DateRange_Changed"' in xaml, 'Date presets, immediate date recalculation and result filtering are implemented')
 check('SetDateRange' in view and '_lastReportFromDate' in main and '_lastReportToDate' in main, 'Last selected report date range is restored when returning to reports')
 check('OpenReportsRequested' in statistics_cs and 'OpenReportsRequested' in main and 'فتح التقارير التفصيلية' in statistics_xaml, 'Statistics page has a working route to detailed reports')

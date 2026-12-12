@@ -1,25 +1,25 @@
 <UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ReportsView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- FlowDirection="RightToLeft" Background="#F8FAFC" FontFamily="Segoe UI">
+ FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="Button">
+  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
    <Setter Property="Padding" Value="11,7"/>
    <Setter Property="Margin" Value="3"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Background" Value="#E2E8F0"/>
-   <Setter Property="Foreground" Value="#0F172A"/>
+   <Setter Property="Foreground" Value="#142B45"/>
    <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <Style TargetType="DataGrid">
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
    <Setter Property="AutoGenerateColumns" Value="False"/>
    <Setter Property="CanUserAddRows" Value="False"/>
    <Setter Property="CanUserSortColumns" Value="True"/>
    <Setter Property="IsReadOnly" Value="True"/>
    <Setter Property="HeadersVisibility" Value="Column"/>
    <Setter Property="GridLinesVisibility" Value="All"/>
-   <Setter Property="RowHeight" Value="34"/>
-   <Setter Property="AlternatingRowBackground" Value="#F8FAFC"/>
+   <Setter Property="RowHeight" Value="40"/>
+   <Setter Property="AlternatingRowBackground" Value="#F7F9FC"/>
    <Setter Property="Background" Value="White"/>
    <Setter Property="BorderBrush" Value="#E2E8F0"/>
    <Setter Property="EnableRowVirtualization" Value="True"/>
@@ -33,7 +33,7 @@
   <Grid.ColumnDefinitions><ColumnDefinition Width="255"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
-   <TextBlock Text="التقارير المالية والمخزنية" FontSize="24" FontWeight="Bold" Foreground="#0F172A"/>
+   <TextBlock Text="التقارير المالية والمخزنية" FontSize="24" FontWeight="Bold" Foreground="#142B45"/>
    <WrapPanel Margin="0,6,0,10" VerticalAlignment="Center">
     <TextBlock Text="من تاريخ" VerticalAlignment="Center"/>
     <DatePicker x:Name="dpFrom" Width="130" Margin="6,0" SelectedDateChanged="DateRange_Changed"/>
@@ -46,11 +46,11 @@
     <Button Content="الشهر الماضي" Tag="last_month" Click="QuickDate_Click"/>
     <Button Content="هذه السنة" Tag="year" Click="QuickDate_Click"/>
     <Button Content="كل الفترات" Tag="all" Click="QuickDate_Click"/>
-    <Button Content="تطبيق الفترة" Click="Run_Click" Background="#FBBF24"/>
-    <Button Content="تصدير CSV" Click="Export_Click"/>
+    <Button Content="تطبيق الفترة" Click="Run_Click" Background="#F2B544"/>
+    <Button Content="تصدير PDF" Click="Export_Click"/>
    </WrapPanel>
   </StackPanel>
-  <Border Grid.Row="1" Grid.Column="0" Background="#0F172A" CornerRadius="10" Padding="7" Margin="0,0,8,0">
+  <Border Grid.Row="1" Grid.Column="0" Background="#142B45" CornerRadius="10" Padding="7" Margin="0,0,8,0">
    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="ReportButtonsPanel">
      <Button Content="01 • رأس المال والمركز المالي" Tag="capital_net_rep" Click="Report_Click" HorizontalContentAlignment="Right"/>
@@ -78,7 +78,7 @@
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
    <Border Grid.Row="0" Background="#E2E8F0" CornerRadius="8" Padding="10" Margin="0,0,0,7">
     <StackPanel>
-     <TextBlock x:Name="txtSelectedReport" Text="اختر أحد التقارير الثمانية عشر" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
+     <TextBlock x:Name="txtSelectedReport" Text="اختر أحد التقارير الثمانية عشر" FontSize="17" FontWeight="Bold" Foreground="#142B45"/>
      <TextBlock x:Name="txtReportExplanation" Text="اختر تقريراً من القائمة لعرض بياناته الفعلية من قاعدة البيانات المحلية." Foreground="#475569" TextWrapping="Wrap" Margin="0,5,0,0"/>
     </StackPanel>
    </Border>

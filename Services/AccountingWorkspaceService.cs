@@ -820,7 +820,7 @@ namespace Rashidi.Accountant.Windows.Services
             return new JObject {
                 ["date"] = normalizedDate, ["cashboxId"] = cashId, ["cashboxName"] = (string)cash["name"] ?? "الصندوق النقدي",
                 ["openingCashBalance"] = MoneyMath.Round((decimal)openingBalance),
-                ["bookBalance"] = MoneyMath.Round((decimal)book), ["expectedCashInDrawer"] = MoneyMath.Round((decimal)book),
+                ["bookBalance"] = MoneyMath.Round((decimal)book),
                 ["actualBalance"] = MoneyMath.Round((decimal)book), ["difference"] = 0d,
                 ["totalReceipts"] = MoneyMath.Round((decimal)receipts), ["totalPayments"] = MoneyMath.Round((decimal)payments),
                 ["dayTransactionCount"] = dayTransactions.Count, ["alreadyClosed"] = alreadyClosed
@@ -869,11 +869,10 @@ namespace Rashidi.Accountant.Windows.Services
                 ["cashboxId"] = cashId, ["cashboxName"] = preview["cashboxName"],
                 ["openingCashBalance"] = preview["openingCashBalance"], ["systemCashBalance"] = expected, ["bookBalance"] = expected,
                 ["actualCashBalance"] = MoneyMath.Round((decimal)actualBalance), ["actualCashCounted"] = MoneyMath.Round((decimal)actualBalance),
-                ["expectedCashInDrawer"] = expected, ["difference"] = difference, ["differenceAmount"] = Math.Abs(difference),
+                ["difference"] = difference, ["differenceAmount"] = Math.Abs(difference),
                 ["surplusAmount"] = Math.Max(0d, difference), ["deficitAmount"] = Math.Max(0d, -difference),
-                ["settlementDelta"] = difference, ["netAmount"] = expected,
                 ["totalReceipts"] = preview["totalReceipts"], ["totalPayments"] = preview["totalPayments"],
-                ["dayTransactionCount"] = preview["dayTransactionCount"], ["alreadyInMainCashbox"] = expected,
+                ["dayTransactionCount"] = preview["dayTransactionCount"],
                 ["notes"] = (notes ?? String.Empty).Trim(), ["settlementTxId"] = transactionId, ["transferTxId"] = JValue.CreateNull(),
                 ["createdBy"] = userName ?? String.Empty, ["closedAt"] = now, ["createdAtTimestamp"] = now,
                 ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now

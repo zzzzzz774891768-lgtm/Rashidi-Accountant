@@ -2,17 +2,19 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="تأكيد إجراء المالك" Width="560" Height="420" MinWidth="500" MinHeight="380"
-        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F1F5F9">
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock x:Name="txtTitle" Text="إجراء حساس" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtTitle" Text="إجراء حساس" FontSize="23" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
                 <TextBlock x:Name="txtWarning" TextWrapping="Wrap" Foreground="#BE123C" FontSize="14" FontWeight="Bold"/>
                 <TextBlock Text="أعد إدخال كلمة مرور حساب المالك" Margin="0,18,0,4"/><PasswordBox x:Name="txtPassword"/>
                 <TextBlock x:Name="txtPhraseLabel" Text="عبارة التأكيد" Margin="0,16,0,4"/><TextBox x:Name="txtPhrase"/>
                 <TextBlock x:Name="txtRequiredPhrase" Foreground="#64748B" Margin="0,8,0,0"/>
             </StackPanel>
+            </ScrollViewer>
         </Border>
         <DockPanel Grid.Row="2" Margin="0,14,0,0">
             <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#E2E8F0"/>

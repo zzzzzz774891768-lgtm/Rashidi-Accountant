@@ -1,0 +1,18 @@
+RASHIDI ACCOUNTANT WINDOWS — STAGE 12
+All verification scripts: 15/15 passed (exit code 0)
+
+Scripts/verify-accounts-stage1-regressions.py        exit=0
+Scripts/verify-accounts-stage2.py                    exit=0
+Scripts/verify-delivery-stage1.py                    exit=0
+Scripts/verify-invoices-stage2.py                    exit=0
+Scripts/verify-operations-stage5.py                  exit=0
+Scripts/verify-products-stage4.py                    exit=0
+Scripts/verify-reports-stage3.py                     exit=0
+Scripts/verify-source.py                             exit=0
+Scripts/verify-stage10-pdf-daily-annual.py           exit=0
+Scripts/verify-stage11-invoice-products-preview.py   exit=0
+Scripts/verify-stage12-visual-design.py              exit=0
+Scripts/verify-stage6-ui.py                          exit=0
+Scripts/verify-stage7-data-ui.py                     exit=0
+Scripts/verify-stage8-home-journal-pdf.py            exit=0
+Scripts/verify-stage9-accounts-parity.py             exit=0

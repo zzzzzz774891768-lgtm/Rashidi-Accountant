@@ -110,6 +110,7 @@
     <Compile Include="Views\ProductEditorWindow.xaml.cs"><DependentUpon>ProductEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\InvoiceEditorWindow.xaml.cs"><DependentUpon>InvoiceEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\InvoiceDetailsWindow.cs" />
+    <Compile Include="Views\PdfDocumentPreviewWindow.cs" />
     <Compile Include="Views\InvoiceReturnWindow.xaml.cs"><DependentUpon>InvoiceReturnWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\QuotationEditorWindow.xaml.cs"><DependentUpon>QuotationEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\PartyVoucherWindow.xaml.cs"><DependentUpon>PartyVoucherWindow.xaml</DependentUpon></Compile>

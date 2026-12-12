@@ -1,0 +1,666 @@
+===== Scripts/verify-accounts-stage1-regressions.py =====
+PASS: Windows default chart defines exactly 22 core accounts
+PASS: Android V1.3.76 reference chart defines exactly 22 core accounts
+PASS: Windows core account IDs/codes/names/categories/natures exactly match Android V1.3.76
+PASS: default repair preserves existing IDs including soft-deleted records
+PASS: default repair avoids duplicate pending upserts for core accounts
+PASS: default account createdAt is serialized as Android-compatible ISO date text
+PASS: archivedAt is serialized as Android-compatible nullable date text
+PASS: revenue category filter includes revenue and revenue_contra accounts
+PASS: Windows account-category access policy uses manage_cashboxes
+PASS: Windows account-category access policy uses view_capital_report
+PASS: Windows account-category access policy uses manage_expenses
+PASS: Windows account-category access policy uses view_reports
+PASS: Windows account-category access policy uses view_sales
+PASS: Windows account-category access policy uses view_accounts
+PASS: Windows account-category access policy uses manage_accounts
+PASS: voucher/edit/archive/delete permissions are checked per account category
+PASS: new account action enforces permission for the selected account category
+PASS: opening-balance editor only offers retained earnings account 3104 as counterpart
+PASS: opening-balance posting engine forces counterpart account 3104
+PASS: atomic account creation validates one and only one 3104 counterpart line
+PASS: opening transaction is rejected unless debit and credit balance
+PASS: saving a transaction cannot resurrect a deleted or archived transaction ID
+PASS: opening balance transactions cannot be overwritten through regular transaction editor
+PASS: service layer blocks deleting daily-closing transactions
+PASS: account ledger supports safe edit of eligible party vouchers
+PASS: party voucher edit records updatedBy and updatedAt
+PASS: daily-expense category exposes the six requested quick-expense presets
+PASS: quick-expense presets route through a real event instead of display-only buttons
+PASS: quick daily-expense action opens a voucher against account 5200 (or active daily-expense fallback)
+PASS: quick daily-expense controls are permission-gated
+PASS: operating-expense category includes a real breakdown panel
+PASS: operating-expense breakdown excludes deleted/archived transactions
+PASS: operating-expense breakdown is scoped to current calendar month
+PASS: party vouchers prefer configured default cashbox then main cashbox
+PASS: expense vouchers default to the debit/expense direction
+PASS: personal drawings trigger the requested accounting warning
+PASS: transaction editor uses an explicit allow-list of editable party voucher types
+PASS: quick actions, expense breakdown and account grid occupy separate layout rows
+RESULT: ACCOUNTS STAGE REGRESSION STATIC CHECKS PASSED.
+LIMITATION: This test inspects source only; it does not compile C# or execute WPF/SQLite/Firebase.
+===== Scripts/verify-accounts-stage2.py =====
+PASS: Accounts page implements BuildCoreCategoryCards
+PASS: Accounts page implements SetCategorySummaries
+PASS: Accounts page implements SetCustomCategories
+PASS: Accounts page implements SetTableSummary
+PASS: Accounts page implements SortAccounts_SelectionChanged
+PASS: Core account category customer
+PASS: Core account category supplier
+PASS: Core account category cashbox
+PASS: Core account category bank
+PASS: Core account category wallet
+PASS: Core account category capital_drawings
+PASS: Core account category expense
+PASS: Core account category daily_expense
+PASS: Core account category revenue
+PASS: All accounts card plus nine category cards are defined
+PASS: Custom and archived custom categories have separate visual areas
+PASS: Custom category archive and restore handlers are connected
+PASS: Accounts workspace control cmbSortAccounts
+PASS: Accounts workspace control gridRecords
+PASS: Accounts workspace control txtTableSummary
+PASS: Accounts workspace control customCategoriesPanel
+PASS: Accounts workspace control archivedCustomCategoriesPanel
+PASS: Account editor field txtName
+PASS: Account editor field cmbCategory
+PASS: Account editor field txtCode
+PASS: Account editor field txtAccountNumber
+PASS: Account editor field txtPhone
+PASS: Account editor field txtEmail
+PASS: Account editor field txtAddress
+PASS: Account editor field txtCreditLimit
+PASS: Account editor field txtDueDays
+PASS: Account editor field txtNotes
+PASS: Account editor field txtOpening
+PASS: Account editor field cmbOpeningMode
+PASS: Account editor field cmbOpeningCounter
+PASS: Account editor validation/posting SaveAccountWithOpeningTransaction
+PASS: Account editor validation/posting PartyTransactionEngine.Build
+PASS: Account editor validation/posting StringComparison.OrdinalIgnoreCase
+PASS: Account editor validation/posting S(a, "code")
+PASS: Account editor validation/posting accountNumber
+PASS: New account and opening journal are committed atomically
+PASS: Opening validation/archive preservation openingType != "opening"
+PASS: Opening validation/archive preservation partyId, id
+PASS: Opening validation/archive preservation accountLine == null
+PASS: Opening validation/archive preservation ValidateJournalLinesBalanced
+PASS: Opening validation/archive preservation archivedPreviousActive
+PASS: Account ledger component txtFromDate
+PASS: Account ledger component txtToDate
+PASS: Account ledger component cmbLedgerType
+PASS: Account ledger component txtLedgerSearch
+PASS: Account ledger component txtPreviousBalance
+PASS: Account ledger component txtPeriodSummary
+PASS: Account ledger component Counterpart
+PASS: Account ledger component UserName
+PASS: Account ledger component btnAccountInvoice
+PASS: Account ledger component btnArchiveAccount
+PASS: Account ledger component btnRestoreAccount
+PASS: Account ledger component btnDeleteAccount
+PASS: Account ledger component txtCreditWarning
+PASS: Account ledger component btnPrintLedger
+PASS: Account ledger calculation/action ComputeSignedLineDelta
+PASS: Account ledger calculation/action TransactionSortKey
+PASS: Account ledger calculation/action periodOpening
+PASS: Account ledger calculation/action رصيد سابق / منقول
+PASS: Account ledger calculation/action IsOpeningForAccount
+PASS: Account ledger calculation/action ComputeAccountBalances
+PASS: Account ledger calculation/action MatchesLedgerType
+PASS: Account ledger calculation/action debit_only
+PASS: Account ledger calculation/action credit_only
+PASS: Account ledger calculation/action invoices_only
+PASS: Account ledger calculation/action vouchers_only
+PASS: Account ledger calculation/action CopyBalance_Click
+PASS: Account ledger calculation/action CopyPhone_Click
+PASS: Account ledger calculation/action WhatsApp_Click
+PASS: Only bank and wallet ledgers use available/negative balance wording (Android parity)
+PASS: Cashbox account balance wording is not incorrectly grouped with bank/wallet
+PASS: Central balance engine invariant IsInvertedDebitPartyTransaction
+PASS: Central balance engine invariant ComputeSignedLineDelta
+PASS: Central balance engine invariant ComputeAccountBalances
+PASS: Central balance engine invariant explicitOpeningTargets
+PASS: Safe account lifecycle ArchiveAccount
+PASS: Safe account lifecycle RestoreAccount
+PASS: Safe account lifecycle DeleteUnusedAccount
+PASS: Safe account lifecycle CoreProtectedAccountIds
+PASS: Safe account lifecycle SaveAccountWithOpeningTransaction
+PASS: Account list operation SortAccountRows
+PASS: Account list operation AccountDebtSortValue
+PASS: Account list operation CanViewAccountCategory
+PASS: Account list operation OpenInvoiceForAccount
+PASS: Account list operation AccountMatchesBalanceFilter
+PASS: Account list operation LastActivityAt
+PASS: Account sort mode name
+PASS: Account sort mode debt_desc
+PASS: Account sort mode transactions_desc
+PASS: Account sort mode recent
+PASS: Account list prevents unpersisted inline edits
+PASS: Statement, printing/export and WhatsApp actions honor granular permissions
+PASS: Trial-balance KPI labels explicitly refer to account balances
+PASS: Capital and drawings category shows split totals and net amount
+PASS: Linked invoice opens a permission-checked read-only preview from the ledger
+PASS: Account statement has a desktop print path
+PASS: Account statement has a full-gridline PDF export action backed by the PDF service
+RESULT: ACCOUNTS STAGE 2 STATIC ACCEPTANCE CHECKS PASSED.
+LIMITATION: This script does not compile C#, run WPF, verify real SQLite/Firebase data, or test actual printer/PDF output.
+===== Scripts/verify-delivery-stage1.py =====
+INFO: 69 C# files; 37 XAML files; XML parse passed.
+PASS: .NET Framework 4.8 target
+PASS: C# language version 7.3
+PASS: x86 target and Prefer32Bit=false
+PASS: 18 report calculation keys are present
+PASS: 15 settings sections are defined
+PASS: 40 unique granular permission keys are defined
+PASS: service and printing save workflows exist
+PASS: service and printing delete workflows exist
+PASS: service/printing records rebuild daily invoice and journal
+PASS: dedicated sales/purchase return workflow exists
+PASS: reports are connected to the main window
+PASS: user permission editor and catalog are present
+PASS: local PIN lock and SHA-256 hashing are present
+PASS: printing record amount is treated as fixed price, not price times paper count
+PASS: obsolete all-types filter and read-only menu labels are absent from the UI
+PASS: no TODO or NotImplementedException markers
+PASS: main window uses dedicated page host
+INFO: 8 buttons start disabled in MainWindow.xaml and require runtime-state review.
+BLOCKED: build/runtime tools unavailable: msbuild, dotnet, mono, csc, nuget, pwsh, powershell
+RESULT: STAGE 1 STATIC CHECKS PASSED; this does not mean Release x86 compiled or the 525 requirements passed.
+===== Scripts/verify-invoices-stage2.py =====
+PASS: XAML XML parse Views/InvoiceEditorWindow.xaml
+PASS: XAML XML parse Views/InvoiceReturnWindow.xaml
+PASS: XAML XML parse Views/QuotationEditorWindow.xaml
+PASS: XAML XML parse Views/Pages/InvoicesView.xaml
+PASS: XAML XML parse Views/MainWindow.xaml
+PASS: Invoice editor payment mode reacts immediately
+PASS: Invoice line quantity binding targets the Quantity alias
+PASS: Invoice line price and discount update the model immediately
+PASS: Invoice total refreshes when rows or line properties change
+PASS: Repeated barcode/product scans merge into existing line quantity
+PASS: Wholesale price selection is connected
+PASS: Below-cost sale warning exists at add/save
+PASS: Purchase flow allows completing a new product
+PASS: Engine accepts only Android-supported invoice kinds
+PASS: Engine accepts Android payment methods
+PASS: General discount is validated against subtotal
+PASS: Tax uses current store settings and inclusive/exclusive formulas
+PASS: Tax-inclusive invoice total does not add tax twice
+PASS: Cash customer cannot hold unpaid/partial sale balance
+PASS: Stock negative guard and weighted-average recalculation exist
+PASS: Sale/purchase journals are balanced before commit
+PASS: Invoice model includes Android-compatible core fields
+PASS: Invoice delete is idempotent and refuses double reversal
+PASS: Invoice delete protects daily service invoice and invoices with returns
+PASS: Invoice delete writes soft-delete tombstones for invoice, transaction and stock movement
+PASS: Return engine accepts original sale or purchase only
+PASS: Return engine checks remaining returnable quantities
+PASS: Return engine updates returnedQuantities and return state
+PASS: Return engine validates stock, journal balance and daily-service protection
+PASS: Return posting uses device local date while updatedAt remains UTC
+PASS: Service re-reads the live invoice before processing a return
+PASS: Invoice edit rejects a missing/deleted original invoice
+PASS: Invoice edit rejects already-returned invoices and later inventory activity
+PASS: Quotation editor supports barcode scan and rejects blank scanner input
+PASS: Quotation total responds to line edits
+PASS: Quotation save validates date, expiry, active customer and product ids
+PASS: Quotation save rejects non-finite quantities, prices and discounts
+PASS: Quotation totals are recalculated and normalized by the service
+PASS: Converted quotations retain their audit link and cannot be deleted
+PASS: Quotation numbers have a separate QUO counter
+PASS: Quotation conversion is idempotent and atomic with invoice posting
+PASS: Quotation conversion preserves item array and wholesale flag
+PASS: Invoice list has all, retail, wholesale, purchase, returns and quotation tabs
+PASS: Invoice list has date, payment and unpaid/paid filters
+PASS: Invoice list has all required financial columns
+PASS: Invoice list footer summary is bound
+PASS: Quotation mode hides payment-specific filters and columns
+PASS: List filtering supports item-name search through stored invoice JSON
+PASS: Edit/delete permissions derive from selected invoice kind and protection flags
+PASS: Daily service invoice is protected in UI and engine
+PASS: Android Invoice schema includes isWholesaleSaleV31
+PASS: Android Invoice schema includes isProgrammingAndPrintingDailyInvoiceV31
+PASS: Android Invoice schema includes partyId
+PASS: Android Invoice schema includes paymentMethod
+PASS: Android Invoice schema includes receiveAccountId
+PASS: Android Invoice schema includes warehouseId
+PASS: Android Invoice schema includes subtotal
+PASS: Android Invoice schema includes discount
+PASS: Android Invoice schema includes taxIncluded
+PASS: Android Invoice schema includes paidAmount
+PASS: Android Invoice schema includes remainingAmount
+PASS: Android Invoice schema includes totalCost
+PASS: Android Invoice schema includes grossProfit
+PASS: Android Invoice schema includes returnedQuantities
+PASS: Android reference saveInvoice still exposes supported invoice kinds and payment types
+PASS: All MoneyMath.D/B calls use the declared two-argument signatures (D=268, B=417)
+PASS: Arithmetic vector: exclusive tax gives subtotal 90, tax 13.50, total 103.50
+PASS: Arithmetic vector: inclusive tax extracts 15 from gross 115
+PASS: Arithmetic vector: mixed payment 50 leaves 53.50
+PASS: Arithmetic vector: partial returns 3 then 2 leave 5 returnable
+RESULT: INVOICE STAGE 02 STATIC ACCEPTANCE CHECKS PASSED
+LIMITATION: checks are source/XML and arithmetic-vector checks only; no C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync, printer or Windows 7 execution occurred.
+===== Scripts/verify-operations-stage5.py =====
+PASS: All WPF XAML files parse as valid XML (37)
+PASS: verify-source.ps1 reads AccountsView XAML and code-behind together
+PASS: LocalAssistantEngine calls Currency(store) with the supported signature
+PASS: DailyCashClosingWindow uses a four-argument Thickness constructor
+PASS: InvoiceDetailsWindow imports UniformGrid namespace
+PASS: MainWindow has no nonexistent btnTheme reference
+PASS: MainWindow sets FontSize on the Window, not rootGrid
+PASS: ObservableCollection account sorting uses LINQ plus Clear/re-add
+PASS: .NET Framework 4.8 / x86 / C# 7.3 are retained
+PASS: Daily Journal entry engine saves note-only records
+PASS: Daily Journal entry has no linked accounting transaction by default
+PASS: Settling a daily note updates paid status without creating a transaction
+PASS: Daily Journal service refuses deleted/archived or missing IDs during edit
+PASS: Daily Journal settlement and archive reject deleted or archived entries
+PASS: Daily Journal delete/settle/archive are separate service operations
+PASS: Daily Journal supports today/yesterday/week/month/all date filters
+PASS: Daily Journal supports all/unpaid/partial/paid status filters
+PASS: Daily Journal filters exist only in the dedicated reminder page
+PASS: Daily Journal CRUD actions are connected to editors/services
+PASS: Daily Journal settle confirmation explicitly prevents cash/account mutations
+PASS: Daily journal, daily transactions and daily closing use three separate purpose-built screens
+PASS: Daily transaction list reads actual transactions collection
+PASS: Daily transaction list excludes deleted/archived and inactive invoice/closing links
+PASS: Daily transaction list applies type-granular permissions
+PASS: Daily transaction rows expose debit/credit account names and amounts
+PASS: Daily transaction grid binds debit and credit amounts
+PASS: Daily transaction list is read-only and cannot edit/delete source invoices from this list
+PASS: Daily transaction double-click opens source invoice/closing or detail breakdown
+PASS: Daily transaction summaries compare total debit and credit
+PASS: Home dashboard has separate daily transactions and daily closing cards
+PASS: Daily closing is initiated from the home dashboard and successful close returns home
+PASS: The Daily Journal page is dedicated to reminders and explains no cash mutation on settlement
+PASS: Manual journal editor validates balanced debit/credit lines
+PASS: Manual journal records are committed through the transactions service, not the note-only collection
+PASS: Manual journal edits are permission-gated and only editable manual types are allowed
+PASS: Invoice-linked and closing-linked transactions are protected from direct deletion/edit
+PASS: Closing preview validates date, active cashbox and computes historical opening balance
+PASS: Closing preview derives actual receipts/payments from cashbox ledger lines
+PASS: Closing refuses duplicate active close for same date and cashbox
+PASS: Closing validates actual count and allow-difference setting
+PASS: Closing computes signed variance as actual minus book balance
+PASS: Surplus journal debits cash and credits account 3105
+PASS: Deficit journal debits 3105 and credits cash
+PASS: Closing and settlement transaction are committed as one mutation batch
+PASS: Archived/deleted closing IDs are never reused for a new close
+PASS: Closing record stores signed and absolute variance plus opening/actual/book balances
+PASS: Closing supports archive and protected deletion policy
+PASS: Closing UI shows opening, daily receipts/payments, expected and actual balances
+PASS: Closing service maps positive receipts and negative payments separately
+PASS: MainWindow uses owner/sub-user closing permission checks and sync after saving
+PASS: Archived daily closing is not overwritten when re-closing that date
+PASS: CloudRow includes daily journal and closing fields
+PASS: Closing detail supports both Windows and Android field names
+PASS: JournalView tab event is wired once, not duplicated
+PASS: MainWindow navigates all journal/transactions/closing routes
+PASS: Daily closing arithmetic: no difference
+PASS: Daily closing arithmetic: surplus
+PASS: Daily closing arithmetic: deficit
+RESULT: 58 passed, 0 failed
+LIMITATION: Static source and arithmetic-model checks only; no C# compiler, MSBuild, WPF/SQLite runtime or GitHub Actions execution.
+===== Scripts/verify-products-stage4.py =====
+PASS: Android Product schema field id
+PASS: Android Product schema field code
+PASS: Android Product schema field barcode
+PASS: Android Product schema field name
+PASS: Android Product schema field category
+PASS: Android Product schema field unit
+PASS: Android Product schema field purchasePrice
+PASS: Android Product schema field salePrice
+PASS: Android Product schema field lastPurchasePrice
+PASS: Android Product schema field avgCost
+PASS: Android Product schema field minStock
+PASS: Android Product schema field openingQty
+PASS: Android Product schema field currentQty
+PASS: Android Product schema field warehouseQty
+PASS: Android Product schema field supplierId
+PASS: Android Product schema field addedDate
+PASS: Android Product schema field description
+PASS: Android Product schema field isArchived
+PASS: Android Product schema field isDeleted
+PASS: Android Product schema field isComposite
+PASS: Android Product schema field compositeComponents
+PASS: Android Product schema field updatedAt
+PASS: Android Warehouse schema field id
+PASS: Android Warehouse schema field name
+PASS: Android Warehouse schema field location
+PASS: Android Warehouse schema field isDefault
+PASS: Android Warehouse schema field isDeleted
+PASS: Android Warehouse schema field updatedAt
+PASS: Android CompositeComponent schema includes productId and quantity
+PASS: Wholesale price is explicitly documented as a Windows-stage extension (not Android V1.3.76 Product model)
+PASS: All project XAML files parse as XML (37 files)
+PASS: ProductsView contains txtSearch
+PASS: ProductsView contains cmbCategory
+PASS: ProductsView contains cmbWarehouse
+PASS: ProductsView contains cmbStockState
+PASS: ProductsView contains cmbSort
+PASS: ProductsView contains txtBarcodeScanner
+PASS: ProductsView contains btnNewProduct
+PASS: ProductsView contains btnNewComposite
+PASS: ProductsView contains btnCategories
+PASS: ProductsView contains btnWarehouses
+PASS: ProductsView contains btnTransfer
+PASS: ProductsView contains btnAdjust
+PASS: ProductsView contains btnMovement
+PASS: ProductsView contains btnShowArchived
+PASS: ProductsView contains btnRestoreSelected
+PASS: ProductEditor contains txtName
+PASS: ProductEditor contains txtCode
+PASS: ProductEditor contains txtBarcode
+PASS: ProductEditor contains cmbCategory
+PASS: ProductEditor contains txtUnit
+PASS: ProductEditor contains txtPurchase
+PASS: ProductEditor contains txtSale
+PASS: ProductEditor contains txtWholesale
+PASS: ProductEditor contains txtQuantity
+PASS: ProductEditor contains cmbWarehouse
+PASS: ProductEditor contains txtMinimum
+PASS: ProductEditor contains txtDescription
+PASS: ProductEditor contains chkOpeningStockJournal
+PASS: Barcode generator button is connected in ProductEditor
+PASS: Product codes are generated sequentially from existing P- codes
+PASS: A dedicated EAN-13 internal barcode generator exists
+PASS: EAN-13 known vector 4006381333931 validates
+PASS: Generated internal barcode is 13 numeric digits and checksum-valid
+PASS: Name/code/barcode uniqueness includes archived and deleted rows
+PASS: Product price/minStock validation rejects negative/non-finite values
+PASS: Warehouse transfer requires two distinct active warehouses
+PASS: Warehouse transfer cannot create stock from nothing even with negative sales enabled
+PASS: Warehouse transfer updates per-warehouse map and total quantity
+PASS: Warehouse transfer posts paired transfer-out and transfer-in movements
+PASS: Product save validates all price inputs and prevents archived/deleted ID resurrection
+PASS: Editing quantity routes through the stock adjustment engine
+PASS: Purchase-price edit updates the product average/last cost fields
+PASS: Opening stock can create balanced inventory/retained-earnings journal
+PASS: Opening stock movement is created and product/journal are committed as a batch
+PASS: Category creation/rename/delete use store category fields and update linked products
+PASS: Base categories عام and أخرى cannot be deleted
+PASS: Warehouse creation rejects duplicate names and archived/deleted IDs
+PASS: Default warehouse and per-warehouse default flags are committed atomically
+PASS: WH-MAIN cannot be deleted
+PASS: Default warehouse cannot be deleted
+PASS: Warehouse deletion is blocked by balances, invoices, movement or stock adjustments
+PASS: Warehouse mutations are soft-deleted/synced rather than silently omitted
+PASS: Product archive retains related history and distinguishes logical delete
+PASS: Product restore clears both soft-delete and archive flags
+PASS: Composite product cannot take over an item used by another composite
+PASS: Composite components reject non-finite, zero and negative quantities
+PASS: Composite availability is calculated from component and warehouse quantities
+PASS: Composite item cannot be used as its own component or another composite component
+PASS: Stock adjustment validates non-negative actual quantities and a live product/warehouse
+PASS: Stock adjustment creates balanced inventory/variance journal and stock movement
+PASS: ProductsView performs live search/category/warehouse/stock filters and sorting
+PASS: Selected warehouse filter reads warehouseQty rather than hiding secondary-warehouse stock
+PASS: Composite item available quantity is recalculated from components
+PASS: Archive view includes both archived and logically deleted products
+PASS: Archive view can restore logical deletes and archived rows
+PASS: Product category and warehouse buttons are permission-gated
+PASS: Cost column and inventory cost summaries honor view_product_cost
+PASS: Virtual composite stock is excluded from total stock asset valuations in product footer
+PASS: Barcode scanner Enter event is connected and routed to scan handler
+PASS: Unknown scanned barcode opens new product editor with scanned barcode prefilled and cost permission
+PASS: Duplicate barcode scan shows warning instead of selecting ambiguously
+PASS: Product editor and composite editor both offer generated barcode
+PASS: Stock movement translates Android return literal labels
+PASS: Movement history reconstructs chronological running quantity balance per warehouse
+PASS: Inventory cost impact is hidden without view_product_cost permission
+PASS: Composite editor cost summary is permission-gated
+PASS: Product editor hides both purchase-cost label and input without view_product_cost
+PASS: Product editor preserves existing purchase cost when user cannot view it
+PASS: Purchase invoice quick-add stores supplied cost without revealing the cost field
+PASS: MainWindow product create/edit/barcode paths pass view_product_cost explicitly
+PASS: Windows project file parses as XML
+PASS: Windows project retains .NET Framework 4.8 / x86 / C# 7.3 settings
+PASS: New C# source explicitly included in csproj: Domain\ProductCatalogEngine.cs
+PASS: New C# source explicitly included in csproj: Views\ProductCatalogManagerWindows.cs
+PASS: New C# source explicitly included in csproj: Views\CompositeProductEditorWindow.cs
+PASS: Product page/editor/movement XAML files are WPF Page items
+PASS: Modified product C# files avoid common C# 8+ syntax
+PASS: Composite editor exposes the two-argument constructor used by MainWindow
+PASS: MainWindow constructs the composite editor with matching signature and permission context
+PASS: Stock adjustment constructor call sites match the optional cost-visibility argument
+RESULT: 121 product/catalog stage static checks passed; 0 failed.
+LIMITATION: source/XML checks only. No C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync or Windows 7 execution was available.
+===== Scripts/verify-reports-stage3.py =====
+PASS: ReportsView XAML parses as valid XML
+PASS: Android catalog defines the exact 18 report IDs
+PASS: ReportsEngine implements the exact 18 report IDs in expected order
+PASS: WPF report list exposes the same exact 18 unique report IDs
+PASS: No duplicate report buttons or missing report buttons
+PASS: Report workflow reads local collection: accounts
+PASS: Report workflow reads local collection: transactions
+PASS: Report workflow reads local collection: invoices
+PASS: Report workflow reads local collection: products
+PASS: Report workflow reads local collection: stockMovements
+PASS: Report workflow reads local collection: serviceOrders
+PASS: Report workflow reads local collection: printingCopyRecordsV31
+PASS: Report workflow reads local collection: dailyClosings
+PASS: Report workflow reads local collection: dailyJournalEntries
+PASS: Carry-forward and annual closing entries are excluded from period calculations
+PASS: Programming and printing service rows are excluded from product sales/purchase metrics
+PASS: Product reports account for Android return quantities and linked return movements
+PASS: Legacy standalone sales/purchase return documents are included in product movement reports
+PASS: Low-stock report uses actual composite-product availability and cost
+PASS: Warehouse valuation uses the Android salePrice field name
+PASS: Cashboxes report includes opening, inflow, outflow and ending balances
+PASS: Position report calculates profit to date and surfaces imbalance instead of hiding it
+PASS: Capital position report ports Android liquidity/inventory/receivables/payables/custom-category formula
+PASS: Capital position keeps period profit separate to avoid double counting
+PASS: Low-stock composite availability uses Android ALL/currentQty semantics
+PASS: Debt-aging report covers customer receivables and supplier payables using FIFO
+PASS: Debt-aging report allocates FIFO balances into all four requested age bands
+PASS: Daily summary includes service/printing source indicators without adding invoice income twice
+PASS: Daily journal report includes Android daily journal records and paid/unpaid/partial totals
+PASS: Sales and purchase report rows expose invoice payment and amount breakdown
+PASS: Customer/supplier reports expose opening balance and period invoice/payment information
+PASS: Balance sheet treats customer credit balances as liabilities
+PASS: Balance sheet includes recoverable-tax assets and custom category assets/liabilities
+PASS: Cashflow report exposes inflow and outflow as separate headline metrics
+PASS: Report visibility is controlled by the Android permission keys
+PASS: Report execution and report selection both enforce permission checks
+PASS: Report aggregation runs off the WPF UI thread
+PASS: Stale asynchronous report results cannot overwrite a newer page or report
+PASS: ReportsView, ProductsView and InvoicesView dedicated row sources are not overwritten by the general workspace row collection
+PASS: Report double-click opens linked account, invoice or product detail where applicable
+PASS: Cashbox, bank and wallet report rows open the matching account statement on double-click
+PASS: PDF export uses the filtered rows and includes the report detail fields
+PASS: Date presets, immediate date recalculation and result filtering are implemented
+PASS: Last selected report date range is restored when returning to reports
+PASS: Statistics page has a working route to detailed reports
+PASS: Large report result table enables WPF row virtualization
+PASS: Report engine and view code-behind are included in project build
+RESULT: 47/47 static report checks passed
+LIMITATION: source/XML checks only; no MSBuild, C# compiler, SQLite runtime, WPF runtime, Firebase sync, or Windows 7 execution was available.
+===== Scripts/verify-source.py =====
+PASS: 69 C# files, 37 XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.
+NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.
+===== Scripts/verify-stage10-pdf-daily-annual.py =====
+PASS: All XAML files parse as XML
+PASS: Main toolbar labels every section export as PDF
+PASS: Generic section export uses PDF SaveFileDialog and shared table renderer
+PASS: Reports page exposes PDF rather than CSV
+PASS: Reports export uses filtered visible rows
+PASS: All former report CSV user-export entry points are gone
+PASS: No generic JSON export action remains in workspace UI
+PASS: JSON backup and restore workflows remain intact
+PASS: Toolbar and Reports page both gate export with export_share_pdf
+PASS: Shared PDF engine has reusable RTL Arabic grid-report export
+PASS: PDF grid draws both horizontal and vertical cell borders
+PASS: PDF grid repeats headers on each page and shows page counters
+PASS: PDF writer streams A4 page images one at a time and writes valid PDF 1.4
+PASS: Daily preview uses active cashbox, journal balances and date-specific receipts/payments
+PASS: Daily close blocks duplicate day/cashbox closing and validates count/difference
+PASS: Daily settlement journal is balanced and saved with the closing atomically
+PASS: New Windows close stores book/actual balances without overwriting Android net metrics
+PASS: Daily detail distinguishes Android net movement from Windows ending book balance
+PASS: Daily history does not double-count service sales or subtract customer receipts
+PASS: Android daily expected movement is not treated as a physical closing balance
+PASS: Daily close screen scrolls and explains how book/cash count are reconciled
+PASS: Daily close detail and report export are separate PDF actions
+PASS: Daily and annual detail PDF buttons enforce export permission
+PASS: Annual estimate includes sales returns, discounts, costs, expenses and service revenue separation
+PASS: Annual financial position and net capital use Android formula
+PASS: Annual record persists net capital, counters and per-account carry-forward rows
+PASS: Annual close is owner-only and requires matching typed year
+PASS: Annual closing carries account opening balances and tags year transactions/invoices/closings
+PASS: Annual close commits carry-forward, archives and closed boundary in one batch
+PASS: Annual report includes net capital and carry-forward detail with legacy fallback
+PASS: Annual confirmation scrolls through all key liquidity, inventory, receivable and advance figures
+PASS: Annual archive opens full detail and offers PDF report
+PASS: PDF engine is registered in explicit .NET Framework project
+RESULT: 33 passed, 0 failed
+LIMITATION: static source/XML checks only; no MSBuild, C# compiler, WPF runtime, SQLite or real PDF render was available on this Linux host.
+===== Scripts/verify-stage6-ui.py =====
+PASS: XAML parses: App.xaml
+PASS: XAML parses: Views/MainWindow.xaml
+PASS: XAML parses: Views/Pages/AccountsView.xaml
+PASS: XAML parses: Views/Pages/ProductsView.xaml
+PASS: Global design system contains <Style TargetType="Button">
+PASS: Global design system contains <Style TargetType="TextBox">
+PASS: Global design system contains <Style TargetType="ComboBox">
+PASS: Global design system contains <Style TargetType="DataGridCell">
+PASS: Global design system contains <Style TargetType="DataGridColumnHeader">
+PASS: AccountsView does not self-reference its implicit Button style
+PASS: ProductsView inherits the shared polished application button template
+PASS: Each account row and selected-account toolbar expose an explicit open-statement action
+PASS: A single click on any account row opens its statement, while row buttons are excluded from duplicate invocation
+PASS: Enter key opens the selected account statement
+PASS: AccountsView raises a typed account-open event from both buttons
+PASS: MainWindow routes the selected account row to AccountDetailWindow
+PASS: Double-click on an account goes to its ledger, not the generic editor
+PASS: Right-click selects the row before displaying its account context menu
+PASS: Selecting an account category opens a focused account-list page with a back-to-categories action
+PASS: Product page exposes separate delete and archive actions
+PASS: Product delete/archive/restore buttons raise separate real events
+PASS: MainWindow applies separate permission/PIN checks before product delete and archive
+PASS: Product page routes deletion, archive and restore to dedicated workspace operations
+PASS: Product deletion creates a synchronized soft-delete tombstone: product["isDeleted"] = true
+PASS: Product deletion creates a synchronized soft-delete tombstone: product["isArchived"] = false
+PASS: Product deletion creates a synchronized soft-delete tombstone: LocalMutation.Upsert("products"
+PASS: Products with stock or references are archived instead of losing historical data
+PASS: Restoring a product removes stale delete/archive timestamps
+PASS: Archive view separates active products from archived/deleted products
+PASS: Delete is rejected for products with stock, invoice history, movement history or composite usage
+PASS: ProductsView does not double-wire the MainWindow grid double-click event
+PASS: PowerShell verifier explicitly reads AccountsView.xaml and AccountsView.xaml.cs
+PASS: PowerShell verifier checks StockAdjustmentEngine.Build in AccountingWorkspaceService.cs
+PASS: AccountingWorkspaceService fully qualifies Newtonsoft.Json.Formatting.None
+PASS: GitHub Actions consistently uses bin\Release\x86 output
+PASS: Inno Setup packages from bin\Release\x86 output
+PASS: GitHub Actions runs source and stage-6 regression checks before build
+RESULT: STAGE 6 STATIC UI/ACCOUNTS/PRODUCT-LIFECYCLE CHECKS PASSED.
+LIMITATION: These checks do not compile C#, launch WPF or validate live SQLite/Firebase behavior.
+===== Scripts/verify-stage7-data-ui.py =====
+PASS: All 37 WPF XAML files parse
+PASS: Account category page has a return-to-categories action
+PASS: Account list focus mode hides category cards and overview panels
+PASS: Account category click enters list mode immediately and back action exits it
+PASS: Every account row supports single-click open and row action open
+PASS: MainWindow routes account open request to account statement
+PASS: Account open is deferred until DataGrid completes row selection
+PASS: Account detail is shown as a real modal window
+PASS: Invoice grid has defined visible columns and no auto-generation dependency
+PASS: Invoice page initializes and replaces its own row collection
+PASS: Invoice empty state is based on the real row collection count
+PASS: MainWindow refreshes invoice view rows and totals after local load/filter/save
+PASS: Invoice model maps number/date/type/party/amount/paid/remaining fields
+PASS: Invoice tabs normalize Android and Windows kind/type values
+PASS: Invoice navigation tab changes trigger section navigation and a fresh row load
+PASS: Product delete and archive are separate visible buttons
+PASS: Both product actions are separate events wired in MainWindow
+PASS: Product deletion rejects non-zero warehouse stock
+PASS: Product deletion rejects invoice, movement and composite references
+PASS: Product delete is a soft-delete with timestamp and synchronized local mutation
+PASS: Delete button state updates when DataGrid selection changes
+PASS: Product archive preserves stock/history and has its own archive timestamp
+PASS: LocalStore serializes access through a shared lock per database path
+PASS: SQLite pooling is disabled and busy wait is extended
+PASS: LocalStore only changes journal mode if the database is not already WAL
+PASS: WAL is not reset on each new connection
+PASS: Local row save and outbox enqueue commit in one transaction
+PASS: Remote collection pull applies a whole batch in a single transaction
+PASS: Remote pull skips nodes with local pending writes inside the same transaction
+PASS: Stale wipe cleanup removes pending operation and node atomically
+PASS: CloudSync QueueUpsert uses an atomic batch, not separate SaveNode/Enqueue
+PASS: CloudSync store PATCH uses the LocalStore transactional merge
+PASS: CloudSync delete uses the transactional tombstone outbox operation
+PASS: Firebase pull avoids per-record read/write round trips
+PASS: GitHub Actions invokes Stage 7 checks before NuGet restore/build
+RESULT: 35 passed, 0 failed
+LIMITATION: Static source/XML checks only; they do not prove C# compilation, WPF runtime rendering or live Firebase concurrency.
+===== Scripts/verify-stage8-home-journal-pdf.py =====
+PASS: All WPF XAML files parse
+PASS: Dashboard contains the eight requested operational cards
+PASS: Home dashboard excludes wholesale, offers, promotions and returns
+PASS: Home has dedicated daily journal action
+PASS: Home has daily transactions action
+PASS: Home has daily closing action and historical closings entry
+PASS: Dashboard closing action is wired to the real daily closing workflow
+PASS: Closing history remains visible to view-only users without granting close permission
+PASS: Daily Journal page is dedicated to reminders/obligations
+PASS: Daily Journal page does not contain transaction/closing tabs
+PASS: Daily Journal screen is routed to JournalView
+PASS: Daily transactions screen has its own dedicated view
+PASS: Daily closing history has its own dedicated view
+PASS: Daily transactions grid shows debit/credit accounts and amounts
+PASS: Daily transactions grid is read-only and has full grid lines
+PASS: Daily transaction summary displays debit, credit and balancing difference
+PASS: Closing list shows opening, receipts, payments, book and actual balances
+PASS: No legacy daily closing toolbar button remains in MainWindow
+PASS: Account statement table has full horizontal and vertical grid lines
+PASS: Account statement has a dedicated PDF export button
+PASS: PDF export enforces the export permission
+PASS: PDF export uses a save dialog and sanitized filename
+PASS: PDF export calls the dedicated PDF service with filtered ledger rows
+PASS: PDF output is checked for a valid PDF 1.4 signature and can be opened
+PASS: PDF service uses WPF text shaping and RTL Tahoma rendering
+PASS: PDF statement includes bordered alternating rows and a repeated table header on every page
+PASS: PDF service generates multiple A4 landscape pages with page footer
+PASS: PDF service writes a valid PDF xref/trailer and embeds JPEG image streams
+PASS: PDF table columns are centered on the page rather than clipped to one side
+PASS: PDF pages are rendered and written one at a time to limit x86 memory usage
+PASS: PDF service and new pages are explicitly included in the legacy csproj
+PASS: GitHub workflow runs the Stage 8 verifier before NuGet restore/build
+PASS: GitHub and Inno Setup output paths consistently use Release x86
+RESULT: 33 passed, 0 failed
+LIMITATION: static XAML/source checks only; no C# compiler, MSBuild, WPF runtime, real PDF rendering or Windows 7 execution is performed by this script.
+===== Scripts/verify-stage9-accounts-parity.py =====
+PASS: Views/Pages/AccountsView.xaml is valid XML/XAML
+PASS: Views/AccountDetailWindow.xaml is valid XML/XAML
+PASS: Views/MainWindow.xaml is valid XML/XAML
+PASS: Main toolbar has a named export control
+PASS: Account section has its dedicated PDF label
+PASS: All other workspace sections use PDF as the toolbar export format
+PASS: Account export routes to the PDF workflow
+PASS: Account PDF export enforces export_share_pdf permission
+PASS: Account PDF exports the currently filtered workspace rows
+PASS: Account PDF includes account name/category/phone/number/balance/status
+PASS: Account PDF uses SaveFileDialog with PDF extension
+PASS: Account PDF validates output length and PDF signature
+PASS: Non-account section export no longer offers JSON
+PASS: Independent JSON backup/restore remains separate from report exports
+PASS: PDF service exposes directory-row data structure
+PASS: PDF service exports a multi-page account directory and reports the true filtered row count
+PASS: Directory PDF repeats a full table header per page
+PASS: Directory PDF draws full cell borders and alternating rows
+PASS: Directory PDF uses Arabic RTL Tahoma shaping
+PASS: Directory PDF uses same PDF 1.4 writer/xref path
+PASS: Directory PDF carries page number and total account count
+PASS: Account category collection has its own vertical scroll area
+PASS: Account list supports both scroll axes
+PASS: Account list is virtualized for large collections
+PASS: Account list and statement use full grid lines
+PASS: Account list uses readable row height and alternating row backgrounds
+PASS: Account statement list remains virtualized and vertically scrollable
+PASS: Account statement shows previous balance and full transaction columns
+PASS: Account list opens the account detail window and supports keyboard Enter
+PASS: Account-detail PDF remains wired to the statement exporter
+PASS: PDF service and account pages remain registered in the explicit csproj
+PASS: GitHub workflow runs Stage 09 verifier before NuGet restore
+RESULT: 32 passed, 0 failed
+LIMITATION: static source/XAML checks only; no C# compiler, MSBuild, WPF runtime or actual PDF rendering is available in this environment.
+
+FAILED=0

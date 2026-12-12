@@ -1,17 +1,17 @@
 <UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.SettingsView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- FlowDirection="RightToLeft" Background="#F4F6F9" FontFamily="Segoe UI">
+ FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="Button"><Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#0F172A"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="TextBox"><Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
-  <Style TargetType="ComboBox"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
+  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="11,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#142B45"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}"><Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="MinHeight" Value="32"/></Style>
  </UserControl.Resources>
  <Grid Margin="6">
   <Grid.ColumnDefinitions><ColumnDefinition Width="275"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="إعدادات محاسب الراشدي" FontSize="24" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
-  <Border Grid.Row="1" Grid.Column="0" Background="#0F172A" CornerRadius="10" Padding="8" Margin="0,0,8,0">
+  <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="إعدادات محاسب الراشدي" FontSize="24" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,10"/>
+  <Border Grid.Row="1" Grid.Column="0" Background="#142B45" CornerRadius="10" Padding="8" Margin="0,0,8,0">
    <DockPanel LastChildFill="True">
     <TextBox x:Name="txtSettingsSearch" DockPanel.Dock="Top" Margin="2,2,2,8" Height="34" ToolTip="ابحث في أقسام الإعدادات" TextChanged="SearchSettings_TextChanged"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="settingsNavigation">
@@ -36,15 +36,15 @@
   <Border Grid.Row="1" Grid.Column="1" Background="White" CornerRadius="10" Padding="16">
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <StackPanel Grid.Row="0"><TextBlock x:Name="txtSettingsPageTitle" Text="ملف الحساب والنشاط التجاري" FontSize="20" FontWeight="Bold" Foreground="#0F172A"/><TextBlock x:Name="txtSettingsSectionDescription" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,12"/></StackPanel>
+    <StackPanel Grid.Row="0"><TextBlock x:Name="txtSettingsPageTitle" Text="ملف الحساب والنشاط التجاري" FontSize="20" FontWeight="Bold" Foreground="#142B45"/><TextBlock x:Name="txtSettingsSectionDescription" TextWrapping="Wrap" Foreground="#64748B" Margin="0,3,0,12"/></StackPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="sectionFieldsHost"/></ScrollViewer>
     <StackPanel Grid.Row="2">
      <WrapPanel Margin="0,10,0,0">
-      <Button Content="حفظ القسم الحالي" Background="#FBBF24" Click="Save_Click"/>
+      <Button Content="حفظ القسم الحالي" Background="#F2B544" Click="Save_Click"/>
       <Button Content="تعيين / تغيير رمز PIN" Click="Pin_Click"/>
-      <Button Content="قفل التطبيق الآن" Background="#0F172A" Foreground="White" Click="Lock_Click"/>
+      <Button Content="قفل التطبيق الآن" Background="#142B45" Foreground="White" Click="Lock_Click"/>
       <Button x:Name="btnManageUsers" Content="فتح إدارة المستخدمين والصلاحيات الأربعين" Click="ManageUsers_Click" Visibility="Collapsed" Background="#DBEAFE" Foreground="#1E40AF"/>
-      <Button x:Name="btnBackup" Content="إنشاء نسخة احتياطية JSON" Click="Backup_Click" Visibility="Collapsed"/>
+      <Button x:Name="btnBackup" Content="نسخة احتياطية قابلة للاستعادة (JSON)" Click="Backup_Click" Visibility="Collapsed"/>
       <Button x:Name="btnRestore" Content="استعادة نسخة احتياطية" Click="Restore_Click" Visibility="Collapsed"/>
       <Button x:Name="btnRunDiagnostics" Content="فحص سلامة البيانات" Click="Diagnostics_Click" Visibility="Collapsed"/>
      </WrapPanel>

@@ -1,0 +1,13 @@
+STAGE 10 QA SUMMARY
+Date: 2026-12-12
+
+All Python verification scripts in Scripts/*.py: 13/13 passed; 0 failed (rerun after final source edits).
+Stage 10 PDF/Daily/Annual: 33/33 passed.
+Stage 09 Accounts: 32/32 passed.
+Reports: 47/47 passed.
+Daily operations: 58/58 passed.
+Products/catalog: 121/121 passed.
+Stage 7 data/UI: 35/35 passed.
+Stage 8 home/journal/PDF: 33/33 passed.
+
+These are static source/XAML checks only. No MSBuild, C# compiler, WPF runtime, SQLite runtime, actual PDF render, or Windows 7 run was available in the Linux environment. Release x86 build is NOT verified.

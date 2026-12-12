@@ -1,0 +1,27 @@
+STAGE 11 — CONSOLIDATED REGRESSION RUN
+Date: 2026-12-12
+
+All 13 Scripts/verify-*.py scripts were executed. Every script exited with code 0;
+no source/static test failure was reported.
+
+Per-script results:
+- verify-accounts-stage1-regressions.py: PASS
+- verify-accounts-stage2.py: PASS
+- verify-delivery-stage1.py: static checks PASS; actual build/runtime checks BLOCKED
+  because msbuild, dotnet, mono, csc, nuget, pwsh and powershell are unavailable.
+- verify-invoices-stage2.py: PASS
+- verify-operations-stage5.py: 58 passed, 0 failed
+- verify-products-stage4.py: 121 passed, 0 failed
+- verify-reports-stage3.py: 47 passed, 0 failed
+- verify-source.py: PASS (70 C# / 37 XAML, csproj/event/lexical/config/workflow checks)
+- verify-stage10-pdf-daily-annual.py: 33 passed, 0 failed
+- verify-stage11-invoice-products-preview.py: 42 passed, 0 failed
+- verify-stage6-ui.py: PASS
+- verify-stage7-data-ui.py: 35 passed, 0 failed
+- verify-stage8-home-journal-pdf.py: 33 passed, 0 failed
+- verify-stage9-accounts-parity.py: 32 passed, 0 failed
+
+Additional:
+- 37/37 XAML documents parsed successfully as XML.
+- No MSBuild/C# compiler/WPF runtime/Windows printer was available.
+- The verification results do not claim a successful Release x86 Windows build.

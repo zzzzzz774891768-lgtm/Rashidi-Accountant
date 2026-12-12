@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="قيد مزدوج يدوي" Width="620" Height="530" MinWidth="560" MinHeight="490"
-        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F1F5F9">
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock x:Name="txtJournalHeader" Text="إنشاء قيد مزدوج يدوي" FontSize="23" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtJournalHeader" Text="إنشاء قيد مزدوج يدوي" FontSize="23" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>

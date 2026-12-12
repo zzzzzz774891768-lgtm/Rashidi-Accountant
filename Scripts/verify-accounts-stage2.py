@@ -81,9 +81,9 @@ check('رأس المال: ' in main_cs and 'المسحوبات: ' in main_cs and
 check('MouseDoubleClick="GridLedger_MouseDoubleClick"' in ledger_xaml and '_openInvoice' in ledger_cs and 'InvoiceDetailsWindow' in invoice_preview and 'Views\\InvoiceDetailsWindow.cs' in project,
       'Linked invoice opens a permission-checked read-only preview from the ledger')
 
-# Account statement now exposes both the desktop print path and the dedicated PDF exporter.
-check('PrintDocument' in ledger_cs or 'PrintDialog' in ledger_cs,
-      'Account statement has a desktop print path')
+# Account statements route through the shared PDF/print preview before any output.
+check('ShowLedgerDocumentPreview' in ledger_cs and 'PrintDocument' in (ROOT / 'Views/PdfDocumentPreviewWindow.cs').read_text(encoding='utf-8-sig'),
+      'Account statement previews before PDF export and printer dispatch')
 check('PdfExportService.ExportAccountStatement' in ledger_cs and 'ExportPdf_Click' in ledger_cs and 'btnExportPdf' in ledger_xaml and 'GridLinesVisibility="All"' in ledger_xaml,
       'Account statement has a full-gridline PDF export action backed by the PDF service')
 

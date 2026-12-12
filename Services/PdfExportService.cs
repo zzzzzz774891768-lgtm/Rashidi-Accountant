@@ -47,6 +47,40 @@ namespace Rashidi.Accountant.Windows.Services
             public string Balance { get; set; }
         }
 
+        public sealed class AccountDirectoryRow
+        {
+            public string Number { get; set; }
+            public string Name { get; set; }
+            public string Category { get; set; }
+            public string Phone { get; set; }
+            public string AccountNumber { get; set; }
+            public string Balance { get; set; }
+            public string Status { get; set; }
+        }
+
+        private static readonly double[] DirectoryColumnWidths = new[] { 42d, 230d, 130d, 135d, 115d, 175d, 100d };
+        private static readonly string[] DirectoryColumnHeaders = new[] { "م", "اسم الحساب", "التصنيف", "الهاتف", "رقم الحساب", "الرصيد / طبيعته", "الحالة" };
+
+        public static void ExportAccountDirectory(string filePath, string storeName, string storeAddress, string storePhone,
+            string categoryTitle, string userName, IList<AccountDirectoryRow> rows)
+        {
+            if (String.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("مسار ملف PDF مطلوب.", "filePath");
+            var safeRows = rows ?? new List<AccountDirectoryRow>();
+            var totalRows = safeRows.Count;
+            var contentRows = totalRows == 0
+                ? new List<AccountDirectoryRow> { new AccountDirectoryRow { Name = "لا توجد حسابات مطابقة للتصفية" } }
+                : safeRows.ToList();
+            const double directoryRowHeight = 30d;
+            var rowsPerPage = Math.Max(1, (int)Math.Floor((FooterY - TableTop - HeaderHeight - 24d) / directoryRowHeight));
+            var pageCount = Math.Max(1, (int)Math.Ceiling(contentRows.Count / (double)rowsPerPage));
+            WritePdf(filePath, pageCount, pageIndex =>
+            {
+                var pageRows = contentRows.Skip(pageIndex * rowsPerPage).Take(rowsPerPage).ToList();
+                return RenderDirectoryPage(storeName, storeAddress, storePhone, categoryTitle, userName,
+                    pageRows, totalRows, pageIndex + 1, pageCount, directoryRowHeight);
+            });
+        }
+
         public static void ExportAccountStatement(string filePath, string storeName, string storeAddress, string storePhone,
             string accountName, string accountMeta, string periodSummary, string previousBalance, string currentBalance,
             string balanceStatus, string currency, string userName, IList<StatementRow> rows)
@@ -64,6 +98,97 @@ namespace Rashidi.Accountant.Windows.Services
             });
         }
 
+
+        /// <summary>
+        /// Exports a general Arabic RTL report with repeated headers, alternating rows and
+        /// visible vertical/horizontal table rules (Android-style lined report layout).
+        /// </summary>
+        public static void ExportGridReport(string filePath, string storeName, string storeAddress, string storePhone,
+            string title, string subtitle, string summary, string userName, IList<string> headers,
+            IList<IList<string>> rows)
+        {
+            if (String.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("مسار ملف PDF مطلوب.", "filePath");
+            if (headers == null || headers.Count == 0) throw new ArgumentException("يجب تحديد أعمدة التقرير.", "headers");
+            var safeRows = rows ?? new List<IList<string>>();
+            var contentRows = safeRows.Count == 0
+                ? new List<IList<string>> { new List<string> { "لا توجد سجلات مطابقة للفترة أو التصفية الحالية" } }
+                : safeRows.ToList();
+            var availableWidth = PageWidth - Margin * 2;
+            var columnWidth = availableWidth / headers.Count;
+            var rowHeight = headers.Count >= 14 ? 24d : headers.Count >= 10 ? 26d : 29d;
+            var rowsPerPage = Math.Max(1, (int)Math.Floor((FooterY - TableTop - HeaderHeight - 24d) / rowHeight));
+            var pageCount = Math.Max(1, (int)Math.Ceiling(contentRows.Count / (double)rowsPerPage));
+            WritePdf(filePath, pageCount, pageIndex => RenderGridReportPage(storeName, storeAddress, storePhone,
+                title, subtitle, summary, userName, headers, contentRows.Skip(pageIndex * rowsPerPage).Take(rowsPerPage).ToList(),
+                contentRows.Count, pageIndex + 1, pageCount, columnWidth, rowHeight));
+        }
+
+        private static byte[] RenderGridReportPage(string storeName, string storeAddress, string storePhone,
+            string title, string subtitle, string summary, string userName, IList<string> headers,
+            IList<IList<string>> rows, int totalRows, int pageNumber, int pageCount, double columnWidth, double rowHeight)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
+                DrawText(dc, String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
+                    new Rect(Margin, 16, PageWidth - Margin * 2, 26), 17, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
+                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(x => !String.IsNullOrWhiteSpace(x)));
+                DrawText(dc, contact, new Rect(Margin, 43, PageWidth - Margin * 2, 16), 8, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
+                DrawText(dc, title ?? "تقرير", new Rect(Margin, 63, PageWidth - Margin * 2, 28), 16, true, Color.FromRgb(30, 64, 175), TextAlignment.Center);
+                DrawText(dc, subtitle ?? String.Empty, new Rect(Margin, 92, PageWidth - Margin * 2, 20), 8.5, false, Color.FromRgb(51, 65, 85), TextAlignment.Center);
+                DrawText(dc, summary ?? ("عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture)),
+                    new Rect(Margin, 116, PageWidth - Margin * 2, 28), 8.1, true, Color.FromRgb(30, 41, 59), TextAlignment.Right);
+
+                var right = PageWidth - Margin;
+                DrawDynamicGridRow(dc, ref right, TableTop, HeaderHeight, headers, true, 0, columnWidth, headers.Count);
+                var y = TableTop + HeaderHeight;
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i] ?? new List<string>();
+                    right = PageWidth - Margin;
+                    DrawDynamicGridRow(dc, ref right, y, rowHeight, row, false, i, columnWidth, headers.Count);
+                    y += rowHeight;
+                }
+                var footerLine = new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 0.8);
+                dc.DrawLine(footerLine, new Point(Margin, FooterY - 8), new Point(PageWidth - Margin, FooterY - 8));
+                var footer = "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
+                    "    •    السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture) +
+                    "    •    المستخدم: " + (String.IsNullOrWhiteSpace(userName) ? "غير محدد" : userName) +
+                    "    •    تاريخ الإصدار: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                DrawText(dc, footer, new Rect(Margin, FooterY, PageWidth - Margin * 2, 20), 7.4, false, Color.FromRgb(100, 116, 139), TextAlignment.Center);
+                DrawText(dc, "تم إنشاء التقرير من محاسب الراشدي", new Rect(Margin, FooterY + 19, PageWidth - Margin * 2, 14), 6.8, false, Color.FromRgb(148, 163, 184), TextAlignment.Center);
+            }
+
+            var pixelWidth = (int)Math.Ceiling(PageWidth * RenderDpi / 96d);
+            var pixelHeight = (int)Math.Ceiling(PageHeight * RenderDpi / 96d);
+            var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, RenderDpi, RenderDpi, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var stream = new MemoryStream()) { encoder.Save(stream); return stream.ToArray(); }
+        }
+
+        private static void DrawDynamicGridRow(DrawingContext dc, ref double right, double y, double height,
+            IList<string> cells, bool header, int rowIndex, double columnWidth, int columnCount)
+        {
+            var background = header ? Color.FromRgb(30, 58, 138) :
+                (rowIndex % 2 == 0 ? Color.FromRgb(248, 250, 252) : Colors.White);
+            var border = new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 0.75);
+            var fontSize = header ? (columnCount >= 14 ? 6.3 : columnCount >= 10 ? 7.0 : 8.1) :
+                (columnCount >= 14 ? 5.9 : columnCount >= 10 ? 6.5 : 7.6);
+            for (var i = 0; i < columnCount; i++)
+            {
+                var width = i == columnCount - 1 ? right - Margin : columnWidth;
+                var rect = new Rect(right - width, y, width, height);
+                dc.DrawRectangle(new SolidColorBrush(background), border, rect);
+                var value = cells != null && i < cells.Count ? cells[i] : String.Empty;
+                DrawText(dc, value ?? String.Empty, new Rect(rect.X + 3, rect.Y + 2, Math.Max(4, rect.Width - 6), rect.Height - 4),
+                    fontSize, header, header ? Colors.White : Color.FromRgb(30, 41, 59), TextAlignment.Center);
+                right -= width;
+            }
+        }
+
         private static byte[] RenderPage(string storeName, string storeAddress, string storePhone, string accountName,
             string accountMeta, string periodSummary, string previousBalance, string currentBalance, string balanceStatus,
             string currency, string userName, IList<StatementRow> rows, int pageNumber, int pageCount)
@@ -73,12 +198,12 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
                 DrawText(dc, storeName ?? "محاسب الراشدي", new Rect(Margin, 18, PageWidth - Margin * 2, 28), 18, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
-                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(part => !String.IsNullOrWhiteSpace(part)));
+                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(x => !String.IsNullOrWhiteSpace(x)));
                 DrawText(dc, contact, new Rect(Margin, 48, PageWidth - Margin * 2, 18), 8.5, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
                 DrawText(dc, "كشف حساب", new Rect(Margin, 72, PageWidth - Margin * 2, 30), 17, true, Color.FromRgb(30, 64, 175), TextAlignment.Center);
                 DrawText(dc, accountName ?? "حساب", new Rect(Margin, 103, PageWidth - Margin * 2, 24), 13, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
                 DrawText(dc, accountMeta ?? String.Empty, new Rect(Margin, 128, PageWidth - Margin * 2, 18), 8, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
-                var summary = String.Join("    •    ", new[] { previousBalance, periodSummary, "الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty) }.Where(part => !String.IsNullOrWhiteSpace(part)));
+                var summary = String.Join("    •    ", new[] { previousBalance, periodSummary, "الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty) }.Where(x => !String.IsNullOrWhiteSpace(x)));
                 DrawText(dc, summary, new Rect(Margin, 147, PageWidth - Margin * 2, 20), 8.2, true, Color.FromRgb(30, 41, 59), TextAlignment.Right);
 
                 var right = (PageWidth + ColumnWidths.Sum()) / 2d;
@@ -115,6 +240,88 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 encoder.Save(stream);
                 return stream.ToArray();
+            }
+        }
+
+        private static byte[] RenderDirectoryPage(string storeName, string storeAddress, string storePhone,
+            string categoryTitle, string userName, IList<AccountDirectoryRow> rows, int totalRows,
+            int pageNumber, int pageCount, double rowHeight)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
+                DrawText(dc, storeName ?? "محاسب الراشدي", new Rect(Margin, 18, PageWidth - Margin * 2, 28),
+                    18, true, Color.FromRgb(15, 23, 42), TextAlignment.Center);
+                var contact = String.Join(" • ", new[] { storeAddress, storePhone }.Where(x => !String.IsNullOrWhiteSpace(x)));
+                DrawText(dc, contact, new Rect(Margin, 48, PageWidth - Margin * 2, 18),
+                    8.5, false, Color.FromRgb(71, 85, 105), TextAlignment.Center);
+                DrawText(dc, "دليل الحسابات المالية", new Rect(Margin, 72, PageWidth - Margin * 2, 30),
+                    17, true, Color.FromRgb(30, 64, 175), TextAlignment.Center);
+                DrawText(dc, "التصنيف: " + (String.IsNullOrWhiteSpace(categoryTitle) ? "جميع الحسابات" : categoryTitle),
+                    new Rect(Margin, 105, PageWidth - Margin * 2, 22), 12, true,
+                    Color.FromRgb(15, 23, 42), TextAlignment.Center);
+                var summary = "عدد الحسابات في الكشف: " + totalRows.ToString("N0", CultureInfo.InvariantCulture) +
+                    "    •    المستخدم: " + (String.IsNullOrWhiteSpace(userName) ? "غير محدد" : userName) +
+                    "    •    تاريخ الإصدار: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                DrawText(dc, summary, new Rect(Margin, 132, PageWidth - Margin * 2, 20),
+                    8.2, true, Color.FromRgb(30, 41, 59), TextAlignment.Right);
+
+                var right = (PageWidth + DirectoryColumnWidths.Sum()) / 2d;
+                var x = right;
+                DrawDirectoryTableRow(dc, ref x, TableTop, HeaderHeight, DirectoryColumnHeaders, true, 0);
+                var y = TableTop + HeaderHeight;
+                for (var index = 0; index < rows.Count; index++)
+                {
+                    var row = rows[index] ?? new AccountDirectoryRow();
+                    var cells = new[]
+                    {
+                        row.Number, row.Name, row.Category, row.Phone, row.AccountNumber, row.Balance, row.Status
+                    };
+                    x = right;
+                    DrawDirectoryTableRow(dc, ref x, y, rowHeight, cells, false, index);
+                    y += rowHeight;
+                }
+
+                var footerLine = new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 0.7);
+                dc.DrawLine(footerLine, new Point(Margin, FooterY - 8), new Point(PageWidth - Margin, FooterY - 8));
+                var footer = "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
+                    "    •    إجمالي الحسابات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
+                DrawText(dc, footer, new Rect(Margin, FooterY, PageWidth - Margin * 2, 22),
+                    7.6, false, Color.FromRgb(100, 116, 139), TextAlignment.Center);
+                DrawText(dc, "تم إنشاء هذا التقرير من محاسب الراشدي", new Rect(Margin, FooterY + 21, PageWidth - Margin * 2, 15),
+                    7, false, Color.FromRgb(148, 163, 184), TextAlignment.Center);
+            }
+
+            var pixelWidth = (int)Math.Ceiling(PageWidth * RenderDpi / 96d);
+            var pixelHeight = (int)Math.Ceiling(PageHeight * RenderDpi / 96d);
+            var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, RenderDpi, RenderDpi, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (var stream = new MemoryStream())
+            {
+                encoder.Save(stream);
+                return stream.ToArray();
+            }
+        }
+
+        private static void DrawDirectoryTableRow(DrawingContext dc, ref double right, double y,
+            double height, string[] cells, bool header, int rowIndex)
+        {
+            var background = header ? Color.FromRgb(30, 58, 138) :
+                (rowIndex % 2 == 0 ? Color.FromRgb(248, 250, 252) : Colors.White);
+            var border = new Pen(new SolidColorBrush(Color.FromRgb(203, 213, 225)), 0.75);
+            for (var i = 0; i < DirectoryColumnWidths.Length; i++)
+            {
+                var width = DirectoryColumnWidths[i];
+                var rect = new Rect(right - width, y, width, height);
+                dc.DrawRectangle(new SolidColorBrush(background), border, rect);
+                var alignment = i == 1 || i == 2 ? TextAlignment.Right : TextAlignment.Center;
+                DrawText(dc, i < cells.Length ? cells[i] : String.Empty,
+                    new Rect(rect.X + 4, rect.Y + 2, rect.Width - 8, rect.Height - 4),
+                    header ? 8.5 : 8, header, header ? Colors.White : Color.FromRgb(30, 41, 59), alignment);
+                right -= width;
             }
         }
 

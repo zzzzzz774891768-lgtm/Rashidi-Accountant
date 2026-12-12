@@ -1,0 +1,25 @@
+RASHIDI ACCOUNTANT WINDOWS — STAGE 12
+Complete visual design and scrolling static QA
+
+RESULT: 135 passed, 0 failed (Stage 12 visual design verifier)
+XAML: 37 files parsed successfully; 0 XML errors
+SOURCE: 70 C# files structurally checked by verify-source.py
+DATA TABLES: 18 DataGrid instances checked for bounded layout and internal scrolling
+SCROLLING: global auto-scroll defaults; horizontal top navigation; bounded grid rows; long forms receive scroll areas
+THEME: shared global styles and resource references validated; TextBlock foreground inheritance preserves contrast inside colored controls
+CI: Stage 12 verifier is wired into the Windows x86 workflow before restore/build
+
+All 15 Python verification scripts were executed and exited with code 0.
+Key regression results:
+- Stage 4 Products/Catalog: 121 passed, 0 failed
+- Stage 5 Operations/Daily Closing: 58 passed, 0 failed
+- Stage 3 Reports: 47/47
+- Stage 7 Data/UI: 35 passed, 0 failed
+- Stage 8 Home/Journal/PDF: 33 passed, 0 failed
+- Stage 9 Account parity: 32 passed, 0 failed
+- Stage 10 PDF/Daily/Annual Closing: 33 passed, 0 failed
+- Stage 11 Invoices/Products/Preview: 42 passed, 0 failed
+- Stage 12 Visual Design: 135 passed, 0 failed
+
+BUILD STATUS: NOT RUN — this environment has no MSBuild, .NET SDK/compiler, Mono, PowerShell, WPF or Inno Setup. Static checks are not proof of a successful Windows Release x86 build.
+RUNTIME STATUS: WPF visual runtime, display scaling and real printer behavior were not executed here.

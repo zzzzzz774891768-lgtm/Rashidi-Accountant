@@ -8,15 +8,25 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Services;
 
 namespace Rashidi.Accountant.Windows.Views
 {
     /// <summary>Read-only invoice preview opened from linked account-ledger movements.</summary>
     public sealed class InvoiceDetailsWindow : Window
     {
-        public InvoiceDetailsWindow(JObject invoice)
+        private readonly JObject _invoice;
+        private readonly JObject _store;
+        private readonly string _userName;
+        private readonly bool _canExportPdf;
+
+        public InvoiceDetailsWindow(JObject invoice, JObject store = null, string userName = null, bool canExportPdf = true)
         {
             if (invoice == null) throw new ArgumentNullException("invoice");
+            _invoice = (JObject)invoice.DeepClone();
+            _store = store == null ? new JObject() : (JObject)store.DeepClone();
+            _userName = userName ?? String.Empty;
+            _canExportPdf = canExportPdf;
             var number = Text(invoice, "number", "id");
             var kind = Text(invoice, "kind");
             var kindLabel = kind == "purchase" ? "فاتورة مشتريات" : kind == "sale_return" ? "مرتجع مبيعات" : "فاتورة مبيعات";
@@ -67,8 +77,11 @@ namespace Rashidi.Accountant.Windows.Views
                 BorderBrush = Brush("#CBD5E1"),
                 BorderThickness = new Thickness(1),
                 EnableRowVirtualization = true,
-                EnableColumnVirtualization = true
+                EnableColumnVirtualization = true,
+                MinColumnWidth = 90
             };
+            ScrollViewer.SetVerticalScrollBarVisibility(itemGrid, ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(itemGrid, ScrollBarVisibility.Auto);
             itemGrid.Columns.Add(Column("الصنف", "Name", "2.2*"));
             itemGrid.Columns.Add(Column("الوحدة", "Unit", ".8*"));
             itemGrid.Columns.Add(Column("الكمية", "Quantity", ".8*", "N3"));
@@ -96,6 +109,10 @@ namespace Rashidi.Accountant.Windows.Views
             var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             var notes = new TextBlock { Text = "ملاحظات: " + Text(invoice, "notes"), FontSize = 11, Foreground = Brush("#64748B"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             bottom.Children.Add(notes);
+            var document = new Button { Content = "📄 معاينة PDF / طباعة", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Left };
+            document.Click += DocumentPreview_Click;
+            DockPanel.SetDock(document, Dock.Left);
+            bottom.Children.Add(document);
             var close = new Button { Content = "إغلاق المعاينة", Width = 130, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0), Background = Brush("#10233F"), Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Left };
             close.Click += (sender, args) => Close();
             DockPanel.SetDock(close, Dock.Left);
@@ -103,6 +120,35 @@ namespace Rashidi.Accountant.Windows.Views
             Grid.SetRow(bottom, 4);
             root.Children.Add(bottom);
             Content = root;
+        }
+
+        private void DocumentPreview_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var number = Text(_invoice, "number", "id");
+                var kind = Text(_invoice, "kind");
+                var kindLabel = kind == "purchase" ? "فاتورة مشتريات" : kind == "sale_return" ? "مرتجع مبيعات" : "فاتورة مبيعات";
+                var party = Text(_invoice, "partyName", "accountName");
+                var lines = ReadItems(_invoice);
+                var headers = new List<string> { "الصنف", "الوحدة", "الكمية", "السعر", "الخصم", "الإجمالي" };
+                var rows = lines.Select(line => (IList<string>)new List<string>
+                {
+                    line.Name, line.Unit, line.Quantity.ToString("N3", CultureInfo.InvariantCulture),
+                    line.Price.ToString("N2", CultureInfo.InvariantCulture), line.Discount.ToString("N2", CultureInfo.InvariantCulture),
+                    line.Total.ToString("N2", CultureInfo.InvariantCulture)
+                }).ToList();
+                var subtitle = "رقم المستند: " + number + " • التاريخ: " + Text(_invoice, "date") + " " + Text(_invoice, "time") + " • الطرف: " + party + " • طريقة الدفع: " + PaymentLabel(Text(_invoice, "paymentMethod"));
+                var summary = "الإجمالي: " + Money(_invoice, "total") + " • المدفوع: " + Money(_invoice, "paidAmount") + " • المتبقي: " + Money(_invoice, "remainingAmount") + " • الخصم: " + Money(_invoice, "discount") + " • الضريبة: " + Money(_invoice, "tax") + " • ملاحظات: " + Text(_invoice, "notes");
+                var storeName = Text(_store, "name", "storeName");
+                if (storeName == "—") storeName = "محاسب الراشدي";
+                var fileName = (kindLabel + "_" + number).Replace("/", "_") + ".pdf";
+                Action<string> export = null;
+                if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, storeName, Text(_store, "address"), Text(_store, "phone"), kindLabel,
+                    subtitle, summary, _userName, headers, rows);
+                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export);
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
 
         private static DataGridTextColumn Column(string header, string path, string width, string format = null)

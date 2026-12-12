@@ -2,12 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="المستخدمون والصلاحيات التفصيلية" Width="1180" Height="820" MinWidth="980" MinHeight="680"
-        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F4F6F9"
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}"
         FontFamily="Segoe UI" ResizeMode="CanResizeWithGrip">
     <Grid Margin="14">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="إدارة المستخدمين والصلاحيات الأربعين" FontSize="23" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+            <TextBlock Text="إدارة المستخدمين والصلاحيات الأربعين" FontSize="23" FontWeight="Bold" Foreground="#142B45" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                 <Button Content="＋ مستخدم جديد" Click="Create_Click" Padding="13,7" Background="#16A34A" Foreground="White"/>
                 <Button Content="تحديث القائمة" Click="Refresh_Click" Padding="13,7"/>
@@ -31,7 +31,7 @@
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <StackPanel Grid.Row="0">
-                        <TextBlock x:Name="txtSelectedName" Text="حدد مستخدماً من القائمة" FontSize="19" FontWeight="Bold" Foreground="#0F172A"/>
+                        <TextBlock x:Name="txtSelectedName" Text="حدد مستخدماً من القائمة" FontSize="19" FontWeight="Bold" Foreground="#142B45"/>
                         <TextBlock x:Name="txtSelectedEmail" Foreground="#64748B" Margin="0,2,0,8"/>
                     </StackPanel>
                     <DockPanel Grid.Row="1" Margin="0,0,0,8">

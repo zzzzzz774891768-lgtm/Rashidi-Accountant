@@ -1,15 +1,15 @@
 <Window x:Class="Rashidi.Accountant.Windows.Views.AccountDetailWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="كشف الحساب" Width="1180" Height="760" MinWidth="900" MinHeight="560"
-        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="#F1F5F9">
+        Title="كشف الحساب" Width="1320" Height="820" MinWidth="1000" MinHeight="620"
+        WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}">
     <Grid Margin="18">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Border Background="#0F172A" CornerRadius="12" Padding="16">
+        <Border Background="#142B45" CornerRadius="12" Padding="16">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock x:Name="txtAccountName" Text="الحساب" FontSize="24" FontWeight="Bold" Foreground="#FBBF24"/>
+                    <TextBlock x:Name="txtAccountName" Text="الحساب" FontSize="24" FontWeight="Bold" Foreground="#F2B544"/>
                     <TextBlock x:Name="txtAccountMeta" Text="الفئة • الكود • الهاتف" Foreground="#E2E8F0" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="760"/>
                     <TextBlock x:Name="txtCreditWarning" Text="تنبيه: تجاوز العميل الحد الائتماني المحدد." Foreground="White" Background="#B91C1C" Padding="7,4" Margin="0,7,0,0" FontWeight="Bold" Visibility="Collapsed" TextWrapping="Wrap"/>
                 </StackPanel>
@@ -26,10 +26,10 @@
             </Grid>
         </Border>
         <WrapPanel Grid.Row="1" Margin="0,10,0,10" HorizontalAlignment="Stretch">
-            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="إجمالي المدين" Foreground="#64748B"/><TextBlock x:Name="txtDebitTotal" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
-            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="إجمالي الدائن" Foreground="#64748B"/><TextBlock x:Name="txtCreditTotal" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
-            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="سقف الدين" Foreground="#64748B"/><TextBlock x:Name="txtCreditLimit" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
-            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="الاستحقاق" Foreground="#64748B"/><TextBlock x:Name="txtDueDays" Text="0 يوم" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="إجمالي المدين" Foreground="#64748B"/><TextBlock x:Name="txtDebitTotal" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#142B45"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="إجمالي الدائن" Foreground="#64748B"/><TextBlock x:Name="txtCreditTotal" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#142B45"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="سقف الدين" Foreground="#64748B"/><TextBlock x:Name="txtCreditLimit" Text="0.00" FontSize="18" FontWeight="Bold" Foreground="#142B45"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="8" Padding="12" Margin="3"><StackPanel><TextBlock Text="الاستحقاق" Foreground="#64748B"/><TextBlock x:Name="txtDueDays" Text="0 يوم" FontSize="18" FontWeight="Bold" Foreground="#142B45"/></StackPanel></Border>
         </WrapPanel>
         <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="9" Padding="8" Margin="0,0,0,8">
             <WrapPanel VerticalAlignment="Center">
@@ -55,10 +55,29 @@
             </WrapPanel>
         </Border>
         <DataGrid x:Name="gridLedger" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  AlternatingRowBackground="#F8FAFC" RowBackground="White" HeadersVisibility="Column" GridLinesVisibility="All"
-                  BorderBrush="#CBD5E1" BorderThickness="1" Background="White" FontSize="13" EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                  AlternatingRowBackground="#F7F9FC" RowBackground="White" RowHeight="42" MinRowHeight="38"
+                  HeadersVisibility="Column" GridLinesVisibility="All" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                  ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+                  BorderBrush="#CBD5E1" BorderThickness="1" Background="White" FontSize="13"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                   PreviewMouseRightButtonDown="GridLedger_PreviewMouseRightButtonDown" MouseDoubleClick="GridLedger_MouseDoubleClick">
+            <DataGrid.Resources>
+                <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}">
+                    <Setter Property="Background" Value="#E8EEF7"/>
+                    <Setter Property="Foreground" Value="#173B68"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                    <Setter Property="Padding" Value="8,9"/>
+                    <Setter Property="BorderBrush" Value="#CBD5E1"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                </Style>
+                <Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}">
+                    <Setter Property="Padding" Value="7,5"/>
+                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    <Setter Property="BorderBrush" Value="#DCE4EF"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                </Style>
+            </DataGrid.Resources>
             <DataGrid.Columns>
                 <DataGridTextColumn Header="التاريخ والوقت" Binding="{Binding Date}" Width="1.15*"/>
                 <DataGridTextColumn Header="رقم المرجع / السند" Binding="{Binding Reference}" Width="1.25*"/>
@@ -85,7 +104,7 @@
                 <Button x:Name="btnArchiveAccount" Content="أرشفة" Click="ArchiveAccount_Click" Background="#F3E8FF" Foreground="#6B21A8"/>
                 <Button x:Name="btnRestoreAccount" Content="استعادة" Click="RestoreAccount_Click" Background="#DCFCE7" Foreground="#166534" Visibility="Collapsed"/>
                 <Button x:Name="btnDeleteAccount" Content="حذف آمن" Click="DeleteAccount_Click" Background="#FEE2E2" Foreground="#991B1B"/>
-                <Button x:Name="btnExportPdf" Content="📄 تصدير PDF" Click="ExportPdf_Click" Background="#1D4ED8" Foreground="White"/><Button x:Name="btnPrintLedger" Content="🖨 طباعة كشف" Click="Print_Click" Background="#0F172A" Foreground="White"/>
+                <Button x:Name="btnExportPdf" Content="📄 تصدير PDF" Click="ExportPdf_Click" Background="#1D4ED8" Foreground="White"/><Button x:Name="btnPrintLedger" Content="🖨 طباعة كشف" Click="Print_Click" Background="#142B45" Foreground="White"/>
                 <Button Content="💬 واتساب" x:Name="btnWhatsApp" Click="WhatsApp_Click" Background="#DCFCE7" Foreground="#166534"/>
             </WrapPanel>
         </DockPanel>

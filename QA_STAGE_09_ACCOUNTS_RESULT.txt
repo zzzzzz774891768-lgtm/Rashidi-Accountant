@@ -1,0 +1,25 @@
+RASHIDI ACCOUNTANT WINDOWS — STAGE 09 ACCOUNTS PARITY
+Date: 2026-12-12
+
+RESULTS
+- Stage 09 account parity verifier: 31 passed, 0 failed.
+- Structural source verification: PASS (69 C# files, 37 XAML files, explicit project coverage, event handlers and delimiter sanity).
+- Stage 06 UI/account regression checks: PASS.
+- Accounts Stage 01 regression and Android chart parity: PASS; all 22 core account IDs/codes/names/categories/natures match Android V1.3.76.
+- Accounts Stage 02 acceptance checks: PASS.
+- Invoice Stage 02 checks: PASS.
+- Operations Stage 05 checks: 58 passed, 0 failed.
+- Products Stage 04 checks with Android reference source: 121 passed, 0 failed.
+- Reports Stage 03 checks with Android reference source: 47 passed, 0 failed.
+- Stage 07 data/UI checks: 35 passed, 0 failed.
+- Stage 08 home/journal/PDF checks: 33 passed, 0 failed.
+- Python QA scripts syntax compilation: PASS.
+- XAML parse checks: PASS.
+
+BUILD STATUS — BLOCKED BY ENVIRONMENT
+The current Linux environment does not have MSBuild, dotnet, Mono, csc, NuGet, PowerShell or a WPF runtime. Consequently, a Release x86 build for .NET Framework 4.8 was NOT performed, and the WPF application or rendered PDF was NOT executed here. This package is a source update and must be built/tested on Windows before production release.
+
+PDF NOTE
+The existing PDF pipeline rasterizes WPF-rendered pages to JPEG images inside a PDF 1.4 container. Arabic RTL visual rendering is supported, but PDF text is not selectable/searchable.
+
+No claim of a successful compiled build is made.

@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock x:Name="txtTitle" Text="التطبيق مقفل" FontSize="24" FontWeight="Bold" Foreground="#FBBF24" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="txtTitle" Text="التطبيق مقفل" FontSize="24" FontWeight="Bold" Foreground="#F2B544" HorizontalAlignment="Center"/>
         <TextBlock Grid.Row="1" Text="أدخل رمز PIN المكوّن من 4 إلى 6 أرقام للمتابعة." Foreground="#CBD5E1" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,18"/>
         <StackPanel x:Name="currentPanel" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,10">
             <TextBlock Text="رمز PIN الحالي" Foreground="#CBD5E1" Margin="0,0,0,5"/>
@@ -25,7 +25,7 @@
         </StackPanel>
         <TextBlock x:Name="txtMessage" Grid.Row="5" Foreground="#FDA4AF" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="0,8"/>
         <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Content="تأكيد" Width="130" Height="39" Margin="5" Background="#FBBF24" Foreground="#0F172A" FontWeight="Bold" Click="Confirm_Click"/>
+            <Button Content="تأكيد" Width="130" Height="39" Margin="5" Background="#F2B544" Foreground="#142B45" FontWeight="Bold" Click="Confirm_Click"/>
             <Button x:Name="btnCancel" Content="إلغاء" Width="100" Height="39" Margin="5" Background="#334155" Foreground="White" Click="Cancel_Click"/>
         </StackPanel>
     </Grid>

@@ -30,6 +30,7 @@ required = [
     ".github/workflows/build-windows.yml", "Rashidi.Accountant.Windows.sln",
     "Rashidi.Accountant.Windows.csproj", "App.xaml", "App.xaml.cs",
     "Views", "Domain", "Infrastructure", "Installer", "Scripts/verify-source.ps1",
+    "Scripts/verify-stage11-invoice-products-preview.py",
 ]
 for name in required:
     if not (ROOT / name).exists():
@@ -317,9 +318,12 @@ for token in ["txtCode", "txtCreditLimit", "txtDueDays", "txtExpenseType", "ACC-
     if token not in account_editor_xaml + account_editor_cs:
         fail(f"account editor field/opening transaction missing: {token}")
 account_detail = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
-for token in ["ComputeSignedLineDelta", "PartyVoucherWindow", "PrintDocument", "wa.me"]:
+for token in ["ComputeSignedLineDelta", "PartyVoucherWindow", "ShowLedgerDocumentPreview", "wa.me"]:
     if token not in account_detail:
         fail(f"account statement capability missing: {token}")
+preview_source = (ROOT / "Views/PdfDocumentPreviewWindow.cs").read_text(encoding="utf-8-sig")
+if "PrintDocument" not in preview_source or "ShowPreview" not in account_detail:
+    fail("account statement must route printing through the shared preview-before-print window")
 
 # Additional checks for the current account workflow and eight-card desktop landing panel.
 namespace = "{" + XAML_NS + "}Name"

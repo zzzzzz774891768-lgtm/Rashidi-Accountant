@@ -1,39 +1,41 @@
-# محاسب الراشدي — مصدر تطبيق Windows x86
+# محاسب الراشدي — مشروع Windows x86
 
-هذا مشروع WPF يستهدف `.NET Framework 4.8` و`C# 7.3` و`PlatformTarget=x86` و`Prefer32Bit=false`.
+## النسخة
 
-## حالة الحزمة
+هذه حزمة مصدر المرحلة 12 (Stage 12) المبنية على Stage 11، وتشمل إعادة تصميم عامة للواجهة، وتوحيد الأنماط في `App.xaml`، وتحسين التمرير في الشاشات والجداول والنوافذ الطويلة، مع الحفاظ على وظائف المراحل السابقة.
 
-هذه الحزمة هي **تسليم مصدر للمرحلة الأولى** ضمن تنفيذ متدرج لمواصفات التطبيق. تتضمن الشاشات ومحركات المصدر التي نُقلت حتى الآن، لكنها ليست نسخة إنتاجية مثبتة البناء، ولا تحقق جميع البنود الـ525. اقرأ `STAGE_01_REPORT_AR.md` و`PARITY_STATUS_AR.md` قبل البناء أو الاستخدام.
+التقرير التفصيلي: `STAGE_12_VISUAL_DESIGN_REPORT_AR.md`.
+نتائج الاختبارات: `QA_STAGE_12_RESULT.txt` و`QA_STAGE_12_ALL_RESULTS.txt`.
 
-## الفحص
+## المتطلبات التقنية
 
-من جذر المشروع شغّل:
+- .NET Framework 4.8
+- WPF
+- C# 7.3
+- x86 (`PlatformTarget=x86`, `Prefer32Bit=false`)
+- Visual Studio Build Tools مع WPF و.NET Framework 4.8 Developer Pack
+- NuGet وInno Setup لإنشاء المثبت
 
-```bash
-python Scripts/verify-source.py
-python Scripts/verify-delivery-stage1.py
+## فحوص المصدر
+
+من مجلد المشروع:
+
+```powershell
+python .\Scripts\verify-source.py
+python .\Scripts\verify-stage12-visual-design.py
 ```
 
-هذه فحوص بنيوية وليست بديلاً عن مترجم C# أو MSBuild.
+ويشغّل GitHub Actions فحوص المراحل السابقة والمرحلة 12 قبل استعادة الحزم والبناء.
 
-## البناء على Windows
-
-المتطلبات: Visual Studio Build Tools مع WPF و.NET Framework 4.8 Developer Pack، وNuGet، وInno Setup.
+## البناء الفعلي على Windows
 
 ```powershell
 nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
-msbuild .\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /verbosity:minimal
-ISCC.exe .\Installer\Rashidi-Accountant.iss
+msbuild .\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:minimal
 ```
 
-لم يتم تنفيذ هذه الأوامر في بيئة إنشاء الحزمة الحالية لأنها لا تحتوي أدوات بناء .NET/WPF/Windows. لا تعتبر وجود سكربت المثبت دليلاً على إنتاج Installer صالح.
+بعد نجاح البناء، يتحقق Workflow من وجود ملف EXE ومكتبة SQLite x86 وإعداد Firebase، ثم ينشئ المثبت والنسخة المحمولة.
 
-## مخرجات البناء المتوقعة
+## حالة التحقق
 
-- ملفات البرنامج: `bin\Release\x86`
-- ملفات التوزيع: `artifacts` وفق إعدادات Workflow وInno Setup.
-
-## Windows 7 SP1
-
-الهدف x86 و.NET Framework 4.8. التوافق النهائي مع Windows 7 SP1 يتطلب تحديثات النظام و.NET Framework المناسبة واختباراً فعلياً على جهاز/آلة افتراضية Windows 7 SP1 x86؛ لم يجر هذا الاختبار هنا.
+اجتازت جميع فحوصات المصدر وXAML والموارد والتخطيط الساكنة. لم يتم تنفيذ MSBuild الفعلي في بيئة الإنشاء الحالية لعدم توفر أدوات Windows/.NET/WPF؛ لذلك يجب مراجعة نجاح Windows CI قبل اعتماد النسخة أو توزيعها. كما لم يُختبر سلوك الطباعة الفعلية أو Windows 7 SP1 في هذه المرحلة.

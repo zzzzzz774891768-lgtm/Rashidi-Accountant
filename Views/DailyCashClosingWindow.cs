@@ -23,7 +23,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (preview == null) throw new ArgumentNullException("preview");
             _book = MoneyMath.D(preview, "bookBalance");
             Title = "إغلاق اليومية وجرد الصندوق";
-            Width = 560; Height = 560; MinWidth = 500; MinHeight = 500;
+            Width = 760; Height = 720; MinWidth = 620; MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI");
             Background = new SolidColorBrush(Color.FromRgb(244, 246, 249));
@@ -46,6 +46,7 @@ namespace Rashidi.Accountant.Windows.Views
             body.Children.Add(Field("عدد الحركات المالية في اليوم", MoneyMath.D(preview, "dayTransactionCount").ToString("N0", CultureInfo.InvariantCulture)));
             body.Children.Add(Field("إجمالي المقبوضات في اليوم", F(MoneyMath.D(preview, "totalReceipts"))));
             body.Children.Add(Field("إجمالي المدفوعات في اليوم", F(MoneyMath.D(preview, "totalPayments"))));
+            body.Children.Add(Field("صافي حركة الصندوق اليوم", F(MoneyMath.D(preview, "totalReceipts") - MoneyMath.D(preview, "totalPayments"))));
             body.Children.Add(Field("الرصيد الدفتري المفترض", F(_book)));
             body.Children.Add(new TextBlock { Text = "الجرد الفعلي للنقد في الصندوق", FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 12, 2, 4), Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)) });
             _actual = new TextBox { Text = F(_book), FontSize = 19, Padding = new Thickness(10), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1) };
@@ -53,7 +54,7 @@ namespace Rashidi.Accountant.Windows.Views
             body.Children.Add(new TextBlock { Text = "ملاحظات الإغلاق (اختياري)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 12, 2, 4) });
             _notes = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 75, Padding = new Thickness(8), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             body.Children.Add(_notes);
-            body.Children.Add(new TextBlock { Text = "الرصيد الدفتري = الرصيد الافتتاحي + صافي حركات الصندوق الفعلية لهذا اليوم. عند وجود زيادة أو عجز، سيُنشأ قيد مزدوج متوازن بين الصندوق وحساب تسوية الإغلاق اليومي 3105 وفق إعدادات المتجر.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 12, 2, 0) });
+            body.Children.Add(new TextBlock { Text = "أساس المطابقة: الرصيد الافتتاحي + صافي حركات الصندوق الفعلية حتى نهاية اليوم. لا تُدرج هذه الشاشة قيماً تقديرية لمبيعات أو مصروفات منفصلة ما لم تكن موجودة في قيود الصندوق؛ ويظل الرصيد الدفتري مرتبطاً بدفتر الأستاذ. عند وجود زيادة أو عجز، يُنشأ قيد مزدوج متوازن بين الصندوق وحساب تسوية الإغلاق اليومي 3105 وفق إعدادات المتجر.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 12, 2, 0) });
             root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Content = root;
             UpdateDifference();
