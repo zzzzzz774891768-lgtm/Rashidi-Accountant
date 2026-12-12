@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -234,7 +234,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     new FieldSpec("smartRecapShowDashboardBanner","إظهار إشعار في لوحة التحكم","bool","1"),new FieldSpec("smartRecapNotifyEnabled","إشعار نهاية اليوم","bool","1"),new FieldSpec("smartRecapWeekEndDay","يوم نهاية الأسبوع","select","FRIDAY",false,new[]{"FRIDAY","SATURDAY","SUNDAY"}) };
                 case "developer": return new List<FieldSpec> {
                     new FieldSpec("developerInfo","معلومات التشخيص","info","يُعرض مسار قاعدة البيانات وسجل الأخطاء وطابور المزامنة من مركز المعلومات. الفحص البنيوي لا يغني عن اختبار MSBuild على Windows."),
-                    new FieldSpec("deviceId","معرف الجهاز","info","يُعرض من شاشة مركز المعلومات",true),new FieldSpec("localDatabasePath","مسار قاعدة البيانات","info","%LocalAppData%\RashidiAccountant\rashidi.db",true) };
+                    new FieldSpec("deviceId","معرف الجهاز","info","يُعرض من شاشة مركز المعلومات",true),new FieldSpec("localDatabasePath","مسار قاعدة البيانات","info",@"%LocalAppData%\RashidiAccountant\rashidi.db",true) };
                 default: return new List<FieldSpec>();
             }
         }
