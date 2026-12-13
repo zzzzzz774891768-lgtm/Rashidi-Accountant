@@ -4,7 +4,7 @@
  Title="تصنيف حسابات مخصص" Width="520" Height="410" MinWidth="480" MinHeight="370"
  WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}">
  <Grid Margin="20"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <TextBlock x:Name="txtTitle" Text="إنشاء تصنيف حسابات جديد" FontSize="22" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,12"/>
+  <TextBlock x:Name="txtTitle" Text="إنشاء تصنيف حسابات جديد" FontSize="22" FontWeight="Bold" Foreground="#1E2A38" Margin="0,0,0,12"/>
   <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="18"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
    <TextBlock Text="اسم التصنيف"/><TextBox x:Name="txtName" Height="34" Margin="0,4,0,12"/>
    <TextBlock Text="الأيقونة (رمز تعبيري)"/><TextBox x:Name="txtEmoji" Text="📂" Height="34" Margin="0,4,0,12"/>

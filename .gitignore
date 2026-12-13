@@ -6,3 +6,5 @@ artifacts/
 *.user
 *.suo
 *.pdb
+__pycache__/
+design-preview.png

@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock x:Name="txtJournalHeader" Text="إنشاء قيد مزدوج يدوي" FontSize="23" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtJournalHeader" Text="إنشاء قيد مزدوج يدوي" FontSize="23" FontWeight="Bold" Foreground="#1E2A38" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
@@ -19,7 +19,7 @@
             </ScrollViewer>
         </Border>
         <DockPanel Grid.Row="2" Margin="0,14,0,0">
-            <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#E2E8F0"/>
+            <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#F1EDE4"/>
             <Button Content="التحقق والحفظ" Click="Save_Click" Background="#059669" Foreground="White" FontWeight="Bold"/>
         </DockPanel>
     </Grid>

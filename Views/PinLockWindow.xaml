@@ -3,30 +3,30 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="قفل التطبيق" Width="450" Height="490" MinWidth="410" MinHeight="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize" FlowDirection="RightToLeft"
-        Background="#0B1220" FontFamily="Segoe UI" Loaded="Window_Loaded" Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
+        Background="#1B2430" FontFamily="Segoe UI" Loaded="Window_Loaded" Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown">
     <Grid Margin="25">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TextBlock x:Name="txtTitle" Text="التطبيق مقفل" FontSize="24" FontWeight="Bold" Foreground="#F2B544" HorizontalAlignment="Center"/>
-        <TextBlock Grid.Row="1" Text="أدخل رمز PIN المكوّن من 4 إلى 6 أرقام للمتابعة." Foreground="#CBD5E1" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,18"/>
+        <TextBlock x:Name="txtTitle" Text="التطبيق مقفل" FontSize="24" FontWeight="Bold" Foreground="#D9A420" HorizontalAlignment="Center"/>
+        <TextBlock Grid.Row="1" Text="أدخل رمز PIN المكوّن من 4 إلى 6 أرقام للمتابعة." Foreground="#DED3BE" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,18"/>
         <StackPanel x:Name="currentPanel" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,10">
-            <TextBlock Text="رمز PIN الحالي" Foreground="#CBD5E1" Margin="0,0,0,5"/>
+            <TextBlock Text="رمز PIN الحالي" Foreground="#DED3BE" Margin="0,0,0,5"/>
             <PasswordBox x:Name="txtCurrentPin" Height="42" FontSize="22" MaxLength="6" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
         <StackPanel Grid.Row="3">
-            <TextBlock Text="رمز PIN الجديد / رمز PIN" Foreground="#CBD5E1" Margin="0,0,0,5"/>
+            <TextBlock Text="رمز PIN الجديد / رمز PIN" Foreground="#DED3BE" Margin="0,0,0,5"/>
             <PasswordBox x:Name="txtPin" Height="43" FontSize="22" MaxLength="6" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
         <StackPanel x:Name="confirmPanel" Grid.Row="4" Visibility="Collapsed" Margin="0,10,0,0">
-            <TextBlock x:Name="txtConfirmLabel" Text="تأكيد رمز PIN" Foreground="#CBD5E1" Margin="0,0,0,5"/>
+            <TextBlock x:Name="txtConfirmLabel" Text="تأكيد رمز PIN" Foreground="#DED3BE" Margin="0,0,0,5"/>
             <PasswordBox x:Name="txtConfirmPin" Height="42" FontSize="22" MaxLength="6" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
         </StackPanel>
         <TextBlock x:Name="txtMessage" Grid.Row="5" Foreground="#FDA4AF" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="0,8"/>
         <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Content="تأكيد" Width="130" Height="39" Margin="5" Background="#F2B544" Foreground="#142B45" FontWeight="Bold" Click="Confirm_Click"/>
-            <Button x:Name="btnCancel" Content="إلغاء" Width="100" Height="39" Margin="5" Background="#334155" Foreground="White" Click="Cancel_Click"/>
+            <Button Content="تأكيد" Width="130" Height="39" Margin="5" Background="#D9A420" Foreground="#1E2A38" FontWeight="Bold" Click="Confirm_Click"/>
+            <Button x:Name="btnCancel" Content="إلغاء" Width="100" Height="39" Margin="5" Background="#4A5663" Foreground="White" Click="Cancel_Click"/>
         </StackPanel>
     </Grid>
 </Window>

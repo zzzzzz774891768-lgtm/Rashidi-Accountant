@@ -7,8 +7,8 @@
     <Grid Margin="14">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel Margin="3,0,3,10">
-            <TextBlock x:Name="txtTitle" Text="فاتورة" FontSize="23" FontWeight="Bold" Foreground="#142B45"/>
-            <TextBlock x:Name="txtModeInfo" DockPanel.Dock="Left" Text="حفظ محلي ذري + مزامنة Firebase" Foreground="#64748B" VerticalAlignment="Center"/>
+            <TextBlock x:Name="txtTitle" Text="فاتورة" FontSize="23" FontWeight="Bold" Foreground="#1E2A38"/>
+            <TextBlock x:Name="txtModeInfo" DockPanel.Dock="Left" Text="حفظ محلي ذري + مزامنة Firebase" Foreground="#6E7B89" VerticalAlignment="Center"/>
         </DockPanel>
         <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="12" Margin="0,0,0,10">
             <Grid>
@@ -35,13 +35,13 @@
                     <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="سعر الوحدة"/><TextBox x:Name="txtPrice" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>
                     <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="خصم البند"/><TextBox x:Name="txtLineDiscount" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>
                     <StackPanel Grid.Column="4" Margin="5,0"><TextBlock Text="إجمالي البند"/><TextBox x:Name="txtLineTotal" Height="34" Text="0"/></StackPanel>
-                    <Button Grid.Column="5" Content="تطبيق الإجمالي ↔ السعر" VerticalAlignment="Bottom" Click="ApplyLineTotal_Click" Background="#E2E8F0"/>
-                    <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Bottom"><Button Content="إضافة" Background="#F2B544" Click="AddLine_Click"/><Button x:Name="btnNewProduct" Content="إكمال صنف شراء" Background="#DCFCE7" Click="CompleteProduct_Click"/></StackPanel>
+                    <Button Grid.Column="5" Content="تطبيق الإجمالي ↔ السعر" VerticalAlignment="Bottom" Click="ApplyLineTotal_Click" Background="#F1EDE4"/>
+                    <StackPanel Grid.Column="6" Orientation="Horizontal" VerticalAlignment="Bottom"><Button Content="إضافة" Background="#D9A420" Click="AddLine_Click"/><Button x:Name="btnNewProduct" Content="إكمال صنف شراء" Background="#DCFCE7" Click="CompleteProduct_Click"/></StackPanel>
                 </Grid>
             </Border>
             <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="8">
                 <DataGrid x:Name="gridItems" AutoGenerateColumns="False" IsReadOnly="False" CanUserAddRows="False" SelectionMode="Single" ItemsSource="{Binding Lines}"
-                          GridLinesVisibility="All" RowHeight="38" AlternatingRowBackground="#F7F9FC" Background="White" BorderBrush="#CBD5E1"
+                          GridLinesVisibility="All" RowHeight="38" AlternatingRowBackground="#FCF8F0" Background="White" BorderBrush="#DED3BE"
                           ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
@@ -68,9 +68,9 @@
             </Border>
         </Grid>
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,12,0,0">
-            <Button Content="معاينة PDF / طباعة" Background="#1D4ED8" Foreground="White" FontWeight="Bold" Height="40" Click="PreviewDraft_Click"/><Button Content="حفظ وترحيل محاسبياً" Background="#142B45" Foreground="#F2B544" FontWeight="Bold" Height="40" Click="Save_Click"/>
-            <Button Content="إلغاء" Background="#E2E8F0" Height="40" Click="Cancel_Click"/>
-            <TextBlock x:Name="txtStatus" Foreground="#64748B" VerticalAlignment="Center" Margin="12,0" TextWrapping="Wrap"/>
+            <Button Content="معاينة PDF / طباعة" Background="#A97A08" Foreground="White" FontWeight="Bold" Height="40" Click="PreviewDraft_Click"/><Button Content="حفظ وترحيل محاسبياً" Background="#1E2A38" Foreground="#D9A420" FontWeight="Bold" Height="40" Click="Save_Click"/>
+            <Button Content="إلغاء" Background="#F1EDE4" Height="40" Click="Cancel_Click"/>
+            <TextBlock x:Name="txtStatus" Foreground="#6E7B89" VerticalAlignment="Center" Margin="12,0" TextWrapping="Wrap"/>
         </StackPanel>
     </Grid>
 </Window>

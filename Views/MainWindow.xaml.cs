@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Data;
 using System.Media;
@@ -243,10 +244,69 @@ namespace Rashidi.Accountant.Windows.Views
             syncErrorBanner.Visibility = Visibility.Visible;
         }
 
+        /// <summary>
+        /// تبويب الرئيسية لم يعد هدفاً مباشراً: يفتح منسدلة الخيارات الفرعية فقط،
+        /// بينما الانتقال الفعلي للوحة الرئيسية يتم من عنصر «لوحة الرئيسية» داخلها.
+        /// </summary>
+        private void HomeMenu_Click(object sender, RoutedEventArgs e)
+        {
+            if (homeMenuPopup == null) return;
+            homeMenuPopup.IsOpen = !homeMenuPopup.IsOpen;
+        }
+
+        /// <summary>قائمة الحساب من الشريط العلوي: الخروج أو تسجيل الدخول بحساب آخر.</summary>
+        private void OpenAccountMenu_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
+            menu.PlacementTarget = sender as UIElement;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            var accountItem = new MenuItem { Header = "👤  الحساب والملف الشخصي" };
+            // نفس مسار القائمة الجانبية: الإعدادات ثم قسم الملف الشخصي، لأن "account_profile"
+            // ليس قسماً مستقلاً في موجّه الصفحات.
+            accountItem.Click += (s, args) => OpenAccountProfileSection();
+            var switchItem = new MenuItem { Header = "🔑  تسجيل الدخول بحساب آخر" };
+            switchItem.Click += (s, args) => SignInAgain_Click(this, new RoutedEventArgs());
+            var signOutItem = new MenuItem { Header = "↪  تسجيل الخروج" };
+            signOutItem.Click += (s, args) => SignOut_Click(this, new RoutedEventArgs());
+            menu.Items.Add(accountItem);
+            menu.Items.Add(switchItem);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(signOutItem);
+            menu.IsOpen = true;
+        }
+
+        /// <summary>فتح «الحساب والملف الشخصي» من أي نقطة في الواجهة بنفس مسار القائمة الجانبية.</summary>
+        private void OpenAccountProfileSection()
+        {
+            Navigate("settings");
+            var settings = PageHost == null ? null : PageHost.Content as SettingsView;
+            if (settings != null) settings.ShowSectionNotice("account_profile");
+            CloseDrawer();
+        }
+
+        /// <summary>
+        /// الخروج من الحساب الحالي ثم فتح شاشة تسجيل الدخول بالحساب الآخر.
+        /// في الوضع المحلي لا توجد جلسة سحابية، فالمطلوب هو تحرير الجلسة المحلية فقط.
+        /// </summary>
+        private async void SignInAgain_Click(object sender, RoutedEventArgs e)
+        {
+            if (MessageBox.Show("سيتم تسجيل الخروج من الحساب الحالي وفتح شاشة تسجيل الدخول من جديد. هل تريد المتابعة؟",
+                    "تسجيل الدخول بحساب آخر", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            CloseDrawer();
+            _timer.Stop();
+            if (!_session.IsLocal && _sessions != null) { try { await _sessions.SignOutAsync(_session); } catch { } }
+            var login = new AuthWindow(); login.Show(); _closing = true; Close();
+        }
+
         private void TopTab_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;
             var key = button == null ? "dashboard" : button.Tag == null ? "dashboard" : button.Tag.ToString();
+            if (String.Equals(key, "dashboard", StringComparison.Ordinal) && homeMenuPopup != null)
+            {
+                homeMenuPopup.IsOpen = !homeMenuPopup.IsOpen;
+                return;
+            }
             string section;
             switch (key)
             {
@@ -283,8 +343,8 @@ namespace Rashidi.Accountant.Windows.Views
         private static void SetTabButton(Button button, bool active)
         {
             if (button == null) return;
-            button.Background = active ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : Brushes.Transparent;
-            button.Foreground = active ? new SolidColorBrush(Color.FromRgb(251, 191, 36)) : new SolidColorBrush(Color.FromRgb(71, 85, 105));
+            button.Background = active ? new SolidColorBrush(Color.FromRgb(0xD9, 0xA4, 0x20)) : Brushes.Transparent;
+            button.Foreground = active ? new SolidColorBrush(Color.FromRgb(0x20, 0x17, 0x0A)) : new SolidColorBrush(Color.FromRgb(0x1E, 0x2A, 0x38));
             button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
         }
 
@@ -330,11 +390,13 @@ namespace Rashidi.Accountant.Windows.Views
         private void ApplyCurrentTheme()
         {
             if (rootGrid == null) return;
-            rootGrid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(11, 18, 32)) : new SolidColorBrush(Color.FromRgb(241, 245, 249));
+            rootGrid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x14, 0x1C, 0x26)) : new SolidColorBrush(Color.FromRgb(0xFB, 0xF7, 0xEF));
             ApplyThemeRecursive(rootGrid);
             var accent = ThemeAccent(_themeColor);
-            if (btnNew != null) { btnNew.Background = accent; btnNew.Foreground = String.Equals(_themeColor, "amber", StringComparison.OrdinalIgnoreCase) ? BrushFromHex("#142B45") : Brushes.White; }
-            if (btnSyncNow != null) { btnSyncNow.Background = accent; btnSyncNow.Foreground = String.Equals(_themeColor, "amber", StringComparison.OrdinalIgnoreCase) ? BrushFromHex("#142B45") : Brushes.White; }
+            var accentInk = String.Equals(_themeColor, "amber", StringComparison.OrdinalIgnoreCase) || String.IsNullOrWhiteSpace(_themeColor) ? BrushFromHex("#20170A") : Brushes.White;
+            if (btnNew != null) { btnNew.Background = accent; btnNew.Foreground = accentInk; }
+            if (btnSyncNow != null) { btnSyncNow.Background = accent; btnSyncNow.Foreground = accentInk; }
+            if (btnTabDashboard != null) { btnTabDashboard.Background = accent; btnTabDashboard.Foreground = accentInk; }
             FontSize = _fontSizePreference == "small" ? 12d : _fontSizePreference == "large" ? 15d : 13d;
             if (!_workspaceFocusMode && rootGrid.RowDefinitions.Count >= 2)
             {
@@ -355,12 +417,13 @@ namespace Rashidi.Accountant.Windows.Views
             var grid = parent as DataGrid;
             if (grid != null)
             {
-                grid.RowHeight = compact ? 34 : 42;
-                grid.ColumnHeaderHeight = compact ? 34 : 42;
+                // الافتراضي كثيف أصلاً (27) كي تظهر أكبر عدد من الفواتير في الشاشة.
+                grid.RowHeight = compact ? 23 : 27;
+                grid.ColumnHeaderHeight = compact ? 27 : 31;
             }
             var button = parent as Button;
             if (button != null && !Object.ReferenceEquals(button.Parent, drawerNavigation))
-                button.MinHeight = compact ? 32 : 36;
+                button.MinHeight = compact ? 27 : 30;
             int count;
             try { count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); }
             catch { return; }
@@ -380,22 +443,22 @@ namespace Rashidi.Accountant.Windows.Views
             var border = parent as Border;
             if (border != null && !insideDrawer && (IsBrush(border.Background, "#FFFFFFFF") || IsBrush(border.Background, "#FF1E293B")))
             {
-                border.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
-                border.BorderBrush = _darkTheme ? new SolidColorBrush(Color.FromRgb(51, 65, 85)) : new SolidColorBrush(Color.FromRgb(226, 232, 240));
+                border.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x36)) : Brushes.White;
+                border.BorderBrush = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x35, 0x40, 0x4E)) : new SolidColorBrush(Color.FromRgb(0xE9, 0xDF, 0xCC));
             }
             var text = parent as TextBlock;
             if (text != null && !insideDrawer)
             {
-                if (IsBrush(text.Foreground, "#FF0F172A") || IsBrush(text.Foreground, "#FFFFFFFF")) text.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(15, 23, 42));
-                else if (IsBrush(text.Foreground, "#FF475569") || IsBrush(text.Foreground, "#FF64748B") || IsBrush(text.Foreground, "#FFCBD5E1")) text.Foreground = _darkTheme ? new SolidColorBrush(Color.FromRgb(203, 213, 225)) : new SolidColorBrush(Color.FromRgb(71, 85, 105));
+                if (IsBrush(text.Foreground, "#FF0F172A") || IsBrush(text.Foreground, "#FFFFFFFF")) text.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x1C, 0x27, 0x33));
+                else if (IsBrush(text.Foreground, "#FF475569") || IsBrush(text.Foreground, "#FF64748B") || IsBrush(text.Foreground, "#FFCBD5E1")) text.Foreground = _darkTheme ? new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1)) : new SolidColorBrush(Color.FromRgb(0x6E, 0x7B, 0x89));
             }
             var grid = parent as DataGrid;
             if (grid != null)
             {
-                grid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
-                grid.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(15, 23, 42));
-                grid.RowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(30, 41, 59)) : Brushes.White;
-                grid.AlternatingRowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(15, 23, 42)) : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+                grid.Background = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x36)) : Brushes.White;
+                grid.Foreground = _darkTheme ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x1C, 0x27, 0x33));
+                grid.RowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x36)) : Brushes.White;
+                grid.AlternatingRowBackground = _darkTheme ? new SolidColorBrush(Color.FromRgb(0x14, 0x1C, 0x26)) : new SolidColorBrush(Color.FromRgb(0xFC, 0xF8, 0xF0));
             }
             int count;
             try { count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); }
@@ -403,15 +466,16 @@ namespace Rashidi.Accountant.Windows.Views
             for (var i = 0; i < count; i++) ApplyThemeRecursive(System.Windows.Media.VisualTreeHelper.GetChild(parent, i), insideDrawer);
         }
 
+        /// <summary>لكل لون في الإعدادات درجة «ذهبية-متوافقة» تحافظ على وضوح النص الغامق فوقها.</summary>
         private static Brush ThemeAccent(string name)
         {
             switch ((name ?? "amber").ToLowerInvariant())
             {
-                case "blue": return new SolidColorBrush(Color.FromRgb(30, 64, 175));
-                case "teal": return new SolidColorBrush(Color.FromRgb(15, 118, 110));
-                case "green": return new SolidColorBrush(Color.FromRgb(22, 163, 74));
-                case "purple": return new SolidColorBrush(Color.FromRgb(109, 40, 217));
-                default: return new SolidColorBrush(Color.FromRgb(251, 191, 36));
+                case "blue": return new SolidColorBrush(Color.FromRgb(0x3D, 0x6E, 0xA8));
+                case "teal": return new SolidColorBrush(Color.FromRgb(0x1D, 0x9A, 0x8A));
+                case "green": return new SolidColorBrush(Color.FromRgb(0x3E, 0x9E, 0x5C));
+                case "purple": return new SolidColorBrush(Color.FromRgb(0x7B, 0x5C, 0xC4));
+                default: return new SolidColorBrush(Color.FromRgb(0xD9, 0xA4, 0x20));
             }
         }
 
@@ -482,9 +546,9 @@ namespace Rashidi.Accountant.Windows.Views
                     var matches = String.IsNullOrWhiteSpace(query) || label.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || tag.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
                     button.Visibility = allowed && matches ? Visibility.Visible : Visibility.Collapsed;
                     var active = String.Equals(tag, _section, StringComparison.Ordinal);
-                    button.Background = active ? BrushFromHex("#294867") : Brushes.Transparent;
-                    button.Foreground = active ? BrushFromHex("#F2B544") : BrushFromHex("#E2E8F0");
-                    button.BorderBrush = active ? BrushFromHex("#F2B544") : Brushes.Transparent;
+                    button.Background = active ? BrushFromHex("#3A2E12") : Brushes.Transparent;
+                    button.Foreground = active ? BrushFromHex("#F2C557") : BrushFromHex("#EFE7D6");
+                    button.BorderBrush = active ? BrushFromHex("#D9A420") : Brushes.Transparent;
                     button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
                 }
                 else
@@ -519,10 +583,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (target == "account_profile")
             {
-                Navigate("settings");
-                var settings = PageHost == null ? null : PageHost.Content as SettingsView;
-                if (settings != null) settings.ShowSectionNotice("account_profile");
-                CloseDrawer();
+                OpenAccountProfileSection();
                 return;
             }
             Navigate(target);

@@ -6,11 +6,11 @@
         PreviewKeyDown="Window_PreviewKeyDown">
     <Grid Margin="22">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock x:Name="txtWindowHeader" Text="تسجيل حركة حساب متوازنة" FontSize="23" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,14"/>
+        <TextBlock x:Name="txtWindowHeader" Text="تسجيل حركة حساب متوازنة" FontSize="23" FontWeight="Bold" Foreground="#1E2A38" Margin="0,0,0,14"/>
         <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="18">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
-                <TextBlock Text="الحساب المستهدف"/><TextBlock x:Name="txtTarget" FontSize="18" FontWeight="Bold" Foreground="#142B45" Margin="0,2,0,10"/>
+                <TextBlock Text="الحساب المستهدف"/><TextBlock x:Name="txtTarget" FontSize="18" FontWeight="Bold" Foreground="#1E2A38" Margin="0,2,0,10"/>
                 <TextBlock Text="نوع الحركة من منظور الحساب"/><ComboBox x:Name="cmbMode" Margin="0,4,0,12">
                     <ComboBoxItem Content="له (إثبات مبلغ له)" Tag="lahu" IsSelected="True"/>
                     <ComboBoxItem Content="عليه (إثبات مبلغ عليه)" Tag="alayh"/>
@@ -19,12 +19,12 @@
                 <TextBlock Text="المبلغ"/><TextBox x:Name="txtAmount" Text="0" Margin="0,4,0,12" FontSize="18"/>
                 <TextBlock Text="التاريخ (yyyy-MM-dd)"/><TextBox x:Name="txtDate" Margin="0,4,0,12"/>
                 <TextBlock Text="البيان / الملاحظات"/><TextBox x:Name="txtNotes" AcceptsReturn="True" Height="72" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                <TextBlock Text="سيتم إنشاء TransactionRecord بقيد مزدوج متوازن؛ لا يتم تغيير الرصيد مباشرة." Foreground="#64748B" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                <TextBlock Text="سيتم إنشاء TransactionRecord بقيد مزدوج متوازن؛ لا يتم تغيير الرصيد مباشرة." Foreground="#6E7B89" TextWrapping="Wrap" Margin="0,12,0,0"/>
             </StackPanel>
             </ScrollViewer>
         </Border>
         <DockPanel Grid.Row="2" Margin="0,14,0,0">
-            <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#E2E8F0"/>
+            <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="#F1EDE4"/>
             <Button x:Name="btnSave" Content="ترحيل السند" Click="Save_Click" Background="#059669" Foreground="White" FontWeight="Bold"/>
         </DockPanel>
     </Grid>

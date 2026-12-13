@@ -79,6 +79,67 @@ jobs:
         shell: pwsh
         run: python ./Scripts/verify-stage8-home-journal-pdf.py
 
+      # كل أدوات التحقق تُشغَّل صراحةً قبل استعادة الحزم والبناء. كانت سبع أدوات
+      # تُترك خارج CI فتفشل بصمت عند أي تعديل تصميمي أو وظيفي لاحق.
+      - name: Verify stage 9 accounts parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage9-accounts-parity.py
+
+      - name: Verify stage 10 PDF, daily and annual closing
+        shell: pwsh
+        run: python ./Scripts/verify-stage10-pdf-daily-annual.py
+
+      - name: Verify stage 11 invoice, products and preview
+        shell: pwsh
+        run: python ./Scripts/verify-stage11-invoice-products-preview.py
+
+      - name: Verify stage 12 visual design system
+        shell: pwsh
+        run: python ./Scripts/verify-stage12-visual-design.py
+
+      - name: Verify stage 13 PDF and Android parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage13-pdf-android-parity.py
+
+      - name: Verify stage 14 settings and sidebar
+        shell: pwsh
+        run: python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py
+
+      - name: Verify stage 15 financial display redesign
+        shell: pwsh
+        run: python ./Scripts/verify-stage15-financial-display-redesign.py
+
+      - name: Verify stage 16 Android V1.3.77 parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage16-android-v1377-parity.py
+
+      - name: Verify stage 17 product cost and quantity parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py
+
+      - name: Verify every remaining script and byte-compile the verifier suite
+        shell: pwsh
+        run: |
+          python -m compileall -q ./Scripts
+          if ($LASTEXITCODE -ne 0) { throw "Scripts failed to byte-compile" }
+          $known = @(
+            'verify-source.py','verify-accounts-stage1-regressions.py','verify-accounts-stage2.py',
+            'verify-delivery-stage1.py','verify-invoices-stage2.py','verify-operations-stage5.py',
+            'verify-products-stage4.py','verify-reports-stage3.py','verify-stage6-ui.py',
+            'verify-stage7-data-ui.py','verify-stage8-home-journal-pdf.py','verify-stage9-accounts-parity.py',
+            'verify-stage10-pdf-daily-annual.py','verify-stage11-invoice-products-preview.py',
+            'verify-stage12-visual-design.py','verify-stage13-pdf-android-parity.py',
+            'verify-stage14-settings-sidebar-latest-invoices.py','verify-stage15-financial-display-redesign.py',
+            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py'
+          )
+          foreach ($script in $known) {
+            python (Join-Path 'Scripts' $script)
+            if ($LASTEXITCODE -ne 0) { throw "Verifier failed: $script" }
+          }
+          $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
+          $uncovered = $onDisk | Where-Object { $known -notcontains $_ }
+          if ($uncovered) { throw ("Uncovered verifier(s): " + ($uncovered -join ', ')) }
+
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive

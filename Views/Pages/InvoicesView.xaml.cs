@@ -27,6 +27,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 txtEmpty.Visibility = _invoiceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             txtSummary.Text = "عدد الفواتير المعروضة: " + _invoiceRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            if (txtCountBadge != null) txtCountBadge.Text = _invoiceRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             gridRecords.Items.Refresh();
             gridRecords.UpdateLayout();
             if (_invoiceRows.Count > 0)
