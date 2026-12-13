@@ -369,7 +369,7 @@ namespace Rashidi.Accountant.Windows.Views
         private static string SafeFileName(string value)
         {
             var text = String.IsNullOrWhiteSpace(value) ? "تقرير.pdf" : value.Trim();
-            var invalid = Path.GetInvalidFileNameChars();
+            var invalid = System.IO.Path.GetInvalidFileNameChars();
             text = new string(text.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
             return text.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? text : text + ".pdf";
         }
