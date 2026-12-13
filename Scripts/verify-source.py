@@ -498,5 +498,36 @@ if r"..\bin\Release\x86\*" not in installer:
 if r".\bin\Release\Rashidi.Accountant.Windows.exe" in workflow or r"..\bin\Release\*" in installer:
     fail("Legacy non-x86 output paths must not be used")
 
+# ---------------------------------------------------------------------------
+# حارس أسماء عناصر XAML: كل اسم عنصر (txt*, btn*, grid*, panel*, ...) يستخدمه
+# الكود المصدري يجب أن يكون معرّفاً في ملف XAML المرافق. سبب هذا الفحص: حذف
+# صندوق البحث txtSearch من الشريط العلوي أثناء إعادة التصميم أوقف بناء ويندوز
+# بخطأ CS0103 ولم تكتشفه أي أداة تحقق سابقة.
+# ---------------------------------------------------------------------------
+import re as _re
+
+_PREFIX = _re.compile(r"^(txt|btn|lbl|chk|cmb|lst|dataGrid|grid|panel|popup|menu|row|col|img|bar|tab|card|badge|drawer|sync|home|slider|radio)[A-Z_]")
+_BINDABLE = ("Text|Visibility|IsOpen|Content|ItemsSource|SelectedItem|SelectedIndex|IsEnabled|"
+             "IsChecked|Background|Foreground|FontSize|MinHeight|MinWidth|IsKeyboardFocusWithin|"
+             "Focus|Items|Children|Tag|Parent|Width|Height|TextWrapping|PlacementTarget|BeginAnimation|"
+             "UpdateLayout|SelectedValue")
+
+for _cs in sorted((ROOT / "Views").rglob("*.xaml.cs")):
+    _xaml = _cs.with_suffix("")
+    if not _xaml.exists():
+        continue
+    _names = set(_re.findall(r'x:Name="([^"]+)"', _xaml.read_text(encoding="utf-8-sig", errors="replace")))
+    _src = _re.sub(r"//[^\n]*", "", _cs.read_text(encoding="utf-8-sig", errors="replace"))
+    _src = _re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', _src)
+    _locals = set(_re.findall(r"\bvar\s+(\w+)\s*=", _src))
+    _locals |= set(_re.findall(r"\bforeach\s*\(\s*var\s+(\w+)", _src))
+    _locals |= set(_re.findall(r"\b[A-Z][\w\.<>\[\]]*\s+(\w+)\s*[=;)]", _src))
+    _locals |= set(_re.findall(r"\(\s*(\w+)\s*[,)]", _src))
+    _used = set(_re.findall(r"\b([a-z][A-Za-z0-9_]*)\b", _src))
+    _missing = sorted(u for u in _used if _PREFIX.match(u) and u not in _names and u not in _locals)
+    _real = [m for m in _missing if _re.search(r"\b" + _re.escape(m) + r"\s*\.\s*(?:" + _BINDABLE + r")\b", _src)]
+    if _real:
+        fail(str(_xaml.relative_to(ROOT)) + " references XAML elements that no longer exist: " + ", ".join(_real))
+
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

@@ -44,6 +44,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Style="{StaticResource IdentityBarButtonStyle}" Click="ToggleDrawer_Click" ToolTip="القائمة الجانبية لكل الأقسام">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -62,7 +63,11 @@
                     <TextBlock x:Name="txtStoreName" Text="محاسب الراشدي" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center" />
                     <TextBlock x:Name="txtUser" Text="المالك" Foreground="{StaticResource AppMutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0" />
                 </StackPanel>
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- صندوق البحث العام: كان موجوداً قبل إعادة التصميم وحُذف سهواً فأوقف البناء -->
+                <TextBox x:Name="txtSearch" Grid.Column="3" Width="210" Height="26" Margin="9,0,4,0"
+                         VerticalAlignment="Center" FontSize="11.5" Padding="6,0" VerticalContentAlignment="Center"
+                         ToolTip="بحث فوري بالاسم أو الباركود أو رقم الفاتورة" TextChanged="Search_TextChanged" />
+                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource AppAccentSoftBrush}" CornerRadius="6" Padding="8,4" Margin="2">
                         <TextBlock x:Name="txtCloudStatus" Text="● جاهز" Foreground="{StaticResource AppAccentDeepBrush}" FontSize="11.5" FontWeight="SemiBold" />
                     </Border>
