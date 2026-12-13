@@ -122,6 +122,10 @@ jobs:
         shell: pwsh
         run: python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py
 
+      - name: Verify bundled USB and recovery tools integration
+        shell: pwsh
+        run: python ./Scripts/verify-device-tools.py
+
       - name: Verify every remaining script and byte-compile the verifier suite
         shell: pwsh
         run: |
@@ -135,7 +139,8 @@ jobs:
             'verify-stage10-pdf-daily-annual.py','verify-stage11-invoice-products-preview.py',
             'verify-stage12-visual-design.py','verify-stage13-pdf-android-parity.py',
             'verify-stage14-settings-sidebar-latest-invoices.py','verify-stage15-financial-display-redesign.py',
-            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py'
+            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py',
+            'verify-device-tools.py'
           )
           foreach ($script in $known) {
             python (Join-Path 'Scripts' $script)
@@ -162,6 +167,119 @@ jobs:
           if (!(Test-Path $exe)) { throw "Missing application executable: $exe" }
           if (!(Test-Path $sqlite)) { throw "Missing x86 SQLite native provider: $sqlite" }
           if (!(Test-Path $cfg)) { throw "Missing Firebase configuration: $cfg" }
+
+      - name: Download and stage Windows 7 x86-compatible ADB/Fastboot and PhotoRec
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releaseRoot = Join-Path (Get-Location) 'bin\Release\x86'
+          $toolsRoot = Join-Path $releaseRoot 'Tools'
+          $platformTarget = Join-Path $toolsRoot 'PlatformTools'
+          $recoveryTarget = Join-Path $toolsRoot 'Recovery'
+          $downloadRoot = Join-Path (Get-Location) '_downloaded_device_tools'
+          if (Test-Path $toolsRoot) { Remove-Item -LiteralPath $toolsRoot -Recurse -Force }
+          if (Test-Path $downloadRoot) { Remove-Item -LiteralPath $downloadRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $platformTarget, $recoveryTarget, $downloadRoot | Out-Null
+
+          $platformZip = Join-Path $downloadRoot 'platform-tools_r33.0.3-windows.zip'
+          $platformExtract = Join-Path $downloadRoot 'platform-tools'
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/platform-tools_r33.0.3-windows.zip' -OutFile $platformZip -UseBasicParsing
+          $platformSha256 = (Get-FileHash -LiteralPath $platformZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($platformSha256 -ne '1e59afd40a74c5c0eab0a9fad3f0faf8a674267106e0b19921be9f67081808c2') { throw ('Platform-Tools 33.0.3 SHA-256 mismatch: ' + $platformSha256) }
+          Expand-Archive -LiteralPath $platformZip -DestinationPath $platformExtract -Force
+          $adb = Get-ChildItem -Path $platformExtract -Filter 'adb.exe' -File -Recurse | Select-Object -First 1
+          $fastboot = Get-ChildItem -Path $platformExtract -Filter 'fastboot.exe' -File -Recurse | Select-Object -First 1
+          if (!$adb -or !$fastboot) { throw 'Google Platform-Tools archive did not contain both adb.exe and fastboot.exe.' }
+          if ($adb.Directory.FullName -ne $fastboot.Directory.FullName) { throw 'adb.exe and fastboot.exe were extracted into different directories; refusing an incomplete deployment.' }
+          Get-ChildItem -Path $adb.Directory.FullName -Force | Copy-Item -Destination $platformTarget -Recurse -Force
+          if (!(Test-Path (Join-Path $platformTarget 'adb.exe')) -or !(Test-Path (Join-Path $platformTarget 'fastboot.exe'))) { throw 'Platform-Tools staging failed.' }
+
+          function Get-PeMachine([string]$path) {
+            $stream = [System.IO.File]::OpenRead($path)
+            try {
+              $reader = New-Object -TypeName System.IO.BinaryReader -ArgumentList $stream
+              if ($reader.ReadUInt16() -ne 0x5A4D) { throw "Invalid PE/DOS header: $path" }
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadInt32()
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $path" }
+              return $reader.ReadUInt16()
+            } finally { $stream.Dispose() }
+          }
+          foreach ($toolPath in @((Join-Path $platformTarget 'adb.exe'), (Join-Path $platformTarget 'fastboot.exe'))) {
+            if ((Get-PeMachine $toolPath) -ne 0x014c) { throw "Android tool is not a 32-bit x86 executable: $toolPath" }
+          }
+
+          # Platform-Tools 28.0.2+ depends on the Windows Universal CRT.
+          # Windows 7 SP1 may not have the required UCRT update installed. Use
+          # Microsoft's redistributable x86 UCRT from the installed Windows SDK
+          # and place the complete DLL set beside adb.exe/fastboot.exe (their
+          # application directory) for app-local deployment without a separate
+          # runtime installer. Include API-set forwarders, not ucrtbase alone.
+          $sdkRedistRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Redist\ucrt\DLLs\x86'
+          $ucrtBase = Get-ChildItem -Path $sdkRedistRoot -Filter 'ucrtbase.dll' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$ucrtBase) { throw ('Microsoft Windows SDK x86 UCRT redist was not found under: ' + $sdkRedistRoot) }
+          $ucrtSource = $ucrtBase.Directory.FullName
+          $ucrtDlls = @(Get-ChildItem -Path $ucrtSource -Filter '*.dll' -File)
+          if ($ucrtDlls.Count -lt 10) { throw ('The x86 UCRT redist appears incomplete; found only ' + $ucrtDlls.Count + ' DLL files in ' + $ucrtSource) }
+          foreach ($ucrtDll in $ucrtDlls) {
+            if ((Get-PeMachine $ucrtDll.FullName) -ne 0x014c) { throw ('Non-x86 DLL found in the x86 UCRT redist: ' + $ucrtDll.FullName) }
+            Copy-Item -LiteralPath $ucrtDll.FullName -Destination (Join-Path $platformTarget $ucrtDll.Name) -Force
+          }
+          foreach ($ucrtDll in $ucrtDlls) {
+            $stagedDll = Join-Path $platformTarget $ucrtDll.Name
+            if (!(Test-Path $stagedDll)) { throw ('Missing app-local UCRT DLL after staging: ' + $ucrtDll.Name) }
+            $sourceHash = (Get-FileHash -LiteralPath $ucrtDll.FullName -Algorithm SHA256).Hash
+            $stagedHash = (Get-FileHash -LiteralPath $stagedDll -Algorithm SHA256).Hash
+            if ($sourceHash -ne $stagedHash) { throw ('App-local UCRT DLL hash mismatch after staging: ' + $ucrtDll.Name) }
+          }
+          if (!(Test-Path (Join-Path $platformTarget 'ucrtbase.dll'))) { throw 'The app-local x86 UCRT runtime was not staged beside adb/fastboot.' }
+          Write-Host ('Staged and hash-verified Microsoft app-local x86 UCRT DLLs for Windows 7 SP1: ' + $ucrtDlls.Count)
+
+          & (Join-Path $platformTarget 'adb.exe') version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled adb.exe failed its version smoke test.' }
+          & (Join-Path $platformTarget 'fastboot.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled fastboot.exe failed its version smoke test.' }
+
+          $recoveryZip = Join-Path $downloadRoot 'testdisk-7.2.win.zip'
+          $recoveryExtract = Join-Path $downloadRoot 'testdisk'
+          $recoveryUrls = @(
+            'https://www.cgsecurity.org/testdisk-7.2.win.zip',
+            'https://www.cgsecurity.org/Download_and_donate.php/testdisk-7.2.win.zip'
+          )
+          $downloaded = $false
+          foreach ($uri in $recoveryUrls) {
+            try {
+              Invoke-WebRequest -Uri $uri -OutFile $recoveryZip -UseBasicParsing
+              $downloaded = $true
+              break
+            } catch {
+              Write-Warning ('PhotoRec archive URL failed; trying the official CGSecurity download-page URL: ' + $uri + ' — ' + $_.Exception.Message)
+              if (Test-Path $recoveryZip) { Remove-Item -LiteralPath $recoveryZip -Force }
+            }
+          }
+          if (!$downloaded) { throw 'Could not download the official TestDisk 7.2 Windows x86 archive from CGSecurity.' }
+          $recoverySha256 = (Get-FileHash -LiteralPath $recoveryZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($recoverySha256 -ne '0718a4529611e5f8b6d5fcb873279d23a0b212b18bcf72291f3b47351bfc7126') { throw ('TestDisk 7.2 Windows x86 SHA-256 mismatch: ' + $recoverySha256) }
+          Expand-Archive -LiteralPath $recoveryZip -DestinationPath $recoveryExtract -Force
+          $photoRec = Get-ChildItem -Path $recoveryExtract -Filter 'qphotorec_win.exe' -File -Recurse | Select-Object -First 1
+          if (!$photoRec) { $photoRec = Get-ChildItem -Path $recoveryExtract -Filter 'photorec_win.exe' -File -Recurse | Select-Object -First 1 }
+          if (!$photoRec) { throw 'TestDisk 7.2 Windows 32-bit archive contains neither qphotorec_win.exe nor photorec_win.exe.' }
+          Get-ChildItem -Path $photoRec.Directory.FullName -Force | Copy-Item -Destination $recoveryTarget -Recurse -Force
+          if (!(Test-Path (Join-Path $recoveryTarget $photoRec.Name))) { throw 'PhotoRec staging failed; executable was not copied.' }
+          if ((Get-PeMachine (Join-Path $recoveryTarget $photoRec.Name)) -ne 0x014c) { throw 'PhotoRec package did not provide a 32-bit x86 executable.' }
+
+          # PhotoRec/TestDisk are GPLv2-or-later. Bundle the exact stable 7.2
+          # corresponding source archive alongside the unmodified Windows binaries.
+          $sourceArchive = Join-Path $downloadRoot 'testdisk-7.2-source.tar.bz2'
+          Invoke-WebRequest -Uri 'https://www.cgsecurity.org/testdisk-7.2.tar.bz2' -OutFile $sourceArchive -UseBasicParsing
+          if (!(Test-Path $sourceArchive) -or (Get-Item $sourceArchive).Length -lt 100000) { throw 'The official TestDisk 7.2 corresponding source archive is missing or unexpectedly small.' }
+          Copy-Item -LiteralPath $sourceArchive -Destination (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2') -Force
+          if (!(Test-Path (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2'))) { throw 'Could not stage the PhotoRec/TestDisk GPL source archive.' }
+          Write-Host ('Bundled Android Platform-Tools 33.0.3 x86 with app-local UCRT: ' + (Join-Path $platformTarget 'adb.exe'))
+          Write-Host ('Bundled fastboot: ' + (Join-Path $platformTarget 'fastboot.exe'))
+          Write-Host ('Bundled recovery tool: ' + (Join-Path $recoveryTarget $photoRec.Name))
+          Remove-Item -LiteralPath $downloadRoot -Recurse -Force
 
       - name: Install Inno Setup
         shell: pwsh
