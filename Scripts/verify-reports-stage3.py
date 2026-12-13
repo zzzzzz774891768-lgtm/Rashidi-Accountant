@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static QA for stage 03 reports. This is not a C# compiler or accounting runtime test."""
 from pathlib import Path
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -34,20 +35,17 @@ try:
 except Exception as exc:
     check(False, 'ReportsView XAML parses as valid XML: ' + str(exc))
 
-# Keys must be complete, unique, and consistent across Android catalog, engine and WPF button tags.
+# Keys are compared against the frozen catalog extracted from the supplied Android V1.3.77 source.
 engine_keys = re.findall(r'case\s+"([a-z0-9_]+)"\s*:', engine)
 ui_keys = re.findall(r'Tag="([a-z0-9_]+)"\s+Click="Report_Click"', xaml)
-android_catalog = (ANDROID / 'app/src/main/java/com/rashidi/accountant/data/models/CatalogsAndDefaults.kt')
-if android_catalog.exists():
-    android_text = android_catalog.read_text(encoding='utf-8')
-    android_keys = re.findall(r'EssentialReportMeta\("([a-z0-9_]+)"', android_text)
-    check(android_keys == expected, 'Android catalog defines the exact 18 report IDs')
-else:
-    android_keys = []
-    check(False, 'Android report catalog source exists')
+manifest_path = ROOT / 'Docs' / 'ANDROID_V1.3.77_PARITY_MANIFEST.json'
+manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+android_keys = [item.get('id') for item in manifest.get('reports', [])]
+check(android_keys == expected, 'Android V1.3.77 manifest defines the exact 18 report IDs')
 check(engine_keys == expected, 'ReportsEngine implements the exact 18 report IDs in expected order')
 check(ui_keys == expected, 'WPF report list exposes the same exact 18 unique report IDs')
 check(len(set(ui_keys)) == 18, 'No duplicate report buttons or missing report buttons')
+check(manifest.get('source', '').endswith('V1.3.77 uploaded reference'), 'Pinned Android V1.3.77 report manifest is present')
 
 # Source data dependencies and report formulas.
 for collection in ['accounts','transactions','invoices','products','stockMovements','serviceOrders','printingCopyRecordsV31','dailyClosings','dailyJournalEntries']:

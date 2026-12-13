@@ -133,7 +133,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var summary = txtTotal.Text + " • لا يترتب على عرض السعر أثر مالي أو مخزني قبل تحويله إلى فاتورة • ملاحظات: " + txtNotes.Text;
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
-                    "عرض سعر", subtitle, summary, _userName, headers, rows);
+                    "عرض سعر", subtitle, summary, _userName, headers, rows, store);
                 PdfDocumentPreviewWindow.ShowPreview(this, "عرض سعر", subtitle, summary, headers, rows, "عرض_سعر_" + number + ".pdf", export);
             }
             catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة عرض السعر: " + ex.GetBaseException().Message, "معاينة عرض السعر", MessageBoxButton.OK, MessageBoxImage.Warning); }

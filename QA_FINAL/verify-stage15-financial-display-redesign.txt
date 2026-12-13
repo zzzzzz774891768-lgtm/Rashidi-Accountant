@@ -1,0 +1,39 @@
+PASS: All 37 WPF XAML files parse as XML
+PASS: Project remains .NET Framework 4.8 x86
+PASS: PowerShell source verifier locates the self-closing DashboardPanel start tag
+PASS: Invoice view imports Models so CloudRow resolves
+PASS: WPF TableRowGroup uses its supported API without IsHeader
+PASS: Settings keeps independent navigation and content scrolling
+PASS: Sidebar navigation keeps search and scrollable grouped destinations
+PASS: Invoice list retains latest-first recency ordering
+PASS: Stage 14 regression verifier remains in the project
+PASS: Account statement signed-balance behavior: Lahu = Format(Math.Max(0d, delta))
+PASS: Account statement signed-balance behavior: Alayh = Format(Math.Max(0d, -delta))
+PASS: Account statement signed-balance behavior: signedMovement < -0.005d
+PASS: Account statement signed-balance behavior: signedMovement > 0.005d
+PASS: Account statement signed-balance behavior: AccountBalanceStatus(_account, fullBalance)
+PASS: Opening and previous-balance rows have the new Lahu/Alayh bindings
+PASS: Account statement grid labels only له / عليه
+PASS: Statement PDF uses the same له / عليه columns and row fields
+PASS: Statement summaries and WhatsApp message use له / عليه
+PASS: Reports and account-balance surfaces avoid the requested legacy terminology
+PASS: All user-interface XAML and code-behind avoid the disallowed displayed labels
+PASS: Double-entry editor uses neutral first/counterpart wording
+PASS: Journal validations use the same neutral user-facing wording
+PASS: Capital-position report uses plain amounts owed to us / owed by us wording
+PASS: Aging report rows use party-facing amount wording
+PASS: Account directory balance filters use عليه / له tags
+PASS: Account overview separates له / عليه balances from the trial-balance difference
+PASS: Category overview uses the preserved trial-balance difference variable
+PASS: Account statement window is resizable and gives the ledger the remaining screen area
+PASS: Account statement grid supports horizontal and vertical scrolling
+PASS: Account statement inputs inherit application-wide control styles
+PASS: Reports catalogue scrolls independently while the result grid fills the workspace
+PASS: Reports search box inherits the shared application input style
+PASS: All 18 report keys and navigation entries remain intact
+PASS: Daily journal listing uses neutral side labels without changing its source fields
+PASS: Daily journal summary uses neutral side totals and preserves the balancing check
+PASS: Windows CI runs the Stage 15 verifier before NuGet restore
+PASS: Windows CI retains the required full Release x86 Rebuild command
+RESULT: 37 passed, 0 failed
+LIMITATION: static source/XML checks only. Run the Windows PowerShell source verifier and MSBuild Release x86 rebuild in Windows CI to confirm BAML compilation and runtime behavior.

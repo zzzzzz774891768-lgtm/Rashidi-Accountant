@@ -1,9 +1,9 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static acceptance checks for Windows Stage 4 product/catalog/warehouse work.
 These checks inspect source and XML; they do not compile C# or execute WPF/SQLite/Firebase.
 """
 from pathlib import Path
-import os, re, sys, xml.etree.ElementTree as ET
+import json, os, re, sys, xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = Path(os.environ.get('RASHIDI_ANDROID_SOURCE', '/mnt/data/stage4_work/android'))
@@ -22,18 +22,19 @@ def check(name, condition):
 def read(rel):
     return (ROOT / rel).read_text(encoding='utf-8')
 
-# Reference schema: Android V1.3.76 Product / Warehouse / CompositeComponent.
-android_models = (ANDROID / 'app/src/main/java/com/rashidi/accountant/data/models/AllModels.kt')
-android_model_text = android_models.read_text(encoding='utf-8') if android_models.exists() else ''
-product_model = android_model_text.split('data class Product(', 1)[1].split('\n)', 1)[0] if 'data class Product(' in android_model_text else ''
-warehouse_model = android_model_text.split('data class Warehouse(', 1)[1].split('\n)', 1)[0] if 'data class Warehouse(' in android_model_text else ''
-component_model = android_model_text.split('data class CompositeComponent(', 1)[1].split('\n)', 1)[0] if 'data class CompositeComponent(' in android_model_text else ''
+# Frozen schema manifest extracted from the supplied Android V1.3.77 source.
+manifest_path = ROOT / 'Docs' / 'ANDROID_V1.3.77_PARITY_MANIFEST.json'
+manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
+product_fields = set(manifest.get('productFields', []))
+warehouse_fields = set(manifest.get('warehouseFields', []))
+component_fields = set(manifest.get('compositeComponentFields', []))
 for field in ['id', 'code', 'barcode', 'name', 'category', 'unit', 'purchasePrice', 'salePrice', 'lastPurchasePrice', 'avgCost', 'minStock', 'openingQty', 'currentQty', 'warehouseQty', 'supplierId', 'addedDate', 'description', 'isArchived', 'isDeleted', 'isComposite', 'compositeComponents', 'updatedAt']:
-    check('Android Product schema field ' + field, field in product_model)
+    check('Android V1.3.77 Product schema field ' + field, field in product_fields)
 for field in ['id', 'name', 'location', 'isDefault', 'isDeleted', 'updatedAt']:
-    check('Android Warehouse schema field ' + field, field in warehouse_model)
-check('Android CompositeComponent schema includes productId and quantity', 'productId' in component_model and 'quantity' in component_model)
-check('Wholesale price is explicitly documented as a Windows-stage extension (not Android V1.3.76 Product model)', 'wholesalePrice' not in product_model)
+    check('Android V1.3.77 Warehouse schema field ' + field, field in warehouse_fields)
+check('Android V1.3.77 CompositeComponent schema includes productId and quantity', {'productId', 'quantity'}.issubset(component_fields))
+check('Wholesale price is explicitly documented as a Windows-only extension, not an Android Product field', 'wholesalePrice' not in product_fields)
+check('Pinned Android V1.3.77 parity manifest is present and versioned', manifest.get('source', '').endswith('V1.3.77 uploaded reference'))
 
 # XAML well-formedness and expected product/editor controls.
 xaml_files = list(ROOT.rglob('*.xaml'))
@@ -72,7 +73,7 @@ check('Warehouse transfer posts paired transfer-out and transfer-in movements', 
 service = read('Services/AccountingWorkspaceService.cs')
 check('Product save validates all price inputs and prevents archived/deleted ID resurrection', 'public void SaveProduct(' in service and 'لا يمكن إحياؤه من محرر الصنف' in service)
 check('Editing quantity routes through the stock adjustment engine', 'StockAdjustmentEngine.Build(id, warehouseId, requestedQuantity' in service)
-check('Purchase-price edit updates the product average/last cost fields', 'purchasePriceChanged ? MoneyMath.D(product, "purchasePrice")' in service and 'updated["avgCost"] = product["avgCost"]' in service)
+check('Purchase-price edit updates average/last cost and preserves the calculated stock-adjustment average', 'var requestedAvgCost = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice")' in service and 'var requestedLastPurchasePrice = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice")' in service and 'updated["avgCost"] = product["avgCost"]' not in service and 'costValueDelta' in service)
 check('Opening stock can create balanced inventory/retained-earnings journal', 'ACC-ASSET-INV' in service and 'ACC-CAP-RETAINED' in service and 'ValidateJournalLinesBalanced' in service)
 check('Opening stock movement is created and product/journal are committed as a batch', 'MOV-OPENING-' in service and 'mutations.Add(LocalMutation.Upsert("products", id, product))' in service and '_sync.CommitBatch(mutations)' in service)
 check('Category creation/rename/delete use store category fields and update linked products', 'deletedProductCategoriesV37' in service and 'SaveProductCategory' in service and 'DeleteProductCategory' in service and 'product["category"] = "أخرى"' in service)

@@ -1,0 +1,50 @@
+PASS: ReportsView XAML parses as valid XML
+PASS: Android V1.3.77 manifest defines the exact 18 report IDs
+PASS: ReportsEngine implements the exact 18 report IDs in expected order
+PASS: WPF report list exposes the same exact 18 unique report IDs
+PASS: No duplicate report buttons or missing report buttons
+PASS: Pinned Android V1.3.77 report manifest is present
+PASS: Report workflow reads local collection: accounts
+PASS: Report workflow reads local collection: transactions
+PASS: Report workflow reads local collection: invoices
+PASS: Report workflow reads local collection: products
+PASS: Report workflow reads local collection: stockMovements
+PASS: Report workflow reads local collection: serviceOrders
+PASS: Report workflow reads local collection: printingCopyRecordsV31
+PASS: Report workflow reads local collection: dailyClosings
+PASS: Report workflow reads local collection: dailyJournalEntries
+PASS: Carry-forward and annual closing entries are excluded from period calculations
+PASS: Programming and printing service rows are excluded from product sales/purchase metrics
+PASS: Product reports account for Android return quantities and linked return movements
+PASS: Legacy standalone sales/purchase return documents are included in product movement reports
+PASS: Low-stock report uses actual composite-product availability and cost
+PASS: Warehouse valuation uses the Android salePrice field name
+PASS: Cashboxes report includes opening, inflow, outflow and ending balances
+PASS: Position report calculates profit to date and surfaces imbalance instead of hiding it
+PASS: Capital position report ports Android liquidity/inventory/receivables/payables/custom-category formula
+PASS: Capital position keeps period profit separate to avoid double counting
+PASS: Low-stock composite availability uses Android ALL/currentQty semantics
+PASS: Debt-aging report covers customer receivables and supplier payables using FIFO
+PASS: Debt-aging report allocates FIFO balances into all four requested age bands
+PASS: Daily summary includes service/printing source indicators without adding invoice income twice
+PASS: Daily journal report includes Android daily journal records and paid/unpaid/partial totals
+PASS: Sales and purchase report rows expose invoice payment and amount breakdown
+PASS: Customer/supplier reports expose opening balance and period invoice/payment information
+PASS: Balance sheet treats customer credit balances as liabilities
+PASS: Balance sheet includes recoverable-tax assets and custom category assets/liabilities
+PASS: Cashflow report exposes inflow and outflow as separate headline metrics
+PASS: Report visibility is controlled by the Android permission keys
+PASS: Report execution and report selection both enforce permission checks
+PASS: Report aggregation runs off the WPF UI thread
+PASS: Stale asynchronous report results cannot overwrite a newer page or report
+PASS: ReportsView, ProductsView and InvoicesView dedicated row sources are not overwritten by the general workspace row collection
+PASS: Report double-click opens linked account, invoice or product detail where applicable
+PASS: Cashbox, bank and wallet report rows open the matching account statement on double-click
+PASS: PDF export uses the filtered rows and includes the report detail fields
+PASS: Date presets, immediate date recalculation and result filtering are implemented
+PASS: Last selected report date range is restored when returning to reports
+PASS: Statistics page has a working route to detailed reports
+PASS: Large report result table enables WPF row virtualization
+PASS: Report engine and view code-behind are included in project build
+RESULT: 48/48 static report checks passed
+LIMITATION: source/XML checks only; no MSBuild, C# compiler, SQLite runtime, WPF runtime, Firebase sync, or Windows 7 execution was available.

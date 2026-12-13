@@ -24,7 +24,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             { "profit_loss", "تقرير الأرباح والخسائر" },
             { "sales_rep", "تقرير فواتير المبيعات" },
             { "purchases_rep", "تقرير فواتير المشتريات والتوريد" },
-            { "customers", "تقرير المبالغ المستحقة لنا لدى العملاء" },
+            { "customers", "تقرير ديون وأرصدة العملاء" },
             { "suppliers", "تقرير حسابات ومستحقات الموردين" },
             { "warehouse_statement_rep", "تقرير جرد المخازن والأصناف" },
             { "products_perf", "تقرير حركة وأرباح الأصناف" },
@@ -32,12 +32,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             { "purchases_by_product_rep", "تقرير المشتريات حسب الصنف" },
             { "low_stock", "تقرير نواقص المخزون والأصناف المنتهية" },
             { "cashboxes_banks_rep", "تقرير الصناديق والبنوك والمحافظ" },
-            { "expenses_rep", "تقرير المصروفات التشغيلية واليومية" },
-            { "daily_journal_rep", "تقرير دفتر اليومية العام" },
-            { "cashflow_rep", "تقرير التدفق النقدي" },
-            { "debt_aging", "تقرير أعمار المستحقات لنا وعلينا" },
+            { "expenses_rep", "تقرير المصروفات التشغيلية" },
+            { "daily_journal_rep", "تقرير دفتر اليومية والتسديدات" },
+            { "cashflow_rep", "تقرير التدفق النقدي (الداخل والخارج)" },
+            { "debt_aging", "تقرير الديون المتأخرة على العملاء" },
             { "daily_summary_rep", "التقرير الشامل لحركة العمليات" },
-            { "balance_sheet", "الميزانية العمومية / قائمة المركز المالي" }
+            { "balance_sheet", "ميزان المراجعة الشامل للحسابات" }
         };
 
         public DataGrid RecordsGrid { get { return gridRecords; } }

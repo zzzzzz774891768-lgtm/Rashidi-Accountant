@@ -38,6 +38,13 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         {
             await PostAsync(AuthUrl("accounts:sendOobCode"), new JObject { ["requestType"] = "PASSWORD_RESET", ["email"] = email.Trim().ToLowerInvariant() }).ConfigureAwait(false);
         }
+        public async Task<FirebaseSession> UpdateAccountAsync(string idToken, string displayName, string newPassword)
+        {
+            var payload = new JObject { ["idToken"] = idToken, ["returnSecureToken"] = true };
+            if (!String.IsNullOrWhiteSpace(displayName)) payload["displayName"] = displayName.Trim();
+            if (!String.IsNullOrWhiteSpace(newPassword)) payload["password"] = newPassword;
+            return FromAuth(await PostAsync(AuthUrl("accounts:update"), payload).ConfigureAwait(false));
+        }
         public async Task DeleteCurrentUserAsync(string idToken)
         {
             await PostAsync(AuthUrl("accounts:delete"), new JObject { ["idToken"] = idToken }).ConfigureAwait(false);

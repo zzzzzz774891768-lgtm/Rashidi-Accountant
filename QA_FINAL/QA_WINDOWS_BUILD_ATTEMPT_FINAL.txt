@@ -1,0 +1,22 @@
+Windows build verification attempt
+Command: pwsh -NoLogo -NonInteractive -File ./Scripts/verify-source.ps1
+bash: line 5: pwsh: command not found
+EXIT_CODE=127
+
+Command: msbuild .\\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:minimal
+bash: line 9: msbuild: command not found
+EXIT_CODE=127
+
+Command: dotnet --info
+bash: line 13: dotnet: command not found
+EXIT_CODE=127
+
+Available tools:
+pwsh: NOT INSTALLED
+powershell: NOT INSTALLED
+msbuild: NOT INSTALLED
+dotnet: NOT INSTALLED
+mono: NOT INSTALLED
+csc: NOT INSTALLED
+mcs: NOT INSTALLED
+nuget: NOT INSTALLED

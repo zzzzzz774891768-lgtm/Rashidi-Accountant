@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 08 static acceptance checks: home layout, journal separation and account PDF export.
 This is source/XAML verification only. It does not compile C#, run WPF or execute SQLite/Firebase.
 """
@@ -51,14 +51,14 @@ for path in xaml_files:
         print("XAML ERROR:", path.relative_to(ROOT), exc)
 check("All WPF XAML files parse", xaml_ok)
 
-# Home: eight actual task cards, no wholesale/offers/promotions/returns card.
+# Home: eight operational task cards plus the Android-compatible optional today-profit KPI; no wholesale/offers/promotions/returns card.
 try:
     dashboard_root = ET.parse(ROOT / "Views/Pages/DashboardView.xaml").getroot()
     uniform = next((n for n in dashboard_root.iter() if n.tag.endswith("UniformGrid")), None)
     card_count = 0 if uniform is None else sum(1 for n in list(uniform) if n.tag.endswith("Border"))
 except Exception:
     card_count = 0
-check("Dashboard contains the eight requested operational cards", card_count == 8)
+check("Dashboard contains eight operational cards plus the optional today-profit KPI", card_count == 9 and 'x:Name="cardTodayProfit"' in dashboard_xaml and "SetTodayProfit(" in dashboard_cs)
 check("Home dashboard excludes wholesale, offers, promotions and returns", not any(term in dashboard_xaml for term in ["الجملة", "عروض الأسعار", "العروض الترويجية", "الحملات", "المرتجعات"]))
 check("Home has dedicated daily journal action", 'Tag="dailyJournalEntries"' in dashboard_xaml and "btnOpenJournal" in dashboard_xaml)
 check("Home has daily transactions action", 'Tag="dailyTransactions"' in dashboard_xaml and "btnOpenTransactions" in dashboard_xaml)

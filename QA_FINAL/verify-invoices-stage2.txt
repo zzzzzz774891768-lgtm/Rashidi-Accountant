@@ -1,0 +1,58 @@
+PASS: XAML XML parse Views/InvoiceEditorWindow.xaml
+PASS: XAML XML parse Views/InvoiceReturnWindow.xaml
+PASS: XAML XML parse Views/QuotationEditorWindow.xaml
+PASS: XAML XML parse Views/Pages/InvoicesView.xaml
+PASS: XAML XML parse Views/MainWindow.xaml
+PASS: Invoice editor payment mode reacts immediately
+PASS: Invoice line quantity binding targets the Quantity alias
+PASS: Invoice line price and discount update the model immediately
+PASS: Invoice total refreshes when rows or line properties change
+PASS: Repeated barcode/product scans merge into existing line quantity
+PASS: Wholesale price selection is connected
+PASS: Below-cost sale warning exists at add/save
+PASS: Purchase flow allows completing a new product
+PASS: Engine accepts only Android-supported invoice kinds
+PASS: Engine accepts Android payment methods
+PASS: General discount is validated against subtotal
+PASS: Tax uses current store settings and inclusive/exclusive formulas
+PASS: Tax-inclusive invoice total does not add tax twice
+PASS: Cash customer cannot hold unpaid/partial sale balance
+PASS: Stock negative guard and weighted-average recalculation exist
+PASS: Sale/purchase journals are balanced before commit
+PASS: Invoice model includes Android-compatible core fields
+PASS: Invoice delete is idempotent and refuses double reversal
+PASS: Invoice delete protects daily service invoice and invoices with returns
+PASS: Invoice delete writes soft-delete tombstones for invoice, transaction and stock movement
+PASS: Return engine accepts original sale or purchase only
+PASS: Return engine checks remaining returnable quantities
+PASS: Return engine updates returnedQuantities and return state
+PASS: Return engine validates stock, journal balance and daily-service protection
+PASS: Return posting uses device local date while updatedAt remains UTC
+PASS: Service re-reads the live invoice before processing a return
+PASS: Invoice edit rejects a missing/deleted original invoice
+PASS: Invoice edit rejects already-returned invoices and later inventory activity
+PASS: Quotation editor supports barcode scan and rejects blank scanner input
+PASS: Quotation total responds to line edits
+PASS: Quotation save validates date, expiry, active customer and product ids
+PASS: Quotation save rejects non-finite quantities, prices and discounts
+PASS: Quotation totals are recalculated and normalized by the service
+PASS: Converted quotations retain their audit link and cannot be deleted
+PASS: Quotation numbers have a separate QUO counter
+PASS: Quotation conversion is idempotent and atomic with invoice posting
+PASS: Quotation conversion preserves item array and wholesale flag
+PASS: Invoice list has all, retail, wholesale, purchase, returns and quotation tabs
+PASS: Invoice list has date, payment and unpaid/paid filters
+PASS: Invoice list has all required financial columns
+PASS: Invoice list footer summary is bound
+PASS: Quotation mode hides payment-specific filters and columns
+PASS: List filtering supports item-name search through stored invoice JSON
+PASS: Edit/delete permissions derive from selected invoice kind and protection flags
+PASS: Daily service invoice is protected in UI and engine
+SKIP: Android source parity spot-check (set RASHIDI_ANDROID_SOURCE to extracted Android source root).
+PASS: All MoneyMath.D/B calls use the declared two-argument signatures (D=272, B=427)
+PASS: Arithmetic vector: exclusive tax gives subtotal 90, tax 13.50, total 103.50
+PASS: Arithmetic vector: inclusive tax extracts 15 from gross 115
+PASS: Arithmetic vector: mixed payment 50 leaves 53.50
+PASS: Arithmetic vector: partial returns 3 then 2 leave 5 returnable
+RESULT: INVOICE STAGE 02 STATIC ACCEPTANCE CHECKS PASSED
+LIMITATION: checks are source/XML and arithmetic-vector checks only; no C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync, printer or Windows 7 execution occurred.

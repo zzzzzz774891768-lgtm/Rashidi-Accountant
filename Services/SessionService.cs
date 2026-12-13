@@ -434,6 +434,41 @@ namespace Rashidi.Accountant.Windows.Services
             await UpdateSubUserAsync(owner, updated).ConfigureAwait(false);
         }
 
+        public async Task UpdateAccountProfileAsync(FirebaseSession session, string displayName, string currentPassword, string newPassword)
+        {
+            if (session == null || session.IsLocal) throw new InvalidOperationException("تعديل ملف الدخول متاح للحسابات السحابية فقط.");
+            var cleanName = (displayName ?? String.Empty).Trim();
+            if (cleanName.Length == 0) throw new InvalidOperationException("اسم العرض مطلوب.");
+            if (String.IsNullOrWhiteSpace(currentPassword) || currentPassword.Length < 6) throw new InvalidOperationException("أدخل كلمة المرور الحالية للتحقق من الهوية.");
+            if (!String.IsNullOrWhiteSpace(newPassword) && newPassword.Length < 6) throw new InvalidOperationException("كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف.");
+
+            // Re-authenticate before changing sensitive account data; never update password with a stale token.
+            var verified = await _auth.SignInAsync(session.Email, currentPassword).ConfigureAwait(false);
+            if (!String.Equals(verified.Uid, session.Uid, StringComparison.Ordinal)) throw new InvalidOperationException("الحساب الذي تم التحقق منه لا يطابق الجلسة الحالية.");
+            var updated = await _auth.UpdateAccountAsync(verified.IdToken, cleanName, newPassword).ConfigureAwait(false);
+            session.Name = String.IsNullOrWhiteSpace(updated.Name) ? cleanName : updated.Name;
+            session.IdToken = updated.IdToken;
+            if (!String.IsNullOrWhiteSpace(updated.RefreshToken)) session.RefreshToken = updated.RefreshToken;
+            if (updated.ExpiresAtUtc > DateTime.MinValue) session.ExpiresAtUtc = updated.ExpiresAtUtc;
+            _local.SaveProtectedSession(SerializeSession(session));
+
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (session.IsSubUser)
+            {
+                await _db.PatchAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "users", session.Uid), session.IdToken,
+                    new JObject { ["name"] = session.Name, ["updatedAt"] = now }).ConfigureAwait(false);
+            }
+            else
+            {
+                await _db.PatchAsync(FirebasePaths.UserDirectory(session.Email), session.IdToken,
+                    new JObject { ["name"] = session.Name, ["updatedAt"] = now }).ConfigureAwait(false);
+                await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken,
+                    new JObject { ["ownerName"] = session.Name, ["storeUpdatedAt"] = now }).ConfigureAwait(false);
+            }
+            await RegisterDeviceAsync(session).ConfigureAwait(false);
+            _local.SaveProtectedSession(SerializeSession(session));
+        }
+
         public async Task SendPasswordResetAsync(string email) { await _auth.SendPasswordResetAsync(email).ConfigureAwait(false); }
         public async Task SignOutAsync(FirebaseSession session)
         {

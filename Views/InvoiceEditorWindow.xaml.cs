@@ -76,7 +76,29 @@ namespace Rashidi.Accountant.Windows.Views
             SelectDefaults();
             if (!String.IsNullOrWhiteSpace(_initialPartyId)) SelectPick(cmbParty, _initialPartyId);
             _initializing = false;
+            ApplyDefaultLineQuantity();
             UpdateTotals(); UpdateNewProductButton();
+        }
+
+        private double DefaultLineQuantity()
+        {
+            if (!String.Equals(Kind, "sale", StringComparison.OrdinalIgnoreCase)) return 1d;
+            var store = _workspace.ReadStore() ?? new JObject();
+            var enabled = store["defaultQuantityOneOnSaleInvoice"] == null || MoneyMath.B(store, "defaultQuantityOneOnSaleInvoice");
+            if (!enabled) return 1d;
+            var configured = N(store, "defaultSaleItemQuantity");
+            return configured > 0d && !Double.IsNaN(configured) && !Double.IsInfinity(configured) ? configured : 1d;
+        }
+
+        private void ApplyDefaultLineQuantity()
+        {
+            if (txtQty != null) txtQty.Text = DefaultLineQuantity().ToString(CultureInfo.InvariantCulture);
+        }
+
+        private bool AutoShowProductPrice()
+        {
+            var store = _workspace.ReadStore() ?? new JObject();
+            return store["autoShowProductPrice"] == null || MoneyMath.B(store, "autoShowProductPrice");
         }
 
         private string Kind { get { return ((ComboBoxItem)cmbKind.SelectedItem)?.Tag?.ToString() ?? "sale"; } }
@@ -118,10 +140,13 @@ namespace Rashidi.Accountant.Windows.Views
         {
             // WPF may raise SelectionChanged during InitializeComponent and before ItemsSource is ready.
             if (!IsLoaded || _initializing || cmbKind == null || cmbParty == null || cmbProduct == null) return;
-            RefreshParties(); UpdateNewProductButton(); RefreshWholesaleVisibility();
-            foreach (var line in _lines)
+            RefreshParties(); UpdateNewProductButton(); RefreshWholesaleVisibility(); ApplyDefaultLineQuantity();
+            if (AutoShowProductPrice())
             {
-                if (line.ProductSnapshot != null) line.Price = SuggestedPrice(new ProductPick(line.ProductSnapshot));
+                foreach (var line in _lines)
+                {
+                    if (line.ProductSnapshot != null) line.Price = SuggestedPrice(new ProductPick(line.ProductSnapshot));
+                }
             }
             UpdateTotals();
         }
@@ -140,7 +165,8 @@ namespace Rashidi.Accountant.Windows.Views
         {
             if (!IsLoaded || _initializing || cmbProduct == null || txtPrice == null || txtQty == null || txtLineDiscount == null || txtLineTotal == null) return;
             var pick = cmbProduct.SelectedItem as ProductPick; if (pick == null) return;
-            txtPrice.Text = SuggestedPrice(pick).ToString(CultureInfo.InvariantCulture);
+            if (AutoShowProductPrice())
+                txtPrice.Text = SuggestedPrice(pick).ToString(CultureInfo.InvariantCulture);
             txtLineTotal.Text = (NText(txtQty.Text, 1) * NText(txtPrice.Text, 0) - NText(txtLineDiscount.Text, 0)).ToString(CultureInfo.InvariantCulture);
         }
         private void Product_KeyDown(object sender, KeyEventArgs e)
@@ -207,7 +233,8 @@ namespace Rashidi.Accountant.Windows.Views
             var existingLine = discount <= 0.000001d ? _lines.FirstOrDefault(x => x.ProductId == pick.Id && Math.Abs(x.Price - price) <= 0.000001d && Math.Abs(x.Discount) <= 0.000001d) : null;
             if (existingLine != null) existingLine.Qty = existingLine.Qty + qty;
             else _lines.Add(new InvoiceLineRow { ProductId = pick.Id, Name = pick.Name, Unit = pick.Unit, Barcode = pick.Barcode, Qty = qty, Price = price, Discount = discount, Cost = N(pick.Product, "avgCost"), ProductSnapshot = pick.Product });
-            txtQty.Text = "1"; txtLineDiscount.Text = "0"; txtProductReset(); UpdateTotals();
+            // Windows keeps the item-entry row inline (Android uses a popup). Reset it to the configured next-item quantity.
+            txtQty.Text = DefaultLineQuantity().ToString(CultureInfo.InvariantCulture); txtLineDiscount.Text = "0"; txtProductReset(); UpdateTotals();
         }
         private void txtProductReset() { cmbProduct.SelectedItem = null; cmbProduct.Text = ""; txtPrice.Text = "0"; txtLineTotal.Text = "0"; cmbProduct.Focus(); }
         private void RemoveLine_Click(object sender, RoutedEventArgs e) { var line = gridItems.SelectedItem as InvoiceLineRow; if (line != null) _lines.Remove(line); UpdateTotals(); }
@@ -314,11 +341,14 @@ namespace Rashidi.Accountant.Windows.Views
                 var partyName = party == null ? "غير محدد" : party.Name;
                 var selectedWarehouse = cmbWarehouse.SelectedItem as PickItem;
                 var subtitle = "رقم المستند: " + number + " • التاريخ: " + txtDate.Text.Trim() + " • الطرف: " + partyName + " • الدفع: " + payment + " • المخزن: " + (selectedWarehouse == null ? "غير محدد" : selectedWarehouse.Name);
-                var summary = txtSubtotal.Text + " • " + txtTotal.Text + " • المدفوع: " + txtPaid.Text + " • المتبقي: " + txtRemaining.Text + " • الخصم العام: " + txtDiscount.Text + " • الضريبة: " + txtTax.Text + " • ملاحظات: " + txtNotes.Text;
+                var showRemaining = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
+                var summary = txtSubtotal.Text + " • " + txtTotal.Text + " • المدفوع: " + txtPaid.Text +
+                    (showRemaining ? " • المتبقي: " + txtRemaining.Text : String.Empty) +
+                    " • الخصم العام: " + txtDiscount.Text + " • الضريبة: " + txtTax.Text + " • ملاحظات: " + txtNotes.Text;
                 var fileName = kindLabel.Replace(" ", "_") + "_" + (number == "مسودة غير مرقمة" ? "مسودة" : number) + ".pdf";
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
-                    kindLabel, subtitle, summary, _userName, headers, rows);
+                    kindLabel, subtitle, summary, _userName, headers, rows, store);
                 PdfDocumentPreviewWindow.ShowPreview(this, kindLabel, subtitle, summary, headers, rows, fileName, export);
             }
             catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }

@@ -1,0 +1,35 @@
+PASS: All XAML files parse as XML
+PASS: Main toolbar labels every section export as PDF
+PASS: Generic section export opens preview before PDF save and uses shared renderer
+PASS: Reports page exposes PDF rather than CSV
+PASS: Reports export uses filtered visible rows
+PASS: All former report CSV user-export entry points are gone
+PASS: No generic JSON export action remains in workspace UI
+PASS: JSON backup and restore workflows remain intact
+PASS: Toolbar and Reports page both gate export with export_share_pdf
+PASS: Shared PDF engine has reusable RTL Arabic grid-report export
+PASS: PDF grid draws Android-style horizontal and vertical black cell rules
+PASS: PDF grid repeats headers on every paginated page and shows page counters
+PASS: PDF writer streams crisp A4 portrait page images one at a time and writes valid PDF 1.4
+PASS: Daily preview uses active cashbox, journal balances and date-specific receipts/payments
+PASS: Daily close blocks duplicate day/cashbox closing and validates count/difference
+PASS: Daily settlement journal is balanced and saved with the closing atomically
+PASS: New Windows close stores book/actual balances without overwriting Android net metrics
+PASS: Daily detail distinguishes Android net movement from Windows ending book balance
+PASS: Daily history does not double-count service sales or subtract customer receipts
+PASS: Android daily expected movement is not treated as a physical closing balance
+PASS: Daily close screen scrolls and explains how book/cash count are reconciled
+PASS: Daily close detail and report export are separate PDF actions
+PASS: Daily and annual detail PDF buttons enforce export permission
+PASS: Annual estimate includes sales returns, discounts, costs, expenses and service revenue separation
+PASS: Annual financial position and net capital use Android formula
+PASS: Annual record persists net capital, counters and per-account carry-forward rows
+PASS: Annual close is owner-only and requires matching typed year
+PASS: Annual closing carries account opening balances and tags year transactions/invoices/closings
+PASS: Annual close commits carry-forward, archives and closed boundary in one batch
+PASS: Annual report includes net capital and carry-forward detail with legacy fallback
+PASS: Annual confirmation scrolls through all key liquidity, inventory, receivable and advance figures
+PASS: Annual archive opens full detail and offers PDF report
+PASS: PDF engine is registered in explicit .NET Framework project
+RESULT: 33 passed, 0 failed
+LIMITATION: static source/XML checks only; no MSBuild, C# compiler, WPF runtime, SQLite or real PDF render was available on this Linux host.

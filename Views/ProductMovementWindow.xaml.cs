@@ -115,7 +115,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var summary = "الوارد: " + txtIn.Text + " • المنصرف: " + txtOut.Text + " • الرصيد الحالي: " + txtBalance.Text + " • عدد الحركات المعروضة: " + rows.Count.ToString(CultureInfo.InvariantCulture);
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, S(_store, "name", S(_store, "storeName", "محاسب الراشدي")), S(_store, "address"), S(_store, "phone"),
-                    "كشف حركة الصنف", subtitle, summary, _userName, headers, values);
+                    "كشف حركة الصنف", subtitle, summary, _userName, headers, values, _store);
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حركة الصنف", subtitle, summary, headers, values,
                     "حركة_" + S(_product, "name", "الصنف") + ".pdf", export);
             }

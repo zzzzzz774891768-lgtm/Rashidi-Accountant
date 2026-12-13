@@ -1,0 +1,104 @@
+PASS: Accounts page implements BuildCoreCategoryCards
+PASS: Accounts page implements SetCategorySummaries
+PASS: Accounts page implements SetCustomCategories
+PASS: Accounts page implements SetTableSummary
+PASS: Accounts page implements SortAccounts_SelectionChanged
+PASS: Core account category customer
+PASS: Core account category supplier
+PASS: Core account category cashbox
+PASS: Core account category bank
+PASS: Core account category wallet
+PASS: Core account category capital_drawings
+PASS: Core account category expense
+PASS: Core account category daily_expense
+PASS: Core account category revenue
+PASS: All accounts card plus nine category cards are defined
+PASS: Custom and archived custom categories have separate visual areas
+PASS: Custom category archive and restore handlers are connected
+PASS: Accounts workspace control cmbSortAccounts
+PASS: Accounts workspace control gridRecords
+PASS: Accounts workspace control txtTableSummary
+PASS: Accounts workspace control customCategoriesPanel
+PASS: Accounts workspace control archivedCustomCategoriesPanel
+PASS: Account editor field txtName
+PASS: Account editor field cmbCategory
+PASS: Account editor field txtCode
+PASS: Account editor field txtAccountNumber
+PASS: Account editor field txtPhone
+PASS: Account editor field txtEmail
+PASS: Account editor field txtAddress
+PASS: Account editor field txtCreditLimit
+PASS: Account editor field txtDueDays
+PASS: Account editor field txtNotes
+PASS: Account editor field txtOpening
+PASS: Account editor field cmbOpeningMode
+PASS: Account editor field cmbOpeningCounter
+PASS: Account editor validation/posting SaveAccountWithOpeningTransaction
+PASS: Account editor validation/posting PartyTransactionEngine.Build
+PASS: Account editor validation/posting StringComparison.OrdinalIgnoreCase
+PASS: Account editor validation/posting S(a, "code")
+PASS: Account editor validation/posting accountNumber
+PASS: New account and opening journal are committed atomically
+PASS: Opening validation/archive preservation openingType != "opening"
+PASS: Opening validation/archive preservation partyId, id
+PASS: Opening validation/archive preservation accountLine == null
+PASS: Opening validation/archive preservation ValidateJournalLinesBalanced
+PASS: Opening validation/archive preservation archivedPreviousActive
+PASS: Account ledger component txtFromDate
+PASS: Account ledger component txtToDate
+PASS: Account ledger component cmbLedgerType
+PASS: Account ledger component txtLedgerSearch
+PASS: Account ledger component txtPreviousBalance
+PASS: Account ledger component txtPeriodSummary
+PASS: Account ledger component Counterpart
+PASS: Account ledger component UserName
+PASS: Account ledger component btnAccountInvoice
+PASS: Account ledger component btnArchiveAccount
+PASS: Account ledger component btnRestoreAccount
+PASS: Account ledger component btnDeleteAccount
+PASS: Account ledger component txtCreditWarning
+PASS: Account ledger component btnPrintLedger
+PASS: Account ledger calculation/action ComputeSignedLineDelta
+PASS: Account ledger calculation/action TransactionSortKey
+PASS: Account ledger calculation/action periodOpening
+PASS: Account ledger calculation/action رصيد سابق / منقول
+PASS: Account ledger calculation/action IsOpeningForAccount
+PASS: Account ledger calculation/action ComputeAccountBalances
+PASS: Account ledger calculation/action MatchesLedgerType
+PASS: Account ledger calculation/action alayh_only
+PASS: Account ledger calculation/action lahu_only
+PASS: Account ledger calculation/action invoices_only
+PASS: Account ledger calculation/action vouchers_only
+PASS: Account ledger calculation/action CopyBalance_Click
+PASS: Account ledger calculation/action CopyPhone_Click
+PASS: Account ledger calculation/action WhatsApp_Click
+PASS: Only bank and wallet ledgers use available/negative balance wording (Android parity)
+PASS: Cashbox account balance wording is not incorrectly grouped with bank/wallet
+PASS: Central balance engine invariant IsInvertedDebitPartyTransaction
+PASS: Central balance engine invariant ComputeSignedLineDelta
+PASS: Central balance engine invariant ComputeAccountBalances
+PASS: Central balance engine invariant explicitOpeningTargets
+PASS: Safe account lifecycle ArchiveAccount
+PASS: Safe account lifecycle RestoreAccount
+PASS: Safe account lifecycle DeleteUnusedAccount
+PASS: Safe account lifecycle CoreProtectedAccountIds
+PASS: Safe account lifecycle SaveAccountWithOpeningTransaction
+PASS: Account list operation SortAccountRows
+PASS: Account list operation AccountDebtSortValue
+PASS: Account list operation CanViewAccountCategory
+PASS: Account list operation OpenInvoiceForAccount
+PASS: Account list operation AccountMatchesBalanceFilter
+PASS: Account list operation LastActivityAt
+PASS: Account sort mode name
+PASS: Account sort mode debt_desc
+PASS: Account sort mode transactions_desc
+PASS: Account sort mode recent
+PASS: Account list prevents unpersisted inline edits
+PASS: Statement, printing/export and WhatsApp actions honor granular permissions
+PASS: Account balance KPI labels use له / عليه instead of debit / credit terms
+PASS: Capital and drawings category shows split totals and net amount
+PASS: Linked invoice opens a permission-checked read-only preview from the ledger
+PASS: Account statement previews before PDF export and printer dispatch
+PASS: Account statement has a full-gridline PDF export action backed by the PDF service
+RESULT: ACCOUNTS STAGE 2 STATIC ACCEPTANCE CHECKS PASSED.
+LIMITATION: This script does not compile C#, run WPF, verify real SQLite/Firebase data, or test actual printer/PDF output.

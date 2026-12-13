@@ -139,16 +139,26 @@ namespace Rashidi.Accountant.Windows.Views
                     line.Total.ToString("N2", CultureInfo.InvariantCulture)
                 }).ToList();
                 var subtitle = "رقم المستند: " + number + " • التاريخ: " + Text(_invoice, "date") + " " + Text(_invoice, "time") + " • الطرف: " + party + " • طريقة الدفع: " + PaymentLabel(Text(_invoice, "paymentMethod"));
-                var summary = "الإجمالي: " + Money(_invoice, "total") + " • المدفوع: " + Money(_invoice, "paidAmount") + " • المتبقي: " + Money(_invoice, "remainingAmount") + " • الخصم: " + Money(_invoice, "discount") + " • الضريبة: " + Money(_invoice, "tax") + " • ملاحظات: " + Text(_invoice, "notes");
+                var showRemaining = _store["showRemainingBalanceOnPrint"] == null || MoneyBool(_store, "showRemainingBalanceOnPrint");
+                var summary = "الإجمالي: " + Money(_invoice, "total") + " • المدفوع: " + Money(_invoice, "paidAmount") +
+                    (showRemaining ? " • المتبقي: " + Money(_invoice, "remainingAmount") : String.Empty) +
+                    " • الخصم: " + Money(_invoice, "discount") + " • الضريبة: " + Money(_invoice, "tax") + " • ملاحظات: " + Text(_invoice, "notes");
                 var storeName = Text(_store, "name", "storeName");
                 if (storeName == "—") storeName = "محاسب الراشدي";
                 var fileName = (kindLabel + "_" + number).Replace("/", "_") + ".pdf";
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, storeName, Text(_store, "address"), Text(_store, "phone"), kindLabel,
-                    subtitle, summary, _userName, headers, rows);
+                    subtitle, summary, _userName, headers, rows, _store);
                 PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export);
             }
             catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }
+
+        private static bool MoneyBool(JObject source, string key)
+        {
+            var token = source == null ? null : source[key];
+            if (token == null || token.Type == JTokenType.Null) return false;
+            return token.Type == JTokenType.Boolean ? token.Value<bool>() : String.Equals(token.ToString(), "true", StringComparison.OrdinalIgnoreCase) || token.ToString() == "1";
         }
 
         private static DataGridTextColumn Column(string header, string path, string width, string format = null)

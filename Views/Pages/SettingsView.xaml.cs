@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -23,21 +23,26 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private readonly Dictionary<string, FrameworkElement> _fields = new Dictionary<string, FrameworkElement>(StringComparer.Ordinal);
         private JObject _store = new JObject();
         private readonly Dictionary<string, string> _localValues = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, JArray> _editedCollections = new Dictionary<string, JArray>(StringComparer.Ordinal);
         private readonly List<KeyValuePair<string, string>> _cashboxOptions = new List<KeyValuePair<string, string>>();
         private readonly List<KeyValuePair<string, string>> _warehouseOptions = new List<KeyValuePair<string, string>>();
         private string _section = "account_profile";
         private string _logoDataUrl = String.Empty;
         private bool _logoChanged;
         private Image _logoPreview;
+        private bool _isAdmin = true;
+        private bool _canManageTrashArchive = true;
+        private bool _canManageBackups = true;
         private readonly Dictionary<string, string> _titles = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            {"account_profile","ملف الحساب والنشاط التجاري"},{"personal","المظهر وإمكانية الوصول"},{"language","اللغة والعملة والضريبة"},
-            {"categories_and_services","الفئات والخدمات والخصائص"},{"invoice_defaults","افتراضيات الفواتير والحسابات"},
-            {"daily_closing_settings","اليومية والإغلاق"},{"printing","الطباعة والفواتير وPDF"},
-            {"inventory","المخزون والباركود والتكلفة"},{"notifications","التنبيهات والإشعارات"},{"whatsapp","واتساب والرسائل الجاهزة"},
-            {"ai_assistant","المساعد الذكي"},{"security","الأمان وقفل التطبيق"},{"users","المستخدمون والصلاحيات"},
-            {"sync","المزامنة والاتصال"},{"archive","الأرشيف والنسخ الاحتياطي"},{"smart_recap","الملخص الذكي"},{"developer","المطور والتشخيص المتقدم"},
-            {"system","المزامنة والاتصال"}
+            {"account_profile","الحساب والملف الشخصي"}, {"personal","بيانات المحل والبيانات الشخصية"},
+            {"language","إعدادات التطبيق والمظهر واللغة"}, {"categories_and_services","الفئات وأنواع الخدمات"},
+            {"daily_closing_settings","إعدادات الإغلاق اليومي والسنوي"}, {"printing","إعدادات الفواتير والطباعة"},
+            {"notifications","الإشعارات والتنبيهات"}, {"whatsapp","إعدادات وأتمتة واتساب"},
+            {"ai_assistant","الذكاء الاصطناعي (المساعد الذكي)"}, {"security","الأمان وقفل التطبيق (PIN)"},
+            {"users","المستخدمون والصلاحيات"}, {"archive","قسم الأرشفة واستعادة المحذوفات"},
+            {"system","إدارة النظام"}, {"smart_recap","الملخص الذكي (الأسبوعي والشهري)"},
+            {"developer","المطور"}
         };
         public DataGrid RecordsGrid { get { return null; } }
         public Action<string> SectionSelected;
@@ -48,6 +53,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler RestoreRequested;
         public event EventHandler DiagnosticsRequested;
         public event EventHandler UsersRequested;
+        public event EventHandler AccountProfileRequested;
+        public event EventHandler SystemToolsRequested;
+        public event EventHandler SystemDevicesRequested;
         public string SelectedSection { get { return _section; } }
         public bool DarkTheme { get { return GetLocal("darkMode", "0") == "1"; } }
         public void SetDarkTheme(bool value)
@@ -60,7 +68,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             _store = store == null ? new JObject() : (JObject)store.DeepClone();
             _logoDataUrl = _store["logoDataUrl"] == null ? String.Empty : _store["logoDataUrl"].ToString();
             _logoChanged = false;
-            if (!_localValues.ContainsKey("darkMode")) _localValues["darkMode"] = MoneyBool(_store, "darkMode") ? "1" : "0";
+            foreach (var key in new[] { "darkMode", "themeColor", "fontSize", "uiDensity", "uiCardStyle" })
+                if (!_localValues.ContainsKey(key) && _store[key] != null) _localValues[key] = _store[key].ToString();
             LoadSection(_section);
         }
         public void SetLookupOptions(IEnumerable<KeyValuePair<string, string>> cashboxes, IEnumerable<KeyValuePair<string, string>> warehouses)
@@ -68,7 +77,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             _cashboxOptions.Clear(); _warehouseOptions.Clear();
             if (cashboxes != null) _cashboxOptions.AddRange(cashboxes.Where(x => !String.IsNullOrWhiteSpace(x.Key)));
             if (warehouses != null) _warehouseOptions.AddRange(warehouses.Where(x => !String.IsNullOrWhiteSpace(x.Key)));
-            if (_section == "invoice_defaults") LoadSection(_section);
+            if (_section == "printing") LoadSection(_section);
         }
         public void SetLocalValue(string key, string value)
         {
@@ -77,6 +86,27 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (String.Equals(key, "darkMode", StringComparison.Ordinal)) ApplySectionTheme();
         }
         public void SetStatus(string message) { txtSettingsStatus.Text = message ?? ""; }
+        public void SetSectionPermissions(bool isAdmin, bool canManageTrashArchive, bool canManageBackups)
+        {
+            _isAdmin = isAdmin; _canManageTrashArchive = canManageTrashArchive; _canManageBackups = canManageBackups;
+            UpdateNavigationSelection();
+            if (!IsSectionAllowed(_section)) LoadSection("account_profile");
+        }
+        private bool IsSectionAllowed(string section)
+        {
+            // Matches SettingsCategoriesCatalog in Android V1.3.77: ordinary profile,
+            // appearance and developer pages are available to signed-in users; ownerOnly
+            // categories require an owner; archive and system have their dedicated grants.
+            if (section == "account_profile" || section == "language" || section == "developer") return true;
+            if (section == "archive") return _canManageTrashArchive;
+            if (section == "system") return _isAdmin || _canManageBackups;
+            if (section == "personal" || section == "categories_and_services" ||
+                section == "daily_closing_settings" || section == "printing" ||
+                section == "notifications" || section == "whatsapp" ||
+                section == "ai_assistant" || section == "security" ||
+                section == "users" || section == "smart_recap") return _isAdmin;
+            return false;
+        }
         public void ShowSectionNotice(string section) { LoadSection(section); }
         public void SetStoreValues(string name, string owner, string currency, bool tax, string rate, bool inclusive)
         {
@@ -112,9 +142,30 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 }
                 else patch[spec.Key] = value ?? "";
             }
-            if (_section == "language" && patch["taxRate"] != null && ((double)patch["taxRate"] < 0d || (double)patch["taxRate"] > 100d))
+            if (_section == "system" && patch["taxRate"] != null && ((double)patch["taxRate"] < 0d || (double)patch["taxRate"] > 100d))
                 throw new InvalidOperationException("نسبة الضريبة يجب أن تكون بين صفر و100.");
-            if (_section == "account_profile" && _logoChanged) patch["logoDataUrl"] = _logoDataUrl;
+            foreach (var edited in _editedCollections)
+                patch[edited.Key] = edited.Value == null ? new JArray() : edited.Value.DeepClone();
+            if (_section == "system" && patch["customCurrencies"] is JArray currencies)
+            {
+                if (currencies.Count == 0) throw new InvalidOperationException("يجب الاحتفاظ بعملة واحدة على الأقل.");
+                var selectedCurrency = patch["currency"] == null ? (string)_store["currency"] : patch["currency"].ToString();
+                if (!currencies.Any(x => String.Equals(x.ToString(), selectedCurrency, StringComparison.OrdinalIgnoreCase)))
+                    patch["currency"] = currencies[0].ToString();
+            }
+            if (_section == "personal" && _logoChanged) patch["logoDataUrl"] = _logoDataUrl;
+            // Keep visual preferences mirrored to the shared store contract while the app also
+            // writes them to local Windows preferences for immediate application.
+            if (_section == "language")
+            {
+                foreach (var key in new[] { "darkMode", "themeColor", "fontSize", "uiDensity", "uiCardStyle" })
+                    if (_fields.ContainsKey(key))
+                    {
+                        var spec = CurrentSpecs().First(x => x.Key == key);
+                        var localValue = ReadControl(_fields[key], spec);
+                        patch[key] = spec.Kind == "bool" ? (JToken)new JValue(localValue == "1") : new JValue(localValue);
+                    }
+            }
             // Local-only sections must not enqueue an otherwise empty cloud store update.
             if (patch.HasValues) patch["storeUpdatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (patch["decimals"] != null && ((int)patch["decimals"] < 0 || (int)patch["decimals"] > 4))
@@ -125,6 +176,24 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 throw new InvalidOperationException("أيام التأخير يجب أن تكون بين 1 و3650 يوماً.");
             if (patch["defaultMinStock"] != null && (int)patch["defaultMinStock"] < 0)
                 throw new InvalidOperationException("حد المخزون الافتراضي لا يمكن أن يكون سالباً.");
+            foreach (var quantityKey in new[] { "defaultSaleItemQuantity", "defaultNewProductQuantity" })
+                if (patch[quantityKey] != null && ((double)patch[quantityKey] <= 0d || (double)patch[quantityKey] > 1000000d))
+                    throw new InvalidOperationException("الكميات الافتراضية يجب أن تكون أكبر من صفر وأقل من مليون.");
+            if (patch["nextInvoiceNum"] != null && (int)patch["nextInvoiceNum"] < 1)
+                throw new InvalidOperationException("رقم الفاتورة التالية يجب أن يكون 1 أو أكبر.");
+            if (patch["autoWhatsappDebtLimit"] != null && (double)patch["autoWhatsappDebtLimit"] < 0d)
+                throw new InvalidOperationException("سقف تنبيه الدين لا يمكن أن يكون سالباً.");
+            foreach (var delayKey in new[] { "whatsappReturnDelayMsV62", "whatsappPdfReturnDelayMsV70" })
+                if (patch[delayKey] != null && ((long)patch[delayKey] < 0L || (long)patch[delayKey] > 60000L))
+                    throw new InvalidOperationException("مدة تأخير واتساب يجب أن تكون بين صفر و60000 مللي ثانية.");
+            if (patch["whatsappDebtReminderWeekdayV60"] != null && ((int)patch["whatsappDebtReminderWeekdayV60"] < 0 || (int)patch["whatsappDebtReminderWeekdayV60"] > 6))
+                throw new InvalidOperationException("يوم تذكير الدين يجب أن يكون بين 0 و6.");
+            if (patch["annualClosingAvailabilityMode"] != null && patch["annualClosingAvailabilityMode"].ToString() == "specific_date")
+            {
+                DateTime availabilityDate;
+                if (!DateTime.TryParseExact((string)patch["annualClosingAvailabilityDate"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out availabilityDate))
+                    throw new InvalidOperationException("أدخل تاريخ إتاحة الإغلاق السنوي بصيغة YYYY-MM-DD.");
+            }
             if (patch["cleanupDeletedAfterDays"] != null && (int)patch["cleanupDeletedAfterDays"] < 0)
                 throw new InvalidOperationException("مدة الاحتفاظ لا يمكن أن تكون سالبة.");
             if (patch["dailyClosingTime"] != null)
@@ -177,70 +246,161 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             switch (_section)
             {
                 case "account_profile": return new List<FieldSpec> {
-                    new FieldSpec("name","اسم المحل / الشركة *"), new FieldSpec("ownerName","اسم المالك"), new FieldSpec("phone","رقم الهاتف"),
-                    new FieldSpec("whatsapp","رقم واتساب"), new FieldSpec("email","البريد الإلكتروني"), new FieldSpec("address","العنوان"),
-                    new FieldSpec("country","الدولة","text","اليمن"), new FieldSpec("taxNumber","الرقم الضريبي"), new FieldSpec("commercialRegister","السجل التجاري"),
-                    new FieldSpec("invoiceFooterNote","تذييل الفاتورة","multiline") };
+                    new FieldSpec("accountName","اسم المستخدم الحالي","info","غير متاح",true),
+                    new FieldSpec("accountEmail","البريد الإلكتروني للحساب","info","غير متاح",true),
+                    new FieldSpec("accountRoom","غرفة البيانات السحابية","info","حساب محلي",true),
+                    new FieldSpec("accountProfileHint","إدارة الحساب","info","يمكن تعديل اسم العرض وكلمة مرور الدخول من زر تعديل بيانات الحساب أسفل الصفحة.") };
                 case "personal": return new List<FieldSpec> {
-                    new FieldSpec("darkMode","الوضع الليلي","bool","0",true), new FieldSpec("themeColor","اللون الأساسي","select","amber",true,new[]{"amber","blue","teal","green","purple"}),
-                    new FieldSpec("fontSize","حجم الخط","select","medium",true,new[]{"small","medium","large"}), new FieldSpec("uiDensity","كثافة القوائم والجداول","select","comfortable",true,new[]{"comfortable","compact"}),
-                    new FieldSpec("smallScreenMode","وضع الشاشات الصغيرة","bool","0",true) };
+                    new FieldSpec("name","اسم المحل / الشركة *"), new FieldSpec("ownerName","اسم المالك"),
+                    new FieldSpec("phone","رقم الهاتف"), new FieldSpec("whatsapp","رقم واتساب"), new FieldSpec("email","البريد الإلكتروني"),
+                    new FieldSpec("address","العنوان"), new FieldSpec("country","الدولة","text","اليمن") };
                 case "language": return new List<FieldSpec> {
-                    new FieldSpec("language","لغة الواجهة","select","ar",false,new[]{"ar","en"}),new FieldSpec("currency","العملة الافتراضية","select","ر.ي",false,new[]{"ر.ي","ر.س","د.أ","$","د.إ"}),
-                    new FieldSpec("decimals","الخانات العشرية","integer","0"),new FieldSpec("taxEnabled","تفعيل الضريبة","bool","0"),new FieldSpec("taxRate","نسبة الضريبة %","number","0"),new FieldSpec("taxIncluded","الأسعار شاملة الضريبة","bool","0") };
+                    new FieldSpec("language","لغة الواجهة","select","ar",false,new[]{"ar","en"}),
+                    new FieldSpec("themeColor","لون الواجهة","select","amber",false,new[]{"amber","blue","teal","green","purple"}),
+                    new FieldSpec("darkMode","الوضع الليلي","bool","0"),
+                    new FieldSpec("fontSize","حجم الخط","select","medium",false,new[]{"small","medium","large"}),
+                    new FieldSpec("uiDensity","كثافة القوائم والجداول","select","comfortable",false,new[]{"comfortable","compact"}),
+                    new FieldSpec("uiCardStyle","نمط البطاقات","select","elevated",false,new[]{"elevated","flat"}),
+                    new FieldSpec("smallScreenMode","تحسين الشاشات الصغيرة","bool","0",true),
+                    new FieldSpec("showTodayProfitOnDashboard","إظهار صافي ربح اليوم في الرئيسية","bool","1") };
                 case "categories_and_services": return new List<FieldSpec> {
-                    new FieldSpec("productCategories","فئات المنتجات (افصل بينها بفاصلة)","list"),new FieldSpec("productUnits","وحدات القياس (افصل بينها بفاصلة)","list","حبة, كرتون, متر, علبة, كيلو"),
-                    new FieldSpec("customServiceCategoryNames","فئات البرمجة والصيانة (افصل بينها بفاصلة)","list","برمجة, سوفت وير, فك شفرة, صيانة هاردوير, شاشة, بطارية, أخرى"),
-                    new FieldSpec("printingQuickNotes","اختصارات الطباعة (افصل بينها بفاصلة)","list","تصوير ملون, تصوير أبيض وأسود, طباعة مستند, تغليف حراري") };
-                case "invoice_defaults": return new List<FieldSpec> {
-                    new FieldSpec("defaultCashboxId","الحساب الافتراضي لاستلام المبالغ","cashbox_lookup","ACC-CASH-MAIN"),
-                    new FieldSpec("defaultWarehouseId","المخزن الافتراضي للفواتير","warehouse_lookup","WH-MAIN") };
+                    new FieldSpec("productCategories","إدارة فئات المنتجات","collection_product_categories"),
+                    new FieldSpec("customServiceTypes","أنواع خدمات البرمجة والصيانة","collection_service_types") };
                 case "daily_closing_settings": return new List<FieldSpec> {
-                    new FieldSpec("dailyClosingTime","وقت الإغلاق الموصى به","text","21:00"),
-                    new FieldSpec("allowDailyClosingDifference","السماح بالإغلاق مع وجود عجز أو زيادة","bool","1"),new FieldSpec("autoPostDailyClosingDifference","ترحيل الفروق إلى حساب 3105","bool","1"),new FieldSpec("printDailyClosingReport","طباعة محضر الإغلاق تلقائياً","bool","0"),
-                    new FieldSpec("allowDeleteDailyClosingAfter24Hours","السماح بحذف الإغلاق بعد 24 ساعة","bool","0") };
+                    new FieldSpec("dailyClosingShowEmptyCashPurchases","إظهار مشتريات النقد حتى عندما تكون صفرًا","bool","0"),
+                    new FieldSpec("dailyClosingShowEmptyGeneralExpenses","إظهار المصروفات العامة الصفرية","bool","0"),
+                    new FieldSpec("dailyClosingShowEmptyCashReturns","إظهار المرتجعات النقدية الصفرية","bool","0"),
+                    new FieldSpec("dailyClosingShowEmptyCustomerPayments","إظهار دفعات العملاء الصفرية","bool","0"),
+                    new FieldSpec("dailyClosingShowBankWalletMovements","إظهار حركات البنوك والمحافظ","bool","1"),
+                    new FieldSpec("dailyClosingCustomFields","الحقول المخصصة للإغلاق اليومي","collection_daily_closing_fields"),
+                    new FieldSpec("allowDeleteDailyClosingAfter24Hours","السماح بحذف الإغلاق بعد 24 ساعة","bool","0"),
+                    new FieldSpec("annualClosingAvailabilityEnabled","تفعيل نافذة إتاحة الإغلاق السنوي","bool","1"),
+                    new FieldSpec("annualClosingAvailabilityMode","موعد إتاحة الإغلاق السنوي","select","all_year",false,new[]{"all_year","december_onward","specific_date"}),
+                    new FieldSpec("annualClosingAvailabilityDate","تاريخ الإتاحة المحدد (YYYY-MM-DD)","text","") };
                 case "printing": return new List<FieldSpec> {
-                    new FieldSpec("defaultPrinter","الطابعة الافتراضية"),new FieldSpec("defaultPaperSize","حجم الورق","select","A4",false,new[]{"A4","80mm","58mm"}),
-                    new FieldSpec("showLogoOnInvoice","إظهار الشعار","bool","1"),new FieldSpec("showQrOnInvoice","إظهار QR / باركود","bool","0"),new FieldSpec("showRemainingBalanceOnPrint","إظهار الرصيد السابق والمتبقي","bool","1"),
-                    new FieldSpec("showLockOnServiceReceipt","إظهار رمز القفل في إيصال الصيانة","bool","0"),new FieldSpec("pdfOutputFolder","مجلد حفظ PDF") };
-                case "inventory": return new List<FieldSpec> {
-                    new FieldSpec("allowNegativeStock","السماح بالبيع بالمخزون السالب","bool","0"),new FieldSpec("barcodeContinuousScan","زيادة كمية السطر عند تكرار مسح الباركود","bool","1"),
-                    new FieldSpec("profitMethod","طريقة احتساب تكلفة البضاعة","select","weighted_average",false,new[]{"weighted_average","last_purchase"}),
-                    new FieldSpec("defaultMinStock","حد المخزون الافتراضي","integer","5") };
+                    new FieldSpec("invoicePrefix","بادئة أرقام الفواتير","text","INV-"),
+                    new FieldSpec("nextInvoiceNum","رقم الفاتورة التالي","integer","1001"),
+                    new FieldSpec("defaultCashboxId","حساب القبض الافتراضي","cashbox_lookup","ACC-CASH-MAIN"),
+                    new FieldSpec("defaultBankId","الحساب البنكي الافتراضي","cashbox_lookup",""),
+                    new FieldSpec("defaultWarehouseId","المخزن الافتراضي","warehouse_lookup","WH-MAIN"),
+                    new FieldSpec("defaultQuantityOneOnSaleInvoice","بدء كمية بند البيع بواحد","bool","1"),
+                    new FieldSpec("defaultQuantityOneOnNewProduct","بدء كمية المنتج الجديد بواحد","bool","1"),
+                    new FieldSpec("defaultQuantityOneOnAdd","بدء الكمية عند الإضافة بواحد","bool","1"),
+                    new FieldSpec("defaultSaleItemQuantity","الكمية الافتراضية لبند البيع","number","1"),
+                    new FieldSpec("defaultNewProductQuantity","الكمية الافتراضية للمنتج الجديد","number","1"),
+                    new FieldSpec("keepInvoicePopupOpenAfterAdd","إبقاء نافذة الفاتورة مفتوحة بعد إضافة بند","bool","1"),
+                    new FieldSpec("autoShowProductPrice","إظهار سعر المنتج تلقائياً عند اختياره","bool","1"),
+                    new FieldSpec("showPdfSignatures","إظهار خانات التوقيع في PDF","bool","1"),
+                    new FieldSpec("showRemainingBalanceOnPrint","إظهار الرصيد السابق والمتبقي في الطباعة","bool","1"),
+                    new FieldSpec("barcodeContinuousScan","زيادة كمية البند عند تكرار مسح الباركود","bool","0"),
+                    new FieldSpec("invoiceFooterNote","تذييل الفاتورة وملفات PDF","multiline"),
+                    new FieldSpec("defaultPrinter","الطابعة الافتراضية الخاصة بنظام Windows"),
+                    new FieldSpec("defaultPaperSize","حجم الورق","select","A4",false,new[]{"A4","80mm","58mm"}),
+                    new FieldSpec("pdfOutputFolder","مجلد حفظ PDF الخاص بنظام Windows") };
                 case "notifications": return new List<FieldSpec> {
-                    new FieldSpec("lowStockAlert","تنبيه نقص المخزون","bool","1"),new FieldSpec("overdueInvoiceAlerts","تنبيه الفواتير الآجلة المتأخرة","bool","1"),new FieldSpec("lateInvoiceDays","أيام التأخير قبل التنبيه","integer","30"),
-                    new FieldSpec("readyServiceAlerts","تنبيه طلبات الصيانة الجاهزة غير المستلمة","bool","1"),new FieldSpec("soundEnabled","أصوات التنبيهات","bool","1"),new FieldSpec("syncAlerts","تنبيه العمليات التي تحتاج مزامنة","bool","1") };
+                    new FieldSpec("lowStockAlert","تنبيه نقص المخزون","bool","1"),
+                    new FieldSpec("defaultMinStock","الحد الأدنى الافتراضي للتنبيه عن المخزون","integer","5"),
+                    new FieldSpec("autoWhatsappOnLimit","تفعيل تنبيه واتساب عند بلوغ سقف الدين","bool","1"),
+                    new FieldSpec("autoWhatsappDebtLimit","سقف الدين لإرسال التنبيه","number","2000"),
+                    new FieldSpec("soundEnabled","أصوات التنبيهات","bool","1"),
+                    new FieldSpec("vibrationEnabled","الاهتزاز عند التنبيه (إذا كان الجهاز يدعمه)","bool","1"),
+                    new FieldSpec("overdueInvoiceAlerts","تنبيه الفواتير الآجلة المتأخرة في Windows","bool","1"),
+                    new FieldSpec("lateInvoiceDays","أيام التأخير قبل التنبيه","integer","30"),
+                    new FieldSpec("readyServiceAlerts","تنبيه طلبات الصيانة الجاهزة غير المستلمة في Windows","bool","1"),
+                    new FieldSpec("syncAlerts","تنبيه العمليات التي تحتاج مزامنة في Windows","bool","1") };
                 case "whatsapp": return new List<FieldSpec> {
-                    new FieldSpec("whatsappCountryCode","رمز الدولة الافتراضي","text","967"),new FieldSpec("whatsappDebtAlertTemplate","قالب رسالة كشف الحساب","multiline"),new FieldSpec("whatsappSaleInvoiceTemplateV62","قالب رسالة الفاتورة","multiline"),
-                    new FieldSpec("whatsappServiceReadyTemplateV62","قالب رسالة جاهزية الصيانة","multiline"),new FieldSpec("whatsappWelcomeEnabledV60","تفعيل رسالة الترحيب","bool","0") };
+                    new FieldSpec("whatsappAutoSendEnabledV60","تفعيل خيارات الإرسال التلقائي (تُحفظ للمزامنة) ","bool","0"),
+                    new FieldSpec("whatsappAutoReturnToAppV62","العودة إلى التطبيق بعد فتح واتساب (دعم الهاتف فقط)","bool","1"),
+                    new FieldSpec("whatsappReturnDelayMsV62","تأخير العودة بالمللي ثانية","integer","700"),
+                    new FieldSpec("whatsappPdfReturnDelayMsV70","تأخير العودة بعد PDF بالمللي ثانية","integer","2000"),
+                    new FieldSpec("whatsappPreferredPackageV62","نسخة واتساب المفضلة","select","auto",false,new[]{"auto","com.whatsapp","com.whatsapp.w4b"}),
+                    new FieldSpec("whatsappAutoSendSaleInvoiceV62","إرسال فاتورة البيع تلقائياً (عند دعم قناة الإرسال)","bool","0"),
+                    new FieldSpec("whatsappSaleInvoiceOnlyCreditV62","الإرسال التلقائي للفواتير الآجلة فقط","bool","0"),
+                    new FieldSpec("whatsappSaleFormatV69","صيغة فاتورة البيع","select","text",false,new[]{"text","pdf"}),
+                    new FieldSpec("whatsappSaleInvoiceTemplateV62","قالب رسالة فاتورة البيع","multiline"),
+                    new FieldSpec("whatsappAutoSendPaymentReceiptV62","إرسال سند القبض تلقائياً (عند دعم قناة الإرسال)","bool","0"),
+                    new FieldSpec("whatsappReceiptFormatV69","صيغة سند القبض","select","text",false,new[]{"text","pdf"}),
+                    new FieldSpec("whatsappPaymentReceiptTemplateV62","قالب رسالة سند القبض","multiline"),
+                    new FieldSpec("whatsappAutoSendPurchasePdfToSupplierV69","إرسال PDF المشتريات للمورد تلقائياً","bool","0"),
+                    new FieldSpec("whatsappPurchaseTemplateV69","قالب رسالة فاتورة الشراء للمورد","multiline"),
+                    new FieldSpec("whatsappAutoSendServiceReadyV60","إشعار جاهزية طلب الصيانة","bool","1"),
+                    new FieldSpec("whatsappServiceReadyTemplateV62","قالب رسالة جاهزية الصيانة","multiline"),
+                    new FieldSpec("whatsappWelcomeEnabledV60","رسالة ترحيب للعملاء الجدد","bool","0"),
+                    new FieldSpec("whatsappWelcomeTemplateV60","قالب ترحيب العميل","multiline"),
+                    new FieldSpec("whatsappSupplierWelcomeEnabledV70","رسالة ترحيب للمورد الجديد","bool","0"),
+                    new FieldSpec("whatsappSupplierWelcomeTemplateV70","قالب ترحيب المورد","multiline"),
+                    new FieldSpec("whatsappCreditLimitAlertEnabledV60","تنبيه تجاوز سقف الدين","bool","0"),
+                    new FieldSpec("whatsappCreditLimitTemplateV60","قالب تنبيه سقف الدين","multiline"),
+                    new FieldSpec("whatsappCreditLimitReAlertOnIncreaseV62","إعادة التنبيه عند زيادة الدين بعد التجاوز","bool","1"),
+                    new FieldSpec("whatsappDebtReminderScheduleV60","جدولة تذكير الديون","select","disabled",false,new[]{"disabled","daily","weekly","specific_date"}),
+                    new FieldSpec("whatsappDebtReminderSpecificDateV60","تاريخ تذكير الدين المحدد","text",""),
+                    new FieldSpec("whatsappDebtReminderWeekdayV60","يوم تذكير الديون (0-6)","integer","5"),
+                    new FieldSpec("whatsappDebtReminderTemplateV60","قالب تذكير الديون","multiline"),
+                    new FieldSpec("whatsappDailyClosingOwnerEnabledV70","إرسال ملخص الإغلاق اليومي للمالك (دعم الهاتف فقط)","bool","0"),
+                    new FieldSpec("whatsappDailyClosingOwnerTemplateV70","قالب ملخص الإغلاق اليومي","multiline"),
+                    new FieldSpec("whatsappSupplierPaymentTemplateV70","قالب إشعار سداد المورد","multiline"),
+                    new FieldSpec("whatsappSignatureV70","توقيع رسائل واتساب","multiline"),
+                    new FieldSpec("whatsappCountryCode","رمز الدولة الافتراضي","text","967"),
+                    new FieldSpec("whatsappDebtAlertTemplate","قالب رسالة كشف الحساب","multiline") };
                 case "ai_assistant": return new List<FieldSpec> {
-                    new FieldSpec("aiEnabled","تفعيل المساعد الذكي","bool","0"),new FieldSpec("aiProvider","مزود الذكاء الاصطناعي","select","gemini",false,new[]{"local","gemini","openrouter","groq"}),
-                    new FieldSpec("geminiApiKey","مفتاح Gemini API (يحفظ محلياً مشفراً)","secret","",true),new FieldSpec("aiModel","النموذج"),new FieldSpec("aiAnalysisLevel","مستوى التحليل","select","daily",false,new[]{"daily","expense_anomaly","inventory_forecast"}) };
+                    new FieldSpec("aiEnabled","تفعيل المساعد الذكي","bool","0"),
+                    new FieldSpec("aiProvider","مزود الذكاء الاصطناعي","select","gemini",false,new[]{"gemini","openrouter","groq"}),
+                    new FieldSpec("geminiApiKey","مفتاح Gemini API (يحفظ محلياً مشفراً)","secret","",true),
+                    new FieldSpec("aiModel","اسم النموذج"),
+                    new FieldSpec("aiAnalysisLevel","مستوى التحليل","select","daily",false,new[]{"daily","expense_anomaly","inventory_forecast"}),
+                    new FieldSpec("aiConfirmRequired","طلب تأكيد قبل تنفيذ إجراءات المساعد","bool","0"),
+                    new FieldSpec("aiWhatsappSendWithoutConfirmation","السماح بإرسال واتساب دون تأكيد (خيار متوافق، غير منفذ تلقائياً على Windows)","bool","0"),
+                    new FieldSpec("aiMemoryEnabled","تفعيل ذاكرة المساعد","bool","1"),
+                    new FieldSpec("aiVoiceEnabled","تفعيل ميزات الصوت (دعم الهاتف فقط)","bool","1") };
                 case "security": return new List<FieldSpec> {
-                    new FieldSpec("pinEnabled","حالة حماية PIN (استخدم زر تعيين / تغيير PIN)","info","غير مفعل",true),
-                    new FieldSpec("autoLockOnStart","القفل عند بدء التشغيل","bool","0",true),new FieldSpec("autoLockMinutes","القفل بعد مدة خمول بالدقائق (0 = أبداً)","integer","0",true),
-                    new FieldSpec("pinRequiredForSensitiveActions","طلب PIN للعمليات الحساسة","bool","1",true),new FieldSpec("deviceId","بصمة الجهاز (للقراءة فقط)","info","تُعرض من مركز المعلومات",true) };
+                    new FieldSpec("pinEnabled","حالة حماية PIN","info","غير مفعل",true),
+                    new FieldSpec("autoLockOnStart","القفل عند بدء التشغيل","bool","0",true),
+                    new FieldSpec("autoLockMinutes","القفل بعد مدة خمول بالدقائق (0 = أبداً)","integer","0",true),
+                    new FieldSpec("pinRequiredForSensitiveActions","طلب PIN للعمليات الحساسة","bool","1",true),
+                    new FieldSpec("deviceId","بصمة الجهاز (للقراءة فقط)","info","تُعرض من مركز المعلومات",true) };
                 case "users": return new List<FieldSpec> {
-                    new FieldSpec("usersInfo","إدارة المستخدمين","info","إدارة الحسابات الفرعية والصلاحيات التفصيلية الأربعين من خلال شاشة إدارة المستخدمين."),
-                    new FieldSpec("defaultCashierPreset","قالب صلاحيات الكاشير","info","تُدار القوالب من شاشة المستخدمين الفعليين؛ لا يتم إنشاء مستخدم افتراضي عند حفظ الإعدادات.") };
-                case "sync": case "system": return new List<FieldSpec> {
-                    new FieldSpec("autoSyncEnabled","تفعيل المزامنة التلقائية","bool","1"),new FieldSpec("autoSyncMinutes","الفاصل بين المزامنات بالدقائق","integer","5"),
-                    new FieldSpec("syncAttachments","مزامنة الصور والمرفقات","bool","0"),
-                    new FieldSpec("syncInfo","حالة الاتصال","info","تظهر حالة الاتصال وطابور التغييرات في الشريط العلوي ومركز الحالة.") };
+                    new FieldSpec("usersInfo","إدارة المستخدمين","info","إدارة الحسابات الفرعية والصلاحيات التفصيلية الأربعين من شاشة إدارة المستخدمين في Windows.") };
                 case "archive": return new List<FieldSpec> {
-                    new FieldSpec("archiveInfo","الأرشيف والنسخ الاحتياطي","info","يمكن إنشاء نسخة بيانات JSON قابلة للاستعادة أو استعادة نسخة سابقة من الأزرار أدناه."),new FieldSpec("cleanupDeletedAfterDays","مدة الاحتفاظ قبل تنظيف المحذوفات (أيام)","integer","90") };
+                    new FieldSpec("archiveInfo","الأرشيف واستعادة المحذوفات","info","تتم استعادة السجلات المؤرشفة أو المحذوفة من القسم الأصلي للسجل حفاظاً على الروابط والقيود التابعة. النسخ الاحتياطي والاستعادة ضمن إدارة النظام."),
+                    new FieldSpec("cleanupDeletedAfterDays","مدة الاحتفاظ قبل تنظيف المحذوفات (أيام)","integer","90") };
+                case "system": return new List<FieldSpec> {
+                    new FieldSpec("currency","العملة الافتراضية","currency_lookup","ر.ي"),
+                    new FieldSpec("customCurrencies","إدارة العملات المتاحة","collection_currencies"),
+                    new FieldSpec("decimals","الخانات العشرية","integer","0"),
+                    new FieldSpec("taxEnabled","تفعيل الضريبة","bool","0"), new FieldSpec("taxName","اسم الضريبة","text","ضريبة القيمة المضافة"),
+                    new FieldSpec("taxRate","نسبة الضريبة %","number","5"), new FieldSpec("taxIncluded","الأسعار شاملة الضريبة","bool","0"),
+                    new FieldSpec("allowNegativeStock","السماح بالبيع بالمخزون السالب","bool","0"),
+                    new FieldSpec("profitMethod","طريقة احتساب تكلفة البضاعة","select","weighted_average",false,new[]{"weighted_average","last_purchase"}),
+                    new FieldSpec("autoSyncEnabled","تفعيل المزامنة التلقائية","bool","1"),
+                    new FieldSpec("autoSyncMinutes","الفاصل بين المزامنات بالدقائق","integer","5"),
+                    new FieldSpec("syncAttachments","مزامنة الصور والمرفقات","bool","0"),
+                    new FieldSpec("syncInfo","الأجهزة والمخازن والمزامنة","info","تُدار أجهزة الحساب والمخازن من أدوات النظام المخصصة، وتظهر حالة الاتصال وطابور التغييرات في مركز الحالة.") };
                 case "smart_recap": return new List<FieldSpec> {
-                    new FieldSpec("smartRecapEnabled","تفعيل الملخص الذكي","bool","1"),new FieldSpec("smartRecapWeeklyEnabled","إظهار ملخص أسبوعي","bool","1"),new FieldSpec("smartRecapMonthlyEnabled","إظهار ملخص شهري","bool","1"),
-                    new FieldSpec("smartRecapShowDashboardBanner","إظهار إشعار في لوحة التحكم","bool","1"),new FieldSpec("smartRecapNotifyEnabled","إشعار نهاية اليوم","bool","1"),new FieldSpec("smartRecapWeekEndDay","يوم نهاية الأسبوع","select","FRIDAY",false,new[]{"FRIDAY","SATURDAY","SUNDAY"}) };
+                    new FieldSpec("smartRecapEnabled","تفعيل الملخص الذكي","bool","1"),
+                    new FieldSpec("smartRecapWeeklyEnabled","إظهار ملخص أسبوعي","bool","1"),
+                    new FieldSpec("smartRecapWeekEndDay","يوم نهاية الأسبوع","select","FRIDAY",false,new[]{"FRIDAY","SATURDAY","SUNDAY"}),
+                    new FieldSpec("smartRecapMonthlyEnabled","إظهار ملخص شهري","bool","1"),
+                    new FieldSpec("smartRecapShowDashboardBanner","إظهار إشعار في لوحة التحكم","bool","1"),
+                    new FieldSpec("smartRecapNotifyEnabled","إشعار نهاية اليوم","bool","1") };
                 case "developer": return new List<FieldSpec> {
-                    new FieldSpec("developerInfo","معلومات التشخيص","info","يُعرض مسار قاعدة البيانات وسجل الأخطاء وطابور المزامنة من مركز المعلومات. الفحص البنيوي لا يغني عن اختبار MSBuild على Windows."),
-                    new FieldSpec("deviceId","معرف الجهاز","info","يُعرض من شاشة مركز المعلومات",true),new FieldSpec("localDatabasePath","مسار قاعدة البيانات","info",@"%LocalAppData%\RashidiAccountant\rashidi.db",true) };
+                    new FieldSpec("developerInfo","معلومات التشخيص","info","يُعرض مسار قاعدة البيانات وسجل الأخطاء وطابور المزامنة من مركز المعلومات. يلزم بناء Windows الفعلي للتحقق من سلامة التجميع."),
+                    new FieldSpec("deviceId","معرف الجهاز","info","يُعرض من شاشة مركز المعلومات",true),
+                    new FieldSpec("localDatabasePath","مسار قاعدة البيانات","info",@"%LocalAppData%\RashidiAccountant\rashidi.db",true) };
                 default: return new List<FieldSpec>();
             }
         }
         public void LoadSection(string section)
         {
-            if (!String.IsNullOrWhiteSpace(section) && _titles.ContainsKey(section)) _section = section;
+            if (section == "invoice_defaults" || section == "inventory" || section == "sync") section = "system";
+            if (!String.IsNullOrWhiteSpace(section) && _titles.ContainsKey(section))
+            {
+                if (!IsSectionAllowed(section))
+                {
+                    SetStatus("لا تملك صلاحية الوصول إلى هذا القسم من الإعدادات.");
+                    return;
+                }
+                _section = section;
+            }
             txtSettingsPageTitle.Text = _titles.ContainsKey(_section) ? _titles[_section] : _section;
             txtSettingsSectionDescription.Text = SectionDescription(_section);
             _fields.Clear(); sectionFieldsHost.Children.Clear();
@@ -262,6 +422,14 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 }
                 else if (spec.Kind == "cashbox_lookup") control = BuildLookupCombo(_cashboxOptions, value, "لا يوجد حساب نقدي متاح");
                 else if (spec.Kind == "warehouse_lookup") control = BuildLookupCombo(_warehouseOptions, value, "لا يوجد مخزن متاح");
+                else if (spec.Kind == "currency_lookup") control = BuildCurrencyCombo(value);
+                else if (spec.Kind.StartsWith("collection_", StringComparison.Ordinal))
+                {
+                    var existing = _editedCollections.ContainsKey(spec.Key) ? _editedCollections[spec.Key] : _store[spec.Key] as JArray;
+                    var count = existing == null ? 0 : existing.Count;
+                    var button = new Button { Content = "إدارة العناصر (" + count.ToString(CultureInfo.InvariantCulture) + ")", MinHeight = 40, Padding = new Thickness(12, 7, 12, 7), HorizontalAlignment = HorizontalAlignment.Stretch, Background = Brush("#E0F2FE"), Foreground = Brush("#0C4A6E"), FontWeight = FontWeights.Bold, Tag = spec.Key };
+                    button.Click += EditCollection_Click; control = button;
+                }
                 else if (spec.Kind == "info")
                     control = new TextBlock { Text = String.IsNullOrWhiteSpace(value) ? spec.DefaultValue : value, TextWrapping = TextWrapping.Wrap, Foreground = Brush(DarkTheme ? "#CBD5E1" : "#475569"), FontSize = 12, Padding = new Thickness(11), Background = Brush(DarkTheme ? "#17263A" : "#F1F6FC") };
                 else if (spec.Kind == "secret")
@@ -282,18 +450,51 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     card.Child = fieldStack;
                 }
                 sectionFieldsHost.Children.Add(card);
-                if (spec.Kind != "info") _fields[spec.Key] = control;
+                if (spec.Kind != "info" && !spec.Kind.StartsWith("collection_", StringComparison.Ordinal)) _fields[spec.Key] = control;
             }
             UpdateNavigationSelection();
             ApplySectionTheme();
-            if (_section == "account_profile") AddLogoControls();
-            btnManageUsers.Visibility = _section == "users" ? Visibility.Visible : Visibility.Collapsed;
-            btnBackup.Visibility = _section == "archive" ? Visibility.Visible : Visibility.Collapsed;
-            btnRestore.Visibility = _section == "archive" ? Visibility.Visible : Visibility.Collapsed;
+            if (_section == "personal") AddLogoControls();
+            btnEditAccountProfile.Visibility = _section == "account_profile" ? Visibility.Visible : Visibility.Collapsed;
+            btnManageUsers.Visibility = _section == "users" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            btnManagePin.Visibility = _section == "security" ? Visibility.Visible : Visibility.Collapsed;
+            btnBackup.Visibility = _section == "system" && (_isAdmin || _canManageBackups) ? Visibility.Visible : Visibility.Collapsed;
+            btnRestore.Visibility = _section == "system" && (_isAdmin || _canManageBackups) ? Visibility.Visible : Visibility.Collapsed;
             btnRunDiagnostics.Visibility = _section == "developer" ? Visibility.Visible : Visibility.Collapsed;
+            btnSystemTools.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            btnSystemDevices.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
             txtSettingsStatus.Text = "";
             SectionSelected?.Invoke(_section);
         }
+        private void EditCollection_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button; if (button == null || button.Tag == null) return;
+            var key = Convert.ToString(button.Tag, CultureInfo.InvariantCulture);
+            string schema;
+            string title;
+            JArray source = _editedCollections.ContainsKey(key) ? _editedCollections[key] : (_store[key] as JArray);
+            if (key == "dailyClosingCustomFields") { schema = "daily_closing_fields"; title = "إدارة الحقول المخصصة للإغلاق اليومي"; }
+            else if (key == "productCategories") { schema = "product_categories"; title = "إدارة فئات المنتجات"; }
+            else if (key == "customCurrencies") { schema = "currencies"; title = "إدارة العملات المتاحة"; }
+            else { schema = "service_types"; title = "إدارة أنواع خدمات البرمجة والصيانة"; }
+            if (source == null)
+            {
+                if (key == "productCategories") source = new JArray("قرطاسية ومكتبية", "إكسسوارات جوالات", "طاقة وبطاريات", "كابلات وشواحن", "سماعات", "أجهزة هواتف ناطقة");
+                else if (key == "customCurrencies") source = new JArray("ر.ي", "ر.س", "$", "د.إ");
+                else if (key == "customServiceTypes") source = new JArray(
+                    new JObject { ["id"] = "SRVTYPE-1", ["name"] = "برمجة كاملة وسوفتوير", ["defaultPrice"] = 1500d },
+                    new JObject { ["id"] = "SRVTYPE-2", ["name"] = "تخطي حساب جوجل FRP", ["defaultPrice"] = 2000d },
+                    new JObject { ["id"] = "SRVTYPE-3", ["name"] = "فك شفرة وتعريب", ["defaultPrice"] = 1500d },
+                    new JObject { ["id"] = "SRVTYPE-4", ["name"] = "تغيير شاشة / صيانة", ["defaultPrice"] = 3000d });
+                else source = new JArray();
+            }
+            var editor = new Rashidi.Accountant.Windows.Views.SettingsCollectionEditorWindow(title, schema, (JArray)source.DeepClone()) { Owner = Window.GetWindow(this) };
+            if (editor.ShowDialog() != true || editor.Result == null) return;
+            _editedCollections[key] = editor.Result;
+            LoadSection(_section);
+            SetStatus("تم تحديث القائمة مؤقتاً. اضغط حفظ إعدادات القسم لحفظها.");
+        }
+
         private void AddLogoControls()
         {
             var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 12) };
@@ -360,6 +561,21 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             return (System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(value);
         }
+        private ComboBox BuildCurrencyCombo(string selectedCurrency)
+        {
+            var values = (_editedCollections.ContainsKey("customCurrencies") ? _editedCollections["customCurrencies"] : _store["customCurrencies"] as JArray)
+                ?? new JArray("ر.ي", "ر.س", "$", "د.إ");
+            var combo = new ComboBox { MinHeight = 38, HorizontalAlignment = HorizontalAlignment.Stretch };
+            foreach (var token in values.Where(x => x != null && !String.IsNullOrWhiteSpace(x.ToString())).GroupBy(x => x.ToString(), StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
+                combo.Items.Add(new ComboBoxItem { Content = token.ToString(), Tag = token.ToString() });
+            if (!String.IsNullOrWhiteSpace(selectedCurrency) && !values.Any(x => String.Equals(x.ToString(), selectedCurrency, StringComparison.OrdinalIgnoreCase)))
+                combo.Items.Add(new ComboBoxItem { Content = selectedCurrency + " (عملة محفوظة غير موجودة بالقائمة)", Tag = selectedCurrency });
+            foreach (ComboBoxItem item in combo.Items)
+                if (String.Equals(Convert.ToString(item.Tag, CultureInfo.InvariantCulture), selectedCurrency, StringComparison.OrdinalIgnoreCase)) { combo.SelectedItem = item; break; }
+            if (combo.SelectedIndex < 0 && combo.Items.Count > 0) combo.SelectedIndex = 0;
+            return combo;
+        }
+
         private ComboBox BuildLookupCombo(IEnumerable<KeyValuePair<string, string>> options, string selectedId, string emptyLabel)
         {
             var combo = new ComboBox { MinHeight = 38, HorizontalAlignment = HorizontalAlignment.Stretch, DisplayMemberPath = "Content" };
@@ -378,67 +594,59 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             switch (section)
             {
-                case "account_profile": return "بيانات المنشأة ووسائل التواصل التي تظهر في المستندات والفواتير.";
-                case "personal": return "خصص الألوان والخط وحجم القوائم. تُحفظ هذه الخيارات على هذا الجهاز فقط.";
-                case "language": return "حدد اللغة والعملة وعدد الخانات وإعدادات احتساب ضريبة المبيعات.";
-                case "categories_and_services": return "أدر القوائم التي تستخدم في المنتجات والخدمات والطباعة.";
-                case "invoice_defaults": return "اختر حساب القبض والمخزن اللذين يستخدمهما محرر الفاتورة افتراضياً.";
-                case "daily_closing_settings": return "تحكم في وقت الإغلاق وسياسة فروق الجرد والتسوية ومحضر الإغلاق.";
-                case "printing": return "إعدادات شعار الفواتير والورق والرصيد السابق ومسار ملفات PDF.";
-                case "inventory": return "حدد سياسة المخزون السالب والباركود وطريقة تقييم تكلفة البضاعة وحد التنبيه الافتراضي.";
-                case "notifications": return "تحكم في تنبيهات المخزون والفواتير المتأخرة وطلبات الصيانة والمزامنة.";
-                case "whatsapp": return "خصص رمز الدولة والرسائل الجاهزة للعملاء وإشعارات الخدمات.";
-                case "ai_assistant": return "اختر مزود الذكاء الاصطناعي ومستوى التحليل واحفظ المفتاح محلياً بشكل محمي.";
-                case "security": return "إدارة قفل التطبيق وPIN ومهلة الخمول وحماية العمليات الحساسة.";
-                case "users": return "افتح شاشة إدارة المستخدمين والصلاحيات التفصيلية حسب حساب المالك.";
-                case "sync": case "system": return "حدد تفعيل المزامنة وتواترها ومزامنة المرفقات. تبقى التغييرات المحلية محفوظة عند انقطاع الشبكة.";
-                case "archive": return "أنشئ نسخة بيانات قابلة للاستعادة أو استعد نسخة موجودة.";
-                case "smart_recap": return "تحكم في الملخصات اليومية والأسبوعية والشهرية وإشعاراتها.";
-                default: return "معلومات تشخيصية عن قاعدة البيانات والجهاز وحالة التطبيق.";
+                case "account_profile": return "بيانات حساب الدخول الحالي وتغيير اسم العرض وكلمة المرور. هذه البيانات منفصلة عن اسم المحل.";
+                case "personal": return "اسم المنشأة والمالك ووسائل التواصل والشعار المستخدم في الفواتير وملفات PDF.";
+                case "language": return "اللغة وثيم التطبيق والألوان والوضع الليلي وحجم الخط وكثافة الواجهة.";
+                case "categories_and_services": return "إدارة فئات المنتجات وأنواع خدمات البرمجة والصيانة مع أسعارها الافتراضية.";
+                case "daily_closing_settings": return "الحقول التي تظهر في الإغلاق اليومي وسياسة إظهار القيم الصفرية وموعد إتاحة الإغلاق السنوي.";
+                case "printing": return "ترقيم الفواتير والكميات الافتراضية وحساب القبض والمخزن والتذييل والشعار والتوقيعات وإعدادات PDF.";
+                case "notifications": return "حد المخزون وتنبيهات سقف الدين وأصوات التنبيه وإعدادات الإشعارات التي يدعمها Windows.";
+                case "whatsapp": return "إعدادات وقوالب واتساب المشتركة مع Android. خيارات العودة التلقائية وحزم الهاتف لا تعمل من سطح مكتب Windows.";
+                case "ai_assistant": return "مزود الذكاء الاصطناعي ومفتاح الاتصال والتأكيد والذاكرة والصوت.";
+                case "security": return "قفل التطبيق ورمز PIN ومهلة الخمول وحماية الإجراءات الحساسة.";
+                case "users": return "إدارة الحسابات الفرعية والصلاحيات التفصيلية الأربعين.";
+                case "archive": return "استعادة السجلات المؤرشفة والمحذوفة من أقسامها مع الحفاظ على الروابط المحاسبية.";
+                case "system": return "العملات والضريبة والمخزون وتكلفة البضاعة والمزامنة والنسخ الاحتياطي وإدارة الأجهزة والمخازن.";
+                case "smart_recap": return "الملخصات الأسبوعية والشهرية وتوقيت نهاية الأسبوع وإشعارات الملخص.";
+                default: return "معلومات تشخيصية عن قاعدة البيانات والجهاز وحالة التطبيق والدعم الفني.";
             }
         }
         private void UpdateNavigationSelection()
         {
+            var query = txtSettingsSearch == null ? String.Empty : (txtSettingsSearch.Text ?? String.Empty).Trim();
             foreach (var button in settingsNavigation.Children.OfType<Button>())
             {
-                var active = String.Equals(Convert.ToString(button.Tag, CultureInfo.InvariantCulture), _section, StringComparison.Ordinal);
+                var key = Convert.ToString(button.Tag, CultureInfo.InvariantCulture) ?? String.Empty;
+                var label = Convert.ToString(button.Content, CultureInfo.InvariantCulture) ?? String.Empty;
+                var title = _titles.ContainsKey(key) ? _titles[key] : String.Empty;
+                var description = SectionDescription(key);
+                var matches = String.IsNullOrWhiteSpace(query) || label.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                button.Visibility = IsSectionAllowed(key) && matches ? Visibility.Visible : Visibility.Collapsed;
+                var active = String.Equals(key, _section, StringComparison.Ordinal);
                 button.Background = active ? Brush("#2A4664") : Brush("#00142B45");
                 button.Foreground = active ? Brush("#F2B544") : Brush("#E2E8F0");
                 button.BorderBrush = active ? Brush("#F2B544") : Brush("#00142B45");
                 button.BorderThickness = active ? new Thickness(1.2) : new Thickness(1);
                 button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
             }
-        }
-        private void SearchSettings_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            var query = (txtSettingsSearch.Text ?? "").Trim();
             var children = settingsNavigation.Children;
             for (var index = 0; index < children.Count; index++)
             {
-                var button = children[index] as Button;
-                if (button != null)
+                var heading = children[index] as TextBlock;
+                if (heading == null) continue;
+                var hasVisibleItem = false;
+                for (var next = index + 1; next < children.Count && !(children[next] is TextBlock); next++)
                 {
-                    var tag = Convert.ToString(button.Tag, CultureInfo.InvariantCulture) ?? String.Empty;
-                    var label = Convert.ToString(button.Content, CultureInfo.InvariantCulture) ?? String.Empty;
-                    var title = _titles.ContainsKey(tag) ? _titles[tag] : String.Empty;
-                    var description = SectionDescription(tag);
-                    var matches = String.IsNullOrWhiteSpace(query) || label.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-                    button.Visibility = matches ? Visibility.Visible : Visibility.Collapsed;
+                    var nextButton = children[next] as Button;
+                    if (nextButton != null && nextButton.Visibility == Visibility.Visible) { hasVisibleItem = true; break; }
                 }
-                else
-                {
-                    var heading = children[index] as TextBlock;
-                    if (heading == null) continue;
-                    var hasVisibleItem = false;
-                    for (var next = index + 1; next < children.Count && !(children[next] is TextBlock); next++)
-                    {
-                        var nextButton = children[next] as Button;
-                        if (nextButton != null && nextButton.Visibility == Visibility.Visible) { hasVisibleItem = true; break; }
-                    }
-                    heading.Visibility = hasVisibleItem ? Visibility.Visible : Visibility.Collapsed;
-                }
+                heading.Visibility = hasVisibleItem ? Visibility.Visible : Visibility.Collapsed;
             }
+        }
+        private void SearchSettings_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            UpdateNavigationSelection();
         }
         private void ApplySectionTheme()
         {
@@ -489,6 +697,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 { "aiProvider", new Dictionary<string,string> { {"local","محلي"},{"gemini","Google Gemini"},{"openrouter","OpenRouter"},{"groq","Groq"} } },
                 { "aiAnalysisLevel", new Dictionary<string,string> { {"daily","ملخص يومي"},{"expense_anomaly","اكتشاف المصروفات غير المعتادة"},{"inventory_forecast","توقع المخزون"} } },
                 { "defaultPaperSize", new Dictionary<string,string> { {"A4","A4 طولي"},{"80mm","حراري 80 مم"},{"58mm","حراري 58 مم"} } },
+                { "annualClosingAvailabilityMode", new Dictionary<string,string> { {"all_year","طوال العام"},{"december_onward","من شهر ديسمبر فصاعداً"},{"specific_date","من تاريخ محدد"} } },
+                { "whatsappPreferredPackageV62", new Dictionary<string,string> { {"auto","تلقائي"},{"com.whatsapp","واتساب العادي"},{"com.whatsapp.w4b","واتساب الأعمال"} } },
+                { "whatsappSaleFormatV69", new Dictionary<string,string> { {"text","رسالة نصية"},{"pdf","ملف PDF"} } },
+                { "whatsappReceiptFormatV69", new Dictionary<string,string> { {"text","رسالة نصية"},{"pdf","ملف PDF"} } },
+                { "whatsappDebtReminderScheduleV60", new Dictionary<string,string> { {"disabled","معطل"},{"daily","يومي"},{"weekly","أسبوعي"},{"specific_date","تاريخ محدد"} } },
+                { "uiCardStyle", new Dictionary<string,string> { {"elevated","بطاقات بارزة"},{"flat","مسطحة"} } },
                 { "smartRecapWeekEndDay", new Dictionary<string,string> { {"FRIDAY","الجمعة"},{"SATURDAY","السبت"},{"SUNDAY","الأحد"} } }
             };
             Dictionary<string, string> values;
@@ -502,6 +716,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void Restore_Click(object sender, RoutedEventArgs e) { RestoreRequested?.Invoke(this, EventArgs.Empty); }
         private void Diagnostics_Click(object sender, RoutedEventArgs e) { DiagnosticsRequested?.Invoke(this, EventArgs.Empty); }
         private void ManageUsers_Click(object sender, RoutedEventArgs e) { UsersRequested?.Invoke(this, EventArgs.Empty); }
+        private void EditAccountProfile_Click(object sender, RoutedEventArgs e) { AccountProfileRequested?.Invoke(this, EventArgs.Empty); }
+        private void SystemTools_Click(object sender, RoutedEventArgs e) { SystemToolsRequested?.Invoke(this, EventArgs.Empty); }
+        private void SystemDevices_Click(object sender, RoutedEventArgs e) { SystemDevicesRequested?.Invoke(this, EventArgs.Empty); }
         public SettingsView() { InitializeComponent(); LoadSection("account_profile"); }
     }
 }

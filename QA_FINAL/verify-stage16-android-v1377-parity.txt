@@ -1,0 +1,64 @@
+PASS: Pinned reference explicitly identifies Android V1.3.77
+PASS: Manifest records exactly 15 Android settings categories
+PASS: Manifest records exactly 18 Android reports
+PASS: Manifest records exactly 40 Android granular permission keys
+PASS: Windows settings catalog IDs and order equal Android V1.3.77
+PASS: Windows settings navigation IDs and order equal Android V1.3.77
+PASS: Legacy duplicate settings routes invoice_defaults/inventory/sync are absent
+PASS: All Android settings categories are permission-aware
+PASS: Android category ownership metadata is preserved in the reference manifest
+PASS: Windows settings categories follow Android owner/archive/system grants
+PASS: Arabic and English category names match Android catalog exactly
+PASS: Structured editors exist for product categories, currencies, service types and daily-closing custom fields
+PASS: Currency collection cannot be saved empty
+PASS: Backup controls honor the Android manage_backups exception in System Management
+PASS: System/archive use their dedicated Android permission grants
+PASS: PIN management action is scoped to the security settings category
+PASS: Main navigation has exactly the five Android destinations in Android order
+PASS: Five primary-navigation IDs match the pinned Android manifest
+PASS: Android sales tab opens the unified invoice workspace for sales and purchases
+PASS: Primary tabs are hidden according to Android permission gates
+PASS: Drawer provides profile and sync actions before workspace navigation
+PASS: Drawer provides Android-aligned settings and AI group
+PASS: Drawer includes synchronization center and customization/security controls
+PASS: Sidebar uses Android V1.3.77 tools/services and customization/security group labels
+PASS: Profile and sync drawer actions have real handlers and 800ms anti-repeat
+PASS: Daily operations tab opens the Windows daily-operations surface for Android operations
+PASS: Desktop tools are grouped under the operations navigation destination
+PASS: Store legal-name validation runs on personal/store settings, not account profile
+PASS: Windows report catalog IDs and order equal Android V1.3.77
+PASS: Windows report engine implements all 18 Android report IDs in order
+PASS: Windows reports navigation exposes exactly the same 18 IDs
+PASS: All 18 Arabic report titles match Android V1.3.77 exactly
+PASS: Windows granular permission keys exactly equal all 40 Android V1.3.77 permission keys
+PASS: PowerShell verifier locates self-closing DashboardPanel XAML
+PASS: InvoicesView imports the CloudRow model namespace
+PASS: WPF TableRowGroup header no longer uses the unsupported IsHeader member
+PASS: Invoice and quotation lists sort newest first after filters
+PASS: Dashboard profit KPI is controlled by Android showTodayProfitOnDashboard and permission
+PASS: Financial statements and account statements use له / عليه wording
+PASS: PDF output is A4 portrait
+PASS: PDF uses RTL Arabic shaping and Tahoma text
+PASS: PDF tables use repeated header, full-grid rules and alternating rows
+PASS: PDF reads Android footer, signatures and remaining-balance settings
+PASS: PDF logo keeps its original aspect ratio
+PASS: Visible WPF labels do not expose مدين/دائن terms
+PASS: PDF export and printing route through shared preview window
+PASS: Preview-before-output source remains registered in project
+PASS: Stage 16 Android parity verifier runs before NuGet restore
+PASS: Stage 17 product cost/quantity parity verifier runs before NuGet restore
+PASS: Windows CI executes every Python verifier before NuGet restore
+PASS: Windows CI executes PowerShell source validation before build
+PASS: Windows CI performs full Release x86 Rebuild
+PASS: Android product schema manifest contains 22 fields
+PASS: Android warehouse schema manifest contains 6 fields
+PASS: Android composite-component schema manifest contains productId and quantity
+PASS: All 133 Android store configuration contract keys are referenced in Windows source
+PASS: All Android product contract fields are referenced in Windows source
+PASS: All Android warehouse contract fields are referenced in Windows source
+PASS: Views/Pages/SettingsView.xaml parses as XML
+PASS: Views/Pages/ReportsView.xaml parses as XML
+PASS: Views/MainWindow.xaml parses as XML
+PASS: Rashidi.Accountant.Windows.csproj parses as XML
+RESULT: 62 passed, 0 failed
+LIMITATION: This is a static parity/source check. It is not a C# compiler, WPF BAML build, live PDF render, or Windows runtime test.

@@ -1,0 +1,23 @@
+PASS: SaveProduct receives separate stock-cost revaluation permission
+PASS: All product editor save routes pass stock_adjustment permission
+PASS: Existing on-hand stock cost cannot be changed without stock_adjustment
+PASS: Inventory quantity changes require stock_adjustment permission
+PASS: Old total stock includes all warehouse quantities
+PASS: Unit cost before and after edits uses configured weighted/last-purchase method
+PASS: Existing inventory value delta matches Android V1.3.77
+PASS: Quantity delta is posted using edited cost basis
+PASS: Combined cost and quantity edit retains calculated weighted average
+PASS: Cost revaluation creates a separate stock_adjustment transaction
+PASS: Positive cost delta debits inventory and credits other revenue
+PASS: Negative cost delta debits inventory adjustment expense and credits inventory
+PASS: Cost revaluation journal is validated as balanced before commit
+PASS: Missing inventory/adjustment accounts are guarded and require account permission to create
+PASS: Historical invoice item costs are not rewritten by product cost edit
+PASS: Composite products remain excluded from manual quantity/cost edit
+PASS: Negative on-hand quantity cannot be set through product editor
+PASS: Scenario: cost edit revalues existing stock by old quantity × cost delta
+PASS: Scenario: simultaneous stock increase uses new resolved unit cost
+PASS: Scenario: simultaneous stock decrease uses requested average cost
+PASS: Scenario: historical inventory revaluation plus quantity increase produces correct total value change
+RESULT: 21 passed, 0 failed
+LIMITATION: Source/static and formula regression only; the C# method requires Windows MSBuild and runtime tests.

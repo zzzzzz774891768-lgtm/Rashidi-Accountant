@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -46,6 +46,7 @@ namespace Rashidi.Accountant.Windows.Views
         private bool _workspaceFocusMode;
         private bool _showingPinDialog;
         private DateTime _lastUserInputUtc = DateTime.UtcNow;
+        private DateTime _lastManualSyncClickUtc = DateTime.MinValue;
         private bool _darkTheme;
         private string _themeColor = "amber";
         private string _fontSizePreference = "medium";
@@ -81,6 +82,9 @@ namespace Rashidi.Accountant.Windows.Views
             _session = session; _sessions = sessions; _sync = sync; _local = local; _db = db;
             _workspace = new AccountingWorkspaceService(sync);
             txtUser.Text = (session.Name ?? session.Email) + " • " + session.RoleLabel;
+            if (txtDrawerAccountName != null) txtDrawerAccountName.Text = session.Name ?? "الحساب الحالي";
+            if (txtDrawerAccountEmail != null) txtDrawerAccountEmail.Text = session.Email ?? (session.IsLocal ? "وضع محلي" : "");
+            if (txtDrawerAccountRole != null) txtDrawerAccountRole.Text = (session.RoleLabel ?? "") + (session.IsLocal ? " • محلي" : " • " + (session.OwnerRoomKey ?? "سحابي"));
             _darkTheme = String.Equals(_local.GetMeta("ui.darkTheme"), "1", StringComparison.Ordinal);
             _themeColor = _local.GetMeta("settings.themeColor") ?? "amber";
             _fontSizePreference = _local.GetMeta("settings.fontSize") ?? "medium";
@@ -247,11 +251,9 @@ namespace Rashidi.Accountant.Windows.Views
             switch (key)
             {
                 case "accounts": section = "accounts"; break;
-                case "invoices": section = "sales"; break;
+                case "sales": section = "invoices"; break;
                 case "statistics": section = "statistics"; break;
-                case "stockAdjustment": section = "stockAdjustment"; break;
-                case "services": section = "serviceOrders"; break;
-                case "printing": section = "printingCopyRecordsV31"; break;
+                case "operations": section = "dailyTransactions"; break;
                 default: section = "dashboard"; break;
             }
             Navigate(section);
@@ -262,19 +264,20 @@ namespace Rashidi.Accountant.Windows.Views
         {
             var key = "dashboard";
             if (section == "accounts" || section == "warehouses") key = "accounts";
-            else if (section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "quotations") key = "invoices";
+            else if (section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "quotations" || section == "invoices") key = "invoices";
             else if (section == "reports" || section == "statistics" || section == "annualClosings") key = "statistics";
-            else if (section == "stockAdjustment" || section == "products") key = "stockAdjustment";
-            else if (section == "serviceOrders") key = "services";
-            else if (section == "printingCopyRecordsV31") key = "printing";
-            else if (section == "transactions" || section == "dailyTransactions" || section == "dailyJournalEntries" || section == "dailyClosings") key = "dashboard";
+            else if (section == "transactions" || section == "dailyTransactions" || section == "dailyJournalEntries" || section == "dailyClosings" || section == "stockAdjustment" || section == "products" || section == "serviceOrders" || section == "printingCopyRecordsV31") key = "operations";
+            var isOwner = _session == null || !_session.IsSubUser || _session.IsOwner;
+            btnTabDashboard.Visibility = Visibility.Visible;
+            btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes") ? Visibility.Visible : Visibility.Collapsed;
+            btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases") ? Visibility.Visible : Visibility.Collapsed;
+            btnTabStatistics.Visibility = isOwner || HasPermission("view_statistics") ? Visibility.Visible : Visibility.Collapsed;
+            btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "manage_service_orders") ? Visibility.Visible : Visibility.Collapsed;
             SetTabButton(btnTabDashboard, key == "dashboard");
             SetTabButton(btnTabAccounts, key == "accounts");
             SetTabButton(btnTabInvoices, key == "invoices");
             SetTabButton(btnTabStatistics, key == "statistics");
-            SetTabButton(btnTabStockAdjustment, key == "stockAdjustment");
-            SetTabButton(btnTabServices, key == "services");
-            SetTabButton(btnTabPrinting, key == "printing");
+            SetTabButton(btnTabOperations, key == "operations");
         }
 
         private static void SetTabButton(Button button, bool active)
@@ -424,8 +427,8 @@ namespace Rashidi.Accountant.Windows.Views
             switch (section ?? "")
             {
                 case "dashboard": return true;
-                case "accounts": return HasAnyPermission("view_accounts", "manage_accounts", "view_statements");
-                case "invoices": return HasAnyPermission("view_sales", "view_purchases", "manage_returns", "manage_wholesale_sales", "create_sales", "create_purchases");
+                case "accounts": return HasAnyPermission("view_accounts", "manage_accounts", "view_statements", "manage_cashboxes");
+                case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases");
                 case "sales": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales");
                 case "wholesale": return HasAnyPermission("view_sales", "manage_wholesale_sales");
                 case "purchases": return HasAnyPermission("view_purchases", "create_purchases", "edit_delete_purchases");
@@ -441,7 +444,9 @@ namespace Rashidi.Accountant.Windows.Views
                 case "serviceOrders": case "printingCopyRecordsV31": return HasPermission("manage_service_orders");
                 case "reports": return HasAnyPermission("view_reports", "view_capital_report", "view_statistics");
                 case "statistics": return HasAnyPermission("view_statistics", "view_reports");
-                case "settings": return HasPermission("access_settings");
+                case "account_profile": return true;
+                case "syncNow": return !_session.IsLocal;
+                case "settings": return _session.IsOwner || !_session.IsSubUser || HasAnyPermission("access_settings", "manage_trash_archive", "manage_backups");
                 case "aiAssistant": return HasPermission("use_ai_assistant");
                 case "users": return _session.IsOwner && !_session.IsSubUser && HasPermission("manage_users");
                 case "devices": case "auditLogs": return _session.IsOwner && !_session.IsSubUser;
@@ -505,7 +510,22 @@ namespace Rashidi.Accountant.Windows.Views
         private void Navigate_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;
-            Navigate(button?.Tag?.ToString() ?? "dashboard");
+            var target = button?.Tag?.ToString() ?? "dashboard";
+            if (target == "syncNow")
+            {
+                CloseDrawer();
+                Refresh_Click(sender, e);
+                return;
+            }
+            if (target == "account_profile")
+            {
+                Navigate("settings");
+                var settings = PageHost == null ? null : PageHost.Content as SettingsView;
+                if (settings != null) settings.ShowSectionNotice("account_profile");
+                CloseDrawer();
+                return;
+            }
+            Navigate(target);
             CloseDrawer();
         }
         private void QuickNavigate_Click(object sender, RoutedEventArgs e)
@@ -963,8 +983,13 @@ namespace Rashidi.Accountant.Windows.Views
                 var warehouseLookups = ReadObjects("warehouses").Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"))
                     .Select(w => new KeyValuePair<string, string>((string)w["id"] ?? "", (string)w["name"] ?? (string)w["id"] ?? "")).Where(x => !String.IsNullOrWhiteSpace(x.Key)).ToList();
                 settings.SetLookupOptions(cashboxLookups, warehouseLookups);
+                settings.SetSectionPermissions(_session == null || !_session.IsSubUser || _session.IsOwner,
+                    HasPermission("manage_trash_archive"), HasPermission("manage_backups"));
                 settings.SetLocalValue("deviceId", _sessions == null ? "غير متاح" : _sessions.CurrentDeviceId);
                 settings.SetLocalValue("localDatabasePath", _local.DatabasePath);
+                settings.SetLocalValue("accountName", _session == null ? "غير متاح" : (_session.Name ?? ""));
+                settings.SetLocalValue("accountEmail", _session == null ? "غير متاح" : (_session.Email ?? "حساب محلي"));
+                settings.SetLocalValue("accountRoom", _session == null || _session.IsLocal ? "حساب محلي دون غرفة سحابية" : (_session.OwnerRoomKey ?? "غير محدد"));
                 settings.SetLocalValue("geminiApiKey", ReadProtectedSetting("settings.geminiApiKey"));
                 settings.SetLocalValue("pinEnabled", PinLockWindow.IsPinEnabled(_local) ? "مفعل" : "غير مفعل");
                 settings.SetLocalValue("autoLockOnStart", _local.GetMeta("settings.autoLockOnStart") ?? "0");
@@ -975,7 +1000,11 @@ namespace Rashidi.Accountant.Windows.Views
                 settings.BackupRequested += async (s, e) => await BackupCoreAsync();
                 settings.RestoreRequested += async (s, e) => await RestoreBackupCoreAsync();
                 settings.DiagnosticsRequested += (s, e) => RunLocalDiagnostics();
+                settings.ShowSectionNotice(settings.SelectedSection);
                 settings.UsersRequested += (s, e) => OpenUsersPermissions();
+                settings.AccountProfileRequested += async (s, e) => await EditAccountProfileAsync(settings);
+                settings.SystemToolsRequested += (s, e) => OpenWarehouseManager();
+                settings.SystemDevicesRequested += (s, e) => Navigate("devices");
             }
             var ai = page as AIHubView;
             if (ai != null) ai.PromptSubmitted += prompt =>
@@ -1059,6 +1088,36 @@ namespace Rashidi.Accountant.Windows.Views
             view.SetStatus(cloud + " • الغرفة: " + (_session.OwnerRoomKey ?? "local_trial"), device, total + " سجل • " + _sync.PendingCount + " معلق");
         }
 
+        private async Task EditAccountProfileAsync(SettingsView settingsView)
+        {
+            if (_session == null || _session.IsLocal)
+            {
+                if (settingsView != null) settingsView.SetStatus("ملف حساب الدخول السحابي غير متاح في وضع العمل المحلي.");
+                return;
+            }
+            var dialog = new AccountProfileWindow(_session.Name, _session.Email) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                if (_sessions == null) throw new InvalidOperationException("خدمة الحساب غير متاحة.");
+                await _sessions.UpdateAccountProfileAsync(_session, dialog.DisplayName, dialog.CurrentPassword, dialog.NewPassword);
+                txtUser.Text = (_session.Name ?? _session.Email) + " • " + _session.RoleLabel;
+                if (txtDrawerAccountName != null) txtDrawerAccountName.Text = _session.Name ?? "الحساب الحالي";
+                if (txtDrawerAccountEmail != null) txtDrawerAccountEmail.Text = _session.Email ?? "";
+                if (settingsView != null)
+                {
+                    settingsView.SetLocalValue("accountName", _session.Name ?? "");
+                    settingsView.SetLocalValue("accountEmail", _session.Email ?? "");
+                    settingsView.SetStatus("تم تحديث اسم الحساب وبيانات تسجيل الدخول بنجاح.");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (settingsView != null) settingsView.SetStatus("تعذر تحديث الحساب: " + ex.Message);
+                else MessageBox.Show(this, ex.Message, "الحساب والملف الشخصي", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void SaveSettings(SettingsView view)
         {
             try
@@ -1066,11 +1125,14 @@ namespace Rashidi.Accountant.Windows.Views
                 if (view == null) return;
                 if (!HasPermission("access_settings")) throw new InvalidOperationException("لا تملك صلاحية الدخول إلى إعدادات التطبيق.");
                 var patch = view.BuildStorePatch();
-                if (view.SelectedSection == "account_profile" && String.IsNullOrWhiteSpace((string)patch["name"]))
+                var requestedCategories = patch["productCategories"] as JArray;
+                if (requestedCategories != null) patch.Remove("productCategories");
+                if (view.SelectedSection == "personal" && String.IsNullOrWhiteSpace((string)patch["name"]))
                     throw new InvalidOperationException("اسم المحل إلزامي.");
                 if (patch["taxRate"] != null && (double)patch["taxRate"] < 0d || patch["taxRate"] != null && (double)patch["taxRate"] > 100d)
                     throw new InvalidOperationException("نسبة الضريبة يجب أن تكون بين 0 و100.");
                 var localSettings = view.BuildLocalSettings();
+                if (requestedCategories != null) ApplySettingsProductCategoryChanges(requestedCategories);
                 foreach (var setting in localSettings)
                 {
                     view.SetLocalValue(setting.Key, setting.Value);
@@ -1092,6 +1154,16 @@ namespace Rashidi.Accountant.Windows.Views
                         else if (setting.Key == "smallScreenMode") _smallScreenMode = setting.Value == "1";
                     }
                 }
+                if (patch["darkMode"] != null)
+                {
+                    _darkTheme = patch["darkMode"].Value<bool>();
+                    _local.SetMeta("ui.darkTheme", _darkTheme ? "1" : "0");
+                }
+                if (patch["themeColor"] != null) { _themeColor = patch["themeColor"].ToString(); _local.SetMeta("settings.themeColor", _themeColor); }
+                if (patch["fontSize"] != null) { _fontSizePreference = patch["fontSize"].ToString(); _local.SetMeta("settings.fontSize", _fontSizePreference); }
+                if (patch["uiDensity"] != null) { _uiDensityPreference = patch["uiDensity"].ToString(); _local.SetMeta("settings.uiDensity", _uiDensityPreference); }
+                if (patch["smallScreenMode"] != null) { _smallScreenMode = patch["smallScreenMode"].Value<bool>(); _local.SetMeta("settings.smallScreenMode", _smallScreenMode ? "1" : "0"); }
+                if (patch["uiCardStyle"] != null) _local.SetMeta("settings.uiCardStyle", patch["uiCardStyle"].ToString());
                 if (patch.HasValues) _sync.QueueStorePatch(patch);
                 view.SetDarkTheme(_darkTheme);
                 ApplyCurrentTheme();
@@ -1100,6 +1172,37 @@ namespace Rashidi.Accountant.Windows.Views
                     : "تم حفظ إعدادات «" + view.SelectedSection + "» على هذا الجهاز.");
             }
             catch (Exception ex) { view.SetStatus("تعذر حفظ إعدادات القسم: " + ex.Message); }
+        }
+
+        private void ApplySettingsProductCategoryChanges(JArray requested)
+        {
+            var currentStore = ReadStore() ?? new JObject();
+            var oldItems = (currentStore["productCategories"] as JArray ?? new JArray("عام", "أخرى"))
+                .Where(x => x != null).Select(x => x.ToString().Trim()).Where(x => x.Length > 0).ToList();
+            var newItems = (requested ?? new JArray()).Where(x => x != null).Select(x => x.ToString().Trim())
+                .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (newItems.Count == 0) throw new InvalidOperationException("يجب الإبقاء على فئة واحدة على الأقل.");
+            var protectedNames = new HashSet<string>(new[] { "عام", "أخرى" }, StringComparer.OrdinalIgnoreCase);
+            var removed = new HashSet<string>(oldItems.Where(x => !newItems.Contains(x, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+            var added = new HashSet<string>(newItems.Where(x => !oldItems.Contains(x, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+
+            // A changed row at the same index is treated as a rename, matching Android's edit-category behavior.
+            var pairCount = Math.Min(oldItems.Count, newItems.Count);
+            for (var i = 0; i < pairCount; i++)
+            {
+                var oldName = oldItems[i]; var newName = newItems[i];
+                if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase) || !removed.Contains(oldName) || !added.Contains(newName)) continue;
+                if (protectedNames.Contains(oldName)) throw new InvalidOperationException("لا يمكن تغيير الفئتين الأساسيتين عام وأخرى.");
+                _workspace.SaveProductCategory(oldName, newName);
+                removed.Remove(oldName); added.Remove(newName);
+            }
+            foreach (var oldName in removed)
+            {
+                if (protectedNames.Contains(oldName)) throw new InvalidOperationException("لا يمكن حذف الفئتين الأساسيتين عام وأخرى.");
+                _workspace.DeleteProductCategory(oldName);
+            }
+            foreach (var newName in added)
+                _workspace.SaveProductCategory(String.Empty, newName);
         }
 
         private string ProtectSetting(string value)
@@ -1170,6 +1273,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private bool HasPermission(string key)
         {
+            if (_session == null) return false;
             if (_session.IsOwner && !_session.IsSubUser) return true;
             return _session.Permissions != null && _session.Permissions.ContainsKey(key) && _session.Permissions[key];
         }
@@ -1286,6 +1390,12 @@ namespace Rashidi.Accountant.Windows.Views
                         "الحركات المالية اليوم: " + todayTransactions,
                         todayClosing ? "تم إغلاق صندوق اليوم" : "لم يتم إغلاق صندوق اليوم بعد");
                     dashboard.SetClosingAvailable(!todayClosing, HasPermission("manage_daily_closing"));
+                    var dailyProfitResult = ReportsEngine.Build("profit_loss", today, today, accounts, transactions, invoices,
+                        products, ReadObjects("stockMovements"), ReadObjects("serviceOrders"), ReadObjects("printingCopyRecordsV31"),
+                        store, ReadObjects("dailyClosings"), ReadObjects("dailyJournalEntries"));
+                    var todayNetProfit = dailyProfitResult == null || dailyProfitResult.MetricValues == null || dailyProfitResult.MetricValues.Length == 0
+                        ? "0.00" : dailyProfitResult.MetricValues[0];
+                    dashboard.SetTodayProfit(todayNetProfit, (store["showTodayProfitOnDashboard"] == null || MoneyMath.B(store, "showTodayProfitOnDashboard")), HasPermission("view_dashboard_profit"));
                 }
             }
             catch (Exception ex) { txtPending.Text = "تعذر قراءة مؤشرات الرئيسية: " + ex.Message; }
@@ -1435,7 +1545,7 @@ namespace Rashidi.Accountant.Windows.Views
             PdfDocumentPreviewWindow.ShowPreview(this, "دليل المنتجات والمخازن", subtitle, summary, headers, rows, fileName, path =>
             {
                 PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
-                    "دليل المنتجات والمخازن", subtitle, summary, _session.Name, headers, rows);
+                    "دليل المنتجات والمخازن", subtitle, summary, _session.Name, headers, rows, store);
                 VerifyPdfFile(path);
             });
         }
@@ -1459,7 +1569,7 @@ namespace Rashidi.Accountant.Windows.Views
             var store = ReadStore() ?? new JObject();
             PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, key + "-" + view.FromDate + "-" + view.ToDate + ".pdf", path =>
             {
-                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows, store);
                 VerifyPdfFile(path);
             });
         }
@@ -2521,7 +2631,13 @@ namespace Rashidi.Accountant.Windows.Views
                 _sync.QueueStorePatch(new JObject { ["productCategories"] = cats, ["storeUpdatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
             }
         }
-        private async void Refresh_Click(object sender, RoutedEventArgs e) { await TrySyncAsync(true); }
+        private async void Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            var now = DateTime.UtcNow;
+            if ((now - _lastManualSyncClickUtc).TotalMilliseconds < 800d) return;
+            _lastManualSyncClickUtc = now;
+            await TrySyncAsync(true);
+        }
 
         private async void New_Click(object sender, RoutedEventArgs e)
         {
@@ -2573,7 +2689,7 @@ namespace Rashidi.Accountant.Windows.Views
                     if (editor.ShowDialog() == true)
                     {
                         _workspace.SaveProduct(editor.Product, editor.SelectedWarehouseId, editor.RequestedQuantity,
-                            HasPermission("manage_accounts"), editor.PostOpeningStockJournal, _session.Name);
+                            HasPermission("manage_accounts"), HasPermission("stock_adjustment"), editor.PostOpeningStockJournal, _session.Name);
                         LoadRows();
                         await TrySyncAsync(false);
                     }
@@ -2760,7 +2876,7 @@ namespace Rashidi.Accountant.Windows.Views
             var summary = ((close["bookBalance"] != null || close["systemCashBalance"] != null) ? "الرصيد الدفتري الختامي: " : "صافي النقد المتوقع لليوم: ") + row.Total + " • الجرد الفعلي: " + row.ActualBalance + " • فرق الجرد / التسوية: " + row.Difference;
             PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, "إغلاق_يومي_" + SafePdfFileName(First(close, "date", row.Date)) + ".pdf", path =>
             {
-                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows, store);
                 VerifyPdfFile(path);
             });
         }
@@ -2829,7 +2945,7 @@ namespace Rashidi.Accountant.Windows.Views
             var summary = "صافي النتيجة: " + F(MoneyMath.D(record, "netProfitOrLoss")) + " • إجمالي السيولة: " + F(MoneyMath.D(record, "totalLiquidity")) + " • قيمة المخزون: " + F(MoneyMath.D(record, "inventoryValue")) + " • صافي رأس المال: " + F(reportNetCapital);
             PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows, "الإغلاق_السنوي_" + SafePdfFileName(year) + ".pdf", path =>
             {
-                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows, store);
                 VerifyPdfFile(path);
             });
         }
@@ -3068,7 +3184,7 @@ namespace Rashidi.Accountant.Windows.Views
                     if (editor.ShowDialog() == true)
                     {
                         _workspace.SaveProduct(editor.Product, editor.SelectedWarehouseId, editor.RequestedQuantity,
-                            HasPermission("manage_accounts"), editor.PostOpeningStockJournal, _session.Name);
+                            HasPermission("manage_accounts"), HasPermission("stock_adjustment"), editor.PostOpeningStockJournal, _session.Name);
                         LoadRows();
                         await TrySyncAsync(false);
                     }
@@ -3216,7 +3332,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var editor = new ProductEditorWindow(ReadStore(), String.Empty, 0d, _workspace.ReadCollection("warehouses"), _workspace.ReadCollection("products"), clean, HasPermission("view_product_cost")) { Owner = this };
                 if (editor.ShowDialog() == true)
                 {
-                    _workspace.SaveProduct(editor.Product, editor.SelectedWarehouseId, editor.RequestedQuantity, HasPermission("manage_accounts"), editor.PostOpeningStockJournal, _session.Name);
+                    _workspace.SaveProduct(editor.Product, editor.SelectedWarehouseId, editor.RequestedQuantity, HasPermission("manage_accounts"), HasPermission("stock_adjustment"), editor.PostOpeningStockJournal, _session.Name);
                     LoadRows();
                     if (view != null) view.SetSearchText(clean);
                     await TrySyncAsync(false);
@@ -3563,7 +3679,7 @@ namespace Rashidi.Accountant.Windows.Views
             PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows,
                 SafePdfFileName(title) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".pdf", path =>
                 {
-                    PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows);
+                    PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"), title, subtitle, summary, _session.Name, headers, rows, store);
                     VerifyPdfFile(path);
                 });
         }
@@ -3596,7 +3712,7 @@ namespace Rashidi.Accountant.Windows.Views
             PdfDocumentPreviewWindow.ShowPreview(this, title, subtitle, summary, headers, rows,
                 SafePdfFileName("دليل_الحسابات_" + categoryTitle) + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                 {
-                    PdfExportService.ExportAccountDirectory(path, storeName, First(store, "address"), First(store, "phone"), categoryTitle, _session.Name, directoryRows);
+                    PdfExportService.ExportAccountDirectory(path, storeName, First(store, "address"), First(store, "phone"), categoryTitle, _session.Name, directoryRows, store);
                     VerifyPdfFile(path);
                 });
         }

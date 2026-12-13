@@ -1,0 +1,39 @@
+PASS: XAML parses: App.xaml
+PASS: XAML parses: Views/MainWindow.xaml
+PASS: XAML parses: Views/Pages/AccountsView.xaml
+PASS: XAML parses: Views/Pages/ProductsView.xaml
+PASS: Global design system contains <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"
+PASS: Global design system contains <Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}"
+PASS: Global design system contains <Style TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}"
+PASS: Global design system contains <Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}"
+PASS: Global design system contains <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}"
+PASS: AccountsView does not self-reference its implicit Button style
+PASS: ProductsView inherits the shared polished application button template
+PASS: Each account row and selected-account toolbar expose an explicit open-statement action
+PASS: A single click on any account row opens its statement, while row buttons are excluded from duplicate invocation
+PASS: Enter key opens the selected account statement
+PASS: AccountsView raises a typed account-open event from both buttons
+PASS: MainWindow routes the selected account row to AccountDetailWindow
+PASS: Double-click on an account goes to its ledger, not the generic editor
+PASS: Right-click selects the row before displaying its account context menu
+PASS: Selecting an account category opens a focused account-list page with a back-to-categories action
+PASS: Product page exposes separate delete and archive actions
+PASS: Product delete/archive/restore buttons raise separate real events
+PASS: MainWindow applies separate permission/PIN checks before product delete and archive
+PASS: Product page routes deletion, archive and restore to dedicated workspace operations
+PASS: Product deletion creates a synchronized soft-delete tombstone: product["isDeleted"] = true
+PASS: Product deletion creates a synchronized soft-delete tombstone: product["isArchived"] = false
+PASS: Product deletion creates a synchronized soft-delete tombstone: LocalMutation.Upsert("products"
+PASS: Products with stock or references are archived instead of losing historical data
+PASS: Restoring a product removes stale delete/archive timestamps
+PASS: Archive view separates active products from archived/deleted products
+PASS: Delete is rejected for products with stock, invoice history, movement history or composite usage
+PASS: ProductsView does not double-wire the MainWindow grid double-click event
+PASS: PowerShell verifier explicitly reads AccountsView.xaml and AccountsView.xaml.cs
+PASS: PowerShell verifier checks StockAdjustmentEngine.Build in AccountingWorkspaceService.cs
+PASS: AccountingWorkspaceService fully qualifies Newtonsoft.Json.Formatting.None
+PASS: GitHub Actions consistently uses bin\Release\x86 output
+PASS: Inno Setup packages from bin\Release\x86 output
+PASS: GitHub Actions runs source and stage-6 regression checks before build
+RESULT: STAGE 6 STATIC UI/ACCOUNTS/PRODUCT-LIFECYCLE CHECKS PASSED.
+LIMITATION: These checks do not compile C#, launch WPF or validate live SQLite/Firebase behavior.

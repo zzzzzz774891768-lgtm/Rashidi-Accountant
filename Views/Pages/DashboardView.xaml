@@ -32,7 +32,7 @@
    </Grid>
   </Border>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-   <UniformGrid Columns="4" Rows="2">
+   <UniformGrid Columns="4" Rows="0">
     <Border Background="White" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#E2E8F0" BorderThickness="1">
      <StackPanel>
       <TextBlock Text="🏦 الحسابات" FontSize="18" FontWeight="Bold" Foreground="#142B45"/>
@@ -89,6 +89,13 @@
       <TextBlock x:Name="txtDailyClosingMetric" Text="حالة إغلاق اليوم: —" Foreground="#64748B" Margin="0,7,0,9"/>
       <TextBlock Text="جرد الصندوق واعتماد فرق العجز أو الزيادة." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
       <WrapPanel><Button x:Name="btnCloseToday" Content="إغلاق اليوم" Click="DailyClosing_Click" Style="{StaticResource AccentAction}"/><Button x:Name="btnDailyClosings" Content="سجل الإغلاقات" Tag="dailyClosings" Click="Navigate_Click" Style="{StaticResource PrimaryAction}"/></WrapPanel>
+     </StackPanel>
+    </Border>
+    <Border x:Name="cardTodayProfit" Background="#FFF9E9" CornerRadius="14" Padding="16" Margin="6" BorderBrush="#F2B544" BorderThickness="1" Visibility="Collapsed">
+     <StackPanel>
+      <TextBlock Text="✨ صافي ربح اليوم" FontSize="18" FontWeight="Bold" Foreground="#92400E"/>
+      <TextBlock x:Name="txtTodayProfitMetric" Text="—" Foreground="#142B45" FontSize="22" FontWeight="Bold" Margin="0,9,0,10"/>
+      <Button Content="فتح الإحصائيات" Tag="statistics" Click="Navigate_Click" Style="{StaticResource PrimaryAction}" HorizontalAlignment="Right"/>
      </StackPanel>
     </Border>
    </UniformGrid>

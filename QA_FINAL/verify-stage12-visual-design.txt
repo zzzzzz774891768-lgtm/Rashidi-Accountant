@@ -1,0 +1,137 @@
+PASS: Application resource dictionary parses as valid XML
+PASS: Shared visual resource exists: AppBackgroundBrush
+PASS: Shared visual resource exists: AppSurfaceBrush
+PASS: Shared visual resource exists: AppPrimaryBrush
+PASS: Shared visual resource exists: AppAccentBrush
+PASS: Shared visual resource exists: AppTextBrush
+PASS: Shared visual resource exists: AppMutedBrush
+PASS: Shared visual resource exists: AppBorderBrush
+PASS: Shared visual resource exists: AppFocusBrush
+PASS: Shared visual resource exists: AppButtonStyle
+PASS: Shared visual resource exists: AppTextBoxStyle
+PASS: Shared visual resource exists: AppComboBoxStyle
+PASS: Shared visual resource exists: AppPasswordBoxStyle
+PASS: Shared visual resource exists: AppDatePickerStyle
+PASS: Shared visual resource exists: AppCheckBoxStyle
+PASS: Shared visual resource exists: AppRadioButtonStyle
+PASS: Shared visual resource exists: AppDataGridStyle
+PASS: Shared visual resource exists: AppDataGridCellStyle
+PASS: Shared visual resource exists: AppDataGridHeaderStyle
+PASS: Shared visual resource exists: AppDataGridRowStyle
+PASS: Shared visual resource exists: AppListViewStyle
+PASS: Shared visual resource exists: AppListViewItemStyle
+PASS: Global implicit style is defined for Window
+PASS: Global implicit style is defined for UserControl
+PASS: Global implicit style is defined for TextBlock
+PASS: Global implicit style is defined for Button
+PASS: Global implicit style is defined for TextBox
+PASS: Global implicit style is defined for ComboBox
+PASS: Global implicit style is defined for PasswordBox
+PASS: Global implicit style is defined for DatePicker
+PASS: Global implicit style is defined for CheckBox
+PASS: Global implicit style is defined for RadioButton
+PASS: Global implicit style is defined for DataGrid
+PASS: Global implicit style is defined for DataGridCell
+PASS: Global implicit style is defined for DataGridColumnHeader
+PASS: Global implicit style is defined for DataGridRow
+PASS: Global implicit style is defined for ListView
+PASS: Global implicit style is defined for ListViewItem
+PASS: Global implicit style is defined for ScrollViewer
+PASS: Buttons share one reusable rounded interaction template
+PASS: TextBlock foreground inherits from its parent to preserve contrast inside colored controls
+PASS: Tables inherit virtualization and both scroll axes from the global style
+PASS: Default ScrollViewer behavior enables scrolling when content exceeds the viewport
+PASS: Table defaults use complete vertical and horizontal rules
+PASS: All WPF XAML files parse (37 files)
+PASS: RTL root: Views/AccountDetailWindow.xaml
+PASS: Shared background surface: Views/AccountDetailWindow.xaml
+PASS: RTL root: Views/AccountEditorWindow.xaml
+PASS: Shared background surface: Views/AccountEditorWindow.xaml
+PASS: RTL root: Views/AuthWindow.xaml
+PASS: Shared background surface: Views/AuthWindow.xaml
+PASS: RTL root: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: Shared background surface: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: RTL root: Views/DailyJournalEditorWindow.xaml
+PASS: Shared background surface: Views/DailyJournalEditorWindow.xaml
+PASS: RTL root: Views/InvoiceEditorWindow.xaml
+PASS: Shared background surface: Views/InvoiceEditorWindow.xaml
+PASS: RTL root: Views/InvoiceReturnWindow.xaml
+PASS: Shared background surface: Views/InvoiceReturnWindow.xaml
+PASS: RTL root: Views/JsonEditorWindow.xaml
+PASS: Shared background surface: Views/JsonEditorWindow.xaml
+PASS: RTL root: Views/MainWindow.xaml
+PASS: Shared background surface: Views/MainWindow.xaml
+PASS: RTL root: Views/ManualJournalWindow.xaml
+PASS: Shared background surface: Views/ManualJournalWindow.xaml
+PASS: RTL root: Views/NewSubUserWindow.xaml
+PASS: Shared background surface: Views/NewSubUserWindow.xaml
+PASS: RTL root: Views/OwnerSecurityWindow.xaml
+PASS: Shared background surface: Views/OwnerSecurityWindow.xaml
+PASS: RTL root: Views/Pages/AIHubView.xaml
+PASS: Shared background surface: Views/Pages/AIHubView.xaml
+PASS: RTL root: Views/Pages/AccountsView.xaml
+PASS: Shared background surface: Views/Pages/AccountsView.xaml
+PASS: RTL root: Views/Pages/DailyClosingsView.xaml
+PASS: Shared background surface: Views/Pages/DailyClosingsView.xaml
+PASS: RTL root: Views/Pages/DailyTransactionsView.xaml
+PASS: Shared background surface: Views/Pages/DailyTransactionsView.xaml
+PASS: RTL root: Views/Pages/DashboardView.xaml
+PASS: Shared background surface: Views/Pages/DashboardView.xaml
+PASS: RTL root: Views/Pages/InvoicesView.xaml
+PASS: Shared background surface: Views/Pages/InvoicesView.xaml
+PASS: RTL root: Views/Pages/JournalView.xaml
+PASS: Shared background surface: Views/Pages/JournalView.xaml
+PASS: RTL root: Views/Pages/PrintingCopyingView.xaml
+PASS: Shared background surface: Views/Pages/PrintingCopyingView.xaml
+PASS: RTL root: Views/Pages/ProductsView.xaml
+PASS: Shared background surface: Views/Pages/ProductsView.xaml
+PASS: RTL root: Views/Pages/ReportsView.xaml
+PASS: Shared background surface: Views/Pages/ReportsView.xaml
+PASS: RTL root: Views/Pages/ServiceOrdersView.xaml
+PASS: Shared background surface: Views/Pages/ServiceOrdersView.xaml
+PASS: RTL root: Views/Pages/SettingsView.xaml
+PASS: Shared background surface: Views/Pages/SettingsView.xaml
+PASS: RTL root: Views/Pages/StatisticsView.xaml
+PASS: Shared background surface: Views/Pages/StatisticsView.xaml
+PASS: RTL root: Views/Pages/StatusView.xaml
+PASS: Shared background surface: Views/Pages/StatusView.xaml
+PASS: RTL root: Views/Pages/StockAdjustmentView.xaml
+PASS: Shared background surface: Views/Pages/StockAdjustmentView.xaml
+PASS: RTL root: Views/PartyVoucherWindow.xaml
+PASS: Shared background surface: Views/PartyVoucherWindow.xaml
+PASS: RTL root: Views/PinLockWindow.xaml
+PASS: Secure PIN window retains its dark high-contrast surface
+PASS: RTL root: Views/PrintingRecordEditorWindow.xaml
+PASS: Shared background surface: Views/PrintingRecordEditorWindow.xaml
+PASS: RTL root: Views/ProductEditorWindow.xaml
+PASS: Shared background surface: Views/ProductEditorWindow.xaml
+PASS: RTL root: Views/ProductMovementWindow.xaml
+PASS: Shared background surface: Views/ProductMovementWindow.xaml
+PASS: RTL root: Views/QuotationEditorWindow.xaml
+PASS: Shared background surface: Views/QuotationEditorWindow.xaml
+PASS: RTL root: Views/ServiceOrderEditorWindow.xaml
+PASS: Shared background surface: Views/ServiceOrderEditorWindow.xaml
+PASS: RTL root: Views/StockAdjustmentWindow.xaml
+PASS: Shared background surface: Views/StockAdjustmentWindow.xaml
+PASS: RTL root: Views/UsersPermissionsWindow.xaml
+PASS: Shared background surface: Views/UsersPermissionsWindow.xaml
+PASS: Local button, input and table styles inherit shared application styles
+PASS: All 18 data tables retain bounded layouts and native grid scrolling
+PASS: Statistics view gives its DataGrid a star-sized row instead of StackPanel expansion
+PASS: Printing/copying grid is placed in a star-sized row, not an unbounded StackPanel
+PASS: Main navigation matches Android with five equally allocated destinations
+PASS: Dashboard has an independently vertically scrollable card workspace
+PASS: Account categories retain a dedicated scroll area
+PASS: Settings navigation and settings fields remain independently scrollable
+PASS: Invoice and product list grids are explicitly virtualized and scroll both axes
+PASS: Long dialog content can scroll: Views/PartyVoucherWindow.xaml
+PASS: Long dialog content can scroll: Views/OwnerSecurityWindow.xaml
+PASS: Long dialog content can scroll: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/PrintingRecordEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/DailyJournalEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/StockAdjustmentWindow.xaml
+PASS: All App* StaticResource references resolve to declared application resources
+PASS: Windows CI invokes Stage 12 design verifier before NuGet restore/build
+PASS: Windows CI retains the x86 Release rebuild after all source verifiers
+RESULT: 135 passed, 0 failed.
+LIMITATION: static XML/resource/layout checks only. This verifier does not compile C#, generate WPF BAML, launch Windows UI or prove printer/runtime behavior.

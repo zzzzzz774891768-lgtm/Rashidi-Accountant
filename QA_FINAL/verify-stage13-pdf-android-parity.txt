@@ -1,0 +1,38 @@
+PASS: Shared PDF engine contains ExportGridReport
+PASS: Shared PDF engine contains ExportAccountDirectory
+PASS: Shared PDF engine contains ExportAccountStatement
+PASS: Shared PDF engine contains RenderGridReportPage
+PASS: Shared PDF engine contains DrawFullGridTable
+PASS: Account directory uses the common Android-style table renderer
+PASS: Account statement uses the same shared PDF table renderer
+PASS: Grid reports are paginated to at most 24 Android-sized rows per page
+PASS: PDF pages use A4 portrait media box
+PASS: PDF rendering uses high-resolution portrait A4 raster
+PASS: Old landscape media box and dimensions are removed
+PASS: PDF body text is raised for standard 1-8 column reports
+PASS: PDF header text is bold and larger than body text
+PASS: Cell text supports wrapped Arabic lines with clipping
+PASS: Table header uses Android golden fill
+PASS: Rows use Android white/zebra fills
+PASS: Totals and final capital rows are highlighted
+PASS: Full black horizontal/vertical grid uses visibly thicker rules
+PASS: Every page redraws the full table heading before body rows
+PASS: Columns are weighted by Arabic header semantics and laid RTL
+PASS: Final page receives a framed Arabic summary panel and page footer
+PASS: Preview uses the same A4 portrait page dimensions as final PDF
+PASS: Preview header is added with the WPF-supported TableRowGroup API and Android golden fill
+PASS: Preview uses full black cell borders and zebra/summary highlighting
+PASS: Preview typography is increased and adapts to column count
+PASS: Preview remains the mandatory step before PDF save and print
+PASS: PDF writer retains valid PDF 1.4 xref and trailer
+PASS: PDF writer embeds portrait page image and processes pages one at a time
+PASS: PDF engine and preview are included in the explicit .NET Framework project
+PASS: Stage 13 verifier runs in GitHub Actions before NuGet restore and build
+PASS: All three PDF service entry points are wired from UI or shared wrappers
+PASS: Invoice, quote, report, product, closing and statement exports keep preview-first flow
+PASS: Preview source XAML/resource companion is valid when present
+PASS: Services/PdfExportService.cs has balanced C# braces and lexical blocks
+PASS: Views/PdfDocumentPreviewWindow.cs has balanced C# braces and lexical blocks
+PASS: Legacy .NET Framework project file remains valid XML
+RESULT: 36 passed, 0 failed
+LIMITATION: static source checks only; no C# compiler, MSBuild, Windows WPF rendering, real printer or PDF raster comparison ran on this Linux host.

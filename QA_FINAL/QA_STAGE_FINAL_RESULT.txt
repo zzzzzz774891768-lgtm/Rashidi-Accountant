@@ -1,0 +1,19 @@
+FINAL SOURCE VERIFICATION
+=========================
+Python verification scripts executed: 20/20
+PASS assertions across script logs: 981
+FAIL assertions across script logs: 0
+Python compileall: PASS
+XAML parsed: 37/37
+CONFIG parsed: 2/2
+JSON parsed: 3/3
+GitHub Actions YAML parsed: PASS (29 steps)
+Stage 13 source repairs confirmed: 3/3
+
+WINDOWS BUILD STATUS
+====================
+PowerShell verify-source.ps1: NOT EXECUTED - pwsh is not installed (exit 127).
+MSBuild Release x86 Rebuild: NOT EXECUTED - msbuild is not installed (exit 127).
+.NET / WPF compile and runtime: NOT VERIFIED.
+Do not treat static QA as a 0 Error(s) MSBuild result.
+See QA_WINDOWS_BUILD_ATTEMPT_FINAL.txt and FINAL_STATUS_AR.md.

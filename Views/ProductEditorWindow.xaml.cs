@@ -112,7 +112,10 @@ namespace Rashidi.Accountant.Windows.Views
                 txtBarcode.Text = initialBarcode ?? String.Empty;
                 txtCode.Text = ProductCatalogEngine.GenerateNextCode(_products);
                 SelectWarehouse(S(_store, "defaultWarehouseId", "WH-MAIN"));
-                txtQuantity.Text = "0";
+                var useDefaultNewQuantity = _store["defaultQuantityOneOnNewProduct"] == null || MoneyMath.B(_store, "defaultQuantityOneOnNewProduct");
+                var configuredNewQuantity = N(_store, "defaultNewProductQuantity");
+                txtQuantity.Text = (useDefaultNewQuantity && configuredNewQuantity > 0d && !Double.IsNaN(configuredNewQuantity) && !Double.IsInfinity(configuredNewQuantity)
+                    ? configuredNewQuantity : 0d).ToString(CultureInfo.InvariantCulture);
             }
             _initializing = false;
             txtQuantity.GotKeyboardFocus += delegate { txtQuantity.SelectAll(); };

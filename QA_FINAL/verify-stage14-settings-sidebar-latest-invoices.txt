@@ -1,0 +1,41 @@
+PASS: PowerShell dashboard locator matches the self-closing Grid declaration
+PASS: Invoices view imports CloudRow model namespace
+PASS: WPF preview constructs TableRowGroup without unsupported IsHeader property
+PASS: Preview header group receives the golden header row
+PASS: All 15 settings categories exactly match Android V1.3.77
+PASS: Settings sections cover Android business identity, preferences, language and categories
+PASS: Settings sections cover Android closing, printing, notifications, WhatsApp and AI
+PASS: Settings sections cover Android security, users, archive, system, recap and developer
+PASS: Settings navigation and content have independent scroll surfaces
+PASS: Settings page search filters items and group headings
+PASS: Settings supports real active-section visual state
+PASS: Settings surfaces update correctly in dark and light modes
+PASS: Settings selector values display Arabic labels but retain stable stored IDs
+PASS: Default cashbox and warehouse selectors are populated from active workspace data
+PASS: Personal preferences are persisted locally and applied to the workspace
+PASS: Local settings cache is updated after save to prevent stale values on section changes
+PASS: Local-only settings do not create empty cloud store patches
+PASS: Settings validate decimal places, sync interval, notification delay and stock minimum
+PASS: Daily closing time validates a 24-hour HH:mm value
+PASS: Settings action buttons are wired to actual application operations
+PASS: Sidebar has all 22 Android-aligned account, sync, work and administration destinations
+PASS: Sidebar uses a dedicated search and a vertically scrollable grouped list
+PASS: Sidebar filters inaccessible sections using granular permissions
+PASS: Sidebar hides empty category headings during search and permission filtering
+PASS: Sidebar keeps selected section highlighted
+PASS: Navigation rejects unauthorized sections before page construction
+PASS: Products workspace remains accessible to users granted stock-adjustment permission
+PASS: Invoice and quotation collections are explicitly ordered newest first
+PASS: Invoice ordering uses business date and time with deterministic tie breakers
+PASS: Invoice date parsing supports ISO dates, compact yyyyMMdd and epoch seconds/milliseconds
+PASS: Migrated invoice rows fall back to timestamp/createdAt/updatedAt/issuedAt
+PASS: Invoice sort runs after active tab and search/date filters
+PASS: Stage 14 verifier runs before package restore and Release x86 build
+PASS: Requested Release x86 Rebuild remains configured in CI
+PASS: Settings XAML, main shell XAML and .NET Framework project parse as XML
+PASS: Views/Pages/SettingsView.xaml.cs has balanced C# lexical blocks
+PASS: Views/MainWindow.xaml.cs has balanced C# lexical blocks
+PASS: Views/Pages/InvoicesView.xaml.cs has balanced C# lexical blocks
+PASS: Views/PdfDocumentPreviewWindow.cs has balanced C# lexical blocks
+RESULT: 39 passed, 0 failed
+LIMITATION: static source/XAML checks only; this is not a substitute for verify-source.ps1 or a Windows MSBuild Release x86 rebuild.

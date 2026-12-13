@@ -1,0 +1,34 @@
+PASS: Views/Pages/AccountsView.xaml is valid XML/XAML
+PASS: Views/AccountDetailWindow.xaml is valid XML/XAML
+PASS: Views/MainWindow.xaml is valid XML/XAML
+PASS: Main toolbar has a named export control
+PASS: Account section has its dedicated PDF label
+PASS: All other workspace sections use PDF as the toolbar export format
+PASS: Account export routes to the PDF workflow
+PASS: Account PDF export enforces export_share_pdf permission
+PASS: Account PDF exports the currently filtered workspace rows
+PASS: Account PDF includes account name/category/phone/number/balance/status
+PASS: Account PDF opens shared preview before save
+PASS: Account PDF validates output length and PDF signature
+PASS: Non-account section export no longer offers JSON
+PASS: Independent JSON backup/restore remains separate from report exports
+PASS: PDF service exposes directory-row data structure
+PASS: PDF service exports account directory through paginated shared renderer and preserves filtered count
+PASS: Directory PDF repeats the Android-style full table header on every page
+PASS: Directory PDF draws full black cell borders and alternating rows
+PASS: Directory PDF uses Arabic RTL Tahoma shaping
+PASS: Directory PDF uses same PDF 1.4 writer/xref path
+PASS: Directory PDF carries page number and total account count
+PASS: Account category collection has its own vertical scroll area
+PASS: Account list supports both scroll axes
+PASS: Account list is virtualized for large collections
+PASS: Account list and statement use full grid lines
+PASS: Account list uses readable row height and alternating row backgrounds
+PASS: Account statement list remains virtualized and vertically scrollable
+PASS: Account statement shows previous balance and full transaction columns
+PASS: Account list opens the account detail window and supports keyboard Enter
+PASS: Account-detail PDF remains wired to the statement exporter
+PASS: PDF service and account pages remain registered in the explicit csproj
+PASS: GitHub workflow runs Stage 09 verifier before NuGet restore
+RESULT: 32 passed, 0 failed
+LIMITATION: static source/XAML checks only; no C# compiler, MSBuild, WPF runtime or actual PDF rendering is available in this environment.

@@ -86,19 +86,19 @@ check("WPF preview constructs TableRowGroup without unsupported IsHeader propert
 check("Preview header group receives the golden header row", "headerGroup.Rows.Add(CreateRow(safeHeaders, safeHeaders, true" in preview_cs)
 
 # Settings catalog and navigation are complete, scrollable and event-wired.
-settings_tags = {"sync" if tag == "system" else tag for tag in re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml)}
+settings_tags = set(re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml))
 expected_tags = {
-    "account_profile", "personal", "language", "categories_and_services", "invoice_defaults",
-    "inventory", "daily_closing_settings", "printing", "notifications", "whatsapp", "ai_assistant",
-    "smart_recap", "security", "users", "sync", "archive", "developer"
+    "account_profile", "personal", "language", "categories_and_services", "daily_closing_settings",
+    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "archive",
+    "system", "smart_recap", "developer"
 }
-check("All 17 settings sections have navigation entries", settings_tags == expected_tags)
-check("Settings sections cover business identity, preferences, language, categories and invoice defaults",
-      all(name in settings_tags for name in ["account_profile", "personal", "language", "categories_and_services", "invoice_defaults"]))
-check("Settings sections cover inventory, closing, printing, communications and AI",
-      all(name in settings_tags for name in ["inventory", "daily_closing_settings", "printing", "whatsapp", "ai_assistant"]))
-check("Settings sections cover security, users, synchronization, archive, recap and diagnostics",
-      all(name in settings_tags for name in ["security", "users", "sync", "archive", "smart_recap", "developer"]))
+check("All 15 settings categories exactly match Android V1.3.77", settings_tags == expected_tags)
+check("Settings sections cover Android business identity, preferences, language and categories",
+      all(name in settings_tags for name in ["account_profile", "personal", "language", "categories_and_services"]))
+check("Settings sections cover Android closing, printing, notifications, WhatsApp and AI",
+      all(name in settings_tags for name in ["daily_closing_settings", "printing", "notifications", "whatsapp", "ai_assistant"]))
+check("Settings sections cover Android security, users, archive, system, recap and developer",
+      all(name in settings_tags for name in ["security", "users", "archive", "system", "smart_recap", "developer"]))
 check("Settings navigation and content have independent scroll surfaces", settings_xaml.count("<ScrollViewer") >= 2)
 check("Settings page search filters items and group headings", "SearchSettings_TextChanged" in settings_xaml and "hasVisibleItem" in settings_cs)
 check("Settings supports real active-section visual state", "UpdateNavigationSelection();" in settings_cs and "button.BorderBrush = active" in settings_cs)
@@ -114,13 +114,13 @@ check("Settings action buttons are wired to actual application operations", all(
 
 # Sidebar routes, search and permission visibility.
 drawer_markup = main_xaml.split('<StackPanel x:Name="drawerNavigation"', 1)[1].split('</StackPanel>', 1)[0]
-drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9]+)"[^>]*Click="Navigate_Click"', drawer_markup))
+drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9_]+)"[^>]*Click="Navigate_Click"', drawer_markup))
 expected_drawer = {
-    "dashboard", "accounts", "invoices", "products", "transactions", "dailyTransactions", "dailyJournalEntries",
-    "dailyClosings", "annualClosings", "reports", "statistics", "stockAdjustment", "serviceOrders",
-    "printingCopyRecordsV31", "aiAssistant", "settings", "users", "devices", "auditLogs", "systemStatus"
+    "account_profile", "syncNow", "settings", "aiAssistant", "dashboard", "accounts", "invoices", "products",
+    "transactions", "dailyTransactions", "dailyJournalEntries", "dailyClosings", "annualClosings", "reports",
+    "statistics", "stockAdjustment", "serviceOrders", "printingCopyRecordsV31", "users", "devices", "auditLogs", "systemStatus"
 }
-check("Sidebar has all 20 main workspace and administration destinations", drawer_tags == expected_drawer)
+check("Sidebar has all 22 Android-aligned account, sync, work and administration destinations", drawer_tags == expected_drawer)
 check("Sidebar uses a dedicated search and a vertically scrollable grouped list", "txtDrawerSearch" in main_xaml and "DrawerSearch_TextChanged" in main_xaml and '<ScrollViewer Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\"' in main_xaml)
 check("Sidebar filters inaccessible sections using granular permissions", "CanOpenSection(tag) ? Visibility.Visible : Visibility.Collapsed" in main and "button.Visibility = allowed && matches" in main)
 check("Sidebar hides empty category headings during search and permission filtering", "var hasVisibleItem = false;" in main and "heading.Visibility = hasVisibleItem" in main)

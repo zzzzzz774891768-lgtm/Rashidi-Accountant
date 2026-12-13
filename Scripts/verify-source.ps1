@@ -137,7 +137,7 @@ $invoiceEditor = Get-Content (Join-Path $root 'Views/InvoiceEditorWindow.xaml.cs
 foreach ($token in @('!IsLoaded','_initializing','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($invoiceEditor -notmatch [regex]::Escape($token)) { throw "Invoice editor startup guard/default missing: $token" } }
 $workspaceCode = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 foreach ($token in @('EnsureDefaultStructures','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($workspaceCode -notmatch [regex]::Escape($token)) { throw "Local/new-room structure setup missing: $token" } }
-foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabStockAdjustment','btnTabServices','btnTabPrinting','drawerLayer','SyncRetry_Click','invoiceSubTabs','StatisticsPanel')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
+foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabOperations','drawerLayer','SyncRetry_Click','invoiceSubTabs','StatisticsPanel')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
 foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
 
 $workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
@@ -149,7 +149,7 @@ if ($previewText -notmatch 'PrintDocument' -or $accountDetailText -notmatch 'Sho
 $accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
 $mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
-foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات اليومية','⚖️ التسوية الجردية','🛠️ طلبات البرمجة والصيانة','🖨️ الطباعة والتصوير')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Seven-tab navigation item missing: $token" } }
+foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات','📒 اليومية')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Android five-tab navigation item missing: $token" } }
 $dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel"')
 $statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
 if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }

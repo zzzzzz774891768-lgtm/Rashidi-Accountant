@@ -1,0 +1,37 @@
+PASS: All 37 WPF XAML files parse
+PASS: Account category page has a return-to-categories action
+PASS: Account list focus mode hides category cards and overview panels
+PASS: Account category click enters list mode immediately and back action exits it
+PASS: Every account row supports single-click open and row action open
+PASS: MainWindow routes account open request to account statement
+PASS: Account open is deferred until DataGrid completes row selection
+PASS: Account detail is shown as a real modal window
+PASS: Invoice grid has defined visible columns and no auto-generation dependency
+PASS: Invoice page initializes and replaces its own row collection
+PASS: Invoice empty state is based on the real row collection count
+PASS: MainWindow refreshes invoice view rows and totals after local load/filter/save
+PASS: Invoice model maps number/date/type/party/amount/paid/remaining fields
+PASS: Invoice tabs normalize Android and Windows kind/type values
+PASS: Invoice navigation tab changes trigger section navigation and a fresh row load
+PASS: Product delete and archive are separate visible buttons
+PASS: Both product actions are separate events wired in MainWindow
+PASS: Product deletion rejects non-zero warehouse stock
+PASS: Product deletion rejects invoice, movement and composite references
+PASS: Product delete is a soft-delete with timestamp and synchronized local mutation
+PASS: Delete button state updates when DataGrid selection changes
+PASS: Product archive preserves stock/history and has its own archive timestamp
+PASS: LocalStore serializes access through a shared lock per database path
+PASS: SQLite pooling is disabled and busy wait is extended
+PASS: LocalStore only changes journal mode if the database is not already WAL
+PASS: WAL is not reset on each new connection
+PASS: Local row save and outbox enqueue commit in one transaction
+PASS: Remote collection pull applies a whole batch in a single transaction
+PASS: Remote pull skips nodes with local pending writes inside the same transaction
+PASS: Stale wipe cleanup removes pending operation and node atomically
+PASS: CloudSync QueueUpsert uses an atomic batch, not separate SaveNode/Enqueue
+PASS: CloudSync store PATCH uses the LocalStore transactional merge
+PASS: CloudSync delete uses the transactional tombstone outbox operation
+PASS: Firebase pull avoids per-record read/write round trips
+PASS: GitHub Actions invokes Stage 7 checks before NuGet restore/build
+RESULT: 35 passed, 0 failed
+LIMITATION: Static source/XML checks only; they do not prove C# compilation, WPF runtime rendering or live Firebase concurrency.

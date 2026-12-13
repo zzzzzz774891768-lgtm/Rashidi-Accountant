@@ -354,7 +354,8 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
 
-        public void SaveProduct(JObject requestedProduct, string warehouseId, double requestedQuantity, bool canManageAccounts, bool postOpeningStockJournal, string userName)
+        public void SaveProduct(JObject requestedProduct, string warehouseId, double requestedQuantity, bool canManageAccounts,
+            bool canRevalueStockCost, bool postOpeningStockJournal, string userName)
         {
             if (requestedProduct == null) throw new InvalidOperationException("بيانات الصنف غير متاحة.");
             var products = ReadCollection("products").ToList();
@@ -382,51 +383,107 @@ namespace Rashidi.Accountant.Windows.Services
             var isComposite = MoneyMath.B(product, "isComposite");
             if (isComposite) throw new InvalidOperationException("الصنف المركب يجب حفظه من محرر الأصناف المركبة المخصص.");
             var mutations = new List<LocalMutation>();
+            var activeAccounts = ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
+            var accountsForAdjustments = activeAccounts.ToList();
             var existing = products.FirstOrDefault(p => String.Equals((string)p["id"], id, StringComparison.Ordinal) && !MoneyMath.B(p, "isDeleted"));
-            if (isComposite)
-            {
-                var validation = CompositeProductEngine.ValidateComponents(product["compositeComponents"] as JArray, products, isEdit ? id : String.Empty);
-                if (!String.IsNullOrWhiteSpace(validation)) throw new InvalidOperationException(validation);
-                if (existing != null && !MoneyMath.B(existing, "isComposite") && MoneyMath.D(existing, "currentQty") > 0.000001d)
-                    throw new InvalidOperationException("لا يمكن تحويل صنف أساسي لديه مخزون إلى صنف مركّب. أنشئ صنفاً مركباً جديداً.");
-                product["currentQty"] = 0d;
-                product["warehouseQty"] = new JObject();
-                product["avgCost"] = CompositeProductEngine.ResolveCost(product, products, store);
-                product["purchasePrice"] = product["avgCost"];
-                product["openingQty"] = 0d;
-            }
-            else if (isEdit)
+            if (isEdit)
             {
                 if (existing == null) throw new InvalidOperationException("الصنف المراد تعديله لم يعد نشطاً.");
                 if (MoneyMath.B(existing, "isComposite")) throw new InvalidOperationException("لا يمكن تحويل صنف مركّب إلى صنف أساسي من نافذة التعديل العادية.");
                 if (Double.IsNaN(requestedQuantity) || Double.IsInfinity(requestedQuantity))
                     throw new InvalidOperationException("الكمية المطلوبة غير صالحة.");
+
                 var oldMap = existing["warehouseQty"] as JObject ?? new JObject();
-                if (oldMap.Properties().Count() == 0 && MoneyMath.D(existing, "currentQty") > 0.000001d) oldMap["WH-MAIN"] = MoneyMath.D(existing, "currentQty");
+                if (oldMap.Properties().Count() == 0 && MoneyMath.D(existing, "currentQty") > 0.000001d)
+                    oldMap["WH-MAIN"] = MoneyMath.D(existing, "currentQty");
                 var oldQty = oldMap[warehouseId] == null ? (warehouseId == "WH-MAIN" ? MoneyMath.D(existing, "currentQty") : 0d) : MoneyMath.Safe(oldMap[warehouseId]);
+                var oldTotalQty = oldMap.Properties().Sum(x => MoneyMath.Safe(x.Value));
                 if (requestedQuantity < 0d && Math.Abs(oldQty - requestedQuantity) > 0.000001d)
                     throw new InvalidOperationException("لا يمكن تغيير المخزون إلى كمية سالبة من محرر الصنف؛ عالج الرصيد الحالي بتسوية مخزنية.");
-                product["warehouseQty"] = oldMap.DeepClone();
-                product["currentQty"] = MoneyMath.D(existing, "currentQty");
+
                 var purchasePriceChanged = Math.Abs(MoneyMath.D(product, "purchasePrice") - MoneyMath.D(existing, "purchasePrice")) > 0.000001d;
-                product["avgCost"] = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") : MoneyMath.D(existing, "avgCost");
-                product["lastPurchasePrice"] = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") : MoneyMath.D(existing, "lastPurchasePrice");
-                product["openingQty"] = MoneyMath.D(existing, "openingQty");
-                if (Math.Abs(oldQty - requestedQuantity) > 0.000001d)
+                var quantityChanged = Math.Abs(requestedQuantity - oldQty) > 0.000001d;
+                if (quantityChanged && !canRevalueStockCost)
+                    throw new UnauthorizedAccessException("تعديل كمية المخزون يتطلب صلاحية الجرد والتسوية المخزنية.");
+                if (purchasePriceChanged && oldTotalQty > 0.000001d && !canRevalueStockCost)
+                    throw new UnauthorizedAccessException("تغيير تكلفة المخزون الحالي يتطلب صلاحية الجرد والتسوية المخزنية.");
+
+                var requestedAvgCost = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") :
+                    (MoneyMath.D(existing, "avgCost") > 0d ? MoneyMath.D(existing, "avgCost") : MoneyMath.D(product, "purchasePrice"));
+                var requestedLastPurchasePrice = purchasePriceChanged ? MoneyMath.D(product, "purchasePrice") :
+                    (MoneyMath.D(existing, "lastPurchasePrice") > 0d ? MoneyMath.D(existing, "lastPurchasePrice") : MoneyMath.D(product, "purchasePrice"));
+
+                // Resolve the new cost using the same store valuation policy as Android: weighted average or last purchase.
+                var costAdjustedBase = (JObject)product.DeepClone();
+                costAdjustedBase["purchasePrice"] = MoneyMath.D(product, "purchasePrice");
+                costAdjustedBase["lastPurchasePrice"] = requestedLastPurchasePrice;
+                costAdjustedBase["avgCost"] = requestedAvgCost;
+                var oldResolvedUnitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(existing, store, 0d);
+                var newResolvedUnitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(costAdjustedBase, store, 0d);
+                var costValueDelta = purchasePriceChanged ? Math.Max(0d, oldTotalQty) * (newResolvedUnitCost - oldResolvedUnitCost) : 0d;
+                var quantityDiff = requestedQuantity - oldQty;
+
+                costAdjustedBase["warehouseQty"] = oldMap.DeepClone();
+                costAdjustedBase["currentQty"] = MoneyMath.D(existing, "currentQty");
+                costAdjustedBase["openingQty"] = MoneyMath.D(existing, "openingQty");
+                costAdjustedBase["updatedAt"] = now;
+
+                // Post a separate, balanced inventory revaluation entry. Historical invoice-line costs are untouched.
+                if (Math.Abs(costValueDelta) > 0.005d)
                 {
+                    EnsureInventoryAdjustmentAccounts(accountsForAdjustments, mutations, canManageAccounts,
+                        costValueDelta > 0d, costValueDelta < 0d);
+                    var impact = Math.Abs(costValueDelta);
+                    var memo = "إعادة تقييم تكلفة مخزون الصنف " + ((string)existing["name"] ?? String.Empty) + ": " +
+                        oldResolvedUnitCost.ToString("N4", CultureInfo.InvariantCulture) + " ← " + newResolvedUnitCost.ToString("N4", CultureInfo.InvariantCulture);
+                    var lines = costValueDelta > 0d
+                        ? new JArray(
+                            new JObject { ["accountId"] = "ACC-ASSET-INV", ["debit"] = impact, ["credit"] = 0d, ["memo"] = memo },
+                            new JObject { ["accountId"] = "ACC-REV-OTHER", ["debit"] = 0d, ["credit"] = impact, ["memo"] = memo })
+                        : new JArray(
+                            new JObject { ["accountId"] = "ACC-EXP-INVADJ", ["debit"] = impact, ["credit"] = 0d, ["memo"] = memo },
+                            new JObject { ["accountId"] = "ACC-ASSET-INV", ["debit"] = 0d, ["credit"] = impact, ["memo"] = memo });
+                    if (!DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines))
+                        throw new InvalidOperationException("قيد إعادة تقييم تكلفة المخزون غير متوازن؛ لم يتم حفظ أي تغيير.");
+                    var suffix = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+                    var costTxId = "TX-ADJ-COST-" + now.ToString(CultureInfo.InvariantCulture) + "-" + suffix;
+                    var costTx = new JObject
+                    {
+                        ["id"] = costTxId, ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                        ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture), ["timestamp"] = now,
+                        ["type"] = "stock_adjustment", ["typeLabel"] = "تعديل تكلفة مخزون", ["description"] = memo,
+                        ["amount"] = impact, ["fromAccountId"] = costValueDelta > 0d ? "ACC-REV-OTHER" : "ACC-ASSET-INV",
+                        ["toAccountId"] = costValueDelta > 0d ? "ACC-ASSET-INV" : "ACC-EXP-INVADJ",
+                        ["docRef"] = "COST-ADJ-" + id + "-" + now.ToString(CultureInfo.InvariantCulture),
+                        ["lines"] = lines, ["user"] = userName ?? String.Empty,
+                        ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now
+                    };
+                    mutations.Add(LocalMutation.Upsert("transactions", costTxId, costTx));
+                }
+
+                if (Math.Abs(quantityDiff) > 0.000001d)
+                {
+                    var replacementProducts = products.Select(p => String.Equals((string)p["id"], id, StringComparison.Ordinal)
+                        ? costAdjustedBase : p).ToList();
                     var stockMutations = StockAdjustmentEngine.Build(id, warehouseId, requestedQuantity,
-                        "تعديل كمية الصنف من محرر المنتج", products, warehouses, ReadCollection("accounts").ToList(), store,
+                        "تعديل كمية الصنف من محرر المنتج", replacementProducts, warehouses, accountsForAdjustments, store,
                         canManageAccounts, userName);
                     var stockMutation = stockMutations.FirstOrDefault(m => m.Collection == "products" && m.Id == id && m.Operation == "UPSERT");
                     if (stockMutation == null) throw new InvalidOperationException("لم ينتج محرك التسوية تحديث الصنف.");
                     var updated = JObject.Parse(stockMutation.RawJson);
-                    CopyProductMetadata(product, updated);
-                    if (purchasePriceChanged) updated["avgCost"] = product["avgCost"];
+                    CopyProductMetadata(costAdjustedBase, updated);
+                    updated["updatedAt"] = now;
                     stockMutation.RawJson = updated.ToString(Newtonsoft.Json.Formatting.None);
                     mutations.AddRange(stockMutations);
                 }
                 else
                 {
+                    product["purchasePrice"] = costAdjustedBase["purchasePrice"];
+                    product["lastPurchasePrice"] = requestedLastPurchasePrice;
+                    product["avgCost"] = requestedAvgCost;
+                    product["warehouseQty"] = oldMap.DeepClone();
+                    product["currentQty"] = MoneyMath.D(existing, "currentQty");
+                    product["openingQty"] = MoneyMath.D(existing, "openingQty");
                     product["updatedAt"] = now;
                     mutations.Add(LocalMutation.Upsert("products", id, product));
                 }
@@ -458,9 +515,7 @@ namespace Rashidi.Accountant.Windows.Services
                     if (journalPosted)
                     {
                         if (!canManageAccounts) throw new UnauthorizedAccessException("ترحيل قيمة الرصيد المخزني الافتتاحي يتطلب صلاحية إدارة الحسابات.");
-                        var accounts = ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
-                        if (!accounts.Any(a => (string)a["id"] == "ACC-ASSET-INV") || !accounts.Any(a => (string)a["id"] == "ACC-CAP-RETAINED"))
-                            throw new InvalidOperationException("حساب المخزون 1301 أو الأرباح المحتجزة 3104 غير موجود أو غير نشط.");
+                        EnsureInventoryOpeningAccounts(activeAccounts);
                         var tx = new JObject
                         {
                             ["id"] = openingId, ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -487,14 +542,46 @@ namespace Rashidi.Accountant.Windows.Services
                     mutations.Add(LocalMutation.Upsert("stockMovements", movementId, movement));
                 }
                 product["openingJournalPosted"] = !isComposite && openingQty > 0.000001d && postOpeningStockJournal && openingValue > 0.005d;
-                // Add the product upsert after the opening-journal flag is set so the local/cloud payload contains it.
                 mutations.Add(LocalMutation.Upsert("products", id, product));
             }
 
-            try { ProductCatalogEngine.ValidateProduct(product, products); }
-            catch { throw; }
-            AddProductCategoryIfMissing(product, mutations, now);
+            var savedProductMutation = mutations.LastOrDefault(m => m.Collection == "products" && m.Id == id && m.Operation == "UPSERT");
+            if (savedProductMutation != null)
+            {
+                var savedProduct = JObject.Parse(savedProductMutation.RawJson);
+                try { ProductCatalogEngine.ValidateProduct(savedProduct, products); }
+                catch { throw; }
+                AddProductCategoryIfMissing(savedProduct, mutations, now);
+            }
             _sync.CommitBatch(mutations);
+        }
+
+        private static void EnsureInventoryOpeningAccounts(IList<JObject> accounts)
+        {
+            if ((accounts ?? new List<JObject>()).All(a => !String.Equals((string)a["id"], "ACC-ASSET-INV", StringComparison.Ordinal)))
+                throw new InvalidOperationException("حساب المخزون 1301 غير موجود أو غير نشط.");
+            if ((accounts ?? new List<JObject>()).All(a => !String.Equals((string)a["id"], "ACC-CAP-RETAINED", StringComparison.Ordinal)))
+                throw new InvalidOperationException("حساب الأرباح المحتجزة 3104 غير موجود أو غير نشط.");
+        }
+
+        private static void EnsureInventoryAdjustmentAccounts(IList<JObject> accounts, IList<LocalMutation> mutations,
+            bool canManageAccounts, bool requireRevenue, bool requireExpense)
+        {
+            var active = accounts ?? new List<JObject>();
+            if (active.All(a => String.Equals((string)a["id"], "ACC-ASSET-INV", StringComparison.Ordinal) == false))
+                throw new InvalidOperationException("حساب المخزون ACC-ASSET-INV غير موجود أو غير نشط؛ لم يتم تعديل التكلفة.");
+            if (requireRevenue && active.All(a => !String.Equals((string)a["id"], "ACC-REV-OTHER", StringComparison.Ordinal)))
+            {
+                if (!canManageAccounts) throw new UnauthorizedAccessException("إنشاء حساب فائض الجرد يتطلب صلاحية إدارة الحسابات.");
+                var account = new JObject { ["id"] = "ACC-REV-OTHER", ["code"] = "4104", ["name"] = "إيرادات أخرى وفائض جرد", ["category"] = "revenue", ["nature"] = "credit", ["active"] = true, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                mutations.Add(LocalMutation.Upsert("accounts", "ACC-REV-OTHER", account)); active.Add(account);
+            }
+            if (requireExpense && active.All(a => !String.Equals((string)a["id"], "ACC-EXP-INVADJ", StringComparison.Ordinal)))
+            {
+                if (!canManageAccounts) throw new UnauthorizedAccessException("إنشاء حساب عجز المخزون يتطلب صلاحية إدارة الحسابات.");
+                var account = new JObject { ["id"] = "ACC-EXP-INVADJ", ["code"] = "5210", ["name"] = "خسائر تالف وعجز المخزون", ["category"] = "expense", ["nature"] = "debit", ["active"] = true, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                mutations.Add(LocalMutation.Upsert("accounts", "ACC-EXP-INVADJ", account)); active.Add(account);
+            }
         }
 
         private static void CopyProductMetadata(JObject source, JObject target)

@@ -277,7 +277,7 @@ workspace = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding
 for token in ["EnsureDefaultStructures", "ACC-CASH-MAIN", "ACC-CUST-CASH", "WH-MAIN"]:
     if token not in workspace:
         fail(f"new-room structural defaults missing {token}")
-for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabStockAdjustment", "btnTabServices", "btnTabPrinting", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
+for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabOperations", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
     if token not in main_xaml:
         fail(f"desktop navigation/sync shell missing {token}")
 for token in ["notificationsV16", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"]:
@@ -304,9 +304,9 @@ if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
     fail("Dashboard must not display statistical KPIs or recap metrics")
 if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
     fail("Daily statistics must have a separate panel from the Dashboard")
-for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات اليومية", "⚖️ التسوية الجردية", "🛠️ طلبات البرمجة والصيانة", "🖨️ الطباعة والتصوير"]:
+for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات", "📒 اليومية"]:
     if token not in main_xaml:
-        fail(f"seven-tab top navigation item missing: {token}")
+        fail(f"Android five-tab top navigation item missing: {token}")
 workspace_text = workspace
 if "defaultWarehouse" not in workspace_text:
     fail("CS0136 regression: nested default warehouse variable must be named defaultWarehouse")
@@ -325,7 +325,7 @@ preview_source = (ROOT / "Views/PdfDocumentPreviewWindow.cs").read_text(encoding
 if "PrintDocument" not in preview_source or "ShowPreview" not in account_detail:
     fail("account statement must route printing through the shared preview-before-print window")
 
-# Additional checks for the current account workflow and eight-card desktop landing panel.
+# Additional checks for the current account workflow and Android-aligned dashboard task cards plus optional profit KPI.
 namespace = "{" + XAML_NS + "}Name"
 main_tree = ET.fromstring(main_xaml)
 dashboard = next((n for n in main_tree.iter() if n.attrib.get(namespace) == "DashboardPanel"), None)
@@ -341,8 +341,10 @@ except Exception as exc:
     fail(f"invalid active DashboardView XAML: {exc}")
 uniform = next((n for n in dashboard_view.iter() if n.tag.endswith("UniformGrid")), None)
 card_count = 0 if uniform is None else sum(1 for n in list(uniform) if n.tag.endswith("Border"))
-if card_count != 8:
-    fail(f"Active dashboard must contain exactly eight operational cards (accounts, sales, purchases, reports, products, daily journal, daily transactions, daily closing); found {card_count}")
+if card_count != 9:
+    fail(f"Active dashboard must contain eight operational navigation cards plus the optional daily-net-profit KPI; found {card_count}")
+if 'x:Name="cardTodayProfit"' not in dashboard_view_xaml or 'SetTodayProfit(' not in (ROOT / "Views/Pages/DashboardView.xaml.cs").read_text(encoding="utf-8-sig"):
+    fail("Optional today net-profit KPI must be controlled by the Android showTodayProfitOnDashboard setting")
 for forbidden in ["الجملة", "عروض الأسعار", "العروض الترويجية", "الحملات", "المرتجعات"]:
     if forbidden in dashboard_view_xaml:
         fail(f"Wholesale/offers/promotions/returns must not appear on the home dashboard: {forbidden}")
@@ -402,8 +404,14 @@ reports = (ROOT / "Views/Pages/ReportsView.xaml").read_text(encoding="utf-8-sig"
 settings = (ROOT / "Views/Pages/SettingsView.xaml").read_text(encoding="utf-8-sig")
 if len(re.findall(r'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|customers|suppliers|warehouse_statement_rep|products_perf|sales_by_product_rep|purchases_by_product_rep|low_stock|cashboxes_banks_rep|expenses_rep|daily_journal_rep|cashflow_rep|debt_aging|daily_summary_rep|balance_sheet)"', reports)) != 18:
     fail("ReportsView must declare all 18 report categories")
-if len(re.findall(r'Tag="(?:account_profile|personal|language|categories_and_services|invoice_defaults|inventory|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|sync|system|smart_recap|developer)"', settings)) != 17:
-    fail("SettingsView must declare all 17 visible settings categories")
+setting_tags = re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings)
+expected_setting_tags = [
+    "account_profile", "personal", "language", "categories_and_services", "daily_closing_settings",
+    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "archive",
+    "system", "smart_recap", "developer"
+]
+if setting_tags != expected_setting_tags:
+    fail("SettingsView must preserve the exact 15 Android V1.3.77 settings categories and order")
 pin_xaml = (ROOT / "Views/PinLockWindow.xaml").read_text(encoding="utf-8-sig")
 pin_cs = (ROOT / "Views/PinLockWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["SHA256.Create()", "security.pin.failed", "security.pin.locked_until", "failed >= 5", "TimeSpan.FromSeconds(1)", "changePin"]:

@@ -1,0 +1,35 @@
+PASS: All WPF XAML files parse
+PASS: Dashboard contains eight operational cards plus the optional today-profit KPI
+PASS: Home dashboard excludes wholesale, offers, promotions and returns
+PASS: Home has dedicated daily journal action
+PASS: Home has daily transactions action
+PASS: Home has daily closing action and historical closings entry
+PASS: Dashboard closing action is wired to the real daily closing workflow
+PASS: Closing history remains visible to view-only users without granting close permission
+PASS: Daily Journal page is dedicated to reminders/obligations
+PASS: Daily Journal page does not contain transaction/closing tabs
+PASS: Daily Journal screen is routed to JournalView
+PASS: Daily transactions screen has its own dedicated view
+PASS: Daily closing history has its own dedicated view
+PASS: Daily transactions grid shows debit/credit accounts and amounts
+PASS: Daily transactions grid is read-only and has full grid lines
+PASS: Daily transaction summary displays journal-side totals and balancing difference
+PASS: Closing list shows opening, receipts, payments, book and actual balances
+PASS: No legacy daily closing toolbar button remains in MainWindow
+PASS: Account statement table has full horizontal and vertical grid lines
+PASS: Account statement has a dedicated PDF export button
+PASS: PDF export enforces the export permission
+PASS: PDF export opens the shared preview before any save dialog
+PASS: PDF export calls the dedicated PDF service with filtered ledger rows
+PASS: PDF output is checked for a valid PDF 1.4 signature in the shared preview
+PASS: PDF service uses WPF text shaping and RTL Tahoma rendering
+PASS: PDF statement uses the shared Android-style full-grid table with alternating rows and a repeated header
+PASS: PDF service generates paginated A4 portrait pages with page footer
+PASS: PDF service writes a valid PDF xref/trailer and embeds JPEG image streams
+PASS: PDF table columns use smart weighted RTL widths across the full printable page
+PASS: PDF pages are rendered and written one at a time to limit x86 memory usage
+PASS: PDF service and new pages are explicitly included in the legacy csproj
+PASS: GitHub workflow runs the Stage 8 verifier before NuGet restore/build
+PASS: GitHub and Inno Setup output paths consistently use Release x86
+RESULT: 33 passed, 0 failed
+LIMITATION: static XAML/source checks only; no C# compiler, MSBuild, WPF runtime, real PDF rendering or Windows 7 execution is performed by this script.

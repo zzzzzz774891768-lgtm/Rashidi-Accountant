@@ -1,0 +1,666 @@
+{
+  "source": "Rashidi Accountant Android V1.3.77 uploaded reference",
+  "settingsCategories": [
+    {
+      "id": "account_profile",
+      "icon": "👤",
+      "titleAr": "الحساب والملف الشخصي",
+      "titleEn": "Account & Personal Profile",
+      "ownerOnly": false
+    },
+    {
+      "id": "personal",
+      "icon": "🏪",
+      "titleAr": "بيانات المحل والبيانات الشخصية",
+      "titleEn": "Store & Personal Information",
+      "ownerOnly": true
+    },
+    {
+      "id": "language",
+      "icon": "🎨",
+      "titleAr": "إعدادات التطبيق والمظهر واللغة",
+      "titleEn": "Appearance, Theme & Language",
+      "ownerOnly": false
+    },
+    {
+      "id": "categories_and_services",
+      "icon": "🏷️",
+      "titleAr": "الفئات وأنواع الخدمات",
+      "titleEn": "Product Categories & Service Types",
+      "ownerOnly": true
+    },
+    {
+      "id": "daily_closing_settings",
+      "icon": "🔒",
+      "titleAr": "إعدادات الإغلاق اليومي والسنوي",
+      "titleEn": "Daily & Annual Closing Settings",
+      "ownerOnly": true
+    },
+    {
+      "id": "printing",
+      "icon": "🖨️",
+      "titleAr": "إعدادات الفواتير والطباعة",
+      "titleEn": "Invoices & Printing Settings",
+      "ownerOnly": true
+    },
+    {
+      "id": "notifications",
+      "icon": "🔔",
+      "titleAr": "الإشعارات والتنبيهات",
+      "titleEn": "Notifications & Alerts",
+      "ownerOnly": true
+    },
+    {
+      "id": "whatsapp",
+      "icon": "💬",
+      "titleAr": "إعدادات وأتمتة واتساب",
+      "titleEn": "WhatsApp Settings & Automation",
+      "ownerOnly": true
+    },
+    {
+      "id": "ai_assistant",
+      "icon": "🤖",
+      "titleAr": "الذكاء الاصطناعي (المساعد الذكي)",
+      "titleEn": "AI Smart Assistant",
+      "ownerOnly": true
+    },
+    {
+      "id": "security",
+      "icon": "🔐",
+      "titleAr": "الأمان وقفل التطبيق (PIN)",
+      "titleEn": "Security & App Lock (PIN)",
+      "ownerOnly": true
+    },
+    {
+      "id": "users",
+      "icon": "👥",
+      "titleAr": "المستخدمون والصلاحيات",
+      "titleEn": "Users & Granular Permissions",
+      "ownerOnly": true
+    },
+    {
+      "id": "archive",
+      "icon": "📦",
+      "titleAr": "قسم الأرشفة واستعادة المحذوفات",
+      "titleEn": "Archive & Restore Manager",
+      "ownerOnly": true
+    },
+    {
+      "id": "system",
+      "icon": "⚙️",
+      "titleAr": "إدارة النظام",
+      "titleEn": "System Management",
+      "ownerOnly": true
+    },
+    {
+      "id": "smart_recap",
+      "icon": "✨",
+      "titleAr": "الملخص الذكي (الأسبوعي والشهري)",
+      "titleEn": "Smart Recap (Weekly & Monthly)",
+      "ownerOnly": true
+    },
+    {
+      "id": "developer",
+      "icon": "👨‍💻",
+      "titleAr": "المطور",
+      "titleEn": "Developer & Technical Support",
+      "ownerOnly": false
+    }
+  ],
+  "reports": [
+    {
+      "id": "capital_net_rep",
+      "titleAr": "تقرير رأس المال والمركز المالي"
+    },
+    {
+      "id": "profit_loss",
+      "titleAr": "تقرير الأرباح والخسائر"
+    },
+    {
+      "id": "sales_rep",
+      "titleAr": "تقرير فواتير المبيعات"
+    },
+    {
+      "id": "purchases_rep",
+      "titleAr": "تقرير فواتير المشتريات والتوريد"
+    },
+    {
+      "id": "customers",
+      "titleAr": "تقرير ديون وأرصدة العملاء"
+    },
+    {
+      "id": "suppliers",
+      "titleAr": "تقرير حسابات ومستحقات الموردين"
+    },
+    {
+      "id": "warehouse_statement_rep",
+      "titleAr": "تقرير جرد المخازن والأصناف"
+    },
+    {
+      "id": "products_perf",
+      "titleAr": "تقرير حركة وأرباح الأصناف"
+    },
+    {
+      "id": "sales_by_product_rep",
+      "titleAr": "تقرير المبيعات حسب الصنف"
+    },
+    {
+      "id": "purchases_by_product_rep",
+      "titleAr": "تقرير المشتريات حسب الصنف"
+    },
+    {
+      "id": "low_stock",
+      "titleAr": "تقرير نواقص المخزون والأصناف المنتهية"
+    },
+    {
+      "id": "cashboxes_banks_rep",
+      "titleAr": "تقرير الصناديق والبنوك والمحافظ"
+    },
+    {
+      "id": "expenses_rep",
+      "titleAr": "تقرير المصروفات التشغيلية"
+    },
+    {
+      "id": "daily_journal_rep",
+      "titleAr": "تقرير دفتر اليومية والتسديدات"
+    },
+    {
+      "id": "cashflow_rep",
+      "titleAr": "تقرير التدفق النقدي (الداخل والخارج)"
+    },
+    {
+      "id": "debt_aging",
+      "titleAr": "تقرير الديون المتأخرة على العملاء"
+    },
+    {
+      "id": "daily_summary_rep",
+      "titleAr": "التقرير الشامل لحركة العمليات"
+    },
+    {
+      "id": "balance_sheet",
+      "titleAr": "ميزان المراجعة الشامل للحسابات"
+    }
+  ],
+  "permissions": [
+    {
+      "id": "view_sales",
+      "labelAr": "عرض المبيعات",
+      "labelEn": "View Sales",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "create_sales",
+      "labelAr": "إنشاء فواتير بيع",
+      "labelEn": "Create Sales Invoices",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "edit_delete_sales",
+      "labelAr": "حذف/تعديل فواتير بيع",
+      "labelEn": "Edit/Delete Sales Invoices",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "view_purchases",
+      "labelAr": "عرض المشتريات",
+      "labelEn": "View Purchases",
+      "groupAr": "المشتريات"
+    },
+    {
+      "id": "create_purchases",
+      "labelAr": "إنشاء فواتير شراء",
+      "labelEn": "Create Purchase Invoices",
+      "groupAr": "المشتريات"
+    },
+    {
+      "id": "edit_delete_purchases",
+      "labelAr": "حذف/تعديل فواتير شراء",
+      "labelEn": "Edit/Delete Purchase Invoices",
+      "groupAr": "المشتريات"
+    },
+    {
+      "id": "view_products",
+      "labelAr": "عرض قسم المنتجات والمخزون",
+      "labelEn": "View Products & Inventory",
+      "groupAr": "المنتجات والمخازن"
+    },
+    {
+      "id": "manage_products",
+      "labelAr": "إدارة المنتجات (إضافة/تعديل/حذف)",
+      "labelEn": "Manage Products (Add/Edit/Delete)",
+      "groupAr": "المنتجات والمخازن"
+    },
+    {
+      "id": "stock_adjustment",
+      "labelAr": "الجرد والتسوية المخزنية (تالف/زيادة)",
+      "labelEn": "Stock Audit & Adjustment",
+      "groupAr": "المنتجات والمخازن"
+    },
+    {
+      "id": "view_accounts",
+      "labelAr": "عرض قسم الحسابات والعملاء والموردين",
+      "labelEn": "View Accounts, Customers & Suppliers",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "manage_accounts",
+      "labelAr": "إضافة/تعديل/حذف العملاء والموردين والحسابات",
+      "labelEn": "Manage Accounts, Customers & Suppliers",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "view_statements",
+      "labelAr": "عرض كشوفات حسابات العملاء والموردين",
+      "labelEn": "View Account Statements",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "add_payments",
+      "labelAr": "إضافة دفعات للعملاء والموردين (قبض وصرف)",
+      "labelEn": "Add Customer/Supplier Payments",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "export_share_pdf",
+      "labelAr": "تصدير وإرسال ملفات PDF وكشوفات الحسابات",
+      "labelEn": "Export & Share PDF Statements",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "view_daily_journal",
+      "labelAr": "عرض دفتر اليومية",
+      "labelEn": "View Daily Journal",
+      "groupAr": "اليومية والصناديق"
+    },
+    {
+      "id": "manage_daily_journal",
+      "labelAr": "إضافة وتعديل وتسديد قيود دفتر اليومية",
+      "labelEn": "Manage & Settle Daily Journal",
+      "groupAr": "اليومية والصناديق"
+    },
+    {
+      "id": "manage_expenses",
+      "labelAr": "تسجيل وإدارة المصروفات التشغيلية",
+      "labelEn": "Record & Manage Expenses",
+      "groupAr": "اليومية والصناديق"
+    },
+    {
+      "id": "manage_cashboxes",
+      "labelAr": "عرض الصناديق والبنوك والتحويل بينها",
+      "labelEn": "Manage Cashboxes, Banks & Transfers",
+      "groupAr": "اليومية والصناديق"
+    },
+    {
+      "id": "view_transactions",
+      "labelAr": "عرض المعاملات اليومية",
+      "labelEn": "View Daily Transactions",
+      "groupAr": "اليومية والصناديق"
+    },
+    {
+      "id": "manage_service_orders",
+      "labelAr": "إدارة طلبات البرمجة والصيانة ورموز الجوالات",
+      "labelEn": "Manage Programming & Maintenance Orders",
+      "groupAr": "الخدمات الإضافية"
+    },
+    {
+      "id": "view_reports",
+      "labelAr": "عرض التقارير المالية",
+      "labelEn": "View Financial Reports",
+      "groupAr": "التقارير والإحصائيات"
+    },
+    {
+      "id": "view_statistics",
+      "labelAr": "عرض الإحصائيات والمؤشرات المالية",
+      "labelEn": "View Statistics & KPIs",
+      "groupAr": "التقارير والإحصائيات"
+    },
+    {
+      "id": "view_capital_report",
+      "labelAr": "عرض تقرير رأس المال والمركز المالي",
+      "labelEn": "View Capital & Financial Position Report",
+      "groupAr": "التقارير والإحصائيات"
+    },
+    {
+      "id": "use_ai_assistant",
+      "labelAr": "استخدام المساعد الذكي (AI)",
+      "labelEn": "Use AI Smart Assistant",
+      "groupAr": "الذكاء الاصطناعي والإعدادات"
+    },
+    {
+      "id": "access_settings",
+      "labelAr": "الدخول إلى الإعدادات العامة (المظهر والطباعة)",
+      "labelEn": "Access General Settings",
+      "groupAr": "الذكاء الاصطناعي والإعدادات"
+    },
+    {
+      "id": "view_annual_closing",
+      "labelAr": "عرض الإغلاق السنوي وتفاصيل السنوات المغلقة",
+      "labelEn": "View Annual Closing & Closed-Year Details",
+      "groupAr": "الإغلاق السنوي والأرشيف السنوي"
+    },
+    {
+      "id": "perform_annual_closing",
+      "labelAr": "تنفيذ إغلاق سنة مالية وترحيل الأرصدة",
+      "labelEn": "Perform Annual Closing & Carry Forward",
+      "groupAr": "الإغلاق السنوي والأرشيف السنوي"
+    },
+    {
+      "id": "view_annual_archive",
+      "labelAr": "عرض وطباعة الأرشيف السنوي",
+      "labelEn": "View & Print Annual Archive",
+      "groupAr": "الإغلاق السنوي والأرشيف السنوي"
+    },
+    {
+      "id": "manage_wholesale_sales",
+      "labelAr": "إنشاء وإدارة فواتير مبيعات الجملة",
+      "labelEn": "Create & Manage Wholesale Sales",
+      "groupAr": "المبيعات المتخصصة والمرتجعات"
+    },
+    {
+      "id": "manage_returns",
+      "labelAr": "إنشاء وإدارة مرتجعات المبيعات والمشتريات",
+      "labelEn": "Create & Manage Sales & Purchase Returns",
+      "groupAr": "المبيعات المتخصصة والمرتجعات"
+    },
+    {
+      "id": "view_daily_closing",
+      "labelAr": "عرض سجل الإغلاقات اليومية",
+      "labelEn": "View Daily Closing History",
+      "groupAr": "الإغلاق اليومي"
+    },
+    {
+      "id": "manage_daily_closing",
+      "labelAr": "إنشاء وتنفيذ وإدارة الإغلاق اليومي",
+      "labelEn": "Create & Manage Daily Closings",
+      "groupAr": "الإغلاق اليومي"
+    },
+    {
+      "id": "view_product_cost",
+      "labelAr": "عرض سعر تكلفة الشراء وإجمالي التكلفة",
+      "labelEn": "View Purchase Cost & Total Cost",
+      "groupAr": "المنتجات والمخازن"
+    },
+    {
+      "id": "view_dashboard_profit",
+      "labelAr": "عرض صافي الربح في الشاشة الرئيسية",
+      "labelEn": "View Net Profit on Dashboard",
+      "groupAr": "لوحة التحكم والملخص"
+    },
+    {
+      "id": "view_smart_recap",
+      "labelAr": "عرض الملخص الذكي الأسبوعي والشهري",
+      "labelEn": "View Weekly & Monthly Smart Recap",
+      "groupAr": "لوحة التحكم والملخص"
+    },
+    {
+      "id": "manage_additional_balance",
+      "labelAr": "إدارة الرصيد الإضافي في الإغلاق اليومي",
+      "labelEn": "Manage Additional Balance in Daily Closing",
+      "groupAr": "الإغلاق اليومي"
+    },
+    {
+      "id": "send_whatsapp",
+      "labelAr": "إرسال الفواتير والكشوف والتنبيهات عبر واتساب",
+      "labelEn": "Send Invoices, Statements & Alerts via WhatsApp",
+      "groupAr": "التواصل والتنبيهات"
+    },
+    {
+      "id": "view_notifications",
+      "labelAr": "عرض قائمة الإشعارات والتنبيهات",
+      "labelEn": "View Notifications & Alerts",
+      "groupAr": "التواصل والتنبيهات"
+    },
+    {
+      "id": "manage_trash_archive",
+      "labelAr": "الوصول إلى الأرشفة واستعادة المحذوفات",
+      "labelEn": "Manage Trash Archive & Restore Deleted Items",
+      "groupAr": "النظام والنسخ الاحتياطي"
+    },
+    {
+      "id": "manage_backups",
+      "labelAr": "تصدير واستيراد النسخ الاحتياطية JSON",
+      "labelEn": "Export & Import JSON Backups",
+      "groupAr": "النظام والنسخ الاحتياطي"
+    }
+  ],
+  "storeConfigFields": [
+    "ownerUid",
+    "cloudRoomId",
+    "name",
+    "ownerName",
+    "email",
+    "invitationCodeUsed",
+    "phone",
+    "whatsapp",
+    "address",
+    "country",
+    "logoDataUrl",
+    "currency",
+    "decimals",
+    "profitMethod",
+    "taxEnabled",
+    "taxName",
+    "taxRate",
+    "taxIncluded",
+    "invoicePrefix",
+    "nextInvoiceNum",
+    "invoiceFooterNote",
+    "defaultCashboxId",
+    "defaultBankId",
+    "defaultSalesAccId",
+    "defaultPurchaseAccId",
+    "defaultExpenseAccId",
+    "allowNegativeStock",
+    "lowStockAlert",
+    "defaultMinStock",
+    "defaultQuantityOneOnSaleInvoice",
+    "defaultQuantityOneOnNewProduct",
+    "defaultQuantityOneOnAdd",
+    "defaultSaleItemQuantity",
+    "defaultNewProductQuantity",
+    "keepInvoicePopupOpenAfterAdd",
+    "autoShowProductPrice",
+    "showPdfSignatures",
+    "showRemainingBalanceOnPrint",
+    "barcodeContinuousScan",
+    "smartRecapEnabled",
+    "smartRecapWeeklyEnabled",
+    "smartRecapWeekEndDay",
+    "smartRecapMonthlyEnabled",
+    "smartRecapShowDashboardBanner",
+    "smartRecapNotifyEnabled",
+    "aiConfirmRequired",
+    "aiWhatsappSendWithoutConfirmation",
+    "aiMemoryEnabled",
+    "aiVoiceEnabled",
+    "soundEnabled",
+    "vibrationEnabled",
+    "darkMode",
+    "themeColor",
+    "language",
+    "fontSize",
+    "uiDensity",
+    "uiCardStyle",
+    "dailyClosingShowEmptyCashPurchases",
+    "dailyClosingShowEmptyGeneralExpenses",
+    "dailyClosingShowEmptyCashReturns",
+    "dailyClosingShowEmptyCustomerPayments",
+    "dailyClosingShowBankWalletMovements",
+    "allowDeleteDailyClosingAfter24Hours",
+    "annualClosingAvailabilityEnabled",
+    "annualClosingAvailabilityMode",
+    "annualClosingAvailabilityDate",
+    "pinEnabled",
+    "pinCode",
+    "userPassword",
+    "appLockPasswordCreatedV20",
+    "appLockEnabledV20",
+    "autoLockOnStart",
+    "biometricEnabled",
+    "activeRole",
+    "dashboardCards",
+    "showTodayProfitOnDashboard",
+    "storeUpdatedAt",
+    "closedUpToDate",
+    "favoriteShortcuts",
+    "autoWhatsappOnLimit",
+    "autoWhatsappDebtLimit",
+    "whatsappDebtAlertTemplate",
+    "customCurrencies",
+    "geminiApiKey",
+    "aiProvider",
+    "aiProviderMode",
+    "aiModel",
+    "aiSelectedModel",
+    "verifiedGeminiEndpoint",
+    "verifiedGeminiModel",
+    "developerName",
+    "developerWhatsapp",
+    "productCategories",
+    "deletedProductCategoriesV37",
+    "customServiceTypes",
+    "dailyClosingCustomFields",
+    "customAccountCategories",
+    "deletedCustomAccountCategoryIdsV58",
+    "deletedDefaultCashboxIdsV38",
+    "deletedClosingIdsV37",
+    "deletedPrintingCopyIdsV37",
+    "authorizedExternalReaders",
+    "whatsappAutoSendEnabledV60",
+    "whatsappAutoSendServiceReadyV60",
+    "whatsappWelcomeEnabledV60",
+    "whatsappWelcomeTemplateV60",
+    "whatsappCreditLimitAlertEnabledV60",
+    "whatsappCreditLimitTemplateV60",
+    "whatsappDebtReminderScheduleV60",
+    "whatsappDebtReminderSpecificDateV60",
+    "whatsappDebtReminderWeekdayV60",
+    "whatsappDebtReminderTemplateV60",
+    "whatsappAutoReturnToAppV62",
+    "whatsappReturnDelayMsV62",
+    "whatsappPreferredPackageV62",
+    "whatsappAutoSendSaleInvoiceV62",
+    "whatsappSaleInvoiceOnlyCreditV62",
+    "whatsappSaleInvoiceTemplateV62",
+    "whatsappAutoSendPaymentReceiptV62",
+    "whatsappPaymentReceiptTemplateV62",
+    "whatsappServiceReadyTemplateV62",
+    "whatsappCreditLimitReAlertOnIncreaseV62",
+    "whatsappAutoSendPurchasePdfToSupplierV69",
+    "whatsappPurchaseTemplateV69",
+    "whatsappSaleFormatV69",
+    "whatsappReceiptFormatV69",
+    "whatsappSupplierWelcomeEnabledV70",
+    "whatsappSupplierWelcomeTemplateV70",
+    "whatsappSupplierPaymentTemplateV70",
+    "whatsappDailyClosingOwnerEnabledV70",
+    "whatsappDailyClosingOwnerTemplateV70",
+    "whatsappSignatureV70",
+    "whatsappPdfReturnDelayMsV70"
+  ],
+  "productFields": [
+    "id",
+    "code",
+    "barcode",
+    "name",
+    "category",
+    "unit",
+    "purchasePrice",
+    "salePrice",
+    "lastPurchasePrice",
+    "avgCost",
+    "minStock",
+    "openingQty",
+    "currentQty",
+    "warehouseQty",
+    "supplierId",
+    "addedDate",
+    "description",
+    "isArchived",
+    "isDeleted",
+    "isComposite",
+    "compositeComponents",
+    "updatedAt"
+  ],
+  "warehouseFields": [
+    "id",
+    "name",
+    "location",
+    "isDefault",
+    "isDeleted",
+    "updatedAt"
+  ],
+  "compositeComponentFields": [
+    "productId",
+    "quantity"
+  ],
+  "bottomNavigation": [
+    {
+      "id": "dashboard",
+      "titleAr": "الرئيسية",
+      "icon": "🏠"
+    },
+    {
+      "id": "accounts",
+      "titleAr": "الحسابات",
+      "icon": "🏦"
+    },
+    {
+      "id": "sales",
+      "titleAr": "الفواتير",
+      "icon": "🧾"
+    },
+    {
+      "id": "statistics",
+      "titleAr": "الإحصائيات",
+      "icon": "📈"
+    },
+    {
+      "id": "operations",
+      "titleAr": "اليومية",
+      "icon": "📒"
+    }
+  ],
+  "drawerGroups": [
+    {
+      "id": "account_sync",
+      "titleAr": "الحساب والمزامنة السحابية",
+      "items": [
+        "account_profile",
+        "syncNow"
+      ]
+    },
+    {
+      "id": "management_ai_chat",
+      "titleAr": "الإدارة والذكاء الاصطناعي والمحادثات",
+      "items": [
+        "settings",
+        "aiAssistant"
+      ]
+    },
+    {
+      "id": "additional_tools",
+      "titleAr": "الأدوات والخدمات الإضافية",
+      "items": [
+        "printingCopyRecordsV31",
+        "serviceOrders",
+        "capitalReport",
+        "stockAdjustment",
+        "systemStatus"
+      ]
+    },
+    {
+      "id": "customization_security",
+      "titleAr": "التخصيص والحماية",
+      "items": [
+        "darkMode",
+        "pinLock",
+        "signOut"
+      ]
+    }
+  ],
+  "notes": {
+    "windowsOnlyTools": "Windows retains desktop-specific navigation destinations for products, warehouses, audit, local diagnostics and data entry while matching the five Android primary destinations.",
+    "unsupportedAndroidFeatures": "Features without a desktop implementation are not presented as implemented merely because matching preference fields exist."
+  }
+}

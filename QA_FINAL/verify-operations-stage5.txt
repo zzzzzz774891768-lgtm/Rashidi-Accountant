@@ -1,0 +1,60 @@
+PASS: All WPF XAML files parse as valid XML (37)
+PASS: verify-source.ps1 reads AccountsView XAML and code-behind together
+PASS: LocalAssistantEngine calls Currency(store) with the supported signature
+PASS: DailyCashClosingWindow uses a four-argument Thickness constructor
+PASS: InvoiceDetailsWindow imports UniformGrid namespace
+PASS: MainWindow has no nonexistent btnTheme reference
+PASS: MainWindow sets FontSize on the Window, not rootGrid
+PASS: ObservableCollection account sorting uses LINQ plus Clear/re-add
+PASS: .NET Framework 4.8 / x86 / C# 7.3 are retained
+PASS: Daily Journal entry engine saves note-only records
+PASS: Daily Journal entry has no linked accounting transaction by default
+PASS: Settling a daily note updates paid status without creating a transaction
+PASS: Daily Journal service refuses deleted/archived or missing IDs during edit
+PASS: Daily Journal settlement and archive reject deleted or archived entries
+PASS: Daily Journal delete/settle/archive are separate service operations
+PASS: Daily Journal supports today/yesterday/week/month/all date filters
+PASS: Daily Journal supports all/unpaid/partial/paid status filters
+PASS: Daily Journal filters exist only in the dedicated reminder page
+PASS: Daily Journal CRUD actions are connected to editors/services
+PASS: Daily Journal settle confirmation explicitly prevents cash/account mutations
+PASS: Daily journal, daily transactions and daily closing use three separate purpose-built screens
+PASS: Daily transaction list reads actual transactions collection
+PASS: Daily transaction list excludes deleted/archived and inactive invoice/closing links
+PASS: Daily transaction list applies type-granular permissions
+PASS: Daily transaction rows expose debit/credit account names and amounts
+PASS: Daily transaction grid binds debit and credit amounts
+PASS: Daily transaction list is read-only and cannot edit/delete source invoices from this list
+PASS: Daily transaction double-click opens source invoice/closing or detail breakdown
+PASS: Daily transaction summaries compare total debit and credit
+PASS: Home dashboard has separate daily transactions and daily closing cards
+PASS: Daily closing is initiated from the home dashboard and successful close returns home
+PASS: The Daily Journal page is dedicated to reminders and explains no cash mutation on settlement
+PASS: Manual journal editor validates balanced debit/credit lines
+PASS: Manual journal records are committed through the transactions service, not the note-only collection
+PASS: Manual journal edits are permission-gated and only editable manual types are allowed
+PASS: Invoice-linked and closing-linked transactions are protected from direct deletion/edit
+PASS: Closing preview validates date, active cashbox and computes historical opening balance
+PASS: Closing preview derives actual receipts/payments from cashbox ledger lines
+PASS: Closing refuses duplicate active close for same date and cashbox
+PASS: Closing validates actual count and allow-difference setting
+PASS: Closing computes signed variance as actual minus book balance
+PASS: Surplus journal debits cash and credits account 3105
+PASS: Deficit journal debits 3105 and credits cash
+PASS: Closing and settlement transaction are committed as one mutation batch
+PASS: Archived/deleted closing IDs are never reused for a new close
+PASS: Closing record stores signed and absolute variance plus opening/actual/book balances
+PASS: Closing supports archive and protected deletion policy
+PASS: Closing UI shows opening, daily receipts/payments, expected and actual balances
+PASS: Closing service maps positive receipts and negative payments separately
+PASS: MainWindow uses owner/sub-user closing permission checks and sync after saving
+PASS: Archived daily closing is not overwritten when re-closing that date
+PASS: CloudRow includes daily journal and closing fields
+PASS: Closing detail supports both Windows and Android field names
+PASS: JournalView tab event is wired once, not duplicated
+PASS: MainWindow navigates all journal/transactions/closing routes
+PASS: Daily closing arithmetic: no difference
+PASS: Daily closing arithmetic: surplus
+PASS: Daily closing arithmetic: deficit
+RESULT: 58 passed, 0 failed
+LIMITATION: Static source and arithmetic-model checks only; no C# compiler, MSBuild, WPF/SQLite runtime or GitHub Actions execution.

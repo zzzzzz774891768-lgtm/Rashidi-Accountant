@@ -29,6 +29,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             btnCloseToday.IsEnabled = available && canManage;
             btnCloseToday.Content = available ? "إغلاق اليوم" : "تم إغلاق اليوم";
         }
+        public void SetTodayProfit(string value, bool enabled, bool canView)
+        {
+            cardTodayProfit.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            txtTodayProfitMetric.Text = canView ? (value ?? "—") : "***";
+            txtTodayProfitMetric.ToolTip = canView ? "صافي الربح المحسوب للتاريخ الحالي" : "لا تملك صلاحية عرض صافي الربح";
+        }
         public void SetSectionPermissions(bool canViewJournal, bool canViewTransactions, bool canViewClosings)
         {
             btnOpenJournal.Visibility = canViewJournal ? Visibility.Visible : Visibility.Collapsed;

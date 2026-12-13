@@ -508,13 +508,16 @@ namespace Rashidi.Accountant.Windows.Views
                 var periodFrom = String.IsNullOrWhiteSpace(txtFromDate.Text) ? "البداية" : txtFromDate.Text.Trim();
                 var periodTo = String.IsNullOrWhiteSpace(txtToDate.Text) ? "حتى الآن" : txtToDate.Text.Trim();
                 var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + txtPeriodSummary.Text;
-                var summary = txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text;
+                var showBalanceOnPrint = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
+                var summary = showBalanceOnPrint
+                    ? txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text
+                    : periodLabel;
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, txtAccountMeta.Text, summary, headers, previewRows,
                     safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                     {
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
                             accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
-                            txtBalanceStatus.Text, currency, _session.Name, pdfRows);
+                            txtBalanceStatus.Text, currency, _session.Name, pdfRows, store);
                     });
             }
             catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة كشف الحساب: " + ex.GetBaseException().Message, "كشف الحساب", MessageBoxButton.OK, MessageBoxImage.Error); }

@@ -1,0 +1,44 @@
+PASS: Views/Pages/InvoicesView.xaml parses as XAML/XML
+PASS: Views/Pages/ProductsView.xaml parses as XAML/XML
+PASS: Views/ProductMovementWindow.xaml parses as XAML/XML
+PASS: Views/InvoiceEditorWindow.xaml parses as XAML/XML
+PASS: Views/QuotationEditorWindow.xaml parses as XAML/XML
+PASS: Views/MainWindow.xaml parses as XAML/XML
+PASS: Invoice list can expand into focused/full-screen workspace mode
+PASS: Product list can expand into focused/full-screen workspace mode
+PASS: Leaving a focused list restores the toolbar and resets the fullscreen toggle state
+PASS: Invoice list is scrollable on both axes and virtualized for large lists
+PASS: Product catalogue is scrollable, virtualized and fully ruled
+PASS: Invoice grid uses readable row height and Android-style full cell underlining
+PASS: Product movement ledger is scrollable, virtualized and fully ruled
+PASS: Product catalogue exposes an active PDF preview/export action
+PASS: Product export snapshots current filtered and sorted rows, not the raw collection
+PASS: Product export follows current user export permission
+PASS: Product PDF omits average cost when the user lacks view_product_cost
+PASS: MainWindow wires visible product catalogue to preview-first PDF export
+PASS: Invoice editor previews the current unsaved line snapshot before print or PDF save
+PASS: Invoice editor preview respects PDF export permission while retaining print preview
+PASS: Quotation editor previews current draft before printing/export
+PASS: Invoice draft line grid has full rules, both-axis scrolling and virtualization
+PASS: Quotation draft line grid has full rules, both-axis scrolling and virtualization
+PASS: Quotation preview respects PDF export permission
+PASS: Invoice detail preview supports read-only invoice PDF/print with permission-aware export
+PASS: Product movement history previews filtered rows before PDF export or print
+PASS: ExportActiveReportPdf previews before opening the save dialog
+PASS: ExportDailyClosingPdf previews before opening the save dialog
+PASS: ExportAnnualClosingPdf previews before opening the save dialog
+PASS: ExportGenericSectionPdf previews before opening the save dialog
+PASS: ExportAccountsPdf previews before opening the save dialog
+PASS: ExportProductsPdf previews before opening the save dialog
+PASS: Account statement export and print buttons share preview-before-output flow
+PASS: Generic record print opens a preview before native print dialog
+PASS: Only the shared preview component invokes SaveFileDialog and PrintDialog after review
+PASS: Preview component uses paginated RTL A4 document reader
+PASS: Preview component uses a WPF-valid TableRowGroup header, bordered rows and an empty-state row
+PASS: Shared preview implementation is registered in the explicit legacy project
+PASS: Stage 11 invoice/product/preview verifier runs in the Windows build workflow
+PASS: JSON remains isolated to backup/restore, not user-facing report export
+PASS: Generic section export has no direct save dialog before preview
+PASS: MainWindow no longer dispatches direct printing outside the shared preview
+RESULT: 42 passed, 0 failed
+LIMITATION: static XML/source checks only; no C# compiler, MSBuild, WPF runtime, Windows printer or real PDF raster inspection.

@@ -94,7 +94,7 @@
                             <Button Content="02  •  الأرباح والخسائر" Tag="profit_loss" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="03  •  فواتير المبيعات" Tag="sales_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="04  •  المشتريات والتوريد" Tag="purchases_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="05  •  المبالغ المستحقة لنا لدى العملاء" Tag="customers" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="05  •  تقرير ديون وأرصدة العملاء" Tag="customers" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="06  •  مستحقات الموردين" Tag="suppliers" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="07  •  جرد المخازن والأصناف" Tag="warehouse_statement_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="08  •  حركة وأرباح الأصناف" Tag="products_perf" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
@@ -102,12 +102,12 @@
                             <Button Content="10  •  المشتريات حسب الصنف" Tag="purchases_by_product_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="11  •  نواقص المخزون" Tag="low_stock" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="12  •  الصناديق والبنوك والمحافظ" Tag="cashboxes_banks_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="13  •  المصروفات التشغيلية واليومية" Tag="expenses_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="14  •  دفتر اليومية العام" Tag="daily_journal_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="15  •  التدفق النقدي" Tag="cashflow_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="16  •  أعمار المستحقات لنا وعلينا" Tag="debt_aging" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="13  •  تقرير المصروفات التشغيلية" Tag="expenses_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="14  •  دفتر اليومية والتسديدات" Tag="daily_journal_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="15  •  التدفق النقدي (الداخل والخارج)" Tag="cashflow_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="16  •  الديون المتأخرة على العملاء" Tag="debt_aging" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                             <Button Content="17  •  ملخص العمليات الشامل" Tag="daily_summary_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
-                            <Button Content="18  •  الميزانية العمومية" Tag="balance_sheet" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
+                            <Button Content="18  •  ميزان المراجعة الشامل للحسابات" Tag="balance_sheet" Click="Report_Click" HorizontalContentAlignment="Right" Background="#254665" Foreground="White"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

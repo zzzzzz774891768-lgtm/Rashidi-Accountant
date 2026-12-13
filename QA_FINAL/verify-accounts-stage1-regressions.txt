@@ -1,0 +1,39 @@
+PASS: Windows default chart defines exactly 22 core accounts
+SKIP: Android chart parity source not available; set RASHIDI_ANDROID_SOURCE or RASHIDI_ANDROID_CATALOG.
+PASS: default repair preserves existing IDs including soft-deleted records
+PASS: default repair avoids duplicate pending upserts for core accounts
+PASS: default account createdAt is serialized as Android-compatible ISO date text
+PASS: archivedAt is serialized as Android-compatible nullable date text
+PASS: revenue category filter includes revenue and revenue_contra accounts
+PASS: Windows account-category access policy uses manage_cashboxes
+PASS: Windows account-category access policy uses view_capital_report
+PASS: Windows account-category access policy uses manage_expenses
+PASS: Windows account-category access policy uses view_reports
+PASS: Windows account-category access policy uses view_sales
+PASS: Windows account-category access policy uses view_accounts
+PASS: Windows account-category access policy uses manage_accounts
+PASS: voucher/edit/archive/delete permissions are checked per account category
+PASS: new account action enforces permission for the selected account category
+PASS: opening-balance editor only offers retained earnings account 3104 as counterpart
+PASS: opening-balance posting engine forces counterpart account 3104
+PASS: atomic account creation validates one and only one 3104 counterpart line
+PASS: opening transaction is rejected unless debit and credit balance
+PASS: saving a transaction cannot resurrect a deleted or archived transaction ID
+PASS: opening balance transactions cannot be overwritten through regular transaction editor
+PASS: service layer blocks deleting daily-closing transactions
+PASS: account ledger supports safe edit of eligible party vouchers
+PASS: party voucher edit records updatedBy and updatedAt
+PASS: daily-expense category exposes the six requested quick-expense presets
+PASS: quick-expense presets route through a real event instead of display-only buttons
+PASS: quick daily-expense action opens a voucher against account 5200 (or active daily-expense fallback)
+PASS: quick daily-expense controls are permission-gated
+PASS: operating-expense category includes a real breakdown panel
+PASS: operating-expense breakdown excludes deleted/archived transactions
+PASS: operating-expense breakdown is scoped to current calendar month
+PASS: party vouchers prefer configured default cashbox then main cashbox
+PASS: expense vouchers default to the debit/expense direction
+PASS: personal drawings trigger the requested accounting warning
+PASS: transaction editor uses an explicit allow-list of editable party voucher types
+PASS: quick actions, expense breakdown and account grid occupy separate layout rows
+RESULT: ACCOUNTS STAGE REGRESSION STATIC CHECKS PASSED.
+LIMITATION: This test inspects source only; it does not compile C# or execute WPF/SQLite/Firebase.

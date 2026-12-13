@@ -1,0 +1,124 @@
+PASS: Android V1.3.77 Product schema field id
+PASS: Android V1.3.77 Product schema field code
+PASS: Android V1.3.77 Product schema field barcode
+PASS: Android V1.3.77 Product schema field name
+PASS: Android V1.3.77 Product schema field category
+PASS: Android V1.3.77 Product schema field unit
+PASS: Android V1.3.77 Product schema field purchasePrice
+PASS: Android V1.3.77 Product schema field salePrice
+PASS: Android V1.3.77 Product schema field lastPurchasePrice
+PASS: Android V1.3.77 Product schema field avgCost
+PASS: Android V1.3.77 Product schema field minStock
+PASS: Android V1.3.77 Product schema field openingQty
+PASS: Android V1.3.77 Product schema field currentQty
+PASS: Android V1.3.77 Product schema field warehouseQty
+PASS: Android V1.3.77 Product schema field supplierId
+PASS: Android V1.3.77 Product schema field addedDate
+PASS: Android V1.3.77 Product schema field description
+PASS: Android V1.3.77 Product schema field isArchived
+PASS: Android V1.3.77 Product schema field isDeleted
+PASS: Android V1.3.77 Product schema field isComposite
+PASS: Android V1.3.77 Product schema field compositeComponents
+PASS: Android V1.3.77 Product schema field updatedAt
+PASS: Android V1.3.77 Warehouse schema field id
+PASS: Android V1.3.77 Warehouse schema field name
+PASS: Android V1.3.77 Warehouse schema field location
+PASS: Android V1.3.77 Warehouse schema field isDefault
+PASS: Android V1.3.77 Warehouse schema field isDeleted
+PASS: Android V1.3.77 Warehouse schema field updatedAt
+PASS: Android V1.3.77 CompositeComponent schema includes productId and quantity
+PASS: Wholesale price is explicitly documented as a Windows-only extension, not an Android Product field
+PASS: Pinned Android V1.3.77 parity manifest is present and versioned
+PASS: All project XAML files parse as XML (37 files)
+PASS: ProductsView contains txtSearch
+PASS: ProductsView contains cmbCategory
+PASS: ProductsView contains cmbWarehouse
+PASS: ProductsView contains cmbStockState
+PASS: ProductsView contains cmbSort
+PASS: ProductsView contains txtBarcodeScanner
+PASS: ProductsView contains btnNewProduct
+PASS: ProductsView contains btnNewComposite
+PASS: ProductsView contains btnCategories
+PASS: ProductsView contains btnWarehouses
+PASS: ProductsView contains btnTransfer
+PASS: ProductsView contains btnAdjust
+PASS: ProductsView contains btnMovement
+PASS: ProductsView contains btnShowArchived
+PASS: ProductsView contains btnRestoreSelected
+PASS: ProductEditor contains txtName
+PASS: ProductEditor contains txtCode
+PASS: ProductEditor contains txtBarcode
+PASS: ProductEditor contains cmbCategory
+PASS: ProductEditor contains txtUnit
+PASS: ProductEditor contains txtPurchase
+PASS: ProductEditor contains txtSale
+PASS: ProductEditor contains txtWholesale
+PASS: ProductEditor contains txtQuantity
+PASS: ProductEditor contains cmbWarehouse
+PASS: ProductEditor contains txtMinimum
+PASS: ProductEditor contains txtDescription
+PASS: ProductEditor contains chkOpeningStockJournal
+PASS: Barcode generator button is connected in ProductEditor
+PASS: Product codes are generated sequentially from existing P- codes
+PASS: A dedicated EAN-13 internal barcode generator exists
+PASS: EAN-13 known vector 4006381333931 validates
+PASS: Generated internal barcode is 13 numeric digits and checksum-valid
+PASS: Name/code/barcode uniqueness includes archived and deleted rows
+PASS: Product price/minStock validation rejects negative/non-finite values
+PASS: Warehouse transfer requires two distinct active warehouses
+PASS: Warehouse transfer cannot create stock from nothing even with negative sales enabled
+PASS: Warehouse transfer updates per-warehouse map and total quantity
+PASS: Warehouse transfer posts paired transfer-out and transfer-in movements
+PASS: Product save validates all price inputs and prevents archived/deleted ID resurrection
+PASS: Editing quantity routes through the stock adjustment engine
+PASS: Purchase-price edit updates average/last cost and preserves the calculated stock-adjustment average
+PASS: Opening stock can create balanced inventory/retained-earnings journal
+PASS: Opening stock movement is created and product/journal are committed as a batch
+PASS: Category creation/rename/delete use store category fields and update linked products
+PASS: Base categories عام and أخرى cannot be deleted
+PASS: Warehouse creation rejects duplicate names and archived/deleted IDs
+PASS: Default warehouse and per-warehouse default flags are committed atomically
+PASS: WH-MAIN cannot be deleted
+PASS: Default warehouse cannot be deleted
+PASS: Warehouse deletion is blocked by balances, invoices, movement or stock adjustments
+PASS: Warehouse mutations are soft-deleted/synced rather than silently omitted
+PASS: Product archive retains related history and distinguishes logical delete
+PASS: Product restore clears both soft-delete and archive flags
+PASS: Composite product cannot take over an item used by another composite
+PASS: Composite components reject non-finite, zero and negative quantities
+PASS: Composite availability is calculated from component and warehouse quantities
+PASS: Composite item cannot be used as its own component or another composite component
+PASS: Stock adjustment validates non-negative actual quantities and a live product/warehouse
+PASS: Stock adjustment creates balanced inventory/variance journal and stock movement
+PASS: ProductsView performs live search/category/warehouse/stock filters and sorting
+PASS: Selected warehouse filter reads warehouseQty rather than hiding secondary-warehouse stock
+PASS: Composite item available quantity is recalculated from components
+PASS: Archive view includes both archived and logically deleted products
+PASS: Archive view can restore logical deletes and archived rows
+PASS: Product category and warehouse buttons are permission-gated
+PASS: Cost column and inventory cost summaries honor view_product_cost
+PASS: Virtual composite stock is excluded from total stock asset valuations in product footer
+PASS: Barcode scanner Enter event is connected and routed to scan handler
+PASS: Unknown scanned barcode opens new product editor with scanned barcode prefilled and cost permission
+PASS: Duplicate barcode scan shows warning instead of selecting ambiguously
+PASS: Product editor and composite editor both offer generated barcode
+PASS: Stock movement translates Android return literal labels
+PASS: Movement history reconstructs chronological running quantity balance per warehouse
+PASS: Inventory cost impact is hidden without view_product_cost permission
+PASS: Composite editor cost summary is permission-gated
+PASS: Product editor hides both purchase-cost label and input without view_product_cost
+PASS: Product editor preserves existing purchase cost when user cannot view it
+PASS: Purchase invoice quick-add stores supplied cost without revealing the cost field
+PASS: MainWindow product create/edit/barcode paths pass view_product_cost explicitly
+PASS: Windows project file parses as XML
+PASS: Windows project retains .NET Framework 4.8 / x86 / C# 7.3 settings
+PASS: New C# source explicitly included in csproj: Domain\ProductCatalogEngine.cs
+PASS: New C# source explicitly included in csproj: Views\ProductCatalogManagerWindows.cs
+PASS: New C# source explicitly included in csproj: Views\CompositeProductEditorWindow.cs
+PASS: Product page/editor/movement XAML files are WPF Page items
+PASS: Modified product C# files avoid common C# 8+ syntax
+PASS: Composite editor exposes the two-argument constructor used by MainWindow
+PASS: MainWindow constructs the composite editor with matching signature and permission context
+PASS: Stock adjustment constructor call sites match the optional cost-visibility argument
+RESULT: 122 product/catalog stage static checks passed; 0 failed.
+LIMITATION: source/XML checks only. No C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync or Windows 7 execution was available.

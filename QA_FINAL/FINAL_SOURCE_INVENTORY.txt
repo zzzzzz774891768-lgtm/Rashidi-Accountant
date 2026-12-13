@@ -1,0 +1,10 @@
+Reference: Android V1.3.77 uploaded archive
+Windows base: Stage-15-Patched-v3 uploaded archive
+Pinned manifest: Docs/ANDROID_V1.3.77_PARITY_MANIFEST.json
+Settings categories: 15
+Reports: 18
+Granular permissions: 40
+Store config contract keys: 133 (source-reference coverage only)
+Product schema fields: 22
+Warehouse schema fields: 6
+Top navigation destinations: 5

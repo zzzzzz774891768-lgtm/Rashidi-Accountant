@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Newtonsoft.Json.Linq;
 
 namespace Rashidi.Accountant.Windows.Services
 {
@@ -27,9 +28,10 @@ namespace Rashidi.Accountant.Windows.Services
         private const double HeaderCardHeight = 130.0;
         private const double TableTop = 166.0;
         private const double TableHeaderHeight = 32.0;
-        private const double TableBottomLimit = 912.0;
-        private const double SummaryTop = 930.0;
+        private const double TableBottomLimit = 870.0;
+        private const double SummaryTop = 888.0;
         private const double SummaryHeight = 76.0;
+        private const double SignatureTop = 978.0;
         private const double FooterLineY = 1080.0;
         private const double FooterY = 1087.0;
         private const int MaxRowsPerPage = 24;
@@ -63,7 +65,7 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         public static void ExportAccountDirectory(string filePath, string storeName, string storeAddress, string storePhone,
-            string categoryTitle, string userName, IList<AccountDirectoryRow> rows)
+            string categoryTitle, string userName, IList<AccountDirectoryRow> rows, JObject storeSettings = null)
         {
             var safeRows = rows ?? new List<AccountDirectoryRow>();
             var headers = new List<string> { "م", "اسم الحساب", "التصنيف", "الهاتف", "رقم الحساب", "الرصيد (له / عليه)", "الحالة" };
@@ -80,12 +82,12 @@ namespace Rashidi.Accountant.Windows.Services
             var subtitle = String.IsNullOrWhiteSpace(categoryTitle) ? "دليل الحسابات" : categoryTitle;
             var summary = "عدد الحسابات: " + safeRows.Count.ToString("N0", CultureInfo.InvariantCulture);
             ExportGridReport(filePath, storeName, storeAddress, storePhone, "دليل الحسابات", subtitle,
-                summary, userName, headers, gridRows);
+                summary, userName, headers, gridRows, storeSettings);
         }
 
         public static void ExportAccountStatement(string filePath, string storeName, string storeAddress, string storePhone,
             string accountName, string accountMeta, string periodSummary, string previousBalance, string currentBalance,
-            string balanceStatus, string currency, string userName, IList<StatementRow> rows)
+            string balanceStatus, string currency, string userName, IList<StatementRow> rows, JObject storeSettings = null)
         {
             var safeRows = rows ?? new List<StatementRow>();
             var headers = new List<string>
@@ -105,16 +107,15 @@ namespace Rashidi.Accountant.Windows.Services
                 row == null ? "-" : row.Alayh ?? "-",
                 row == null ? "-" : row.Balance ?? "-"
             }).ToList();
-            var summaryParts = new[]
-            {
-                previousBalance,
-                periodSummary,
-                "الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty)
-            }.Where(value => !String.IsNullOrWhiteSpace(value));
+            var showBalance = ReadStoreBool(storeSettings, "showRemainingBalanceOnPrint", true);
+            var summaryParts = new List<string>();
+            if (showBalance && !String.IsNullOrWhiteSpace(previousBalance)) summaryParts.Add(previousBalance);
+            if (!String.IsNullOrWhiteSpace(periodSummary)) summaryParts.Add(periodSummary);
+            if (showBalance) summaryParts.Add("الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty));
             var summary = String.Join("    •    ", summaryParts);
             ExportGridReport(filePath, storeName, storeAddress, storePhone,
                 "كشف حساب: " + (accountName ?? "حساب"), accountMeta ?? String.Empty,
-                summary, userName, headers, gridRows);
+                summary, userName, headers, gridRows, storeSettings);
         }
 
         /// <summary>
@@ -123,7 +124,7 @@ namespace Rashidi.Accountant.Windows.Services
         /// </summary>
         public static void ExportGridReport(string filePath, string storeName, string storeAddress, string storePhone,
             string title, string subtitle, string summary, string userName, IList<string> headers,
-            IList<IList<string>> rows)
+            IList<IList<string>> rows, JObject storeSettings = null)
         {
             if (String.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("مسار ملف PDF مطلوب.", "filePath");
             if (headers == null || headers.Count == 0) throw new ArgumentException("يجب تحديد أعمدة التقرير.", "headers");
@@ -138,26 +139,29 @@ namespace Rashidi.Accountant.Windows.Services
             var availableTableHeight = TableBottomLimit - TableTop - headerHeight;
             var rowsPerPage = Math.Max(1, Math.Min(MaxRowsPerPage, (int)Math.Floor(availableTableHeight / rowHeight)));
             var pageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(1, safeRows.Count) / (double)rowsPerPage));
+            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString());
+            var footerNote = storeSettings == null ? String.Empty : (storeSettings["invoiceFooterNote"]?.ToString() ?? String.Empty).Trim();
+            var showSignatures = ReadStoreBool(storeSettings, "showPdfSignatures", true);
 
             WritePdf(filePath, pageCount, pageIndex =>
             {
                 var pageRows = safeRows.Skip(pageIndex * rowsPerPage).Take(rowsPerPage).ToList();
                 return RenderGridReportPage(storeName, storeAddress, storePhone, title, subtitle, summary,
                     userName, safeHeaders, pageRows, safeRows.Count, pageIndex + 1, pageCount,
-                    rowHeight, headerHeight, pageRows.Count == 0 && safeRows.Count == 0);
+                    rowHeight, headerHeight, pageRows.Count == 0 && safeRows.Count == 0, logo, footerNote, showSignatures);
             });
         }
 
         private static byte[] RenderGridReportPage(string storeName, string storeAddress, string storePhone,
             string title, string subtitle, string summary, string userName, IList<string> headers,
             IList<IList<string>> rows, int totalRows, int pageNumber, int pageCount,
-            double rowHeight, double headerHeight, bool showEmptyMessage)
+            double rowHeight, double headerHeight, bool showEmptyMessage, BitmapSource logo, string footerNote, bool showSignatures)
         {
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
-                DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows);
+                DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows, logo);
 
                 var widths = ComputeSmartColumnWidths(headers, PageWidth - Margin * 2);
                 var tableBottom = DrawFullGridTable(dc, headers, rows, widths, rowHeight, headerHeight, showEmptyMessage);
@@ -165,14 +169,11 @@ namespace Rashidi.Accountant.Windows.Services
                 if (pageNumber == pageCount)
                 {
                     var summaryY = Math.Max(SummaryTop, tableBottom + 16.0);
-                    if (summaryY + SummaryHeight <= FooterLineY - 12)
-                    {
-                        DrawSummaryPanel(dc, summary ?? String.Empty, summaryY, SummaryHeight);
-                    }
-                    else
-                    {
-                        DrawSummaryPanel(dc, summary ?? String.Empty, FooterLineY - SummaryHeight - 12, SummaryHeight);
-                    }
+                    if (summaryY + SummaryHeight > SignatureTop - 8) summaryY = SummaryTop;
+                    var finalSummary = String.IsNullOrWhiteSpace(footerNote) ? (summary ?? String.Empty) :
+                        ((summary ?? String.Empty).Trim() + (String.IsNullOrWhiteSpace(summary) ? String.Empty : "    •    ") + "ملاحظة: " + footerNote);
+                    DrawSummaryPanel(dc, finalSummary, summaryY, SummaryHeight);
+                    if (showSignatures) DrawSignaturePanel(dc, SignatureTop);
                 }
 
                 DrawFooter(dc, userName, pageNumber, pageCount, totalRows);
@@ -192,27 +193,43 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         private static void DrawReportHeader(DrawingContext dc, string storeName, string storeAddress,
-            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows)
+            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows, BitmapSource logo)
         {
             var headerRect = new Rect(Margin, HeaderTop, PageWidth - Margin * 2, HeaderCardHeight);
             dc.DrawRoundedRectangle(Brushes.White, new Pen(Brush(Color.FromRgb(15, 23, 42)), 1.15), headerRect, 7, 7);
             dc.DrawRoundedRectangle(Brush(Color.FromRgb(253, 230, 138)), null,
                 new Rect(headerRect.X, headerRect.Y, headerRect.Width, 5), 3, 3);
 
+            if (logo != null)
+            {
+                // Keep the uploaded store logo's original aspect ratio; Android uses FitCenter
+                // rather than stretching the logo to fill a square.
+                var boxSize = 62.0;
+                var sourceWidth = Math.Max(1.0, logo.Width);
+                var sourceHeight = Math.Max(1.0, logo.Height);
+                var scale = Math.Min(boxSize / sourceWidth, boxSize / sourceHeight);
+                var drawWidth = sourceWidth * scale;
+                var drawHeight = sourceHeight * scale;
+                var drawX = Margin + 10 + (boxSize - drawWidth) / 2.0;
+                var drawY = HeaderTop + 16 + (boxSize - drawHeight) / 2.0;
+                dc.DrawImage(logo, new Rect(drawX, drawY, drawWidth, drawHeight));
+            }
+            var textLeft = logo == null ? Margin + 10 : Margin + 78;
+            var textWidth = PageWidth - Margin * 2 - (textLeft - Margin) - 10;
             DrawText(dc, String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
-                new Rect(Margin + 10, 31, PageWidth - Margin * 2 - 20, 24), 15.5, true,
+                new Rect(textLeft, 31, textWidth, 24), 15.5, true,
                 Color.FromRgb(15, 23, 42), TextAlignment.Center, 1);
             var contact = String.Join("    •    ", new[] { storeAddress, storePhone }.Where(value => !String.IsNullOrWhiteSpace(value)));
-            DrawText(dc, contact, new Rect(Margin + 10, 56, PageWidth - Margin * 2 - 20, 17), 9.2, false,
+            DrawText(dc, contact, new Rect(textLeft, 56, textWidth, 17), 9.2, false,
                 Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
-            DrawText(dc, title ?? "تقرير", new Rect(Margin + 10, 75, PageWidth - Margin * 2 - 20, 25), 14.5, true,
+            DrawText(dc, title ?? "تقرير", new Rect(textLeft, 75, textWidth, 25), 14.5, true,
                 Color.FromRgb(30, 64, 175), TextAlignment.Center, 1);
-            DrawText(dc, subtitle ?? String.Empty, new Rect(Margin + 12, 101, PageWidth - Margin * 2 - 24, 18), 9.0, false,
+            DrawText(dc, subtitle ?? String.Empty, new Rect(textLeft, 101, textWidth, 18), 9.0, false,
                 Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
             var summaryText = summary ?? String.Empty;
             if (String.IsNullOrWhiteSpace(summaryText))
                 summaryText = "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
-            DrawText(dc, summaryText, new Rect(Margin + 12, 121, PageWidth - Margin * 2 - 24, 24), 9.0, true,
+            DrawText(dc, summaryText, new Rect(textLeft, 121, textWidth, 24), 9.0, true,
                 Color.FromRgb(30, 41, 59), TextAlignment.Right, 2);
         }
 
@@ -312,7 +329,21 @@ namespace Rashidi.Accountant.Windows.Services
                 new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.25), rect, 6, 6);
             DrawText(dc, String.IsNullOrWhiteSpace(summary) ? "اكتمل عرض جميع السجلات." : summary,
                 new Rect(rect.X + 12, rect.Y + 8, rect.Width - 24, rect.Height - 16), 10.0, true,
-                Color.FromRgb(17, 24, 39), TextAlignment.Right, 3);
+                Color.FromRgb(17, 24, 39), TextAlignment.Right, 4);
+        }
+
+        private static void DrawSignaturePanel(DrawingContext dc, double y)
+        {
+            var labels = new[] { "المحاسب", "المستلم", "الاعتماد" };
+            var width = (PageWidth - Margin * 2) / 3.0;
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var x = Margin + i * width;
+                var lineY = y + 31;
+                dc.DrawLine(new Pen(Brush(Color.FromRgb(15, 23, 42)), 0.9), new Point(x + 18, lineY), new Point(x + width - 18, lineY));
+                DrawText(dc, labels[i], new Rect(x + 10, y + 38, width - 20, 15), 8.5, true,
+                    Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
+            }
         }
 
         private static void DrawFooter(DrawingContext dc, string userName, int pageNumber, int pageCount, int totalRows)
@@ -395,6 +426,31 @@ namespace Rashidi.Accountant.Windows.Services
             bool bold, Color color, TextAlignment alignment, int maxLines)
         {
             DrawCellText(dc, value, bounds, size, bold, color, alignment, maxLines);
+        }
+
+        private static bool ReadStoreBool(JObject store, string key, bool fallback)
+        {
+            if (store == null || store[key] == null || store[key].Type == JTokenType.Null) return fallback;
+            bool value; return Boolean.TryParse(store[key].ToString(), out value) ? value : fallback;
+        }
+
+        private static BitmapSource DecodeLogo(string dataUrl)
+        {
+            if (String.IsNullOrWhiteSpace(dataUrl)) return null;
+            var marker = dataUrl.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
+            if (marker < 0) return null;
+            try
+            {
+                var bytes = Convert.FromBase64String(dataUrl.Substring(marker + 7));
+                var image = new BitmapImage();
+                using (var stream = new MemoryStream(bytes))
+                {
+                    image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream;
+                    image.DecodePixelWidth = 300; image.EndInit(); image.Freeze();
+                }
+                return image;
+            }
+            catch { return null; }
         }
 
         private static SolidColorBrush Brush(Color color) { return new SolidColorBrush(color); }
