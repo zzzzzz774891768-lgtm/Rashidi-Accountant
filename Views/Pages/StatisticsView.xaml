@@ -1,95 +1,56 @@
 ﻿<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.StatisticsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             FlowDirection="RightToLeft"
-             Background="{StaticResource AppBackgroundBrush}"
-             FontFamily="Segoe UI">
+             FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
     <UserControl.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
-            <Setter Property="Padding" Value="12,7" />
-            <Setter Property="Margin" Value="3" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="9,4" /><Setter Property="MinHeight" Value="28" /><Setter Property="FontSize" Value="12" />
-            <Setter Property="Background" Value="#F6F1E6" />
-            <Setter Property="Foreground" Value="#1E2A38" /><Setter Property="BorderBrush" Value="#E4D9C2" />
+            <Setter Property="Padding" Value="9,4"/><Setter Property="Margin" Value="3"/>
+            <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="29"/><Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="#F6F1E6"/><Setter Property="Foreground" Value="#1E2A38"/><Setter Property="BorderBrush" Value="#E4D9C2"/>
         </Style>
         <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
-            <Setter Property="AutoGenerateColumns" Value="False" />
-            <Setter Property="CanUserAddRows" Value="False" />
-            <Setter Property="IsReadOnly" Value="True" />
-            <Setter Property="HeadersVisibility" Value="Column" />
-            <Setter Property="GridLinesVisibility" Value="All" />
-            <Setter Property="RowHeight" Value="27" /><Setter Property="MinRowHeight" Value="25" /><Setter Property="ColumnHeaderHeight" Value="31" />
-            <Setter Property="AlternatingRowBackground" Value="#FCF8F0" />
-            <Setter Property="Background" Value="White" />
+            <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/>
+            <Setter Property="RowHeight" Value="29"/><Setter Property="ColumnHeaderHeight" Value="32"/>
+            <Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/>
         </Style>
     </UserControl.Resources>
-
-    <Grid Margin="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <DockPanel LastChildFill="True">
-            <Button DockPanel.Dock="Left" Content="فتح التقارير التفصيلية"
-                    Click="OpenReports_Click" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold" />
+    <Grid Margin="9">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,5">
+            <Button DockPanel.Dock="Left" Content="فتح التقارير التفصيلية" Click="OpenReports_Click" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold"/>
             <StackPanel>
-                <TextBlock Text="الإحصائيات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" />
-                <TextBlock Text="مؤشرات مستقلة عن الرئيسية: المبيعات، الربح، المشتريات، المصروفات، الأصناف والعملاء."
-                           Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,5" TextWrapping="Wrap" />
+                <TextBlock Text="الإحصائيات" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+                <TextBlock Text="مؤشرات الأداء وتحليل الفترة المالية، مع فصل الأرصدة الحالية عن حركة الفترة المحددة." Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </DockPanel>
-
-        <UniformGrid Grid.Row="1" Columns="4" Margin="0,2,0,6">
-            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="10,7" Margin="3" CornerRadius="9">
-                <StackPanel>
-                    <TextBlock Text="إجمالي المبيعات" Foreground="{StaticResource AppMutedBrush}" FontSize="11" />
-                    <TextBlock x:Name="txtSalesMetric" Text="—" FontSize="18" FontWeight="Bold" Foreground="#142B45" />
-                </StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="10,7" Margin="3" CornerRadius="9">
-                <StackPanel>
-                    <TextBlock Text="صافي الربح" Foreground="{StaticResource AppMutedBrush}" FontSize="11" />
-                    <TextBlock x:Name="txtProfitMetric" Text="—" FontSize="18" FontWeight="Bold" Foreground="#15803D" />
-                </StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="10,7" Margin="3" CornerRadius="9">
-                <StackPanel>
-                    <TextBlock Text="المشتريات" Foreground="{StaticResource AppMutedBrush}" FontSize="11" />
-                    <TextBlock x:Name="txtPurchasesMetric" Text="—" FontSize="18" FontWeight="Bold" Foreground="#1D4ED8" />
-                </StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="10,7" Margin="3" CornerRadius="9">
-                <StackPanel>
-                    <TextBlock Text="المصروفات" Foreground="{StaticResource AppMutedBrush}" FontSize="11" />
-                    <TextBlock x:Name="txtExpensesMetric" Text="—" FontSize="18" FontWeight="Bold" Foreground="#B45309" />
-                </StackPanel>
-            </Border>
+        <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="5" Margin="0,0,0,6">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="الفترة" Foreground="{StaticResource AppPrimaryBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="5,0,8,0"/>
+                <Button Content="اليوم" Tag="today" Click="QuickDate_Click"/>
+                <Button Content="الأسبوع" Tag="week" Click="QuickDate_Click"/>
+                <Button Content="الشهر" Tag="month" Click="QuickDate_Click"/>
+                <TextBlock Text="من" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="8,0,2,0"/>
+                <DatePicker x:Name="dpFrom" Width="145" Margin="3,0" SelectedDateChanged="DateRange_Changed"/>
+                <TextBlock Text="إلى" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="5,0,2,0"/>
+                <DatePicker x:Name="dpTo" Width="145" Margin="3,0" SelectedDateChanged="DateRange_Changed"/>
+            </WrapPanel>
+        </Border>
+        <UniformGrid Grid.Row="2" Columns="6" Margin="-2,0,-2,6">
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="المبيعات" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtSalesMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#142B45"/></StackPanel></Border>
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="صافي الربح" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtProfitMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#15803D"/></StackPanel></Border>
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="المشتريات" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtPurchasesMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#1D4ED8"/></StackPanel></Border>
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="المصروفات" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtExpensesMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#B45309"/></StackPanel></Border>
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="السيولة الحالية" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtLiquidityMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#0F766E"/></StackPanel></Border>
+            <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="8,6" Margin="2" CornerRadius="8"><StackPanel><TextBlock Text="قيمة المخزون" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/><TextBlock x:Name="txtInventoryMetric" Text="—" FontSize="17" FontWeight="Bold" Foreground="#6D28D9"/></StackPanel></Border>
         </UniformGrid>
-
-        <!-- The grid gets a bounded star-sized row so large datasets scroll inside the grid. -->
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
-                CornerRadius="10" Padding="6">
+        <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="6">
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <TextBlock Text="تحليل الفترة" FontSize="13" FontWeight="Bold" Foreground="#4A3708" Margin="1,1,1,2" />
-                <TextBlock x:Name="txtStatisticsSummary" Grid.Row="1"
-                           Text="تحتاج المؤشرات إلى استكمال محرك المطابقة الرقمية مع Android."
-                           Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,5" />
-                <DataGrid x:Name="gridRecords" Grid.Row="2"
-                          ScrollViewer.VerticalScrollBarVisibility="Auto"
-                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="المؤشر" Binding="{Binding Name}" Width="2*" />
-                        <DataGridTextColumn Header="القيمة" Binding="{Binding Total}" Width="1*" />
-                        <DataGridTextColumn Header="مقارنة" Binding="{Binding Status}" Width="1*" />
-                    </DataGrid.Columns>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <TextBlock Text="تحليل الفترة" FontSize="13" FontWeight="Bold" Foreground="#4A3708" Margin="1,1,1,2"/>
+                <TextBlock x:Name="txtStatisticsSummary" Grid.Row="1" Text="اختر فترة لعرض المؤشرات." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,5"/>
+                <DataGrid x:Name="gridRecords" Grid.Row="2" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <DataGrid.Columns><DataGridTextColumn Header="المؤشر" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="القيمة" Binding="{Binding Total}" Width="1*"/><DataGridTextColumn Header="مقارنة / توضيح" Binding="{Binding Status}" Width="2*"/></DataGrid.Columns>
                 </DataGrid>
             </Grid>
         </Border>

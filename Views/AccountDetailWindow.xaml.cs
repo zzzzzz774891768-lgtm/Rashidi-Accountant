@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -29,6 +29,8 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly Action<JObject, Window> _createInvoice;
         private readonly Action<string, Window> _openInvoice;
         private List<LedgerRow> _rows = new List<LedgerRow>();
+        private bool _settingDateFilters;
+        private bool _filterRefreshPending;
 
         public AccountDetailWindow(AccountingWorkspaceService workspace, JObject account, FirebaseSession session, Action changed, Action<JObject, Window> createInvoice = null, Action<string, Window> openInvoice = null)
         {
@@ -67,12 +69,16 @@ namespace Rashidi.Accountant.Windows.Views
             var id = (string)_account["id"] ?? "";
             var explicitOpening = transactions.Any(tx => IsOpeningForAccount(tx, id));
             var running = explicitOpening ? 0d : MoneyMath.D(_account, "openingBalance");
-            var fromDate = NormalizeDateFilter(txtFromDate.Text);
-            var toDate = NormalizeDateFilter(txtToDate.Text);
+            var fromDate = NormalizeDateFilter(dpFromDate.SelectedDate.HasValue ? dpFromDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : String.Empty);
+            var toDate = NormalizeDateFilter(dpToDate.SelectedDate.HasValue ? dpToDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : String.Empty);
             if (fromDate.Length > 0 && toDate.Length > 0 && String.CompareOrdinal(fromDate, toDate) > 0)
             {
                 var swap = fromDate; fromDate = toDate; toDate = swap;
-                txtFromDate.Text = fromDate; txtToDate.Text = toDate;
+                _settingDateFilters = true;
+                DateTime fromValue, toValue;
+                if (DateTime.TryParseExact(fromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fromValue)) dpFromDate.SelectedDate = fromValue;
+                if (DateTime.TryParseExact(toDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out toValue)) dpToDate.SelectedDate = toValue;
+                _settingDateFilters = false;
             }
             var periodOpening = running;
             var visibleRows = new List<LedgerRow>();
@@ -155,7 +161,10 @@ namespace Rashidi.Accountant.Windows.Views
             var exceededCreditLimit = isCustomer && creditLimitEnabled && creditLimit > 0.005d && customerDebt > creditLimit + 0.005d;
             txtCreditWarning.Visibility = exceededCreditLimit ? Visibility.Visible : Visibility.Collapsed;
             if (exceededCreditLimit) txtCreditWarning.Text = "تنبيه: المبلغ المستحق لنا على العميل " + Format(customerDebt) + " تجاوز حد التعامل المحدد " + Format(creditLimit) + " بمقدار " + Format(customerDebt - creditLimit) + ".";
-            txtPreviousBalance.Text = "الرصيد السابق: " + Format(periodOpening);
+            txtFooterLahu.Text = Format(lahuTotal);
+            txtFooterAlayh.Text = Format(alayhTotal);
+            txtFooterPrevious.Text = Format(periodOpening);
+            txtFooterNet.Text = Format(fullBalance);
             txtPeriodSummary.Text = "الحركات المعروضة: " + visibleRows.Count.ToString("N0", CultureInfo.InvariantCulture) + " • له: " + Format(lahuTotal) + " • عليه: " + Format(alayhTotal);
             var isArchived = MoneyMath.B(_account, "isArchived");
             btnArchiveAccount.Visibility = isArchived ? Visibility.Collapsed : Visibility.Visible;
@@ -169,7 +178,6 @@ namespace Rashidi.Accountant.Windows.Views
             btnAccountInvoice.Visibility = category == "customer" || category == "supplier" ? Visibility.Visible : Visibility.Collapsed;
             btnAccountInvoice.IsEnabled = _createInvoice != null && !isArchived && (category == "customer" ? _session.Can("create_sales") : _session.Can("create_purchases"));
             btnVoucher.IsEnabled = CanAddTransactionForAccount(category);
-            btnManualJournal.IsEnabled = _session.Can("manage_accounts");
             btnEditAccount.IsEnabled = (_session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"))) && !isArchived;
             btnWhatsApp.IsEnabled = _session.Can("send_whatsapp") && (!String.IsNullOrWhiteSpace((string)_account["phone"]) || !String.IsNullOrWhiteSpace((string)_account["whatsapp"]));
             btnPrintLedger.IsEnabled = _session.Can("export_share_pdf");
@@ -338,19 +346,13 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
-        private void ApplyFilters_Click(object sender, RoutedEventArgs e)
+        private void DateFilter_Changed(object sender, RoutedEventArgs e)
         {
+            if (_settingDateFilters || _filterRefreshPending) return;
+            _filterRefreshPending = true;
             try { LoadStatement(); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "تحقق من نطاق التاريخ", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        }
-
-        private void ClearFilters_Click(object sender, RoutedEventArgs e)
-        {
-            txtFromDate.Text = String.Empty;
-            txtToDate.Text = String.Empty;
-            txtLedgerSearch.Text = String.Empty;
-            cmbLedgerType.SelectedIndex = 0;
-            LoadStatement();
+            finally { _filterRefreshPending = false; }
         }
 
         private void ArchiveAccount_Click(object sender, RoutedEventArgs e)
@@ -441,17 +443,6 @@ namespace Rashidi.Accountant.Windows.Views
             catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح السند", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
 
-        private void ManualJournal_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية إنشاء القيود."); return; }
-            try
-            {
-                var editor = new ManualJournalWindow(_workspace, _session) { Owner = this };
-                if (editor.ShowDialog() == true) { LoadStatement(); if (_changed != null) _changed(); }
-            }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح القيد المزدوج", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        }
-
         private void Edit_Click(object sender, RoutedEventArgs e)
         {
             var category = (string)_account["category"] ?? "";
@@ -498,27 +489,29 @@ namespace Rashidi.Accountant.Windows.Views
                     Date = row.Date, Reference = row.Reference, Type = row.Type, Description = row.Description,
                     Counterpart = row.Counterpart, UserName = row.UserName, Lahu = row.Lahu, Alayh = row.Alayh, Balance = row.Balance
                 }).ToList();
-                var headers = new List<string> { "التاريخ والوقت", "رقم المرجع", "نوع الحركة", "البيان والتفاصيل", "الحساب المقابل", "المستخدم", "له", "عليه", "الرصيد التراكمي" };
+                var headers = new List<string> { "م", "التاريخ", "البيان / التفاصيل", "له (+)", "عليه (-)", "الرصيد" };
                 var previewRows = pdfRows.Select(row => (IList<string>)new List<string>
                 {
-                    row.Date, row.Reference, row.Type, row.Description, row.Counterpart, row.UserName, row.Lahu, row.Alayh, row.Balance
+                    row.Date,
+                    String.Join(" • ", new[] { row.Reference, row.Type, row.Description, row.Counterpart, row.UserName }.Where(value => !String.IsNullOrWhiteSpace(value))),
+                    row.Lahu, row.Alayh, row.Balance
                 }).ToList();
                 var currency = First(store, "currencySymbol", "currency", "currencyCode");
                 if (String.IsNullOrWhiteSpace(currency)) currency = "ر.ي";
-                var periodFrom = String.IsNullOrWhiteSpace(txtFromDate.Text) ? "البداية" : txtFromDate.Text.Trim();
-                var periodTo = String.IsNullOrWhiteSpace(txtToDate.Text) ? "حتى الآن" : txtToDate.Text.Trim();
+                var periodFrom = dpFromDate.SelectedDate.HasValue ? dpFromDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "البداية";
+                var periodTo = dpToDate.SelectedDate.HasValue ? dpToDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "حتى الآن";
                 var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + txtPeriodSummary.Text;
                 var showBalanceOnPrint = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
                 var summary = showBalanceOnPrint
-                    ? txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text
+                    ? "الرصيد السابق: " + txtFooterPrevious.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text
                     : periodLabel;
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, txtAccountMeta.Text, summary, headers, previewRows,
                     safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                     {
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
-                            accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
+                            accountName, txtAccountMeta.Text, periodLabel, "الرصيد السابق: " + txtFooterPrevious.Text, txtCurrentBalance.Text,
                             txtBalanceStatus.Text, currency, _session.Name, pdfRows, store);
-                    });
+                    }, storeName, First(store, "address"), First(store, "phone"), First(store, "logoDataUrl"));
             }
             catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة كشف الحساب: " + ex.GetBaseException().Message, "كشف الحساب", MessageBoxButton.OK, MessageBoxImage.Error); }
         }

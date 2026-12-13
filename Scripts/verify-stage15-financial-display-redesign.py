@@ -63,8 +63,8 @@ check('Lahu = "—", Alayh = "—"' in ledger_cs,
       'Opening and previous-balance rows have the new Lahu/Alayh bindings')
 check('Header="له" Binding="{Binding Lahu}"' in ledger_xaml and 'Header="عليه" Binding="{Binding Alayh}"' in ledger_xaml,
       'Account statement grid labels only له / عليه')
-check('"المستخدم", "له", "عليه", "الرصيد التراكمي"' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service,
-      'Statement PDF uses the same له / عليه columns and row fields')
+check('var headers = new List<string> { "م", "التاريخ", "البيان / التفاصيل", "له (+)", "عليه (-)", "الرصيد" }' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service and 'row.Balance' in pdf_service,
+      'Statement PDF uses the requested numbered details, له / عليه and balance columns')
 check('• له: ' in ledger_cs and '• عليه: ' in ledger_cs and 'إجمالي له:' in ledger_cs and 'إجمالي عليه:' in ledger_cs,
       'Statement summaries and WhatsApp message use له / عليه')
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -323,7 +323,7 @@ namespace Rashidi.Accountant.Windows.Domain
                             var id = S(item, "productId", S(item, "name"));
                             if (String.IsNullOrWhiteSpace(id)) continue;
                             double[] values;
-                            if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                            if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
                             var qty = Math.Max(0d, D(item, "qty"));
                             var itemQtyTotal = qtyByProduct.ContainsKey(id) ? qtyByProduct[id] : qty;
                             var legacyReturnedQty = 0d;
@@ -337,6 +337,10 @@ namespace Rashidi.Accountant.Windows.Domain
                             values[0] += sign * netQty;
                             values[1] += sign * netQty * unitNet;
                             values[2] += sign * netQty * unitCost;
+                            values[3] += legacyReturnedQty;
+                            values[4] += legacyReturnedQty * unitNet;
+                            values[5] += qty;
+                            values[6] += qty * unitNet;
                         }
                     }
 
@@ -350,13 +354,15 @@ namespace Rashidi.Accountant.Windows.Domain
                         {
                             var id = S(item, "productId", S(item, "name"));
                             if (String.IsNullOrWhiteSpace(id)) continue;
-                            double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                            double[] values; if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
                             var qty = Math.Max(0d, D(item, "qty"));
                             var lineValue = EffectiveItemLineTotal(item);
                             var lineCost = Math.Max(0d, D(item, "cost"));
                             values[0] -= qty;
                             values[1] -= lineValue;
                             values[2] -= lineCost * qty;
+                            values[3] += qty;
+                            values[4] += lineValue;
                         }
                     }
 
@@ -377,7 +383,7 @@ namespace Rashidi.Accountant.Windows.Domain
                             foreach (var item in returnItems.OfType<JObject>().Where(x => !IsServiceReportItem(x)))
                             {
                                 var id = S(item, "productId", ""); if (String.IsNullOrWhiteSpace(id)) continue;
-                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
                                 var qty = Math.Max(0d, D(item, "qty"));
                                 var lineValue = D(item, "netAmount");
                                 if (lineValue <= 0.000001d && originalInvoice != null)
@@ -397,9 +403,12 @@ namespace Rashidi.Accountant.Windows.Domain
                                     var sourceQty = sources.Sum(x => D(x, "qty"));
                                     if (sourceQty > 0.000001d) unitCost = sources.Sum(x => D(x, "cost") * D(x, "qty")) / sourceQty;
                                 }
+                                var linkedReturnValue = Math.Max(0d, lineValue);
                                 values[0] -= qty;
-                                values[1] -= Math.Max(0d, lineValue);
+                                values[1] -= linkedReturnValue;
                                 values[2] -= Math.Max(0d, unitCost) * qty;
+                                values[3] += qty;
+                                values[4] += linkedReturnValue;
                             }
                         }
                         else
@@ -408,7 +417,7 @@ namespace Rashidi.Accountant.Windows.Domain
                             foreach (var movement in movements.Where(m => S(m, "docRef") == originalId && S(m, "type") == returnType && InRange(S(m, "date"), from, to)))
                             {
                                 var id = S(movement, "productId", ""); if (String.IsNullOrWhiteSpace(id)) continue;
-                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[3]; map[id] = values; }
+                                double[] values; if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
                                 var qty = Math.Abs(D(movement, "qtyChange"));
                                 values[0] -= qty;
                                 var sourceLines = (originalInvoice?["items"] as JArray ?? new JArray()).OfType<JObject>()
@@ -420,10 +429,13 @@ namespace Rashidi.Accountant.Windows.Domain
                                     var invoiceSubtotal = D(originalInvoice, "subtotal");
                                     var ratio = invoiceSubtotal > 0.000001d
                                         ? Math.Max(0d, invoiceSubtotal - D(originalInvoice, "discount")) / invoiceSubtotal : 1d;
-                                    if (sourceQty > 0.000001d) values[1] -= sourceTotal / sourceQty * qty * ratio;
+                                    var movementReturnValue = sourceQty > 0.000001d ? sourceTotal / sourceQty * qty * ratio : 0d;
+                                    values[1] -= movementReturnValue;
+                                    values[4] += movementReturnValue;
                                     var historicalUnitCost = sourceLines.Sum(x => D(x, "cost") * D(x, "qty")) / Math.Max(sourceQty, 0.000001d);
                                     values[2] -= historicalUnitCost * qty;
                                 }
+                                values[3] += qty;
                             }
                         }
                     }
@@ -434,8 +446,14 @@ namespace Rashidi.Accountant.Windows.Domain
                         var name = product == null ? kv.Key : S(product, "name", kv.Key);
                         var value = key == "products_perf" ? kv.Value[1] - kv.Value[2] : kv.Value[1];
                         var margin = kv.Value[1] > 0.000001d ? (value / kv.Value[1]) * 100d : 0d;
-                        return Row(kv.Key, kv.Key, "", name, purchaseMode ? "مشتريات" : "مبيعات", value,
+                        var reportRow = Row(kv.Key, kv.Key, "", name, purchaseMode ? "مشتريات" : "مبيعات", value,
                             N(kv.Value[0]) + " وحدة", "صافي القيمة " + N(kv.Value[1]) + " • التكلفة " + N(kv.Value[2]) + " • الهامش " + N(margin) + "%");
+                        reportRow.UnitName = product == null ? "وحدة" : S(product, "unitName", S(product, "unit", "وحدة"));
+                        reportRow.NetQuantity = N(kv.Value[0]);
+                        reportRow.ReturnedQuantity = N(kv.Value[3]);
+                        reportRow.GrossAmount = N(kv.Value[6]);
+                        reportRow.ReturnedAmount = N(kv.Value[4]);
+                        return reportRow;
                     }).OrderByDescending(x => Parse(x.Total)).ToList();
                     return Result(rows, key == "products_perf" ? "ربحية الأصناف بعد استبعاد خدمات البرمجة والطباعة واحتساب المرتجعات بتاريخها، مع عرض هامش الربح التقديري." : key == "sales_by_product_rep" ? "كميات وقيمة مبيعات الأصناف بعد المرتجعات، مع استبعاد بنود الخدمات غير المخزنية." : "كميات وقيمة مشتريات الأصناف بعد مرتجعات الشراء، مع استبعاد بنود الخدمات غير المخزنية.", Tuple.Create("إجمالي القيمة", rows.Sum(x => Parse(x.Total))));
                 }

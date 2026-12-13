@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -134,14 +134,14 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public void ResetFocusModeUi()
         {
             _focusMode = false;
-            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
+            if (btnFocusMode != null) btnFocusMode.Content = " ملء الشاشة";
         }
         private void FullScreen_Click(object sender, RoutedEventArgs e)
         {
             _focusMode = !_focusMode;
             var main = Window.GetWindow(this) as MainWindow;
             if (main != null) main.SetWorkspaceFocusMode(_focusMode);
-            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : " ملء الشاشة";
         }
 
         public InvoicesView() { InitializeComponent(); gridRecords.ItemsSource = _invoiceRows; _isReady = true; }

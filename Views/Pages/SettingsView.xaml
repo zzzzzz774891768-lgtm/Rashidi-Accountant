@@ -33,7 +33,7 @@
    <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
     <Border Width="44" Height="44" CornerRadius="12" Background="#FFF5DC" VerticalAlignment="Center" Margin="0,0,12,0">
-     <TextBlock x:Name="txtSettingsHeaderIcon" Text="⚙" FontSize="25" Foreground="#1E2A38" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <TextBlock x:Name="txtSettingsHeaderIcon" Text="" FontSize="25" Foreground="#1E2A38" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
     <StackPanel Grid.Column="1" VerticalAlignment="Center">
      <TextBlock x:Name="txtSettingsHeaderTitle" Text="مركز إعدادات محاسب الراشدي" FontSize="22" FontWeight="Bold" Foreground="#1E2A38"/>
@@ -54,24 +54,24 @@
      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
       <StackPanel x:Name="settingsNavigation">
        <TextBlock Text="الحساب وبيانات المنشأة" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,9,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👤  الحساب والملف الشخصي" Tag="account_profile" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🏪  بيانات المحل والبيانات الشخصية" Tag="personal" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🎨  إعدادات التطبيق والمظهر واللغة" Tag="language" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الحساب والملف الشخصي" Tag="account_profile" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  بيانات المحل والبيانات الشخصية" Tag="personal" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات التطبيق والمظهر واللغة" Tag="language" Click="Section_Click"/>
        <TextBlock Text="التشغيل والفواتير" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🏷️  الفئات وأنواع الخدمات" Tag="categories_and_services" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔒  إعدادات الإغلاق اليومي والسنوي" Tag="daily_closing_settings" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🖨️  إعدادات الفواتير والطباعة" Tag="printing" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الفئات وأنواع الخدمات" Tag="categories_and_services" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات الإغلاق اليومي والسنوي" Tag="daily_closing_settings" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات الفواتير والطباعة" Tag="printing" Click="Section_Click"/>
        <TextBlock Text="التواصل والخدمات الذكية" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔔  الإشعارات والتنبيهات" Tag="notifications" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="💬  إعدادات وأتمتة واتساب" Tag="whatsapp" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🤖  الذكاء الاصطناعي (المساعد الذكي)" Tag="ai_assistant" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الإشعارات والتنبيهات" Tag="notifications" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات وأتمتة واتساب" Tag="whatsapp" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الذكاء الاصطناعي (المساعد الذكي)" Tag="ai_assistant" Click="Section_Click"/>
        <TextBlock Text="الإدارة والحماية" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔐  الأمان وقفل التطبيق (PIN)" Tag="security" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👥  المستخدمون والصلاحيات" Tag="users" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="📦  قسم الأرشفة واستعادة المحذوفات" Tag="archive" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="⚙️  إدارة النظام" Tag="system" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="✨  الملخص الذكي (الأسبوعي والشهري)" Tag="smart_recap" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👨‍💻  المطور" Tag="developer" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الأمان وقفل التطبيق (PIN)" Tag="security" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  المستخدمون والصلاحيات" Tag="users" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  قسم الأرشفة واستعادة المحذوفات" Tag="archive" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إدارة النظام" Tag="system" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الملخص الذكي (الأسبوعي والشهري)" Tag="smart_recap" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  المطور" Tag="developer" Click="Section_Click"/>
       </StackPanel>
      </ScrollViewer>
      <Border Grid.Row="3" BorderBrush="#36516E" BorderThickness="0,1,0,0" Padding="8,10,8,4" Margin="3,8,3,0">
@@ -93,12 +93,12 @@
      <Border x:Name="settingsFooterBorder" Grid.Row="2" Background="#FCF8F0" BorderBrush="#F1EDE4" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,10,0,0">
       <StackPanel>
        <WrapPanel>
-        <Button x:Name="btnEditAccountProfile" Content="👤 تعديل بيانات حساب الدخول" Click="EditAccountProfile_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button x:Name="btnSystemTools" Content="🏢 إدارة المخازن" Click="SystemTools_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button x:Name="btnSystemDevices" Content="💻 إدارة الأجهزة المتصلة" Click="SystemDevices_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button Content="💾 حفظ إعدادات القسم" Background="#D9A420" Foreground="#1E2A38" FontWeight="Bold" Click="Save_Click"/>
+        <Button x:Name="btnEditAccountProfile" Content=" تعديل بيانات حساب الدخول" Click="EditAccountProfile_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
+        <Button x:Name="btnSystemTools" Content=" إدارة المخازن" Click="SystemTools_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
+        <Button x:Name="btnSystemDevices" Content=" إدارة الأجهزة المتصلة" Click="SystemDevices_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
+        <Button Content=" حفظ إعدادات القسم" Background="#D9A420" Foreground="#1E2A38" FontWeight="Bold" Click="Save_Click"/>
         <Button x:Name="btnManagePin" Content="تعيين / تغيير PIN" Click="Pin_Click"/>
-        <Button Content="🔒 قفل التطبيق" Background="#1E2A38" Foreground="White" Click="Lock_Click"/>
+        <Button Content=" قفل التطبيق" Background="#1E2A38" Foreground="White" Click="Lock_Click"/>
         <Button x:Name="btnManageUsers" Content="إدارة المستخدمين والصلاحيات" Click="ManageUsers_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
         <Button x:Name="btnBackup" Content="إنشاء نسخة احتياطية" Click="Backup_Click" Visibility="Collapsed"/>
         <Button x:Name="btnRestore" Content="استعادة نسخة احتياطية" Click="Restore_Click" Visibility="Collapsed"/>

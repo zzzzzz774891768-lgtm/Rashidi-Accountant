@@ -1,11 +1,120 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ServiceOrdersView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
-<UserControl.Resources>
-  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#F1EDE4"/><Setter Property="Foreground" Value="#1E2A38"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DED3BE"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
-</UserControl.Resources>
-<Grid Margin="4"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<DockPanel Grid.Row="0"><StackPanel><TextBlock Text="طلبات البرمجة والصيانة" FontSize="18" FontWeight="Bold" Foreground="#1E2A38"/><TextBlock Text="كل طلب يحفظ حقول أندرويد ويرتبط بفاتورة الخدمات عند التسليم." Foreground="#6E7B89" Margin="0,3,0,8"/></StackPanel><WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center"><Button Content="+ طلب جديد" Background="#D9A420" Click="New_Click"/><Button Content="تعديل المحدد" Click="Edit_Click"/><Button Content="حذف المحدد" Background="#FEE2E2" Foreground="#B91C1C" Click="Delete_Click"/><Button Content="فتح فاتورة خدمات اليوم" Background="#FDF1D2" Click="DailyInvoice_Click"/></WrapPanel></DockPanel>
-<Border Grid.Row="1" Background="White" BorderBrush="#F1EDE4" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8"><StackPanel><WrapPanel VerticalAlignment="Center"><TextBlock Text="بحث" VerticalAlignment="Center" Margin="4"/><TextBox x:Name="txtSearch" Width="220" Height="32" Margin="4" TextChanged="Search_TextChanged"/><Button Content="الكل" Tag="all" Click="Filter_Click"/><Button Content="قيد الانتظار" Tag="pending" Click="Filter_Click"/><Button Content="جاهز" Tag="ready" Click="Filter_Click"/><Button Content="تم التسليم" Tag="delivered" Click="Filter_Click"/><Button Content="ملغي" Tag="cancelled" Click="Filter_Click"/><Button Content="المؤرشف" Tag="archived" Click="Filter_Click"/></WrapPanel><WrapPanel Margin="0,5,0,0"><Button Content="تحديد: قيد الانتظار" Tag="pending" Click="Status_Click"/><Button Content="تحديد: جاهز" Tag="ready" Click="Status_Click"/><Button Content="تحديد: تم التسليم" Tag="delivered" Click="Status_Click" Background="#DCFCE7"/><Button Content="تحديد: ملغي" Tag="cancelled" Click="Status_Click"/></WrapPanel></StackPanel></Border>
-<DataGrid x:Name="gridRecords" Grid.Row="2"><DataGrid.Columns><DataGridTextColumn Header="رقم الطلب" Binding="{Binding Reference}" Width="1.1*"/><DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="1*"/><DataGridTextColumn Header="العميل" Binding="{Binding Name}" Width="1.4*"/><DataGridTextColumn Header="الهاتف" Binding="{Binding Phone}" Width="1.2*"/><DataGridTextColumn Header="الخدمة / العطل" Binding="{Binding Type}" Width="2*"/><DataGridTextColumn Header="الكمية" Binding="{Binding Quantity}" Width=".7*"/><DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width=".9*"/><DataGridTextColumn Header="القفل" Binding="{Binding Barcode}" Width="1*"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1*"/><DataGridTextColumn Header="فاتورة اليوم" Binding="{Binding InvoiceReference}" Width="1.3*"/></DataGrid.Columns></DataGrid>
-<Border Grid.Row="3" Background="#F1EDE4" CornerRadius="7" Padding="8" Margin="0,8,0,0"><TextBlock x:Name="txtSummary" Text="عدد الطلبات: 0 • إجمالي الطلبات: 0.00" FontWeight="Bold" Foreground="#4A5663"/></Border>
-</Grid></UserControl>
+<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.ServiceOrdersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             Background="{StaticResource AppBackgroundBrush}"
+             FontFamily="Segoe UI">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="#F1EDE4"/>
+            <Setter Property="Foreground" Value="#1E2A38"/>
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="All"/>
+            <Setter Property="RowHeight" Value="26"/>
+            <Setter Property="ColumnHeaderHeight" Value="30"/>
+            <Setter Property="AlternatingRowBackground" Value="#FCF8F0"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DED3BE"/>
+            <Setter Property="EnableRowVirtualization" Value="True"/>
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" LastChildFill="True">
+            <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                <Button Content="+ طلب جديد" Background="#D9A420" Click="New_Click"/>
+                <Button Content="تعديل المحدد" Click="Edit_Click"/>
+                <Button Content="حذف المحدد" Background="#FEE2E2" Foreground="#B91C1C" Click="Delete_Click"/>
+                <Button Content="فتح فاتورة خدمات اليوم" Background="#FDF1D2" Click="DailyInvoice_Click"/>
+            </WrapPanel>
+            <StackPanel>
+                <TextBlock Text="طلبات البرمجة والصيانة" FontSize="18" FontWeight="Bold" Foreground="#1E2A38"/>
+                <TextBlock Text="إدارة طلبات الفني وربطها بالفواتير، مع أدوات تشخيص الهاتف عبر USB." Foreground="#6E7B89" Margin="0,3,0,8"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="#F8F5EE" BorderBrush="#D9CDB8" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,8">
+            <StackPanel>
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Right" Text="أدوات USB والفني" FontSize="15" FontWeight="Bold" Foreground="#1E2A38" VerticalAlignment="Center" Margin="0,0,0,3"/>
+                    <WrapPanel HorizontalAlignment="Left">
+                        <Button x:Name="btnCheckDevice" Content="فحص الجهاز USB" Background="#DCEBFA" Click="CheckDevice_Click"/>
+                        <Button Content="إعادة تشغيل للريكفري" Click="RebootRecovery_Click"/>
+                        <Button Content="إعادة تشغيل Bootloader" Click="RebootBootloader_Click"/>
+                        <Button Content="فورمات Fastboot" Background="#FEE2E2" Foreground="#991B1B" Click="FastbootFormat_Click"/>
+                        <Button Content="فتح APN على الهاتف" Click="OpenApn_Click"/>
+                        <Button Content="فتح وضع الشبكة 4G" Click="OpenNetworkMode_Click"/>
+                        <Button Content="دليل إعدادات 4G واليمن" Click="ApnGuide_Click"/>
+                        <Button Content="استعادة الصور والمحذوفات" Background="#E5F2E8" Click="Recovery_Click"/>
+                    </WrapPanel>
+                </DockPanel>
+                <Grid Margin="0,5,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock x:Name="txtUsbInfo" Text="لم يتم فحص جهاز بعد. صِل الهاتف بكابل بيانات وفعّل USB debugging ثم اضغط (فحص الجهاز USB)." TextWrapping="Wrap" Foreground="#475569"/>
+                        <TextBlock x:Name="txtUsbStatus" Text="الأدوات المدمجة تُقرأ من مجلد Tools بجانب ملف التشغيل." Foreground="#8A6B2B" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button x:Name="btnCreateOrderFromDevice" Grid.Column="1" Content="إنشاء / تعبئة طلب صيانة" IsEnabled="False" Background="#1D6B52" Foreground="White" VerticalAlignment="Center" Click="CreateOrderFromDevice_Click"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="#F1EDE4" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
+            <StackPanel>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="بحث" VerticalAlignment="Center" Margin="4"/>
+                    <TextBox x:Name="txtSearch" Width="220" Height="32" Margin="4" TextChanged="Search_TextChanged"/>
+                    <Button Content="الكل" Tag="all" Click="Filter_Click"/>
+                    <Button Content="قيد الانتظار" Tag="pending" Click="Filter_Click"/>
+                    <Button Content="جاهز" Tag="ready" Click="Filter_Click"/>
+                    <Button Content="تم التسليم" Tag="delivered" Click="Filter_Click"/>
+                    <Button Content="ملغي" Tag="cancelled" Click="Filter_Click"/>
+                    <Button Content="المؤرشف" Tag="archived" Click="Filter_Click"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,5,0,0">
+                    <Button Content="تحديد: قيد الانتظار" Tag="pending" Click="Status_Click"/>
+                    <Button Content="تحديد: جاهز" Tag="ready" Click="Status_Click"/>
+                    <Button Content="تحديد: تم التسليم" Tag="delivered" Click="Status_Click" Background="#DCFCE7"/>
+                    <Button Content="تحديد: ملغي" Tag="cancelled" Click="Status_Click"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <DataGrid x:Name="gridRecords" Grid.Row="3">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="رقم الطلب" Binding="{Binding Reference}" Width="1.1*"/>
+                <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="1*"/>
+                <DataGridTextColumn Header="العميل" Binding="{Binding Name}" Width="1.4*"/>
+                <DataGridTextColumn Header="الهاتف" Binding="{Binding Phone}" Width="1.2*"/>
+                <DataGridTextColumn Header="الخدمة / العطل" Binding="{Binding Type}" Width="2*"/>
+                <DataGridTextColumn Header="الكمية" Binding="{Binding Quantity}" Width=".7*"/>
+                <DataGridTextColumn Header="الإجمالي" Binding="{Binding Total}" Width=".9*"/>
+                <DataGridTextColumn Header="القفل" Binding="{Binding Barcode}" Width="1*"/>
+                <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="1*"/>
+                <DataGridTextColumn Header="فاتورة اليوم" Binding="{Binding InvoiceReference}" Width="1.3*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Border Grid.Row="4" Background="#F1EDE4" CornerRadius="7" Padding="8" Margin="0,8,0,0">
+            <TextBlock x:Name="txtSummary" Text="عدد الطلبات: 0 • إجمالي الطلبات: 0.00" FontWeight="Bold" Foreground="#4A5663"/>
+        </Border>
+    </Grid>
+</UserControl>

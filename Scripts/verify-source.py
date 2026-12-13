@@ -141,7 +141,25 @@ def check_csharp_delimiters(path: Path) -> None:
             if ch == "*" and nxt == "/": state = "code"; i += 2
             else: i += 1
         elif state == "string":
-            if ch == "\\": i += 2
+            if ch == "\\":
+                if i + 1 >= len(source):
+                    fail(f"trailing backslash in C# string literal in {path.relative_to(ROOT)} at offset {i}")
+                escape = source[i + 1]
+                if escape in "\\\"'0abfnrtv":
+                    i += 2
+                elif escape in "uU":
+                    digits = 4 if escape == "u" else 8
+                    fragment = source[i + 2:i + 2 + digits]
+                    if len(fragment) != digits or re.fullmatch(r"[0-9A-Fa-f]+", fragment) is None:
+                        fail(f"invalid C# \\{escape} escape sequence in {path.relative_to(ROOT)} at offset {i}")
+                    i += 2 + digits
+                elif escape == "x":
+                    match = re.match(r"[0-9A-Fa-f]{1,4}", source[i + 2:])
+                    if match is None:
+                        fail(f"invalid C# \\x escape sequence in {path.relative_to(ROOT)} at offset {i}")
+                    i += 2 + len(match.group(0))
+                else:
+                    fail(f"invalid C# escape sequence \\{escape} in {path.relative_to(ROOT)} at offset {i}")
             elif ch == '"': state = "code"; i += 1
             else: i += 1
         elif state == "verbatim":
@@ -204,6 +222,13 @@ session_cs = (ROOT / "Services/SessionService.cs").read_text(encoding="utf-8-sig
 for token in ["invitationCodeUsed", "used_by_uid", "is_used", "GetWithEtagAsync", "PutIfMatchAsync", "ReleaseInvitationClaimAsync"]:
     if token not in session_cs:
         fail(f"owner invitation invariant missing: {token}")
+local_store_cs = (ROOT / "Infrastructure/LocalStore.cs").read_text(encoding="utf-8-sig")
+for token in ["GetSavedAccounts", "RestoreSavedAccountAsync", "SaveProtectedAccountSession", "ActivateSession", "ProtectedData.Protect"]:
+    if token not in session_cs + local_store_cs:
+        fail(f"encrypted multi-account switching invariant missing: {token}")
+main_window_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
+if "SwitchToSavedAccount_Click" not in main_window_cs or 'new LocalStore("room-"' not in main_window_cs:
+    fail("MainWindow must switch saved accounts using isolated room/user SQLite storage scopes")
 
 workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
 for token in ["main", "master", "workflow_dispatch", "contents: write", "continue-on-error: true", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
@@ -304,9 +329,11 @@ if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
     fail("Dashboard must not display statistical KPIs or recap metrics")
 if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
     fail("Daily statistics must have a separate panel from the Dashboard")
-for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات", "📒 اليومية"]:
-    if token not in main_xaml:
-        fail(f"Android five-tab top navigation item missing: {token}")
+for control, label in [("btnTabDashboard", "الرئيسية"), ("btnTabAccounts", "الحسابات"), ("btnTabInvoices", "الفواتير"), ("btnTabStatistics", "الإحصائيات"), ("btnTabOperations", "اليومية")]:
+    if f'x:Name="{control}"' not in main_xaml or label not in main_xaml:
+        fail(f"Android five-tab top navigation item missing: {control} / {label}")
+if re.search(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]", main_xaml):
+    fail("Windows 7 top navigation must not contain emoji/pictographs")
 workspace_text = workspace
 if "defaultWarehouse" not in workspace_text:
     fail("CS0136 regression: nested default warehouse variable must be named defaultWarehouse")
@@ -360,8 +387,8 @@ manual_cs = (ROOT / "Views/ManualJournalWindow.xaml.cs").read_text(encoding="utf
 for token in ["ValidateJournalLinesBalanced", "SaveTransaction", "manual_journal"]:
     if token not in manual_cs:
         fail(f"Manual double-entry workflow missing {token}")
-if "ManualJournal_Click" not in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "ManualJournal_Click" not in account_detail:
-    fail("Account detail must expose the validated manual journal action")
+if "ManualJournal_Click" in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "btnManualJournal" in account_detail:
+    fail("Account detail must keep manual-journal controls out of the crowded account header/footer toolbar")
 product_editor_xaml = (ROOT / "Views/ProductEditorWindow.xaml").read_text(encoding="utf-8-sig")
 product_editor_cs = (ROOT / "Views/ProductEditorWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["txtQuantity", "cmbWarehouse", "RequestedQuantity", "SelectedWarehouseId"]:
@@ -434,7 +461,7 @@ for token in ["BuildCoreCategoryCards", "SetCategorySummaries", "SetCustomCatego
 for token in ["customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue"]:
     if token not in accounts_page_cs:
         fail(f"Accounts page is missing core category: {token}")
-for token in ["txtFromDate", "txtToDate", "cmbLedgerType", "txtLedgerSearch", "txtPreviousBalance", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning"]:
+for token in ["dpFromDate", "dpToDate", "cmbLedgerType", "txtLedgerSearch", "txtFooterPrevious", "txtFooterNet", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning"]:
     detail_xaml = (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig")
     detail_cs = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
     if token not in detail_xaml + detail_cs:

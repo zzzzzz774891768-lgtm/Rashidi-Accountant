@@ -48,14 +48,14 @@
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Style="{StaticResource IdentityBarButtonStyle}" Click="ToggleDrawer_Click" ToolTip="القائمة الجانبية لكل الأقسام">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="☰" FontSize="17" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center" Margin="2,0" />
+                        <TextBlock Text="" FontSize="17" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center" Margin="2,0" />
                         <Border Background="{StaticResource AppAccentBrush}" CornerRadius="5" Padding="5,1" Margin="7,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="محاسب الراشدي" FontSize="11" FontWeight="Bold" Foreground="#20170A" />
                         </Border>
                     </StackPanel>
                 </Button>
                 <!-- منسدلة الرئيسية الملحقة بالهوية: تحقق شرط عدم التكرار في التنقل -->
-                <Button x:Name="btnHomeMenu" Grid.Column="1" Content="🏠 الرئيسية ▾" Height="30" MinWidth="104"
+                <Button x:Name="btnHomeMenu" Grid.Column="1" Content=" الرئيسية ▾" Height="30" MinWidth="104"
                         Margin="7,0,0,0" Padding="9,0" FontSize="12" FontWeight="Bold" Cursor="Hand"
                         Background="{StaticResource AppAccentSoftBrush}" Foreground="#7A5A05" BorderBrush="{StaticResource AppAccentBrush}"
                         ToolTip="خيارات الرئيسية الفرعية" Click="HomeMenu_Click" />
@@ -72,8 +72,8 @@
                         <TextBlock x:Name="txtCloudStatus" Text="● جاهز" Foreground="{StaticResource AppAccentDeepBrush}" FontSize="11.5" FontWeight="SemiBold" />
                     </Border>
                     <TextBlock x:Name="txtPending" Text="" Foreground="{StaticResource AppMutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="7,0" />
-                    <Button x:Name="btnSyncNow" Style="{StaticResource CompactButtonStyle}" Content="☁ مزامنة" Click="Refresh_Click" ToolTip="مزامنة الآن مع السحابة" />
-                    <Button Style="{StaticResource CompactButtonStyle}" Content="👤 الحساب" Click="OpenAccountMenu_Click" ToolTip="الحساب وتسجيل الدخول أو الخروج" />
+                    <Button x:Name="btnSyncNow" Style="{StaticResource CompactButtonStyle}" Content=" مزامنة" Click="Refresh_Click" ToolTip="مزامنة الآن مع السحابة" />
+                    <Button Style="{StaticResource CompactButtonStyle}" Content=" الحساب" Click="OpenAccountMenu_Click" ToolTip="الحساب وتسجيل الدخول أو الخروج" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -82,11 +82,11 @@
         <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Margin="10,2,10,3">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" CanContentScroll="True">
                 <UniformGrid Rows="1" Columns="5" FlowDirection="RightToLeft" VerticalAlignment="Center" Margin="3,2">
-                    <Button x:Name="btnTabDashboard" Tag="dashboard" Content="🏠 الرئيسية" Height="32" Margin="2" FontSize="12" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold" Click="TopTab_Click" />
-                    <Button x:Name="btnTabAccounts" Tag="accounts" Content="🏦 الحسابات" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
-                    <Button x:Name="btnTabInvoices" Tag="sales" Content="🧾 الفواتير" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
-                    <Button x:Name="btnTabStatistics" Tag="statistics" Content="📈 الإحصائيات" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
-                    <Button x:Name="btnTabOperations" Tag="operations" Content="📒 اليومية" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
+                    <Button x:Name="btnTabDashboard" Tag="dashboard" Content=" الرئيسية" Height="32" Margin="2" FontSize="12" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold" Click="TopTab_Click" />
+                    <Button x:Name="btnTabAccounts" Tag="accounts" Content=" الحسابات" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
+                    <Button x:Name="btnTabInvoices" Tag="sales" Content=" الفواتير" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
+                    <Button x:Name="btnTabStatistics" Tag="statistics" Content=" الإحصائيات" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
+                    <Button x:Name="btnTabOperations" Tag="operations" Content=" اليومية" Height="32" Margin="2" FontSize="12" Background="Transparent" Foreground="{StaticResource AppPrimaryBrush}" Click="TopTab_Click" />
                 </UniformGrid>
             </ScrollViewer>
         </Border>
@@ -214,7 +214,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Border Grid.Row="0" Background="#141C26" Padding="13,11,13,10" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="0,0,0,2">
                         <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Left" Content="✕" Width="31" Height="29" FontSize="12" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="ToggleDrawer_Click" ToolTip="إغلاق القائمة" />
+                            <Button DockPanel.Dock="Left" Content="" Width="31" Height="29" FontSize="12" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="ToggleDrawer_Click" ToolTip="إغلاق القائمة" />
                             <StackPanel>
                                 <TextBlock Text="محاسب الراشدي" Foreground="White" FontSize="16" FontWeight="Bold" />
                                 <TextBlock Text="القائمة الرئيسية ومراكز العمل" Foreground="#B9AE97" FontSize="10.5" Margin="0,1,0,0" />
@@ -229,41 +229,41 @@
                         <StackPanel x:Name="drawerNavigation" Margin="8,0,8,9">
                             <!-- المجموعة 1: الحساب والمزامنة (تسجيل الدخول/الخروج موجود هنا) -->
                             <TextBlock Text="الحساب والمزامنة السحابية" Style="{StaticResource DrawerGroupLabelStyle}" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="👤  الحساب والملف الشخصي" Tag="account_profile" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🔄  مزامنة الآن" Tag="syncNow" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الحساب والملف الشخصي" Tag="account_profile" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  مزامنة الآن" Tag="syncNow" Click="Navigate_Click" />
                             <!-- المجموعة 2: الإدارة والذكاء الاصطناعي -->
                             <TextBlock Text="الإدارة والذكاء الاصطناعي" Style="{StaticResource DrawerGroupLabelStyle}" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="⚙️  الإعدادات" Tag="settings" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🤖  المساعد الذكي" Tag="aiAssistant" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="👥  المستخدمون والصلاحيات" Tag="users" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="💻  الأجهزة المتصلة" Tag="devices" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🧾  سجل التدقيق" Tag="auditLogs" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الإعدادات" Tag="settings" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  المساعد الذكي" Tag="aiAssistant" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  المستخدمون والصلاحيات" Tag="users" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الأجهزة المتصلة" Tag="devices" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  سجل التدقيق" Tag="auditLogs" Click="Navigate_Click" />
                             <!-- المجموعة 3: العمليات اليومية (بلا تكرار للرئيسية والحسابات والفواتير والإحصائيات أو اليومية العلوية) -->
                             <TextBlock Text="العمليات اليومية والمخزون" Style="{StaticResource DrawerGroupLabelStyle}" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="📦  المنتجات والمخازن والباركود" Tag="products" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="📒  القيود المحاسبية" Tag="transactions" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="📔  دفتر اليومية والتذكيرات" Tag="dailyJournalEntries" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🔐  الإغلاق اليومي" Tag="dailyClosings" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="📚  الإغلاق والأرشيف السنوي" Tag="annualClosings" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="⚖️  التسوية الجردية" Tag="stockAdjustment" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🛠️  طلبات البرمجة والصيانة" Tag="serviceOrders" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="🖨️  الطباعة والتصوير" Tag="printingCopyRecordsV31" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  المنتجات والمخازن والباركود" Tag="products" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  القيود المحاسبية" Tag="transactions" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  دفتر اليومية والتذكيرات" Tag="dailyJournalEntries" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الإغلاق اليومي" Tag="dailyClosings" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الإغلاق والأرشيف السنوي" Tag="annualClosings" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  التسوية الجردية" Tag="stockAdjustment" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  طلبات البرمجة والصيانة" Tag="serviceOrders" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  الطباعة والتصوير" Tag="printingCopyRecordsV31" Click="Navigate_Click" />
                             <!-- المجموعة 4: التقارير -->
                             <TextBlock Text="التقارير والمتابعة" Style="{StaticResource DrawerGroupLabelStyle}" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="📊  التقارير المالية" Tag="reports" Click="Navigate_Click" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="☁️  مركز المزامنة والحالة" Tag="systemStatus" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  التقارير المالية" Tag="reports" Click="Navigate_Click" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="  مركز المزامنة والحالة" Tag="systemStatus" Click="Navigate_Click" />
                         </StackPanel>
                     </ScrollViewer>
                     <Border Grid.Row="3" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="0,2,0,0" Padding="9,7" Background="#141C26">
                         <StackPanel>
                             <TextBlock Text="التخصيص والحماية" Foreground="{StaticResource AppAccentBrush}" FontWeight="Bold" FontSize="10.5" TextAlignment="Center" Margin="0,0,0,4" />
                             <WrapPanel HorizontalAlignment="Center">
-                                <Button Style="{StaticResource CompactButtonStyle}" Content="🔄 مزامنة الآن" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" Click="Refresh_Click" />
-                                <Button Style="{StaticResource CompactButtonStyle}" Content="🌙 / ☀ المظهر" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="ThemeToggle_Click" />
+                                <Button Style="{StaticResource CompactButtonStyle}" Content=" مزامنة الآن" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" Click="Refresh_Click" />
+                                <Button Style="{StaticResource CompactButtonStyle}" Content=" /  المظهر" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="ThemeToggle_Click" />
                             </WrapPanel>
                             <WrapPanel HorizontalAlignment="Center">
-                                <Button Style="{StaticResource CompactButtonStyle}" Content="🔒 قفل التطبيق" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="LockApp_Click" />
-                                <Button x:Name="btnDrawerSignIn" Style="{StaticResource CompactButtonStyle}" Content="🔑 تسجيل الدخول" Background="#0F7A54" Foreground="White" BorderBrush="#0B6042" Click="SignInAgain_Click" ToolTip="تسجيل الدخول بحساب آخر على هذا الكمبيوتر" />
+                                <Button Style="{StaticResource CompactButtonStyle}" Content=" قفل التطبيق" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="LockApp_Click" />
+                                <Button x:Name="btnDrawerSignIn" Style="{StaticResource CompactButtonStyle}" Content=" تسجيل الدخول" Background="#0F7A54" Foreground="White" BorderBrush="#0B6042" Click="SignInAgain_Click" ToolTip="تسجيل الدخول بحساب آخر على هذا الكمبيوتر" />
                                 <Button Style="{StaticResource CompactButtonStyle}" Content="↪ تسجيل الخروج" Background="#8E1B16" Foreground="White" BorderBrush="#6F1410" Click="SignOut_Click" />
                             </WrapPanel>
                             <TextBlock Text="مكتبة واتصالات الراشدي" Foreground="#8C8474" FontSize="10" TextAlignment="Center" Margin="0,4,0,0" />
@@ -279,13 +279,13 @@
                 <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.16" /></Border.Effect>
                 <StackPanel>
                     <TextBlock Text="خيارات الرئيسية" Style="{StaticResource AppEyebrowTextStyle}" Margin="7,3,7,5" />
-                    <Button Content="🏠  لوحة الرئيسية" Tag="dashboard" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
-                    <Button Content="📈  الإحصائيات اليومية" Tag="statistics" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
-                    <Button Content="🗓️  المعاملات اليومية" Tag="dailyTransactions" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  لوحة الرئيسية" Tag="dashboard" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  الإحصائيات اليومية" Tag="statistics" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  المعاملات اليومية" Tag="dailyTransactions" Click="QuickNavigate_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
                     <Border Height="1" Background="{StaticResource AppBorderBrush}" Margin="4,4" />
-                    <Button Content="➕  فاتورة بيع جديدة" Tag="sales" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
-                    <Button Content="➕  صنف جديد" Tag="products" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
-                    <Button Content="➕  تذكير يومية" Tag="dailyJournalEntries" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  فاتورة بيع جديدة" Tag="sales" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  صنف جديد" Tag="products" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
+                    <Button Content="  تذكير يومية" Tag="dailyJournalEntries" Click="QuickNew_Click" Style="{StaticResource CompactButtonStyle}" HorizontalContentAlignment="Right" />
                 </StackPanel>
             </Border>
         </Popup>

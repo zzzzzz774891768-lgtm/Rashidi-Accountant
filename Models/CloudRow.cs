@@ -1,4 +1,4 @@
-namespace Rashidi.Accountant.Windows.Models
+﻿namespace Rashidi.Accountant.Windows.Models
 {
     public sealed class CloudRow
     {
@@ -22,6 +22,11 @@ namespace Rashidi.Accountant.Windows.Models
         public double SalePriceValue { get; set; }
         public double CostValue { get; set; }
         public string Quantity { get; set; }
+        public string UnitName { get; set; }
+        public string NetQuantity { get; set; }
+        public string ReturnedQuantity { get; set; }
+        public string GrossAmount { get; set; }
+        public string ReturnedAmount { get; set; }
         public string Total { get; set; }
         public string PaymentMethod { get; set; }
         public string ItemCount { get; set; }

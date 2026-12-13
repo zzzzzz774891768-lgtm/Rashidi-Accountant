@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Domain;
+using Rashidi.Accountant.Windows.Services;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -28,11 +29,41 @@ namespace Rashidi.Accountant.Windows.Views
             UpdateTotal();
         }
 
+        public void ApplyServiceRequest(string title, string notes)
+        {
+            if (!String.IsNullOrWhiteSpace(title) &&
+                (String.IsNullOrWhiteSpace(txtTitle.Text) || title.IndexOf("استعادة", StringComparison.OrdinalIgnoreCase) >= 0))
+                txtTitle.Text = title.Trim();
+            if (!String.IsNullOrWhiteSpace(notes))
+            {
+                if (String.IsNullOrWhiteSpace(txtNotes.Text)) txtNotes.Text = notes.Trim();
+                else if (txtNotes.Text.IndexOf(notes.Trim(), StringComparison.OrdinalIgnoreCase) < 0)
+                    txtNotes.Text = txtNotes.Text.Trim() + Environment.NewLine + notes.Trim();
+            }
+        }
+
+        public void ApplyDetectedDevice(AndroidDeviceInfo info)
+        {
+            if (info == null) return;
+            txtDeviceModel.Text = info.Model ?? String.Empty;
+            txtDeviceSerial.Text = info.SerialNumber ?? String.Empty;
+            if (String.IsNullOrWhiteSpace(txtTitle.Text))
+                txtTitle.Text = "فحص / صيانة جهاز " + (String.IsNullOrWhiteSpace(info.Model) ? "Android" : info.Model);
+            var deviceNote = "بيانات USB المكتشفة: " + (info.Manufacturer ?? String.Empty) + " " + (info.Model ?? String.Empty) +
+                "؛ Device: " + (info.DeviceName ?? String.Empty) + "؛ Android: " + (info.AndroidVersion ?? String.Empty) +
+                "؛ Processor: " + (info.ProcessorFamily ?? String.Empty);
+            if (String.IsNullOrWhiteSpace(txtNotes.Text)) txtNotes.Text = deviceNote;
+            else if (txtNotes.Text.IndexOf(info.SerialNumber ?? "", StringComparison.OrdinalIgnoreCase) < 0 && !String.IsNullOrWhiteSpace(info.SerialNumber))
+                txtNotes.Text = txtNotes.Text.Trim() + Environment.NewLine + deviceNote;
+        }
+
         private void LoadExisting()
         {
             txtNumber.Text = (string)_existing["number"] ?? "";
             txtCustomer.Text = (string)_existing["custName"] ?? "";
             txtPhone.Text = (string)_existing["custPhone"] ?? "";
+            txtDeviceModel.Text = (string)_existing["deviceModel"] ?? "";
+            txtDeviceSerial.Text = (string)_existing["deviceSerial"] ?? "";
             txtTitle.Text = (string)_existing["title"] ?? "";
             txtPrice.Text = Money(_existing["price"]);
             txtQty.Text = Math.Max(1, (int?)_existing["qty"] ?? 1).ToString(CultureInfo.InvariantCulture);
@@ -136,7 +167,7 @@ namespace Rashidi.Accountant.Windows.Views
                 Order = _existing == null ? new JObject() : (JObject)_existing.DeepClone();
                 Order["id"] = id; Order["number"] = String.IsNullOrWhiteSpace(txtNumber.Text) ? id : txtNumber.Text;
                 Order["date"] = date; Order["time"] = txtTime.Text.Trim(); Order["custName"] = txtCustomer.Text.Trim();
-                Order["custPhone"] = txtPhone.Text.Trim(); Order["category"] = SelectedCategory(); Order["title"] = txtTitle.Text.Trim();
+                Order["custPhone"] = txtPhone.Text.Trim(); Order["deviceModel"] = txtDeviceModel.Text.Trim(); Order["deviceSerial"] = txtDeviceSerial.Text.Trim(); Order["category"] = SelectedCategory(); Order["title"] = txtTitle.Text.Trim();
                 Order["price"] = price; Order["qty"] = qty; Order["total"] = Math.Round(price * qty, 2, MidpointRounding.AwayFromZero);
                 Order["lockType"] = lockType; Order["lockPattern"] = lockType == "pattern" ? new JArray(_pattern) : new JArray();
                 Order["lockPin"] = lockType == "pin" ? txtPin.Password : String.Empty; Order["status"] = status;

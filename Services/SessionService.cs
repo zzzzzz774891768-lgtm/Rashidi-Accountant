@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -17,8 +17,28 @@ namespace Rashidi.Accountant.Windows.Services
         private readonly FirebaseAuthClient _auth;
         private readonly FirebaseRestClient _db;
         private readonly LocalStore _local;
+        private readonly LocalStore _fallbackSessionStore;
+        private bool _mirrorFallbackSession;
         public string CurrentDeviceId { get { return GetDeviceId(_local); } }
-        public SessionService(FirebaseConfig config, FirebaseAuthClient auth, FirebaseRestClient db, LocalStore local) { _config = config; _auth = auth; _db = db; _local = local; }
+        public SessionService(FirebaseConfig config, FirebaseAuthClient auth, FirebaseRestClient db, LocalStore local)
+            : this(config, auth, db, local, null, false) { }
+
+        private SessionService(FirebaseConfig config, FirebaseAuthClient auth, FirebaseRestClient db, LocalStore local, LocalStore fallbackSessionStore, bool mirrorFallbackSession)
+        {
+            _config = config; _auth = auth; _db = db; _local = local;
+            _fallbackSessionStore = fallbackSessionStore;
+            _mirrorFallbackSession = mirrorFallbackSession;
+        }
+
+        /// <summary>Create a session service bound to the given account's isolated local store.</summary>
+        public SessionService ForLocalStore(LocalStore local) { return ForLocalStore(local, true); }
+
+        /// <summary>Prepare another account without replacing the startup session until the switch commits.</summary>
+        public SessionService ForLocalStore(LocalStore local, bool mirrorFallbackSession)
+        {
+            if (local == null) throw new ArgumentNullException("local");
+            return new SessionService(_config, _auth, _db, local, _fallbackSessionStore ?? _local, mirrorFallbackSession);
+        }
 
         public async Task<FirebaseSession> SignInAsync(string email, string password)
         {
@@ -45,7 +65,7 @@ namespace Rashidi.Accountant.Windows.Services
                 var directory = new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = name, ["storeName"] = storeName, ["isOwner"] = true, ["isSubUser"] = false, ["invitationCodeUsed"] = invitationCode, ["updatedAt"] = now };
                 await _db.PutAsync(FirebasePaths.UserDirectory(email), session.IdToken, directory).ConfigureAwait(false);
                 session.Permissions = FullOwnerPermissions();
-                _local.SaveProtectedSession(SerializeSession(session));
+                PersistSession(session);
                 await RegisterDeviceAsync(session).ConfigureAwait(false);
                 return session;
             }
@@ -126,7 +146,7 @@ namespace Rashidi.Accountant.Windows.Services
                 session.Permissions = ReadPermissions(permissions);
                 await EnsureDeviceAuthorizationAsync(session).ConfigureAwait(false);
                 await RegisterDeviceAsync(session).ConfigureAwait(false);
-                _local.SaveProtectedSession(SerializeSession(session)); return session;
+                PersistSession(session); return session;
             }
 
             session.Name = dir?["name"]?.ToString() ?? session.Name ?? email.Split('@')[0];
@@ -139,7 +159,7 @@ namespace Rashidi.Accountant.Windows.Services
             await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken, new JObject { ["ownerUid"] = session.Uid, ["cloudRoomId"] = session.OwnerRoomKey }).ConfigureAwait(false);
             await _db.PatchAsync(FirebasePaths.UserDirectory(email), session.IdToken, new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = session.Name, ["isOwner"] = true, ["isSubUser"] = false, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }).ConfigureAwait(false);
             await RegisterDeviceAsync(session).ConfigureAwait(false);
-            _local.SaveProtectedSession(SerializeSession(session));
+            PersistSession(session);
             return session;
         }
 
@@ -262,7 +282,7 @@ namespace Rashidi.Accountant.Windows.Services
         }
         public async Task<string> GetFreshTokenAsync(FirebaseSession session)
         {
-            if (session.ExpiresAtUtc <= DateTime.UtcNow.AddSeconds(10)) { await _auth.RefreshAsync(session).ConfigureAwait(false); _local.SaveProtectedSession(SerializeSession(session)); }
+            if (session.ExpiresAtUtc <= DateTime.UtcNow.AddSeconds(10)) { await _auth.RefreshAsync(session).ConfigureAwait(false); PersistSession(session); }
             return session.IdToken;
         }
 
@@ -450,7 +470,7 @@ namespace Rashidi.Accountant.Windows.Services
             session.IdToken = updated.IdToken;
             if (!String.IsNullOrWhiteSpace(updated.RefreshToken)) session.RefreshToken = updated.RefreshToken;
             if (updated.ExpiresAtUtc > DateTime.MinValue) session.ExpiresAtUtc = updated.ExpiresAtUtc;
-            _local.SaveProtectedSession(SerializeSession(session));
+            PersistSession(session);
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (session.IsSubUser)
@@ -466,7 +486,69 @@ namespace Rashidi.Accountant.Windows.Services
                     new JObject { ["ownerName"] = session.Name, ["storeUpdatedAt"] = now }).ConfigureAwait(false);
             }
             await RegisterDeviceAsync(session).ConfigureAwait(false);
-            _local.SaveProtectedSession(SerializeSession(session));
+            PersistSession(session);
+        }
+
+        public IList<JObject> GetSavedAccounts()
+        {
+            return _local.LoadProtectedAccountSessions()
+                .Where(x => !String.IsNullOrWhiteSpace((string)x["uid"]))
+                .Select(x => new JObject
+                {
+                    ["uid"] = (string)x["uid"],
+                    ["email"] = (string)x["email"],
+                    ["name"] = (string)x["name"],
+                    ["roleLabel"] = (string)x["roleLabel"],
+                    ["ownerRoomKey"] = (string)x["ownerRoomKey"],
+                    ["isSubUser"] = x["isSubUser"] != null && x["isSubUser"].Value<bool>()
+                }).ToList();
+        }
+
+        public async Task<FirebaseSession> RestoreSavedAccountAsync(string uid)
+        {
+            var raw = _local.LoadProtectedAccountSession(uid);
+            if (raw == null) throw new InvalidOperationException("الحساب غير موجود في قائمة الحسابات المحفوظة.");
+            var session = DeserializeSession(raw);
+            if (session == null || String.IsNullOrWhiteSpace(session.RefreshToken))
+                throw new InvalidOperationException("بيانات الجلسة المحفوظة غير صالحة؛ يرجى تسجيل الدخول مجدداً.");
+            await _auth.RefreshAsync(session).ConfigureAwait(false);
+            return await ResolveDirectorySessionAsync(session).ConfigureAwait(false);
+        }
+
+        private void PersistSession(FirebaseSession session)
+        {
+            PersistSession(session, _mirrorFallbackSession);
+        }
+
+        private void PersistSession(FirebaseSession session, bool mirrorFallback)
+        {
+            var serialized = SerializeSession(session);
+            _local.SaveProtectedSession(serialized);
+            if (mirrorFallback && _fallbackSessionStore != null && !Object.ReferenceEquals(_fallbackSessionStore, _local))
+                _fallbackSessionStore.SaveProtectedSession(serialized);
+            _local.SaveProtectedAccountSession(serialized);
+        }
+
+        public void ActivateSession(FirebaseSession session)
+        {
+            if (session == null) throw new ArgumentNullException("session");
+            PersistSession(session);
+        }
+
+        public void ActivateSessionAsCurrentAccount(FirebaseSession session)
+        {
+            if (session == null) throw new ArgumentNullException("session");
+            _mirrorFallbackSession = true;
+            PersistSession(session, true);
+        }
+
+        public async Task ReauthorizeCurrentDeviceAsync(FirebaseSession session)
+        {
+            if (session == null || session.IsLocal) return;
+            await GetFreshTokenAsync(session).ConfigureAwait(false);
+            await EnsureDeviceAuthorizationAsync(session).ConfigureAwait(false);
+            await RegisterDeviceAsync(session).ConfigureAwait(false);
+            PersistSession(session);
         }
 
         public async Task SendPasswordResetAsync(string email) { await _auth.SendPasswordResetAsync(email).ConfigureAwait(false); }
@@ -478,6 +560,8 @@ namespace Rashidi.Accountant.Windows.Services
                 try { await _db.DeleteAsync(FirebasePaths.RoomItem(session.OwnerRoomKey, "devices", GetDeviceId(_local)), await GetFreshTokenAsync(session).ConfigureAwait(false)).ConfigureAwait(false); } catch { }
             }
             _local.SaveProtectedSession(null);
+            if (_mirrorFallbackSession && _fallbackSessionStore != null && !Object.ReferenceEquals(_fallbackSessionStore, _local))
+                _fallbackSessionStore.SaveProtectedSession(null);
         }
         private static JObject SerializeSession(FirebaseSession s)
         {

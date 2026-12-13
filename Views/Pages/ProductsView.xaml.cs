@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -18,6 +18,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private ICollectionView _view;
         private ObservableCollection<CloudRow> _rows;
         private List<Newtonsoft.Json.Linq.JObject> _products = new List<Newtonsoft.Json.Linq.JObject>();
+        private readonly Dictionary<string, Newtonsoft.Json.Linq.JObject> _productById = new Dictionary<string, Newtonsoft.Json.Linq.JObject>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _warehouseNames = new Dictionary<string, string>(StringComparer.Ordinal);
         private bool _initializing;
         private bool _showArchived;
@@ -74,12 +75,17 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (_view != null) _view.Filter = FilterRow;
             gridRecords.ItemsSource = _view;
             RefreshViewSort();
-            RefreshFilters();
         }
 
         public void SetProductContext(IEnumerable<Newtonsoft.Json.Linq.JObject> products)
         {
-            _products = (products ?? Enumerable.Empty<Newtonsoft.Json.Linq.JObject>()).Where(x => x != null).Select(x => (Newtonsoft.Json.Linq.JObject)x.DeepClone()).ToList();
+            _products = (products ?? Enumerable.Empty<Newtonsoft.Json.Linq.JObject>()).Where(x => x != null).ToList();
+            _productById.Clear();
+            foreach (var product in _products)
+            {
+                var id = (string)product["id"];
+                if (!String.IsNullOrWhiteSpace(id) && !_productById.ContainsKey(id)) _productById.Add(id, product);
+            }
             RefreshFilters();
         }
 
@@ -139,7 +145,6 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             UpdateWarehouseQuantityDisplay();
             if (_view != null) _view.Refresh();
-            gridRecords.Items.Refresh();
             UpdateSummary();
         }
 
@@ -168,7 +173,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             try
             {
-                var product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
+                Newtonsoft.Json.Linq.JObject product;
+                if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
                 if (MoneyMath.B(product, "isComposite")) return true;
                 var map = product["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
                 if (map == null || map.Properties().Count() == 0) return String.Equals(warehouseId, "WH-MAIN", StringComparison.Ordinal);
@@ -182,7 +188,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (row == null) return 0d;
             try
             {
-                var product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
+                Newtonsoft.Json.Linq.JObject product;
+                if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
                 var scope = String.IsNullOrEmpty(warehouseId) ? "ALL" : warehouseId;
                 if (MoneyMath.B(product, "isComposite"))
                     return CompositeProductEngine.AvailableQuantity(product, _products, scope);
@@ -205,14 +212,16 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 row.QuantityValue = quantity;
                 row.Quantity = quantity.ToString("N2", CultureInfo.InvariantCulture);
                 var isComposite = false;
-                try { isComposite = MoneyMath.B(Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}"), "isComposite"); } catch { }
+                Newtonsoft.Json.Linq.JObject productForRow;
+                try { if (!_productById.TryGetValue(row.Id ?? String.Empty, out productForRow)) productForRow = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}"); isComposite = MoneyMath.B(productForRow, "isComposite"); } catch { productForRow = null; }
                 var state = quantity <= 0.000001d ? "نفد المخزون" : quantity <= Parse(row.MinStock) ? "منخفض المخزون" : "متوفر";
                 if (!_showArchived) row.Status = isComposite ? "صنف مركب • متاح: " + quantity.ToString("0.##", CultureInfo.InvariantCulture) : state;
                 if (warehouse == "ALL")
                 {
                     try
                     {
-                        var product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
+                        Newtonsoft.Json.Linq.JObject product;
+                        if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
                         var map = product["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
                         var occupied = map == null ? new List<string>() : map.Properties().Where(x => Math.Abs(MoneyMath.Safe(x.Value)) > 0.000001d).Select(x => x.Name).ToList();
                         if (occupied.Count == 0) row.Warehouse = "المخزن الرئيسي";
@@ -314,14 +323,14 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public void ResetFocusModeUi()
         {
             _focusMode = false;
-            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
+            if (btnFocusMode != null) btnFocusMode.Content = " ملء الشاشة";
         }
         private void FullScreen_Click(object sender, RoutedEventArgs e)
         {
             _focusMode = !_focusMode;
             var main = Window.GetWindow(this) as MainWindow;
             if (main != null) main.SetWorkspaceFocusMode(_focusMode);
-            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : " ملء الشاشة";
         }
         private void BarcodeScanner_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { RaiseBarcode(); e.Handled = true; } }
         private void RaiseBarcode()

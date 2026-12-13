@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -90,19 +90,12 @@ namespace Rashidi.Accountant.Windows.Services
             string balanceStatus, string currency, string userName, IList<StatementRow> rows, JObject storeSettings = null)
         {
             var safeRows = rows ?? new List<StatementRow>();
-            var headers = new List<string>
+            var headers = new List<string> { "م", "التاريخ", "البيان / التفاصيل", "له (+)", "عليه (-)", "الرصيد" };
+            var gridRows = safeRows.Select((row, index) => (IList<string>)new List<string>
             {
-                "التاريخ والوقت", "رقم المرجع", "نوع الحركة", "البيان والتفاصيل", "الحساب المقابل",
-                "المستخدم", "له", "عليه", "الرصيد التراكمي"
-            };
-            var gridRows = safeRows.Select(row => (IList<string>)new List<string>
-            {
+                (index + 1).ToString(CultureInfo.InvariantCulture),
                 row == null ? "-" : row.Date ?? "-",
-                row == null ? "-" : row.Reference ?? "-",
-                row == null ? "-" : row.Type ?? "-",
-                row == null ? "-" : row.Description ?? "-",
-                row == null ? "-" : row.Counterpart ?? "-",
-                row == null ? "-" : row.UserName ?? "-",
+                row == null ? "-" : String.Join(" • ", new[] { row.Reference, row.Type, row.Description, row.Counterpart, row.UserName }.Where(value => !String.IsNullOrWhiteSpace(value))),
                 row == null ? "-" : row.Lahu ?? "-",
                 row == null ? "-" : row.Alayh ?? "-",
                 row == null ? "-" : row.Balance ?? "-"
@@ -129,10 +122,11 @@ namespace Rashidi.Accountant.Windows.Services
             if (String.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("مسار ملف PDF مطلوب.", "filePath");
             if (headers == null || headers.Count == 0) throw new ArgumentException("يجب تحديد أعمدة التقرير.", "headers");
 
-            var safeHeaders = headers.Select(value => value ?? String.Empty).ToList();
+            var safeHeaders = headers.Select(NormalizePdfText).ToList();
             var safeRows = rows == null
                 ? new List<IList<string>>()
-                : rows.Where(row => row != null).Select(row => (IList<string>)row.ToList()).ToList();
+                : rows.Where(row => row != null).Select(row => (IList<string>)row.Select(NormalizePdfText).ToList()).ToList();
+            EnsureSerialColumn(safeHeaders, safeRows);
 
             var rowHeight = safeHeaders.Count >= 13 ? 29.0 : safeHeaders.Count >= 9 ? 30.0 : 31.0;
             var headerHeight = safeHeaders.Count >= 13 ? 34.0 : TableHeaderHeight;
@@ -195,42 +189,59 @@ namespace Rashidi.Accountant.Windows.Services
         private static void DrawReportHeader(DrawingContext dc, string storeName, string storeAddress,
             string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows, BitmapSource logo)
         {
-            var headerRect = new Rect(Margin, HeaderTop, PageWidth - Margin * 2, HeaderCardHeight);
-            dc.DrawRoundedRectangle(Brushes.White, new Pen(Brush(Color.FromRgb(15, 23, 42)), 1.15), headerRect, 7, 7);
-            dc.DrawRoundedRectangle(Brush(Color.FromRgb(253, 230, 138)), null,
-                new Rect(headerRect.X, headerRect.Y, headerRect.Width, 5), 3, 3);
+            var xLeft = Margin;
+            var sideWidth = 292.0;
+            var centerWidth = 82.0;
+            var xRight = PageWidth - Margin - sideWidth;
+            var centerX = (PageWidth - centerWidth) / 2.0;
+            var ink = Color.FromRgb(30, 41, 59);
+            var muted = Color.FromRgb(71, 85, 105);
+            var accent = Color.FromRgb(180, 133, 30);
 
+            // Clean, border-light header: left report details, centered circular logo, right store identity.
+            dc.DrawLine(new Pen(Brush(Color.FromRgb(232, 220, 194)), 1.0),
+                new Point(Margin, HeaderTop + HeaderCardHeight), new Point(PageWidth - Margin, HeaderTop + HeaderCardHeight));
+            dc.DrawLine(new Pen(Brush(Color.FromRgb(235, 238, 242)), 0.8),
+                new Point(xLeft + sideWidth + 10, HeaderTop + 8), new Point(xLeft + sideWidth + 10, HeaderTop + HeaderCardHeight - 8));
+            dc.DrawLine(new Pen(Brush(Color.FromRgb(235, 238, 242)), 0.8),
+                new Point(xRight - 10, HeaderTop + 8), new Point(xRight - 10, HeaderTop + HeaderCardHeight - 8));
+
+            var logoRect = new Rect(centerX + 3, HeaderTop + 20, centerWidth - 6, centerWidth - 6);
+            dc.DrawEllipse(Brush(Color.FromRgb(250, 247, 239)), new Pen(Brush(accent), 1.8),
+                new Point(logoRect.X + logoRect.Width / 2.0, logoRect.Y + logoRect.Height / 2.0), logoRect.Width / 2.0, logoRect.Height / 2.0);
             if (logo != null)
             {
-                // Keep the uploaded store logo's original aspect ratio; Android uses FitCenter
-                // rather than stretching the logo to fill a square.
-                var boxSize = 62.0;
-                var sourceWidth = Math.Max(1.0, logo.Width);
-                var sourceHeight = Math.Max(1.0, logo.Height);
-                var scale = Math.Min(boxSize / sourceWidth, boxSize / sourceHeight);
-                var drawWidth = sourceWidth * scale;
-                var drawHeight = sourceHeight * scale;
-                var drawX = Margin + 10 + (boxSize - drawWidth) / 2.0;
-                var drawY = HeaderTop + 16 + (boxSize - drawHeight) / 2.0;
-                dc.DrawImage(logo, new Rect(drawX, drawY, drawWidth, drawHeight));
+                var scale = Math.Min((logoRect.Width - 10) / Math.Max(1.0, logo.Width), (logoRect.Height - 10) / Math.Max(1.0, logo.Height));
+                var drawWidth = logo.Width * scale;
+                var drawHeight = logo.Height * scale;
+                var drawRect = new Rect(logoRect.X + (logoRect.Width - drawWidth) / 2.0,
+                    logoRect.Y + (logoRect.Height - drawHeight) / 2.0, drawWidth, drawHeight);
+                dc.PushClip(new EllipseGeometry(logoRect));
+                dc.DrawImage(logo, drawRect);
+                dc.Pop();
             }
-            var textLeft = logo == null ? Margin + 10 : Margin + 78;
-            var textWidth = PageWidth - Margin * 2 - (textLeft - Margin) - 10;
+            else
+            {
+                DrawText(dc, "RA", logoRect, 18.0, true, accent, TextAlignment.Center, 1);
+            }
+
+            DrawText(dc, String.IsNullOrWhiteSpace(title) ? "تقرير" : title,
+                new Rect(xLeft, HeaderTop + 10, sideWidth, 25), 14.0, true, ink, TextAlignment.Right, 1);
+            DrawText(dc, subtitle ?? String.Empty,
+                new Rect(xLeft, HeaderTop + 39, sideWidth, 39), 8.7, false, muted, TextAlignment.Right, 3);
+            DrawText(dc, "التاريخ: " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                new Rect(xLeft, HeaderTop + 82, sideWidth, 17), 9.0, true, ink, TextAlignment.Right, 1);
+            DrawText(dc, "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
+                new Rect(xLeft, HeaderTop + 103, sideWidth, 17), 9.0, true, accent, TextAlignment.Right, 1);
+
             DrawText(dc, String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
-                new Rect(textLeft, 31, textWidth, 24), 15.5, true,
-                Color.FromRgb(15, 23, 42), TextAlignment.Center, 1);
-            var contact = String.Join("    •    ", new[] { storeAddress, storePhone }.Where(value => !String.IsNullOrWhiteSpace(value)));
-            DrawText(dc, contact, new Rect(textLeft, 56, textWidth, 17), 9.2, false,
-                Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
-            DrawText(dc, title ?? "تقرير", new Rect(textLeft, 75, textWidth, 25), 14.5, true,
-                Color.FromRgb(30, 64, 175), TextAlignment.Center, 1);
-            DrawText(dc, subtitle ?? String.Empty, new Rect(textLeft, 101, textWidth, 18), 9.0, false,
-                Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
-            var summaryText = summary ?? String.Empty;
-            if (String.IsNullOrWhiteSpace(summaryText))
-                summaryText = "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
-            DrawText(dc, summaryText, new Rect(textLeft, 121, textWidth, 24), 9.0, true,
-                Color.FromRgb(30, 41, 59), TextAlignment.Right, 2);
+                new Rect(xRight, HeaderTop + 12, sideWidth, 24), 15.0, true, ink, TextAlignment.Right, 1);
+            DrawText(dc, String.IsNullOrWhiteSpace(storeAddress) ? "" : storeAddress,
+                new Rect(xRight, HeaderTop + 43, sideWidth, 20), 9.0, false, muted, TextAlignment.Right, 2);
+            DrawText(dc, String.IsNullOrWhiteSpace(storePhone) ? "" : "الهاتف: " + storePhone,
+                new Rect(xRight, HeaderTop + 67, sideWidth, 19), 9.0, false, muted, TextAlignment.Right, 1);
+            DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
+                new Rect(xRight, HeaderTop + 101, sideWidth, 18), 9.2, true, accent, TextAlignment.Right, 1);
         }
 
         private static double DrawFullGridTable(DrawingContext dc, IList<string> headers,
@@ -280,9 +291,8 @@ namespace Rashidi.Accountant.Windows.Services
                 {
                     var row = rows[rowIndex] ?? new List<string>();
                     var first = row.Count > 0 ? (row[0] ?? String.Empty).Trim() : String.Empty;
-                    var isFinal = first.StartsWith("=", StringComparison.Ordinal) || first.StartsWith("(=)", StringComparison.Ordinal) ||
-                        row.Any(value => value != null && value.Contains("صافي رأس المال"));
-                    var isSubtotal = first == "★" || row.Any(value => value != null && value.Contains("إجمالي"));
+                    var isFinal = row.Any(value => value != null && (value.Trim().StartsWith("=", StringComparison.Ordinal) || value.Trim().StartsWith("(=)", StringComparison.Ordinal) || value.Contains("صافي رأس المال")));
+                    var isSubtotal = row.Any(value => value != null && (value.Trim() == "*" || value.Contains("إجمالي")));
                     var fill = isFinal ? highlightFill : isSubtotal ? totalFill : (rowIndex % 2 == 0 ? whiteFill : zebraFill);
                     var rowRect = new Rect(tableLeft, bodyY, tableRight - tableLeft, rowHeight);
                     dc.DrawRectangle(fill, null, rowRect);
@@ -334,7 +344,7 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static void DrawSignaturePanel(DrawingContext dc, double y)
         {
-            var labels = new[] { "المحاسب", "المستلم", "الاعتماد" };
+            var labels = new[] { "توقيع المحاسب / الإدارة", "الختم والاعتماد" };
             var width = (PageWidth - Margin * 2) / 3.0;
             for (var i = 0; i < labels.Length; i++)
             {
@@ -350,7 +360,8 @@ namespace Rashidi.Accountant.Windows.Services
         {
             dc.DrawLine(new Pen(Brush(Color.FromRgb(0, 0, 0)), 0.9),
                 new Point(Margin, FooterLineY), new Point(PageWidth - Margin, FooterLineY));
-            var footer = "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
+            var continuation = pageNumber < pageCount ? "يتبع في الصفحة رقم " + (pageNumber + 1).ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) + "    •    " : String.Empty;
+            var footer = continuation + "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
                 "    •    عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture) +
                 "    •    المستخدم: " + (String.IsNullOrWhiteSpace(userName) ? "غير محدد" : userName) +
                 "    •    تاريخ الإصدار: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
@@ -392,7 +403,7 @@ namespace Rashidi.Accountant.Windows.Services
             if (h == "م" || h == "#" || ContainsAny(h, "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "العدد", "الهاتف", "الحالة"))
                 return true;
             var text = (value ?? String.Empty).Trim();
-            return text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0));
+            return text == "-" || text == "*" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0));
         }
 
         private static double HeaderFontSize(int count)
@@ -409,13 +420,17 @@ namespace Rashidi.Accountant.Windows.Services
             bool bold, Color color, TextAlignment alignment, int maxLines)
         {
             if (String.IsNullOrWhiteSpace(value)) return;
-            var formatted = new FormattedText(value, ArabicCulture, FlowDirection.RightToLeft,
-                bold ? BoldTypeface : RegularTypeface, size, new SolidColorBrush(color));
+            value = NormalizePdfText(value);
+            var numericOnly = value.Length > 0 && value.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0);
+            var drawSize = numericOnly && value.Length > 10 ? Math.Max(6.8, size * 10.0 / value.Length) : size;
+            var flow = LooksLikeIsoDate(value) ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
+            var formatted = new FormattedText(value, ArabicCulture, flow,
+                bold ? BoldTypeface : RegularTypeface, drawSize, new SolidColorBrush(color));
             formatted.MaxTextWidth = Math.Max(8, bounds.Width);
             formatted.MaxTextHeight = Math.Max(6, bounds.Height);
             formatted.MaxLineCount = Math.Max(1, maxLines);
             formatted.TextAlignment = alignment;
-            formatted.Trimming = TextTrimming.CharacterEllipsis;
+            formatted.Trimming = TextTrimming.None;
             dc.PushClip(new RectangleGeometry(bounds));
             var top = bounds.Y + Math.Max(0, (bounds.Height - formatted.Height) / 2d);
             dc.DrawText(formatted, new Point(bounds.X, top));
@@ -426,6 +441,40 @@ namespace Rashidi.Accountant.Windows.Services
             bool bold, Color color, TextAlignment alignment, int maxLines)
         {
             DrawCellText(dc, value, bounds, size, bold, color, alignment, maxLines);
+        }
+
+        private static string NormalizePdfText(string value)
+        {
+            if (String.IsNullOrEmpty(value)) return String.Empty;
+            var chars = value.ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                if (chars[i] >= '\u0660' && chars[i] <= '\u0669') chars[i] = (char)('0' + chars[i] - '\u0660');
+                else if (chars[i] >= '\u06F0' && chars[i] <= '\u06F9') chars[i] = (char)('0' + chars[i] - '\u06F0');
+            }
+            return new string(chars);
+        }
+
+        private static bool LooksLikeIsoDate(string value)
+        {
+            return value != null && value.Length >= 10 && Char.IsDigit(value[0]) && Char.IsDigit(value[1]) &&
+                Char.IsDigit(value[2]) && Char.IsDigit(value[3]) && value[4] == '-' && value[7] == '-';
+        }
+
+        private static void EnsureSerialColumn(IList<string> headers, IList<IList<string>> rows)
+        {
+            if (headers == null || rows == null) return;
+            var serialIndex = -1;
+            for (var index = 0; index < headers.Count; index++)
+                if (String.Equals(headers[index], "م", StringComparison.Ordinal) || String.Equals(headers[index], "#", StringComparison.Ordinal)) { serialIndex = index; break; }
+            if (serialIndex < 0)
+            {
+                headers.Insert(0, "م");
+                serialIndex = 0;
+            }
+            for (var i = 0; i < rows.Count; i++)
+                if (rows[i] != null && rows[i].Count == headers.Count - 1)
+                    rows[i].Insert(serialIndex, (i + 1).ToString(CultureInfo.InvariantCulture));
         }
 
         private static bool ReadStoreBool(JObject store, string key, bool fallback)

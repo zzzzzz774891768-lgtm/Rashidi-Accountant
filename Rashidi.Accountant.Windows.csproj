@@ -82,6 +82,7 @@
     <Compile Include="Models\FirebaseSession.cs" />
     <Compile Include="Models\CloudRow.cs" />
     <Compile Include="Services\SessionService.cs" />
+    <Compile Include="Services\DeviceToolsService.cs" />
     <Compile Include="Services\CloudSyncService.cs" />
     <Compile Include="Services\AccountingWorkspaceService.cs" />
     <Compile Include="Domain\AccountingEngines.cs" />

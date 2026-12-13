@@ -73,7 +73,7 @@ check("Account list and statement use full grid lines", 'GridLinesVisibility" Va
 # الكثافة الجديدة: صفوف مضغوطة عمداً لرؤية أكبر عدد من الحسابات في الشاشة.
 check("Account list uses compact row height and warm alternating row backgrounds", 'RowHeight" Value="27"' in accounts_xaml and 'AlternatingRowBackground" Value="#FCF8F0"' in accounts_xaml)
 check("Account statement list remains virtualized and vertically scrollable", 'ScrollViewer.VerticalScrollBarVisibility="Auto"' in ledger_xaml and 'EnableRowVirtualization="True"' in ledger_xaml and 'VirtualizationMode="Recycling"' in ledger_xaml)
-check("Account statement shows previous balance and full transaction columns", 'txtPreviousBalance' in ledger_xaml and all(x in ledger_xaml for x in ['Debit', 'Credit', 'Balance', 'Counterpart', 'UserName']))
+check("Account statement shows previous balance and full transaction columns", 'txtFooterPrevious' in ledger_xaml and all(x in ledger_xaml for x in ['Binding=\"{Binding Lahu}\"', 'Binding=\"{Binding Alayh}\"', 'Binding=\"{Binding Balance}\"', 'Binding=\"{Binding Counterpart}\"', 'Binding=\"{Binding UserName}\"']))
 check("Account list opens the account detail window and supports keyboard Enter", 'Click="OpenRow_Click"' in accounts_xaml and 'PreviewKeyDown="GridRecords_PreviewKeyDown"' in accounts_xaml and 'AccountOpenRequested' in accounts_cs)
 check("Account-detail PDF remains wired to the statement exporter", 'PdfExportService.ExportAccountStatement' in ledger_cs and 'btnExportPdf' in ledger_xaml)
 check("PDF service and account pages remain registered in the explicit csproj", 'Services\\PdfExportService.cs' in project and 'Views\\Pages\\AccountsView.xaml' in project and 'Views\\AccountDetailWindow.xaml' in project)

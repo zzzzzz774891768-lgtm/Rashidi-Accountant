@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -57,10 +57,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void BuildCoreCategoryCards()
         {
             AddCategoryCard(new AccountCategoryCardData { Id = "all", Title = "جميع الحسابات", Icon = "▦", Description = "دليل الحسابات الكامل", Accent = "#1D4ED8" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "👥", Description = "أرصدة العملاء وما لهم أو عليهم", Accent = "#0F766E" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "🚚", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "C", Description = "أرصدة العملاء وما لهم أو عليهم", Accent = "#0F766E" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "S", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
             AddCategoryCard(new AccountCategoryCardData { Id = "cashbox", Title = "الصناديق النقدية", Icon = "▣", Description = "النقد المتاح والصندوق الرئيسي", Accent = "#B45309" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "🏛", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "B", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
             AddCategoryCard(new AccountCategoryCardData { Id = "wallet", Title = "المحافظ الإلكترونية", Icon = "▤", Description = "المحافظ وأرصدة الدفع الإلكتروني", Accent = "#7C3AED" });
             AddCategoryCard(new AccountCategoryCardData { Id = "capital_drawings", Title = "رأس المال والسحوبات", Icon = "◆", Description = "رأس المال والإضافات والمسحوبات", Accent = "#0F766E" });
             AddCategoryCard(new AccountCategoryCardData { Id = "expense", Title = "المصروفات التشغيلية", Icon = "↘", Description = "الإيجار والرواتب والكهرباء وغيرها", Accent = "#DC2626" });
@@ -110,7 +110,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var countText = button.Resources["CountText"] as TextBlock;
                 var balanceText = button.Resources["BalanceText"] as TextBlock;
                 if (countText != null) countText.Text = summary.IsRestricted ? "الحسابات محمية بالصلاحية" : summary.Count.ToString("N0") + " حساب نشط";
-                if (balanceText != null) balanceText.Text = summary.IsRestricted ? "🔒 الرصيد مخفي" : (summary.BalanceText ?? "—");
+                if (balanceText != null) balanceText.Text = summary.IsRestricted ? " الرصيد مخفي" : (summary.BalanceText ?? "—");
                 button.ToolTip = summary.Description;
                 button.IsEnabled = !summary.IsRestricted;
                 button.Opacity = summary.IsRestricted ? 0.7 : 1.0;
@@ -211,7 +211,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 if (String.IsNullOrWhiteSpace(id)) continue;
                 activeIds.Add(id);
                 var name = S(category, "name");
-                var emoji = String.IsNullOrWhiteSpace(S(category, "emoji")) ? "📂" : S(category, "emoji");
+                var emoji = "C";
                 var accent = String.IsNullOrWhiteSpace(S(category, "accentColorHex")) ? "#7C3AED" : S(category, "accentColorHex");
                 var content = new StackPanel { Margin = new Thickness(1) };
                 var header = new DockPanel();

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -123,13 +123,15 @@ namespace Rashidi.Accountant.Windows.Views
         {
             // Keep each Firebase owner room in its own local SQLite cache/outbox to prevent cross-account data mixing.
             var roomLocal = new LocalStore("room-" + (session.OwnerRoomKey ?? session.OwnerUid ?? session.Uid) + "-user-" + session.Uid);
-            var sync = new CloudSyncService(_db, _sessions, roomLocal);
+            var roomSessions = _sessions.ForLocalStore(roomLocal);
+            roomSessions.ActivateSession(session);
+            var sync = new CloudSyncService(_db, roomSessions, roomLocal);
             if (PinLockWindow.IsPinEnabled(roomLocal))
             {
                 var gate = new PinLockWindow(roomLocal) { Owner = this };
                 if (gate.ShowDialog() != true) return;
             }
-            var win = new MainWindow(session, _sessions, sync, roomLocal, _db); win.Show(); Close();
+            var win = new MainWindow(session, roomSessions, sync, roomLocal, _db); win.Show(); Close();
         }
     }
 }

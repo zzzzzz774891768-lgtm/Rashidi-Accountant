@@ -40,7 +40,7 @@
         <Button x:Name="btnWarehouses" Content="المخازن" Click="Warehouses_Click"/>
         <Button x:Name="btnTransfer" Content="تحويل مخزني" Click="Transfer_Click"/>
         <Button x:Name="btnAdjust" Content="تسوية جرد" Click="Adjustment_Click"/>
-        <Button x:Name="btnMovement" Content="حركة الصنف" Click="Movement_Click"/><Button x:Name="btnExportPdf" Content="📄 معاينة / PDF" Click="ExportPdf_Click"/><Button x:Name="btnFocusMode" Content="⛶ ملء الشاشة" Click="FullScreen_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="White"/>
+        <Button x:Name="btnMovement" Content="حركة الصنف" Click="Movement_Click"/><Button x:Name="btnExportPdf" Content=" معاينة / PDF" Click="ExportPdf_Click"/><Button x:Name="btnFocusMode" Content=" ملء الشاشة" Click="FullScreen_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="White"/>
       </WrapPanel>
     </DockPanel>
     <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="5" Margin="0,0,0,5">
