@@ -60,8 +60,9 @@ check('ScrollViewer.VerticalScrollBarVisibility="Auto"' in invoices_xaml and 'Sc
       "Invoice list is scrollable on both axes and virtualized for large lists")
 check('ScrollViewer.VerticalScrollBarVisibility="Auto"' in products_xaml and 'ScrollViewer.HorizontalScrollBarVisibility="Auto"' in products_xaml and 'VirtualizingPanel.VirtualizationMode' in products_xaml and 'GridLinesVisibility" Value="All"' in products_xaml,
       "Product catalogue is scrollable, virtualized and fully ruled")
-check('GridLinesVisibility" Value="All"' in invoices_xaml and 'RowHeight" Value="40"' in invoices_xaml,
-      "Invoice grid uses readable row height and Android-style full cell underlining")
+# الكثافة الجديدة: 26px عن قصد لعرض أكبر عدد من الفواتير في الشاشة مع الحفاظ على كامل خطوط الجدول.
+check('GridLinesVisibility" Value="All"' in invoices_xaml and 'RowHeight" Value="26"' in invoices_xaml,
+      "Invoice grid uses compact row height and Android-style full cell underlining")
 check('EnableRowVirtualization="True"' in movement_xaml and 'GridLinesVisibility="All"' in movement_xaml and 'ScrollViewer.VerticalScrollBarVisibility="Auto"' in movement_xaml,
       "Product movement ledger is scrollable, virtualized and fully ruled")
 

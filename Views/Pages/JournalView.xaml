@@ -3,16 +3,16 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E2E8F0"/><Setter Property="Foreground" Value="#142B45"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="38"/><Setter Property="AlternatingRowBackground" Value="#F7F9FC"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CBD5E1"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
+  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#F1EDE4"/><Setter Property="Foreground" Value="#1E2A38"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DED3BE"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
  </UserControl.Resources>
- <Grid Margin="8">
+ <Grid Margin="4">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel>
-   <TextBlock Text="دفتر اليومية" FontSize="24" FontWeight="Bold" Foreground="#142B45"/>
-   <TextBlock Text="دفتر مستقل للتذكيرات والالتزامات اليومية. تسجيل التذكير أو تسديده لا ينشئ قيداً مالياً ولا يغيّر رصيد الصندوق." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,8"/>
+   <TextBlock Text="دفتر اليومية" FontSize="18" FontWeight="Bold" Foreground="#1E2A38"/>
+   <TextBlock Text="دفتر مستقل للتذكيرات والالتزامات اليومية. تسجيل التذكير أو تسديده لا ينشئ قيداً مالياً ولا يغيّر رصيد الصندوق." Foreground="#6E7B89" TextWrapping="Wrap" Margin="0,4,0,8"/>
   </StackPanel>
-  <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
+  <Border Grid.Row="1" Background="White" BorderBrush="#F1EDE4" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
    <WrapPanel>
     <Button Content="اليوم" Tag="today" Click="Filter_Click"/><Button Content="أمس" Tag="yesterday" Click="Filter_Click"/><Button Content="هذا الأسبوع" Tag="week" Click="Filter_Click"/><Button Content="هذا الشهر" Tag="month" Click="Filter_Click"/><Button Content="كل التواريخ" Tag="all" Click="Filter_Click"/>
     <Button x:Name="btnStatusAll" Content="كل الحالات" Tag="all_status" Click="Filter_Click"/><Button x:Name="btnStatusUnpaid" Content="غير مسدد" Tag="unpaid" Click="Filter_Click"/><Button x:Name="btnStatusPartial" Content="مسدد جزئياً" Tag="partially_paid" Click="Filter_Click"/><Button x:Name="btnStatusPaid" Content="مسدد" Tag="paid" Click="Filter_Click"/>
@@ -31,6 +31,6 @@
     <DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="120"/>
    </DataGrid.Columns>
   </DataGrid>
-  <Border Grid.Row="3" Margin="0,8,0,0" Background="#EFF6FF" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد تذكيرات" FontWeight="SemiBold" Foreground="#1E3A8A"/></Border>
+  <Border Grid.Row="3" Margin="0,8,0,0" Background="#EFF6FF" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد تذكيرات" FontWeight="SemiBold" Foreground="#8A6206"/></Border>
  </Grid>
 </UserControl>

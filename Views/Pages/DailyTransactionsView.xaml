@@ -3,11 +3,11 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="38"/><Setter Property="AlternatingRowBackground" Value="#F7F9FC"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CBD5E1"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DED3BE"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
  </UserControl.Resources>
- <Grid Margin="8">
+ <Grid Margin="4">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,0,0,10"><TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="24" FontWeight="Bold" Foreground="#142B45"/><TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة ولا تمثل دفتر التذكيرات." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
+  <StackPanel Margin="0,0,0,10"><TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="18" FontWeight="Bold" Foreground="#1E2A38"/><TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة ولا تمثل دفتر التذكيرات." Foreground="#6E7B89" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
   <DataGrid x:Name="gridRecords" Grid.Row="1">
    <DataGrid.Columns>
     <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="105"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="78"/>
@@ -17,6 +17,6 @@
     <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/><DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="120"/>
    </DataGrid.Columns>
   </DataGrid>
-  <Border Grid.Row="2" Margin="0,8,0,0" Background="#EFF6FF" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد معاملات" FontWeight="SemiBold" Foreground="#1E3A8A"/></Border>
+  <Border Grid.Row="2" Margin="0,8,0,0" Background="#EFF6FF" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد معاملات" FontWeight="SemiBold" Foreground="#8A6206"/></Border>
  </Grid>
 </UserControl>

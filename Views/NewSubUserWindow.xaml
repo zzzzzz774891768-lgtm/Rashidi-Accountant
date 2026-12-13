@@ -8,7 +8,7 @@
         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <TextBlock Text="إنشاء مستخدم جديد" FontSize="22" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,14"/>
+                <TextBlock Text="إنشاء مستخدم جديد" FontSize="22" FontWeight="Bold" Foreground="#1E2A38" Margin="0,0,0,14"/>
                 <TextBlock Text="اسم المستخدم"/><TextBox x:Name="txtName" Height="34" Margin="0,4,0,10"/>
                 <TextBlock Text="البريد الإلكتروني المستخدم لتسجيل الدخول"/><TextBox x:Name="txtEmail" Height="34" Margin="0,4,0,10"/>
                 <TextBlock Text="كلمة المرور (6 أحرف على الأقل)"/><PasswordBox x:Name="txtPassword" Height="34" Margin="0,4,0,10"/>
@@ -16,7 +16,7 @@
                     <ComboBoxItem Content="كاشير"/><ComboBoxItem Content="محاسب"/><ComboBoxItem Content="فني صيانة"/><ComboBoxItem Content="مستخدم مخصص"/>
                 </ComboBox>
                 <Border Background="#EFF6FF" CornerRadius="8" Padding="10" Margin="0,5">
-                    <TextBlock x:Name="txtPresetInfo" Text="سيتم تطبيق صلاحيات الدور المحدد، ويمكن تعديل الصلاحيات الأربعين بعد الإنشاء." TextWrapping="Wrap" Foreground="#1E40AF"/>
+                    <TextBlock x:Name="txtPresetInfo" Text="سيتم تطبيق صلاحيات الدور المحدد، ويمكن تعديل الصلاحيات الأربعين بعد الإنشاء." TextWrapping="Wrap" Foreground="#8A6206"/>
                 </Border>
                 <TextBlock x:Name="txtError" Foreground="#DC2626" TextWrapping="Wrap" Margin="0,8"/>
             </StackPanel>

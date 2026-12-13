@@ -81,7 +81,7 @@ for path, root in parsed.items():
         check('RTL root: ' + path.relative_to(ROOT).as_posix(), root.attrib.get('FlowDirection') == 'RightToLeft')
         bg = root.attrib.get('Background')
         if path.name == 'PinLockWindow.xaml':
-            check('Secure PIN window retains its dark high-contrast surface', bg == '#0B1220')
+            check('Secure PIN window retains its dark high-contrast surface', bg == '#1B2430')
         else:
             check('Shared background surface: ' + path.relative_to(ROOT).as_posix(), bg == '{StaticResource AppBackgroundBrush}')
 

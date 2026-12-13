@@ -10,31 +10,31 @@
         <Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}">
             <Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="9,5"/>
             <Setter Property="Margin" Value="3"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="#D6E0EC"/><Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E9DFCC"/><Setter Property="Background" Value="White"/>
         </Style>
         <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
             <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
             <Setter Property="CanUserSortColumns" Value="True"/><Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/>
-            <Setter Property="RowHeight" Value="46"/><Setter Property="MinRowHeight" Value="42"/>
-            <Setter Property="AlternatingRowBackground" Value="#F4F8FC"/><Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#D8E2EE"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="MinRowHeight" Value="24"/>
+            <Setter Property="AlternatingRowBackground" Value="#FDF9F2"/><Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E9DFCC"/><Setter Property="BorderThickness" Value="1"/>
             <Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="EnableColumnVirtualization" Value="True"/>
             <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
             <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
         </Style>
         <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}">
-            <Setter Property="Background" Value="#EAF0F7"/><Setter Property="Foreground" Value="#173B5E"/>
+            <Setter Property="Background" Value="#F8F1E2"/><Setter Property="Foreground" Value="#4A3708"/>
             <Setter Property="FontWeight" Value="Bold"/><Setter Property="Padding" Value="10,12"/>
             <Setter Property="BorderBrush" Value="#CFDAE6"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
         </Style>
         <Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}">
             <Setter Property="Padding" Value="9,7"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="#E0E7EF"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
+            <Setter Property="BorderBrush" Value="#F0E8D8"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="8">
+    <Grid Margin="4">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- Unified report workspace header and date toolbar -->
@@ -49,12 +49,12 @@
                 <DockPanel Grid.Row="0" LastChildFill="True">
                     <StackPanel DockPanel.Dock="Right" Margin="0,0,20,0">
                         <TextBlock Text="مركز التقارير" FontSize="11" Foreground="#F5C66A" FontWeight="Bold"/>
-                        <TextBlock Text="التقارير المالية والمخزنية" FontSize="24" FontWeight="Bold" Foreground="White" Margin="0,3,0,0"/>
+                        <TextBlock Text="التقارير المالية والمخزنية" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,3,0,0"/>
                         <TextBlock Text="استعراض وتحليل بيانات المنشأة مع تصفية الفترة والبحث والتصدير" Foreground="#D5E2EF" FontSize="11" Margin="0,5,0,0"/>
                     </StackPanel>
                     <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <Button Content="معاينة / PDF" Click="Export_Click" Background="#F4BD54" Foreground="#142B45"/>
-                        <Button Content="تحديث التقرير" Click="Run_Click" Background="#DCEAF6" Foreground="#173B5E"/>
+                        <Button Content="معاينة / PDF" Click="Export_Click" Background="#D9A420" Foreground="#1E2A38"/>
+                        <Button Content="تحديث التقرير" Click="Run_Click" Background="#DCEAF6" Foreground="#4A3708"/>
                     </WrapPanel>
                 </DockPanel>
                 <Border Grid.Row="1" Background="#234B70" CornerRadius="12" Padding="9" Margin="0,13,0,0">
@@ -118,22 +118,22 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Border Grid.Row="0" Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,9">
                     <StackPanel>
-                        <TextBlock x:Name="txtSelectedReport" Text="اختر أحد التقارير الثمانية عشر" FontSize="19" FontWeight="Bold" Foreground="#173B5E"/>
+                        <TextBlock x:Name="txtSelectedReport" Text="اختر أحد التقارير الثمانية عشر" FontSize="19" FontWeight="Bold" Foreground="#4A3708"/>
                         <TextBlock x:Name="txtReportExplanation" Text="اختر تقريرًا من القائمة لعرض بياناته المحلية." Foreground="#687C91" TextWrapping="Wrap" Margin="0,5,0,0" FontSize="12"/>
                     </StackPanel>
                 </Border>
                 <UniformGrid Grid.Row="1" Columns="4" Margin="-3,0,-3,8">
                     <Border Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="12" Padding="12" Margin="3">
-                        <StackPanel><TextBlock x:Name="txtMetricLabel1" Text="عدد السجلات" Foreground="#64748B" FontSize="10"/><TextBlock x:Name="txtMetricValue1" Text="—" FontSize="19" FontWeight="Bold" Foreground="#173B5E" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel><TextBlock x:Name="txtMetricLabel1" Text="عدد السجلات" Foreground="#6E7B89" FontSize="10"/><TextBlock x:Name="txtMetricValue1" Text="—" FontSize="19" FontWeight="Bold" Foreground="#4A3708" Margin="0,4,0,0"/></StackPanel>
                     </Border>
                     <Border Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="12" Padding="12" Margin="3">
-                        <StackPanel><TextBlock x:Name="txtMetricLabel2" Text="إجمالي المبالغ" Foreground="#64748B" FontSize="10"/><TextBlock x:Name="txtMetricValue2" Text="—" FontSize="19" FontWeight="Bold" Foreground="#0B8065" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel><TextBlock x:Name="txtMetricLabel2" Text="إجمالي المبالغ" Foreground="#6E7B89" FontSize="10"/><TextBlock x:Name="txtMetricValue2" Text="—" FontSize="19" FontWeight="Bold" Foreground="#0B8065" Margin="0,4,0,0"/></StackPanel>
                     </Border>
                     <Border Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="12" Padding="12" Margin="3">
-                        <StackPanel><TextBlock x:Name="txtMetricLabel3" Text="من تاريخ" Foreground="#64748B" FontSize="10"/><TextBlock x:Name="txtMetricValue3" Text="—" FontSize="19" FontWeight="Bold" Foreground="#173B5E" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel><TextBlock x:Name="txtMetricLabel3" Text="من تاريخ" Foreground="#6E7B89" FontSize="10"/><TextBlock x:Name="txtMetricValue3" Text="—" FontSize="19" FontWeight="Bold" Foreground="#4A3708" Margin="0,4,0,0"/></StackPanel>
                     </Border>
                     <Border Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="12" Padding="12" Margin="3">
-                        <StackPanel><TextBlock x:Name="txtMetricLabel4" Text="إلى تاريخ" Foreground="#64748B" FontSize="10"/><TextBlock x:Name="txtMetricValue4" Text="—" FontSize="19" FontWeight="Bold" Foreground="#173B5E" Margin="0,4,0,0"/></StackPanel>
+                        <StackPanel><TextBlock x:Name="txtMetricLabel4" Text="إلى تاريخ" Foreground="#6E7B89" FontSize="10"/><TextBlock x:Name="txtMetricValue4" Text="—" FontSize="19" FontWeight="Bold" Foreground="#4A3708" Margin="0,4,0,0"/></StackPanel>
                     </Border>
                 </UniformGrid>
                 <Border Grid.Row="2" Background="White" BorderBrush="#DDE6F0" BorderThickness="1" CornerRadius="12" Padding="7" Margin="0,0,0,8">
@@ -163,7 +163,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
-                <Border Grid.Row="4" Background="#EAF0F7" BorderBrush="#D5E0EC" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,8,0,0">
+                <Border Grid.Row="4" Background="#F8F1E2" BorderBrush="#D5E0EC" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,8,0,0">
                     <TextBlock x:Name="txtReportFooter" Text="ملخص النتائج" FontWeight="SemiBold" Foreground="#37536F" TextWrapping="Wrap"/>
                 </Border>
             </Grid>

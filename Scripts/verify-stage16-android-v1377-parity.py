@@ -81,9 +81,9 @@ check("Five primary-navigation IDs match the pinned Android manifest", topbar_ta
 check("Android sales tab opens the unified invoice workspace for sales and purchases", 'case "sales": section = "invoices"; break;' in main_cs and 'case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases");' in main_cs)
 check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasPermission("view_statistics")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "manage_service_orders")']))
 check("Drawer provides profile and sync actions before workspace navigation", 'Tag="account_profile"' in main_xaml and 'Tag="syncNow"' in main_xaml and 'Text="الحساب والمزامنة السحابية"' in main_xaml)
-check("Drawer provides Android-aligned settings and AI group", 'Text="الإدارة والذكاء الاصطناعي والمحادثات"' in main_xaml and 'Tag="settings"' in main_xaml and 'Tag="aiAssistant"' in main_xaml)
+check("Drawer provides Android-aligned settings and AI group", 'Text="الإدارة والذكاء الاصطناعي"' in main_xaml and 'Tag="settings"' in main_xaml and 'Tag="aiAssistant"' in main_xaml)
 check("Drawer includes synchronization center and customization/security controls", 'مركز المزامنة والحالة' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
-check("Sidebar uses Android V1.3.77 tools/services and customization/security group labels", 'Text="الأدوات والخدمات الإضافية"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="مكتبة واتصالات الراشدي"' in main_xaml)
+check("Sidebar uses grouped operations and customization/security labels", 'Text="العمليات اليومية والمخزون"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="محاسب الراشدي"' in main_xaml)
 check("Profile and sync drawer actions have real handlers and 800ms anti-repeat", 'target == "account_profile"' in main_cs and 'target == "syncNow"' in main_cs and 'TotalMilliseconds < 800d' in main_cs)
 check("Daily operations tab opens the Windows daily-operations surface for Android operations", 'case "operations": section = "dailyTransactions";' in main_cs)
 check("Desktop tools are grouped under the operations navigation destination", 'section == "stockAdjustment" || section == "products" || section == "serviceOrders" || section == "printingCopyRecordsV31"' in main_cs and 'SetTabButton(btnTabOperations, key == "operations")' in main_cs)
@@ -127,7 +127,10 @@ check("Preview-before-output source remains registered in project", "Views\\PdfD
 # Build pipeline checks.
 check("Stage 16 Android parity verifier runs before NuGet restore", "verify-stage16-android-v1377-parity.py" in workflow and workflow.index("verify-stage16-android-v1377-parity.py") < workflow.index("Restore NuGet packages"))
 check("Stage 17 product cost/quantity parity verifier runs before NuGet restore", "verify-stage17-product-cost-quantity-android-v1377.py" in workflow and workflow.index("verify-stage17-product-cost-quantity-android-v1377.py") < workflow.index("Restore NuGet packages"))
-check("Windows CI executes every Python verifier before NuGet restore", "Get-ChildItem -Path .\\Scripts -Filter 'verify-*.py' -File" in workflow and "python -m compileall -q .\\Scripts" in workflow and workflow.index("Run every Python verification script before build") < workflow.index("Restore NuGet packages"))
+check("Windows CI executes every Python verifier before NuGet restore",
+      "python -m compileall -q ./Scripts" in workflow
+      and "Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File" in workflow
+      and workflow.index("Verify every remaining script and byte-compile the verifier suite") < workflow.index("Restore NuGet packages"))
 check("Windows CI executes PowerShell source validation before build", "./Scripts/verify-source.ps1" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
 
