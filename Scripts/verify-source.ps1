@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -180,6 +180,7 @@ if ($sessionCode -notmatch 'GetSavedAccounts' -or $sessionCode -notmatch 'Restor
 if ($sessionCode -notmatch 'ForLocalStore' -or $localStoreCode -notmatch 'session-' -or $localStoreCode -notmatch 'saved-accounts.dpapi') { throw 'Each user/room must have an isolated protected session file and a shared encrypted saved-account index.' }
 if ($mainCode -notmatch 'SwitchToSavedAccount_Click' -or $mainCode -notmatch [regex]::Escape('new LocalStore("room-"')) { throw 'MainWindow must switch to a saved account using its separate room/user database scope.' }
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
+foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
 $accountsXamlPath = Join-Path $root 'Views/Pages/AccountsView.xaml'
 $accountsCodePath = Join-Path $root 'Views/Pages/AccountsView.xaml.cs'
 if (!(Test-Path $accountsXamlPath) -or !(Test-Path $accountsCodePath)) { throw 'AccountsView XAML and code-behind must both exist.' }
