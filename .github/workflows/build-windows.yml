@@ -7,6 +7,10 @@ on:
       - master
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -22,6 +26,7 @@ jobs:
       - name: Auto Unzip Phone Update
         shell: pwsh
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { Write-Host 'Pull request check: skipping auto-unzip/auto-commit.'; return }
           $zip = Get-ChildItem -Filter '*.zip' | Select-Object -First 1
           if ($zip) {
             New-Item -ItemType Directory -Force -Path _tmp_upd | Out-Null
@@ -193,7 +198,7 @@ jobs:
           retention-days: 1
 
       - name: Publish GitHub Release on every successful build
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
