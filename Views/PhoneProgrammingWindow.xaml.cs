@@ -62,6 +62,7 @@ namespace Rashidi.Accountant.Windows.Views
 
             _operationCts = new CancellationTokenSource();
             btnCancelOperation.IsEnabled = true;
+            prgOperation.Visibility = Visibility.Visible;
             txtOperationStatus.Text = "جارٍ التنفيذ: " + title;
             AppendOutput("\n=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===");
             try
@@ -93,6 +94,7 @@ namespace Rashidi.Accountant.Windows.Views
                 _operationCts.Dispose();
                 _operationCts = null;
                 btnCancelOperation.IsEnabled = false;
+                prgOperation.Visibility = Visibility.Collapsed;
                 if (_closeAfterOperation)
                 {
                     _closeAfterOperation = false;
@@ -119,9 +121,50 @@ namespace Rashidi.Accountant.Windows.Views
                     {
                         _lastDevice = _service.LastDetectedAndroidInfo;
                         btnCreateServiceTicket.IsEnabled = _lastDevice != null;
+                        ShowDeviceInfo(_lastDevice);
                     }
                     return result;
                 });
+        }
+
+        // يعرض ملخص الجهاز المكتشف في بطاقات «معلومات الهاتف» تحت التبويبات.
+        private void ShowDeviceInfo(AndroidDeviceInfo info)
+        {
+            if (info == null) return;
+            txtInfoModel.Text = ShowValue(info.Model);
+            txtInfoManufacturer.Text = ShowValue(info.Manufacturer);
+            txtInfoAndroid.Text = ShowValue(info.AndroidVersion);
+            txtInfoSerial.Text = ShowValue(info.SerialNumber);
+            txtInfoProcessor.Text = ShowValue(info.ProcessorFamily);
+            var battery = FirstBatteryLine(info.BatterySummary);
+            txtInfoBattery.Text = ShowValue(battery);
+        }
+
+        private static string ShowValue(string value)
+        {
+            return String.IsNullOrWhiteSpace(value) ? "غير متاح" : value.Trim();
+        }
+
+        private static string FirstBatteryLine(string summary)
+        {
+            if (String.IsNullOrWhiteSpace(summary)) return String.Empty;
+            var lines = summary.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var line in lines)
+            {
+                if (line.IndexOf("level", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    var value = line.Replace("level:", String.Empty).Replace("level", String.Empty).Trim();
+                    return value.EndsWith("%", StringComparison.Ordinal) ? value : value + "%";
+                }
+            }
+            return lines.Length > 0 ? lines[0].Trim() : String.Empty;
+        }
+
+        private async void SkipPasscode_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تخطي رمز الجوال للبرمجة",
+                "سيكشف البرنامج الاتصال المصرح عبر ADB ثم يوقظ الشاشة ويحاول تعطيل رمز القفل بأمر Android الرسمي (locksettings set-disabled true). هذا الإجراء لا يخترق الرمز ولا يستخرجه؛ يعمل فقط إذا كان USB debugging مفعّلاً ومصرحاً من صاحب الجهاز. بعد البرمجة أعد تفعيل القفل من إعدادات أمان الهاتف.",
+                token => _service.SkipPasscodeForProgrammingAsync(token, AppendOutput));
         }
 
         private async void ReadNetwork_Click(object sender, RoutedEventArgs e)

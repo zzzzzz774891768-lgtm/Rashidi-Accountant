@@ -1104,6 +1104,14 @@ namespace Rashidi.Accountant.Windows.Views
                         catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ طلب الخدمة", ex, "تعذر حفظ طلب الخدمة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
                     }
                 };
+                serviceOrders.PhoneProgrammingRequested += async (s, e) =>
+                {
+                    if (!HasPermission("manage_service_orders")) { MessageBox.Show("لا تملك صلاحية إدارة طلبات البرمجة والصيانة."); return; }
+                    var phoneWindow = new PhoneProgrammingWindow() { Owner = this };
+                    phoneWindow.DeviceServiceOrderRequested += async (device, notes) => await CreateServiceOrderAsync(device, "طلب صيانة / برمجة جوال", notes);
+                    phoneWindow.Show();
+                    await Task.FromResult(0);
+                };
                 serviceOrders.EditRequested += (s, e) => EditSelected();
                 serviceOrders.DeleteRequested += async (s, e) => await DeleteServiceOrderOrPrintingAsync();
                 serviceOrders.DailyInvoiceRequested += (s, e) => OpenDailyServicesInvoice();
@@ -3232,6 +3240,20 @@ namespace Rashidi.Accountant.Windows.Views
             root.Children.Add(grid);
             window.Content = root;
             window.ShowDialog();
+        }
+
+        // يُنشئ طلب خدمة من جهاز تم فحصه في شاشة برمجة الجوال، ويترك الحفظ النهائي للمستخدم.
+        private async Task CreateServiceOrderAsync(AndroidDeviceInfo device, string title, string notes)
+        {
+            if (!HasPermission("manage_service_orders")) { MessageBox.Show("لا تملك صلاحية إدارة طلبات البرمجة والصيانة."); return; }
+            var editor = new ServiceOrderEditorWindow() { Owner = this };
+            editor.ApplyServiceRequest(title, notes);
+            if (device != null) editor.ApplyDetectedDevice(device);
+            if (editor.ShowDialog() == true)
+            {
+                try { _workspace.SaveServiceOrder(editor.Order, _session.Name); LoadRows(); await TrySyncAsync(false); }
+                catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ طلب الخدمة", ex, "تعذر حفظ طلب الخدمة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            }
         }
 
         private void Edit_Click(object sender, RoutedEventArgs e) { EditSelected(); }

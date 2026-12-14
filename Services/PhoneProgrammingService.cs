@@ -383,6 +383,34 @@ namespace Rashidi.Accountant.Windows.Services
                 (String.IsNullOrWhiteSpace(second.Output) ? first.Output : second.Output));
         }
 
+        /// <summary>
+        /// «تخطي رمز الجوال للبرمجة»: يستخدم أمر Android الرسمي locksettings set-disabled true
+        /// بعد إيقاظ الشاشة وإزاحة قفل الشاشة. لا يخترق الرمز ولا يستخرجه، ولا يعمل إلا على
+        /// جهاز مصرّح عبر ADB. بعد البرمجة يُستحسن إعادة تفعيل القفل من إعدادات الهاتف.
+        /// </summary>
+        public async Task<PhoneToolResult> SkipPasscodeForProgrammingAsync(CancellationToken token, Action<string> output)
+        {
+            var notes = new StringBuilder();
+            notes.AppendLine("=== تخطي رمز الجوال للبرمجة ===");
+            var wake = await RunAdbAsync("shell input keyevent KEYCODE_WAKEUP", 10000, token, output).ConfigureAwait(false);
+            if (!wake.Success) return wake;
+            notes.AppendLine("إيقاظ الشاشة: " + SafeOutput(wake));
+            var dismiss = await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, output).ConfigureAwait(false);
+            notes.AppendLine("إزاحة قفل الشاشة (إن كانت الشاشة بلا رمز): " + SafeOutput(dismiss));
+            var disable = await RunAdbAsync("shell locksettings set-disabled true", 15000, token, output).ConfigureAwait(false);
+            if (!disable.Success)
+            {
+                notes.AppendLine("لم يقبل الهاتف تعطيل رمز القفل: " + SafeOutput(disable));
+                notes.AppendLine("الأسباب الشائعة: لم يتفعّل USB debugging والتصريح من الهاتف، أو أن الرمز مفروض بسياسة إدارة أجهزة (Device Admin/FRP)، أو أن إصدار Android أقدم من 7.");
+                return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذر تعطيل رمز القفل عبر ADB." };
+            }
+            notes.AppendLine("تم تعطيل رمز القفل للبرمجة: " + SafeOutput(disable));
+            var verify = await RunAdbAsync("shell locksettings get-disabled", 10000, token, output).ConfigureAwait(false);
+            if (verify.Success) notes.AppendLine("التحقق من الحالة (true تعني معطّل): " + SafeOutput(verify));
+            notes.AppendLine("لا حاجة لإدخال أي رمز بعد الآن. بعد انتهاء البرمجة أعد تفعيل القفل من: الإعدادات ← الأمان ← قفل الشاشة.");
+            return PhoneToolResult.SuccessResult(notes.ToString());
+        }
+
         public Task<PhoneToolResult> RebootRecoveryAsync(CancellationToken token) { return RunAdbAsync("reboot recovery", 15000, token, null); }
         public Task<PhoneToolResult> RebootBootloaderAsync(CancellationToken token) { return RunAdbAsync("reboot bootloader", 15000, token, null); }
 
