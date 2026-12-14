@@ -43,6 +43,7 @@
     <Page Include="Views\InvoiceEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\InvoiceReturnWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\QuotationEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
+    <Page Include="Views\PhoneProgrammingWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\PartyVoucherWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\AccountEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
     <Page Include="Views\CustomAccountCategoryEditorWindow.xaml"><Generator>MSBuild:Compile</Generator><SubType>Designer</SubType></Page>
@@ -84,6 +85,10 @@
     <Compile Include="Services\SessionService.cs" />
     <Compile Include="Services\CloudSyncService.cs" />
     <Compile Include="Services\DatePickerHelper.cs" />
+    <!-- أدوات توصيل الهاتف والبرمجة: موجودة في ملفات المستودع، فتجب إضافتها صراحةً للبناء -->
+    <Compile Include="Services\DeviceToolsService.cs" />
+    <Compile Include="Services\PhoneProgrammingService.cs" />
+    <Compile Include="Views\PhoneProgrammingWindow.xaml.cs"><DependentUpon>PhoneProgrammingWindow.xaml</DependentUpon></Compile>
     <Compile Include="Services\ErrorReporter.cs" />
     <Compile Include="Services\AccountingWorkspaceService.cs" />
     <Compile Include="Domain\AccountingEngines.cs" />
