@@ -201,76 +201,86 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Fastboot">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="معلومات وضع Bootloader">
-                        <StackPanel>
-                            <TextBlock Text="اقرأ Product وSerial وحالة القفل قبل أي إجراء. قد تختلف الحقول المدعومة حسب الشركة والطراز." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
-                            <Button Content="فحص جهاز Fastboot" Click="ReadFastboot_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
-                        </StackPanel>
-                    </GroupBox>
-                    <GroupBox Header="مسح بيانات المستخدم">
-                        <StackPanel>
-                            <TextBlock Text="تحذير: fastboot -w يمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الصور والملفات والتطبيقات دون إمكانية استعادتها. يجب أخذ نسخة احتياطية وموافقة مالك الجهاز. لا يتم المسح إلا بعد تأكيدين منفصلين وإعادة مطابقة الرقم التسلسلي." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
-                            <Button Content="فورمات Fastboot (مسح كامل)" Click="FastbootFormat_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
-                        </StackPanel>
-                    </GroupBox>
-                    <GroupBox Header="إعادة ضبط المصنع (تمسح كل شيء وتزيل الرمز)">
-                        <StackPanel>
-                            <TextBlock Text="إعادة ضبط المصنع تعيد الهاتف إلى حالة الوكالة: تمسح جميع البيانات والصور والتطبيقات والرمز/النمط/كلمة المرور وحساب Google. استخدمها عندما يكون العميل ناسياً رمزه ولا يمكن فتح الهاتف. تتطلب موافقة مالك الجهاز وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل حتى لو كان الهاتف مقفلاً برمز لكنه يقبل وضع Bootloader؛ الطريقة الثانية عبر ADB وتعمل إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
-                            <WrapPanel HorizontalAlignment="Right">
-                                <Button Content="إعادة ضبط المصنع (Fastboot)" Click="FactoryResetFastboot_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
-                                <Button Content="إعادة ضبط المصنع (ADB)" Click="FactoryResetAdb_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="معلومات وضع Bootloader">
+                            <StackPanel>
+                                <TextBlock Text="اقرأ Product وSerial وحالة القفل قبل أي إجراء. قد تختلف الحقول المدعومة حسب الشركة والطراز." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <Button Content="فحص جهاز Fastboot" Click="ReadFastboot_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Header="مسح بيانات المستخدم">
+                            <StackPanel>
+                                <TextBlock Text="تحذير: fastboot -w يمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الصور والملفات والتطبيقات دون إمكانية استعادتها. يجب أخذ نسخة احتياطية وموافقة مالك الجهاز. لا يتم المسح إلا بعد تأكيدين منفصلين وإعادة مطابقة الرقم التسلسلي." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                                <Button Content="فورمات Fastboot (مسح كامل)" Click="FastbootFormat_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Header="إعادة ضبط المصنع (تمسح كل شيء وتزيل الرمز)">
+                            <StackPanel>
+                                <TextBlock Text="إعادة ضبط المصنع تعيد الهاتف إلى حالة الوكالة: تمسح جميع البيانات والصور والتطبيقات والرمز/النمط/كلمة المرور وحساب Google. استخدمها عندما يكون العميل ناسياً رمزه ولا يمكن فتح الهاتف. تتطلب موافقة مالك الجهاز وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل حتى لو كان الهاتف مقفلاً برمز لكنه يقبل وضع Bootloader؛ الطريقة الثانية عبر ADB وتعمل إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Content="إعادة ضبط المصنع (Fastboot)" Click="FactoryResetFastboot_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                    <Button Content="إعادة ضبط المصنع (ADB)" Click="FactoryResetAdb_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="عرض وتحكم scrcpy">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="عرض شاشة Android والتحكم بالماوس والكيبورد">
-                        <StackPanel>
-                            <TextBlock Text="يتطلب اتصال ADB وتفعيل USB debugging والموافقة على مفتاح هذا الكمبيوتر من الهاتف. تشغيل scrcpy يفتح نافذة منفصلة ويمكن إغلاقها من شريطها." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
-                            <Button Content="تشغيل scrcpy" Click="LaunchScrcpy_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="عرض شاشة Android والتحكم بالماوس والكيبورد">
+                            <StackPanel>
+                                <TextBlock Text="يتطلب اتصال ADB وتفعيل USB debugging والموافقة على مفتاح هذا الكمبيوتر من الهاتف. تشغيل scrcpy يفتح نافذة منفصلة ويمكن إغلاقها من شريطها." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <Button Content="تشغيل scrcpy" Click="LaunchScrcpy_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="iPhone / iPad">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="libimobiledevice">
-                        <StackPanel>
-                            <TextBlock Text="يتطلب تعريف Apple Mobile Device/USB Trust على الكمبيوتر، وفتح قفل الجهاز والضغط على الوثوق بهذا الكمبيوتر. النسخ الاحتياطي لا يتجاوز قفل الجهاز ولا يستخرج بيانات دون موافقة صاحبه." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
-                            <WrapPanel>
-                                <Button Content="قراءة معلومات iPhone / iPad" Click="ReadIos_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
-                                <Button Content="تشخيص iPhone / iPad" Click="IosDiagnostics_Click"/>
-                                <Button Content="نسخ احتياطي iOS" Click="BackupIos_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="libimobiledevice">
+                            <StackPanel>
+                                <TextBlock Text="يتطلب تعريف Apple Mobile Device/USB Trust على الكمبيوتر، وفتح قفل الجهاز والضغط على الوثوق بهذا الكمبيوتر. النسخ الاحتياطي لا يتجاوز قفل الجهاز ولا يستخرج بيانات دون موافقة صاحبه." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <WrapPanel>
+                                    <Button Content="قراءة معلومات iPhone / iPad" Click="ReadIos_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                    <Button Content="تشخيص iPhone / iPad" Click="IosDiagnostics_Click"/>
+                                    <Button Content="نسخ احتياطي iOS" Click="BackupIos_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="Samsung / Heimdall">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="أداة Heimdall الرسمية المفتوحة المصدر">
-                        <StackPanel>
-                            <TextBlock Text="تعمل مع أجهزة Samsung المدعومة في Download Mode. التفليش الخاطئ أو ملف bootloader غير المتوافق قد يسبب تعطّل الجهاز. يلزم التحقق من الطراز وملفات firmware وPIT قبل التنفيذ." TextWrapping="Wrap" Foreground="{StaticResource AppAccentDeepBrush}" Margin="5"/>
-                            <Button Content="فتح Heimdall Frontend" Click="LaunchHeimdall_Click" HorizontalAlignment="Right"/>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="أداة Heimdall الرسمية المفتوحة المصدر">
+                            <StackPanel>
+                                <TextBlock Text="تعمل مع أجهزة Samsung المدعومة في Download Mode. التفليش الخاطئ أو ملف bootloader غير المتوافق قد يسبب تعطّل الجهاز. يلزم التحقق من الطراز وملفات firmware وPIT قبل التنفيذ." TextWrapping="Wrap" Foreground="{StaticResource AppAccentDeepBrush}" Margin="5"/>
+                                <Button Content="فتح Heimdall Frontend" Click="LaunchHeimdall_Click" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="استعادة الملفات">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="PhotoRec / TestDisk">
-                        <StackPanel>
-                            <TextBlock Text="استعادة الملفات المحذوفة من بطاقة ذاكرة أو فلاش USB. لا تحفظ الملفات المستعادة على القرص نفسه حتى لا تُكتب فوق البيانات القابلة للاسترجاع. قد تحتاج صلاحية المسؤول." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
-                            <WrapPanel HorizontalAlignment="Right">
-                                <Button Content="تشغيل PhotoRec" Click="LaunchPhotoRec_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
-                                <Button Content="إنشاء تذكرة لخدمة الاستعادة" Click="CreateRecoveryTicket_Click"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="PhotoRec / TestDisk">
+                            <StackPanel>
+                                <TextBlock Text="استعادة الملفات المحذوفة من بطاقة ذاكرة أو فلاش USB. لا تحفظ الملفات المستعادة على القرص نفسه حتى لا تُكتب فوق البيانات القابلة للاسترجاع. قد تحتاج صلاحية المسؤول." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Content="تشغيل PhotoRec" Click="LaunchPhotoRec_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                    <Button Content="إنشاء تذكرة لخدمة الاستعادة" Click="CreateRecoveryTicket_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 

@@ -174,7 +174,7 @@ namespace Rashidi.Accountant.Windows.Views
         private async void SkipPasscode_Click(object sender, RoutedEventArgs e)
         {
             await RunConfirmedAsync("تخطي رمز الجوال للبرمجة",
-                "سيكشف البرنامج الاتصال المصرح عبر ADB ثم يوقظ الشاشة ويحاول تعطيل رمز القفل بأمر Android الرسمي (locksettings set-disabled true). هذا الإجراء لا يخترق الرمز ولا يستخرجه؛ يعمل فقط إذا كان USB debugging مفعّلاً ومصرحاً من صاحب الجهاز. بعد البرمجة أعد تفعيل القفل من إعدادات أمان الهاتف.",
+                "سيتصل البرنامج بالهاتف عبر ADB وينتظر حتى يضغط العميل «موافق» على نافذة «السماح بتصحيح USB» إن ظهرت، ثم يوقظ الشاشة ويعطّل رمز القفل مؤقتاً بأمر Android الرسمي (locksettings set-disabled true) دون الحاجة لكتابة الرمز، ثم يتحقق من النتيجة. تنبيه مهم: إن كان الهاتف مقفلاً برمز ولا يوجد أي تصريح USB سابق لهذا الكمبيوتر فإن ADB لا يستطيع الاتصال بالهاتف أصلاً — في هذه الحالة استخدم «إعادة ضبط المصنع (Fastboot)» من تبويب Fastboot. بعد البرمجة أعد تفعيل القفل من إعدادات أمان الهاتف.",
                 token => _service.SkipPasscodeForProgrammingAsync(token, AppendOutput));
         }
 
