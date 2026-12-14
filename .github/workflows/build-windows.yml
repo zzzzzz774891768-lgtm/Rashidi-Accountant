@@ -170,6 +170,7 @@ jobs:
             Write-Host "Exit code: $LASTEXITCODE"
           }
           Write-Host "Verifier sweep finished."
+          Write-Host "Sweep end reached."
 
       - name: Restore NuGet packages
         shell: pwsh
