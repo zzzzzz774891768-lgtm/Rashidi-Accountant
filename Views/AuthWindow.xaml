@@ -1,37 +1,104 @@
 <Window x:Class="Rashidi.Accountant.Windows.Views.AuthWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="محاسب الراشدي - تسجيل الدخول" Height="690" Width="520" MinHeight="620" MinWidth="460"
+        Title="محاسب الراشدي - تسجيل الدخول" Height="700" Width="880" MinHeight="640" MinWidth="760"
         WindowStartupLocation="CenterScreen" Background="{StaticResource AppBackgroundBrush}" FlowDirection="RightToLeft" FontFamily="Segoe UI"
         ResizeMode="CanMinimize" Loaded="Window_Loaded">
-    <Grid Margin="24">
-        <Border Background="White" CornerRadius="18" Padding="26" VerticalAlignment="Center">
-            <Border.Effect><DropShadowEffect BlurRadius="25" ShadowDepth="3" Opacity="0.12" /></Border.Effect>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <Border Background="#142B45" CornerRadius="14" Padding="18" Margin="0,0,0,18">
+    <Window.Resources>
+        <Style x:Key="AuthLinkButton" TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource AppMutedBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+    </Window.Resources>
+    <Grid Margin="22">
+        <!-- ═══ بطاقة واحدة فخمة: لوحة تعريفية حبرية يميناً + نموذج أبيض يساراً ═══ -->
+        <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
+                CornerRadius="20" VerticalAlignment="Center" ClipToBounds="True">
+            <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="4" Direction="270" Opacity="0.14" Color="#1C2430" /></Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*" />
+                    <ColumnDefinition Width="1.35*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- ① اللوحة الحبرية: الهوية والطمأنينة -->
+                <Border Grid.Column="0" CornerRadius="20,0,0,20" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="0,0,1,0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#141C26" Offset="0" />
+                            <GradientStop Color="#26323F" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel VerticalAlignment="Center" Margin="26,30">
+                        <Border Width="58" Height="58" CornerRadius="16" Background="{StaticResource AppAccentBrush}" HorizontalAlignment="Right">
+                            <TextBlock Text="م" FontSize="30" FontWeight="Bold" Foreground="#1C1408"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="محاسب الراشدي" Foreground="White" FontSize="27" FontWeight="Bold" Margin="0,16,0,0" />
+                        <TextBlock Text="محاسبة المحل — حسابات، فواتير، مخزون ويومية" Foreground="#B9C4D2" FontSize="12.5"
+                                   TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <Border Width="54" Height="3" CornerRadius="2" Background="{StaticResource AppAccentBrush}"
+                                HorizontalAlignment="Right" Margin="0,18,0,18" />
                         <StackPanel>
-                            <TextBlock Text="محاسب الراشدي" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" />
-                            <TextBlock Text="Rashidi Accountant • Windows x86" Foreground="#F2B544" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0" />
+                            <TextBlock Text="✓  بياناتك محفوظة على جهازك أولاً" Foreground="#E5DECF" FontSize="12" Margin="0,0,0,9" />
+                            <TextBlock Text="✓  مزامنة سحابية آمنة عند الحاجة" Foreground="#E5DECF" FontSize="12" Margin="0,0,0,9" />
+                            <TextBlock Text="✓  يعمل بلا إنترنت في وضع التجربة" Foreground="#E5DECF" FontSize="12" Margin="0,0,0,9" />
                         </StackPanel>
-                    </Border>
-                    <TextBlock x:Name="txtTitle" Text="تسجيل الدخول إلى حسابك" FontSize="22" FontWeight="Bold" Foreground="#142B45" Margin="0,0,0,12" />
-                    <StackPanel x:Name="signupFields" Visibility="Collapsed">
-                        <TextBlock Text="اسم المالك" Margin="3,4,3,0" /><TextBox x:Name="txtOwnerName" />
-                        <TextBlock Text="اسم المحل" Margin="3,4,3,0" /><TextBox x:Name="txtStoreName" />
-                        <TextBlock Text="رمز الدعوة" Margin="3,4,3,0" /><TextBox x:Name="txtInvitation" />
+                        <Border Background="#1B2531" CornerRadius="10" Padding="12,9" Margin="0,20,0,0" BorderBrush="#33414F" BorderThickness="1">
+                            <TextBlock Text="مكتبة واتصالات الراشدي • Windows x86" Foreground="{StaticResource AppAccentBrush}"
+                                       FontSize="10.5" FontWeight="SemiBold" TextAlignment="Center" />
+                        </Border>
                     </StackPanel>
-                    <TextBlock Text="البريد الإلكتروني" Margin="3,4,3,0" />
-                    <Grid Margin="0,0,0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBox x:Name="txtEmail" Text="" Grid.Column="0" /><Button x:Name="btnGmail" Grid.Column="1" Content="@gmail.com" Background="#E2E8F0" Foreground="#334155" Click="GmailSuffix_Click" ToolTip="إكمال لاحقة Gmail" /></Grid>
-                    <TextBlock Text="كلمة المرور" Margin="3,4,3,0" /><PasswordBox x:Name="txtPassword" />
-                    <TextBlock x:Name="txtError" Foreground="#E11D48" TextWrapping="Wrap" Margin="4,8,4,4" />
-                    <Button x:Name="btnSubmit" Content="تسجيل الدخول" Background="#F2B544" Foreground="#142B45" FontWeight="Bold" Height="44" Click="Submit_Click" />
-                    <Button x:Name="btnLocal" Content="الدخول المحلي (بدون إنترنت / وضع التجربة)" Background="#142B45" Foreground="White" FontWeight="Bold" Height="42" Click="LocalMode_Click" />
-                    <Button x:Name="btnForgot" Content="نسيت كلمة المرور؟ إرسال رابط الاستعادة" Background="Transparent" Foreground="#334155" Click="Forgot_Click" />
-                    <Button x:Name="btnToggle" Content="إنشاء حساب مالك جديد برمز دعوة" Background="#E2E8F0" Foreground="#142B45" Click="Toggle_Click" />
-                    <TextBlock Text="الدخول المحلي ينشئ قاعدة SQLite مستقلة على هذا الكمبيوتر ولا يتصل بـ Firebase ولا يسجل جهازاً سحابياً. استخدم تسجيل الدخول السحابي لمزامنة بيانات المحل." Foreground="#64748B" FontSize="11" TextWrapping="Wrap" Margin="4,14,4,0" />
-                </StackPanel>
-            </ScrollViewer>
+                </Border>
+
+                <!-- ② النموذج -->
+                <Grid Grid.Column="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="26,24">
+                        <StackPanel>
+                            <TextBlock x:Name="txtTitle" Text="تسجيل الدخول إلى حسابك" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" />
+                            <Border Width="46" Height="3" CornerRadius="2" Background="{StaticResource AppAccentBrush}" HorizontalAlignment="Right" Margin="0,8,0,18" />
+
+                            <StackPanel x:Name="signupFields" Visibility="Collapsed">
+                                <TextBlock Text="اسم المالك" Margin="3,6,3,0" FontSize="12" Foreground="{StaticResource AppMutedBrush}" /><TextBox x:Name="txtOwnerName" />
+                                <TextBlock Text="اسم المحل" Margin="3,6,3,0" FontSize="12" Foreground="{StaticResource AppMutedBrush}" /><TextBox x:Name="txtStoreName" />
+                                <TextBlock Text="رمز الدعوة" Margin="3,6,3,0" FontSize="12" Foreground="{StaticResource AppMutedBrush}" /><TextBox x:Name="txtInvitation" />
+                            </StackPanel>
+
+                            <TextBlock Text="البريد الإلكتروني" Margin="3,6,3,0" FontSize="12" Foreground="{StaticResource AppMutedBrush}" />
+                            <Grid Margin="0,0,0,2">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox x:Name="txtEmail" Text="" Grid.Column="0" />
+                                <Button x:Name="btnGmail" Grid.Column="1" Content="@gmail.com" Padding="10,5" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppMutedBrush}" Click="GmailSuffix_Click" ToolTip="إكمال لاحقة Gmail" />
+                            </Grid>
+
+                            <TextBlock Text="كلمة المرور" Margin="3,6,3,0" FontSize="12" Foreground="{StaticResource AppMutedBrush}" /><PasswordBox x:Name="txtPassword" />
+                            <TextBlock x:Name="txtError" Foreground="{StaticResource AppDangerBrush}" TextWrapping="Wrap" FontSize="11.5" Margin="4,8,4,4" />
+
+                            <Button x:Name="btnSubmit" Content="تسجيل الدخول" Height="46" Margin="0,8,0,0" Padding="18,0"
+                                    Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}"
+                                    FontWeight="Bold" FontSize="14" Click="Submit_Click" />
+                            <Button x:Name="btnLocal" Content="الدخول المحلي (بدون إنترنت / وضع التجربة)" Height="44" Margin="0,8,0,0" Padding="16,0"
+                                    Background="{StaticResource AppPrimaryBrush}" Foreground="White" BorderBrush="{StaticResource AppPrimaryBrush}"
+                                    FontWeight="Bold" Click="LocalMode_Click" />
+
+                            <Grid Margin="0,6,0,0">
+                                <Button x:Name="btnForgot" Content="نسيت كلمة المرور؟" HorizontalAlignment="Right" Style="{StaticResource AuthLinkButton}" Click="Forgot_Click" />
+                                <Button x:Name="btnToggle" Content="إنشاء حساب مالك جديد" HorizontalAlignment="Left" Style="{StaticResource AuthLinkButton}" Foreground="{StaticResource AppAccentDeepBrush}" Click="Toggle_Click" />
+                            </Grid>
+
+                            <Border Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
+                                    CornerRadius="10" Padding="11,9" Margin="0,14,0,0">
+                                <TextBlock Text="الدخول المحلي ينشئ قاعدة SQLite مستقلة على هذا الكمبيوتر ولا يتصل بـ Firebase ولا يسجل جهازاً سحابياً. استخدم تسجيل الدخول السحابي لمزامنة بيانات المحل."
+                                           Foreground="{StaticResource AppMutedBrush}" FontSize="10.5" TextWrapping="Wrap" LineHeight="17" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
         </Border>
     </Grid>
 </Window>

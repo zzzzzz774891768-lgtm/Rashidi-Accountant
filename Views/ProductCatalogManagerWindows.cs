@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -210,7 +210,7 @@ namespace Rashidi.Accountant.Windows.Views
             double qty; if (!MoneyMath.TryParseDoubleInput(_quantity.Text, out qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
             if (_product.SelectedValue == null || _from.SelectedValue == null || _to.SelectedValue == null) { MessageBox.Show("اختر الصنف والمخزنين."); return; }
             try { _workspace.TransferProductStock(_product.SelectedValue.ToString(), _from.SelectedValue.ToString(), _to.SelectedValue.ToString(), qty, _userName); DialogResult = true; }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر التحويل", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر التحويل", ex, "تعذر التحويل. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private static ComboBox AddCombo(Grid grid, int row, string label)
         {

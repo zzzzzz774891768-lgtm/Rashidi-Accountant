@@ -1,9 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Newtonsoft.Json.Linq;
 using Rashidi.Accountant.Windows.Domain;
 
@@ -144,8 +146,70 @@ namespace Rashidi.Accountant.Windows.Views
                 Order["notes"] = txtNotes.Text.Trim(); Order["isArchived"] = false; Order["isDeleted"] = false; Order["updatedAt"] = now;
                 DialogResult = true;
             }
-            catch (Exception ex) { txtError.Text = ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر حفظ البيانات: تحقّق من الحقول المطلوبة ثم حاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("حفظ بيانات", ex, txtError.Text); }
         }
+        /// <summary>
+        /// فحص وصلة USB: يقرأ أجهزة المنافذ التسلسلية المتصلة ويعرض نتيجتها بالعربية.
+        /// ⚠ لا يقفل الجهاز ولا يفكّه ولا يمحو بياناته: مجرّد تشخيص للوصلة قبل تسجيل الطلب.
+        /// </summary>
+        private void CheckPcLink_Click(object sender, RoutedEventArgs e)
+        {
+            if (btnCheckPcLink != null) btnCheckPcLink.IsEnabled = false;
+            try
+            {
+                var ports = new List<string>();
+                try
+                {
+                    // SerialPort موجود داخل System.dll في .NET Framework (لا حزمة System.IO.Ports هنا)،
+                    // وقد يُرفض على أجهزة بلا منافذ؛ نكمل بفحص أجهزة USB.
+                    foreach (var name in System.IO.Ports.SerialPort.GetPortNames())
+                        if (!String.IsNullOrWhiteSpace(name) && !ports.Contains(name)) ports.Add(name);
+                }
+                catch { /* لا منافذ تسلسلية على هذا الجهاز */ }
+                ports = ports.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToList();
+                var usbDevices = new List<string>();
+                try
+                {
+                    using (var searcher = new System.Management.ManagementObjectSearcher(
+                        "SELECT Name, Status FROM Win32_PnPEntity WHERE PNPDeviceID LIKE 'USB%' AND (Name LIKE '%USB%' OR Name LIKE '%Android%' OR Name LIKE '%Phone%' OR Name LIKE '%MTP%')"))
+                    {
+                        // ManagementObjectCollection ليست عامة: يجب التحويل الصريح وإلا لا يوجد فهرس للأسماء.
+                        foreach (System.Management.ManagementObject device in searcher.Get())
+                        {
+                            var name = Convert.ToString(device["Name"], CultureInfo.InvariantCulture);
+                            if (!String.IsNullOrWhiteSpace(name)) usbDevices.Add(name.Trim());
+                        }
+                    }
+                }
+                catch { /* استعلام الجهاز قد يُمنع بالصلاحيات؛ المنافذ التسلسلية تكفي للنتيجة. */ }
+
+                if (ports.Count == 0 && usbDevices.Count == 0)
+                {
+                    txtPcLinkStatus.Text = "لا يوجد جهاز متصل حالياً. تأكد من الكابل، ومن اختيار وضع «نقل الملفات» أو «USB» في الهاتف، ثم أعد الفحص.";
+                    txtPcLinkStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xAE, 0x21, 0x18));
+                }
+                else
+                {
+                    var summary = new StringBuilder();
+                    if (ports.Count > 0) summary.Append("منافذ متاحة: " + String.Join("، ", ports.Take(4)));
+                    if (usbDevices.Count > 0)
+                    {
+                        if (summary.Length > 0) summary.Append("  •  ");
+                        summary.Append("أجهزة USB: " + String.Join("، ", usbDevices.Take(3)));
+                    }
+                    txtPcLinkStatus.Text = "الوصلة تعمل ✓  " + summary;
+                    txtPcLinkStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x0B, 0x63, 0x44));
+                }
+            }
+            catch (Exception ex)
+            {
+                txtPcLinkStatus.Text = "تعذّر إتمام فحص الوصلة.";
+                txtPcLinkStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xAE, 0x21, 0x18));
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("فحص وصلة USB", ex, txtPcLinkStatus.Text);
+            }
+            finally { if (btnCheckPcLink != null) btnCheckPcLink.IsEnabled = true; }
+        }
+
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -63,7 +63,7 @@ namespace Rashidi.Accountant.Windows.Views
             Grid.SetRow(componentPanel, 2); root.Children.Add(componentPanel);
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
             var genBarcode = new Button { Content = "توليد باركود", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3) };
-            genBarcode.Click += delegate { try { _barcode.Text = ProductCatalogEngine.GenerateNextBarcode(_products); } catch (Exception ex) { MessageBox.Show(ex.Message); } };
+            genBarcode.Click += delegate { try { _barcode.Text = ProductCatalogEngine.GenerateNextBarcode(_products); } catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("خطأ في العملية", ex, "تعذّر إكمال هذه الخطوة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); } };
             var save = new Button { Content = "حفظ الصنف المركب", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; save.Click += Save;
             var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; cancel.Click += delegate { DialogResult = false; };
             footer.Children.Add(genBarcode); footer.Children.Add(save); footer.Children.Add(cancel); Grid.SetRow(footer, 3); root.Children.Add(footer); Content = root;
@@ -134,7 +134,7 @@ namespace Rashidi.Accountant.Windows.Views
             var error = CompositeProductEngine.ValidateComponents(components, _products, _existing == null ? "" : id);
             if (!String.IsNullOrWhiteSpace(error)) { MessageBox.Show(error); return; }
             try { _workspace.SaveCompositeProduct(product); DialogResult = true; }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ الصنف المركب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ الصنف المركب", ex, "تعذر حفظ الصنف المركب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private static TextBox AddText(Grid grid, int row, string label)
         {

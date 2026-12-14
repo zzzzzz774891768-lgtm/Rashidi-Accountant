@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Cross-platform structural checks for the legacy explicit-file WPF project.
 This is not a C# compiler and does not replace MSBuild or runtime tests.
 """
@@ -292,7 +292,7 @@ if "_session.IsLocal || _sessions == null" not in main_cs:
     fail("Local trial must guard cloud device-management actions")
 
 # Regression checks for the expanded desktop shell, eight-card operational dashboard and account opening journal.
-for token in ["QuickNew_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
+for token in ["HomeNav_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
     if token not in main_cs:
         fail(f"desktop navigation action missing: {token}")
 main_tree = ET.fromstring(main_xaml)
@@ -304,6 +304,40 @@ if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
     fail("Dashboard must not display statistical KPIs or recap metrics")
 if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
     fail("Daily statistics must have a separate panel from the Dashboard")
+# حارس اللغة: لا يجوز عرض نص الاستثناء الخام (عادةً إنجليزي) للمستخدم مباشرة.
+_raw_exposure = []
+for _cs in sorted(ROOT.glob("Views/*.cs")) + sorted(ROOT.glob("Views/Pages/*.cs")):
+    _text = _cs.read_text(encoding="utf-8-sig", errors="replace")
+    _shown = ("MessageBox.Show(ex.Message" in _text
+              or "MessageBox.Show(ex.GetBaseException().Message" in _text
+              or 'txtError.Text = ex.Message' in _text
+              or "MessageBox.Show(\"" in _text and "ex.Message" in _text and "ErrorReporter" not in _text)
+    if _shown:
+        _raw_exposure.append(str(_cs.relative_to(ROOT)))
+if _raw_exposure:
+    fail("Raw exception text is shown to the user (must use ErrorReporter): " + ", ".join(_raw_exposure))
+
+# حارس بنّاء: خصائص التنسيق التي يرفضها WPF على عناصر لا تملكها (فشل بناء حقيقي سابق).
+_UNSUPPORTED_XAML_PROPS = {
+    "TextBlock": ("CornerRadius", "BorderBrush", "BorderThickness", "Background"),
+    "Run": ("CornerRadius", "Background", "BorderThickness"),
+    "Image": ("CornerRadius", "Text"),
+    "DataGridTextColumn": ("Padding", "Background"),
+}
+_xaml_prop_failures = []
+for _path in list(ROOT.glob("Views/*.xaml")) + list(ROOT.glob("Views/Pages/*.xaml")):
+    try:
+        _tree = ET.parse(_path)
+    except Exception:
+        continue
+    for _node in _tree.iter():
+        _local = _node.tag.split("}")[-1]
+        for _bad in _UNSUPPORTED_XAML_PROPS.get(_local, ()):
+            if _bad in _node.attrib:
+                _xaml_prop_failures.append("%s: <%s %s=...>" % (_path.relative_to(ROOT), _local, _bad))
+if _xaml_prop_failures:
+    fail("XAML properties that do not exist on their element (build-breaking): " + "; ".join(_xaml_prop_failures[:6]))
+
 for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات", "📒 اليومية"]:
     if token not in main_xaml:
         fail(f"Android five-tab top navigation item missing: {token}")
@@ -434,7 +468,7 @@ for token in ["BuildCoreCategoryCards", "SetCategorySummaries", "SetCustomCatego
 for token in ["customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue"]:
     if token not in accounts_page_cs:
         fail(f"Accounts page is missing core category: {token}")
-for token in ["txtFromDate", "txtToDate", "cmbLedgerType", "txtLedgerSearch", "txtPreviousBalance", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning"]:
+for token in ["dpFromDate", "dpToDate", "cmbLedgerType", "txtLedgerSearch", "txtPreviousBalance", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning", "txtPeriodDebit", "txtPeriodCredit", "txtPeriodNet", "txtNetStatus", "txtCurrentBalance"]:
     detail_xaml = (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig")
     detail_cs = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
     if token not in detail_xaml + detail_cs:
@@ -497,6 +531,63 @@ if r"..\bin\Release\x86\*" not in installer:
     fail("Inno Setup must package from ..\\bin\\Release\\x86\\*")
 if r".\bin\Release\Rashidi.Accountant.Windows.exe" in workflow or r"..\bin\Release\*" in installer:
     fail("Legacy non-x86 output paths must not be used")
+
+# ---------------------------------------------------------------------------
+# حارس أسماء عناصر XAML: كل اسم عنصر (txt*, btn*, grid*, panel*, ...) يستخدمه
+# الكود المصدري يجب أن يكون معرّفاً في ملف XAML المرافق. سبب هذا الفحص: حذف
+# صندوق البحث txtSearch من الشريط العلوي أثناء إعادة التصميم أوقف بناء ويندوز
+# بخطأ CS0103 ولم تكتشفه أي أداة تحقق سابقة.
+# ---------------------------------------------------------------------------
+import re as _re
+
+_PREFIX = _re.compile(r"^(txt|btn|lbl|chk|cmb|lst|dataGrid|grid|panel|popup|menu|row|col|img|bar|tab|card|badge|drawer|sync|home|slider|radio)[A-Z_]")
+_BINDABLE = ("Text|Visibility|IsOpen|Content|ItemsSource|SelectedItem|SelectedIndex|IsEnabled|"
+             "IsChecked|Background|Foreground|FontSize|MinHeight|MinWidth|IsKeyboardFocusWithin|"
+             "Focus|Items|Children|Tag|Parent|Width|Height|TextWrapping|PlacementTarget|BeginAnimation|"
+             "UpdateLayout|SelectedValue")
+
+for _cs in sorted((ROOT / "Views").rglob("*.xaml.cs")):
+    _xaml = _cs.with_suffix("")
+    if not _xaml.exists():
+        continue
+    _names = set(_re.findall(r'x:Name="([^"]+)"', _xaml.read_text(encoding="utf-8-sig", errors="replace")))
+    _src = _re.sub(r"//[^\n]*", "", _cs.read_text(encoding="utf-8-sig", errors="replace"))
+    _src = _re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', _src)
+    _locals = set(_re.findall(r"\bvar\s+(\w+)\s*=", _src))
+    _locals |= set(_re.findall(r"\bforeach\s*\(\s*var\s+(\w+)", _src))
+    _locals |= set(_re.findall(r"\b[A-Z][\w\.<>\[\]]*\s+(\w+)\s*[=;)]", _src))
+    _locals |= set(_re.findall(r"\(\s*(\w+)\s*[,)]", _src))
+    _used = set(_re.findall(r"\b([a-z][A-Za-z0-9_]*)\b", _src))
+    _missing = sorted(u for u in _used if _PREFIX.match(u) and u not in _names and u not in _locals)
+    _real = [m for m in _missing if _re.search(r"\b" + _re.escape(m) + r"\s*\.\s*(?:" + _BINDABLE + r")\b", _src)]
+    if _real:
+        fail(str(_xaml.relative_to(ROOT)) + " references XAML elements that no longer exist: " + ", ".join(_real))
+
+# ---------------------------------------------------------------------------
+# حارس الحقول المحذوفة: أي حقل يبدأ بشرطة سفلية ويُستخدم في ملف يجب أن يكون
+# معرَّفاً فيه. سبب الفحص: حذف الحقل _categoriesCollapsed مع بقاء استخدامه في
+# معالج قديم أوقف بناء ويندوز بخطأ CS0103 بينما نجحت كل الفحوصات الأخرى.
+# ---------------------------------------------------------------------------
+for _relative in sorted(actual_cs):
+    _source = ROOT / _relative
+    _text = _source.read_text(encoding="utf-8-sig", errors="replace")
+    _text = _re.sub(r"//[^\n]*", "", _text)
+    _text = _re.sub(r"/\*.*?\*/", "", _text, flags=_re.S)
+    _text = _re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', _text)
+    _text = _re.sub(r"'(?:[^'\\]|\\.)*'", "''", _text)
+    _declared = set(_re.findall(r"(?:private|public|internal|protected|readonly|static|const)[\w\s<>,.\[\]?]*?\s(_[a-z]\w*)\s*(?:[=;{])", _text))
+    # الحقول المتعددة في تعريف واحد: private readonly TextBox _a, _b, _c;
+    for _block in _re.findall(r"^\s*(?:private|public|internal|protected|readonly)[^;=]*;", _text, _re.M):
+        _declared |= set(_re.findall(r"\b(_[a-z]\w*)\b", _block))
+    _declared |= set(_re.findall(r"\b(?:var|foreach)\s*\(?\s*\w[\w.<>\[\]]*\s+(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\b(?:var|foreach)\s*\(?\s*(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\(\s*(_[a-z]\w*)\s*[,)]", _text))
+    _declared |= set(_re.findall(r"\b(?:out|ref)\s+(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\b(?:private|public|internal|protected|static)[\w\s<>,.\[\]?]*?\s(_[a-z]\w*)\s*\(", _text))
+    _used = set(_re.findall(r"\b(_[a-z]\w*)\b", _text))
+    _unresolved = sorted(_u for _u in _used if _u not in _declared)
+    if _unresolved:
+        fail(str(_relative) + " uses undeclared fields: " + ", ".join(_unresolved))
 
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

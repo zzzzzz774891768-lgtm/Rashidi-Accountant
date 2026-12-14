@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -440,12 +440,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                         VerticalScrollBarVisibility = spec.Kind == "multiline" || spec.Kind == "list" ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
                         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
 
-                var card = new Border { Background = DarkTheme ? Brush(spec.Kind == "bool" ? "#334155" : "#26364A") : Brush(spec.Kind == "bool" ? "#FFF9E9" : "#F8FAFC"), BorderBrush = Brush(DarkTheme ? "#475569" : "#E1E8F0"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(12), Margin = new Thickness(2, 3, 2, 6) };
+                var card = new Border { Background = DarkTheme ? Brush(spec.Kind == "bool" ? "#33415A" : "#26364A") : Brush(spec.Kind == "bool" ? "#FDF3D9" : "#FFFFFF"), BorderBrush = Brush(DarkTheme ? "#4A5768" : (spec.Kind == "bool" ? "#EBCB7A" : "#EDE3D0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 8, 11, 9), Margin = new Thickness(0, 0, 0, 6) };
                 if (spec.Kind == "bool" || spec.Kind == "info") card.Child = control;
                 else
                 {
                     var fieldStack = new StackPanel();
-                    fieldStack.Children.Add(new TextBlock { Text = spec.Label, FontWeight = FontWeights.SemiBold, Foreground = Brush(DarkTheme ? "#F1F5F9" : "#243B53"), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 1, 2) });
+                    fieldStack.Children.Add(new TextBlock { Text = spec.Label, FontWeight = FontWeights.SemiBold, Foreground = Brush(DarkTheme ? "#F1F5F9" : "#4A3708"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(1, 0, 1, 1) });
                     fieldStack.Children.Add(control);
                     card.Child = fieldStack;
                 }
@@ -624,10 +624,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
                 button.Visibility = IsSectionAllowed(key) && matches ? Visibility.Visible : Visibility.Collapsed;
                 var active = String.Equals(key, _section, StringComparison.Ordinal);
-                button.Background = active ? Brush("#2A4664") : Brush("#00142B45");
-                button.Foreground = active ? Brush("#F2B544") : Brush("#E2E8F0");
-                button.BorderBrush = active ? Brush("#F2B544") : Brush("#00142B45");
-                button.BorderThickness = active ? new Thickness(1.2) : new Thickness(1);
+                button.Background = active ? Brush("#3A2E12") : Brush("#001B2430");
+                button.Foreground = active ? Brush("#F2C557") : Brush("#E7DFCF");
+                button.BorderBrush = active ? Brush("#D9A420") : Brush("#001B2430");
+                button.BorderThickness = active ? new Thickness(1) : new Thickness(1);
                 button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
             }
             var children = settingsNavigation.Children;
@@ -676,13 +676,24 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (settingsContentBorder != null)
             {
                 settingsContentBorder.Background = Brush(dark ? "#1E293B" : "#FFFFFF");
-                settingsContentBorder.BorderBrush = Brush(dark ? "#475569" : "#E1E8F0");
+                settingsContentBorder.BorderBrush = Brush(dark ? "#4A5768" : "#E9DFCC");
             }
-            if (settingsHeaderBorder != null) settingsHeaderBorder.Background = Brush(dark ? "#1E293B" : "#FFFFFF");
+            if (settingsHeaderBorder != null)
+            {
+                if (dark) settingsHeaderBorder.Background = Brush("#10171F");
+                else
+                {
+                    var headerGradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+                    headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#141C26"), 0d));
+                    headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#26323F"), 1d));
+                    settingsHeaderBorder.Background = headerGradient;
+                }
+                settingsHeaderBorder.BorderBrush = Brush("#D9A420");
+            }
             if (settingsFooterBorder != null)
             {
-                settingsFooterBorder.Background = Brush(dark ? "#26364A" : "#F7F9FC");
-                settingsFooterBorder.BorderBrush = Brush(dark ? "#475569" : "#E2E8F0");
+                settingsFooterBorder.Background = Brush(dark ? "#26364A" : "#FDF9F2");
+                settingsFooterBorder.BorderBrush = Brush(dark ? "#4A5768" : "#E9DFCC");
             }
         }
         private static string DisplayOption(string key, string option)

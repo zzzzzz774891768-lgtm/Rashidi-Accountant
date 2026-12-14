@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Collections.Generic;
@@ -166,7 +166,7 @@ namespace Rashidi.Accountant.Windows.Views
         private void GenerateBarcode_Click(object sender, RoutedEventArgs e)
         {
             try { txtBarcode.Text = ProductCatalogEngine.GenerateNextBarcode(_products); txtBarcode.Focus(); txtBarcode.SelectAll(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "توليد الباركود", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("توليد الباركود", ex, "تعذّرت العملية: توليد الباركود. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private void Barcode_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { txtName.Focus(); e.Handled = true; } }
 
@@ -231,7 +231,7 @@ namespace Rashidi.Accountant.Windows.Views
             SelectedWarehouseId = warehouseId;
             PostOpeningStockJournal = !IsEditing && chkOpeningStockJournal.IsChecked == true;
             try { ProductCatalogEngine.ValidateProduct(Product, _products); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "بيانات الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("بيانات الصنف", ex, "تعذّرت العملية: بيانات الصنف. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); return; }
 
             var categories = _store["productCategories"] as JArray ?? new JArray("عام");
             NewCategory = categories.Any(x => String.Equals(x.ToString(), category, StringComparison.OrdinalIgnoreCase)) ? null : category;

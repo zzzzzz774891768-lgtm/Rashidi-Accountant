@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -11,6 +11,18 @@ namespace Rashidi.Accountant.Windows.Views
 {
     public partial class ManualJournalWindow : Window
     {
+
+        /// <summary>تاريخ مخزَّن → تقويم (أداة موحّدة في DatePickerHelper).</summary>
+        private static DateTime? ParseStoredDate(string storedValue)
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.Parse(storedValue);
+        }
+
+        /// <summary>التاريخ المختار → نص yyyy-MM-dd للتخزين.</summary>
+        private string SelectedDateText()
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.ToStoredText(dpDate);
+        }
         private readonly AccountingWorkspaceService _workspace;
         private readonly FirebaseSession _session;
         private readonly JObject _existing;
@@ -29,7 +41,7 @@ namespace Rashidi.Accountant.Windows.Views
             cmbDebit.ItemsSource = accounts;
             cmbCredit.ItemsSource = accounts;
             if (accounts.Count > 0) { cmbDebit.SelectedIndex = 0; cmbCredit.SelectedIndex = accounts.Count > 1 ? 1 : 0; }
-            txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dpDate.SelectedDate = DateTime.Today;
             if (_existing != null) LoadExisting();
         }
 
@@ -45,7 +57,7 @@ namespace Rashidi.Accountant.Windows.Views
             cmbDebit.SelectedValue = (string)debitLine["accountId"];
             cmbCredit.SelectedValue = (string)creditLine["accountId"];
             txtAmount.Text = MoneyMath.D(debitLine, "debit").ToString("0.##", CultureInfo.InvariantCulture);
-            txtDate.Text = (string)_existing["date"] ?? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dpDate.SelectedDate = ParseStoredDate((string)_existing["date"]) ?? DateTime.Today;
             txtDescription.Text = (string)_existing["description"] ?? String.Empty;
             txtJournalHeader.Text = "تعديل القيد اليدوي";
             Title = "تعديل قيد مزدوج";
@@ -65,8 +77,8 @@ namespace Rashidi.Accountant.Windows.Views
                 if (amount <= 0 || Double.IsNaN(amount) || Double.IsInfinity(amount) || amount > 1000000000000d)
                     throw new InvalidOperationException("المبلغ يجب أن يكون أكبر من صفر وضمن الحد المسموح.");
                 DateTime date;
-                if (!DateTime.TryParseExact(txtDate.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                    throw new InvalidOperationException("التاريخ يجب أن يكون بصيغة YYYY-MM-DD.");
+                if (dpDate.SelectedDate == null) throw new InvalidOperationException("اختر تاريخ القيد من التقويم أولاً.");
+                date = dpDate.SelectedDate.Value;
                 var description = txtDescription.Text.Trim();
                 if (description.Length == 0) throw new InvalidOperationException("بيان القيد مطلوب.");
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -112,7 +124,7 @@ namespace Rashidi.Accountant.Windows.Views
                 _workspace.SaveTransaction(tx);
                 DialogResult = true;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ القيد", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ القيد", ex, "تعذر حفظ القيد. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }

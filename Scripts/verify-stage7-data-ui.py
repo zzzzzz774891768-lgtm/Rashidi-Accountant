@@ -45,12 +45,17 @@ workflow = read(".github/workflows/build-windows.yml")
 
 # Account category navigation must become a focused list page, not leave the grid compressed.
 check("Account category page has a return-to-categories action", 'x:Name="btnBackToCategories"' in accounts_xaml and 'Click="BackToCategories_Click"' in accounts_xaml)
-check("Account list focus mode hides category cards and overview panels", "categorySection.Visibility = _listMode" in accounts_cs and "overviewCards.Visibility = _listMode" in accounts_cs)
-check("Account category click enters list mode immediately and back action exits it", "_listMode = true;" in accounts_cs and "categorySection.Visibility = Visibility.Collapsed;" in accounts_cs and "_listMode = false;" in accounts_cs and 'CategorySelected?.Invoke("all")' in accounts_cs)
+check("Account list focus mode hides category cards and overview panels",
+      "categorySection.Visibility = _listMode" in accounts_cs and "overviewCards.Visibility = _listMode" in accounts_cs)
+check("Account category click enters list mode immediately and back action exits it",
+      "_listMode = true;" in accounts_cs and "categorySection.Visibility = Visibility.Collapsed;" in accounts_cs
+      and "_listMode = false;" in accounts_cs and 'CategorySelected?.Invoke("all")' in accounts_cs)
 check("Every account row supports single-click open and row action open", 'PreviewMouseLeftButtonUp="GridRecords_PreviewMouseLeftButtonUp"' in accounts_xaml and 'Click="OpenRow_Click"' in accounts_xaml and "AccountOpenRequested?.Invoke(account)" in accounts_cs)
 check("MainWindow routes account open request to account statement", "accounts.AccountOpenRequested += row =>" in main and "OpenAccountRow(row)" in main and "OpenAccountDetail(account)" in main)
 check("Account open is deferred until DataGrid completes row selection", "DispatcherPriority.Background" in accounts_cs and "AccountOpenRequested?.Invoke(account)" in accounts_cs and "if (!(page is AccountsView)) pageWithGrid.RecordsGrid.MouseDoubleClick" in main)
-check("Account detail is shown as a real modal window", "detail.ShowDialog();" in main)
+check("Account detail opens as a full independent page with a back action",
+      "detail.ActivateEmbedded(" in main and "PageHost.Content = host;" in main
+      and "ReturnFromAccountStatement" in main and "Close();" in read("Views/AccountDetailWindow.xaml.cs"))
 
 # Invoice list must always own and refresh the actual DataGrid ItemsSource.
 check("Invoice grid has defined visible columns and no auto-generation dependency", 'x:Name="gridRecords"' in invoices_xaml and 'Header="رقم الفاتورة" Binding="{Binding Reference}"' in invoices_xaml and 'Binding="{Binding Total}"' in invoices_xaml)

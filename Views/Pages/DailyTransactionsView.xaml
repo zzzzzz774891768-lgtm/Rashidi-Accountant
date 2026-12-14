@@ -3,20 +3,53 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="38"/><Setter Property="AlternatingRowBackground" Value="#F7F9FC"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CBD5E1"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
+   <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
+   <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
+   <Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="28"/>
+   <Setter Property="ColumnHeaderHeight" Value="32"/><Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}"/>
+   <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+   <Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/>
+   <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+  </Style>
  </UserControl.Resources>
- <Grid Margin="8">
+ <Grid Margin="4">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,0,0,10"><TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="24" FontWeight="Bold" Foreground="#142B45"/><TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة ولا تمثل دفتر التذكيرات." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
-  <DataGrid x:Name="gridRecords" Grid.Row="1">
-   <DataGrid.Columns>
-    <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="105"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="78"/>
-    <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="125"/><DataGridTextColumn Header="نوع الحركة" Binding="{Binding Type}" Width="150"/>
-    <DataGridTextColumn Header="البيان" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الحساب الأول" Binding="{Binding DebitAccount}" Width="1.5*"/>
-    <DataGridTextColumn Header="الحساب المقابل" Binding="{Binding CreditAccount}" Width="1.5*"/><DataGridTextColumn Header="قيمة الجانب الأول" Binding="{Binding DebitTotal}" Width="110"/><DataGridTextColumn Header="قيمة الجانب المقابل" Binding="{Binding CreditTotal}" Width="110"/><DataGridTextColumn Header="المبلغ" Binding="{Binding Total}" Width="115"/>
-    <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/><DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="120"/>
-   </DataGrid.Columns>
-  </DataGrid>
-  <Border Grid.Row="2" Margin="0,8,0,0" Background="#EFF6FF" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد معاملات" FontWeight="SemiBold" Foreground="#1E3A8A"/></Border>
+
+  <!-- الترويسة: شريط ذهبي رفيع + عنوان واضح -->
+  <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,10">
+   <DockPanel LastChildFill="True">
+    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+     <TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة ولا تمثل دفتر التذكيرات."
+                Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+
+  <!-- الجدول داخل إطار أبيض بزوايا ناعمة -->
+  <Border Grid.Row="1" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="12" Padding="5">
+   <DataGrid x:Name="gridRecords">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="105"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="78"/>
+     <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="125"/><DataGridTextColumn Header="نوع الحركة" Binding="{Binding Type}" Width="150"/>
+     <DataGridTextColumn Header="البيان" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="الحساب الأول" Binding="{Binding DebitAccount}" Width="1.5*"/>
+     <DataGridTextColumn Header="الحساب المقابل" Binding="{Binding CreditAccount}" Width="1.5*"/><DataGridTextColumn Header="قيمة الجانب الأول" Binding="{Binding DebitTotal}" Width="110"/><DataGridTextColumn Header="قيمة الجانب المقابل" Binding="{Binding CreditTotal}" Width="110"/><DataGridTextColumn Header="المبلغ" Binding="{Binding Total}" Width="115"/>
+     <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/><DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="120"/>
+    </DataGrid.Columns>
+   </DataGrid>
+  </Border>
+
+  <!-- شريط الملخّص: ذهبي هادئ بدل الأزرق القديم -->
+  <Border Grid.Row="2" Margin="0,9,0,0" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"
+          BorderThickness="1" CornerRadius="9" Padding="12,8">
+   <DockPanel LastChildFill="True">
+    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
+    <TextBlock x:Name="txtSummary" Text="لا توجد معاملات" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
  </Grid>
 </UserControl>

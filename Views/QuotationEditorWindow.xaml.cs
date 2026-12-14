@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -16,6 +16,18 @@ namespace Rashidi.Accountant.Windows.Views
 {
     public partial class QuotationEditorWindow : Window
     {
+
+        /// <summary>تاريخ مخزَّن → تقويم (أداة موحّدة في DatePickerHelper).</summary>
+        private static DateTime? ParseStoredDate(string storedValue)
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.Parse(storedValue);
+        }
+
+        /// <summary>التاريخ المختار → نص yyyy-MM-dd للتخزين.</summary>
+        private string SelectedDateText()
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.ToStoredText(dpDate);
+        }
         private readonly AccountingWorkspaceService _workspace;
         private readonly IList<JObject> _products;
         private readonly JObject _existing;
@@ -36,7 +48,7 @@ namespace Rashidi.Accountant.Windows.Views
             _lines.CollectionChanged += Lines_CollectionChanged;
             cmbParty.ItemsSource = workspace.ReadCollection("accounts").Where(a => (string)a["category"] == "customer" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).Select(a => new PartyPick((string)a["id"], (string)a["name"])).ToList();
             cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
-            txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dpDate.SelectedDate = DateTime.Today;
             txtValidUntil.Text = DateTime.Today.AddDays(14).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (_existing != null) LoadExisting();
             else txtNumber.Text = String.Empty;
@@ -47,7 +59,7 @@ namespace Rashidi.Accountant.Windows.Views
         {
             txtTitle.Text = "تعديل عرض سعر " + ((string)_existing["number"] ?? "");
             txtNumber.Text = (string)_existing["number"] ?? "";
-            txtDate.Text = (string)_existing["date"] ?? txtDate.Text;
+            dpDate.SelectedDate = ParseStoredDate((string)_existing["date"]);
             txtValidUntil.Text = (string)_existing["validUntil"] ?? txtValidUntil.Text;
             txtNotes.Text = (string)_existing["notes"] ?? "";
             foreach (var p in cmbParty.Items.OfType<PartyPick>()) if (p.Id == (string)_existing["partyId"]) cmbParty.SelectedItem = p;
@@ -129,14 +141,14 @@ namespace Rashidi.Accountant.Windows.Views
                 }).ToList();
                 var store = _workspace.ReadStore() ?? new JObject();
                 var number = String.IsNullOrWhiteSpace(txtNumber.Text) ? "مسودة" : txtNumber.Text.Trim();
-                var subtitle = "رقم العرض: " + number + " • التاريخ: " + txtDate.Text + " • صالح حتى: " + txtValidUntil.Text + " • العميل: " + (party == null ? "غير محدد" : party.Name);
+                var subtitle = "رقم العرض: " + number + " • التاريخ: " + SelectedDateText() + " • صالح حتى: " + txtValidUntil.Text + " • العميل: " + (party == null ? "غير محدد" : party.Name);
                 var summary = txtTotal.Text + " • لا يترتب على عرض السعر أثر مالي أو مخزني قبل تحويله إلى فاتورة • ملاحظات: " + txtNotes.Text;
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
                     "عرض سعر", subtitle, summary, _userName, headers, rows, store);
-                PdfDocumentPreviewWindow.ShowPreview(this, "عرض سعر", subtitle, summary, headers, rows, "عرض_سعر_" + number + ".pdf", export);
+                PdfDocumentPreviewWindow.ShowPreview(this, "عرض سعر", subtitle, summary, headers, rows, "عرض_سعر_" + number + ".pdf", export, store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة عرض السعر: " + ex.GetBaseException().Message, "معاينة عرض السعر", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة عرض السعر", ex, "تعذر تجهيز معاينة عرض السعر. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private static string First(JObject obj, params string[] keys)
@@ -153,7 +165,8 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_lines.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل.");
                 var party = cmbParty.SelectedItem as PartyPick;
                 DateTime date, until;
-                if (!DateTime.TryParseExact(txtDate.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) throw new InvalidOperationException("تاريخ العرض غير صالح.");
+                if (dpDate.SelectedDate == null) throw new InvalidOperationException("اختر تاريخ عرض السعر من التقويم أولاً.");
+                date = dpDate.SelectedDate.Value;
                 if (!DateTime.TryParseExact(txtValidUntil.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out until)) throw new InvalidOperationException("تاريخ انتهاء العرض غير صالح.");
                 if (until.Date < date.Date) throw new InvalidOperationException("تاريخ انتهاء العرض لا يمكن أن يسبق تاريخ إصداره.");
                 var id = _existing == null ? "QUO-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) : (string)_existing["id"];
@@ -170,7 +183,7 @@ namespace Rashidi.Accountant.Windows.Views
                 MessageBox.Show("تم حفظ عرض السعر دون إنشاء حركة مخزون أو قيد مالي.", "حفظ عرض السعر", MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ عرض السعر", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ عرض السعر", ex, "تعذر حفظ عرض السعر. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }

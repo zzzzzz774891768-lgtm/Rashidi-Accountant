@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -117,9 +117,9 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, S(_store, "name", S(_store, "storeName", "محاسب الراشدي")), S(_store, "address"), S(_store, "phone"),
                     "كشف حركة الصنف", subtitle, summary, _userName, headers, values, _store);
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حركة الصنف", subtitle, summary, headers, values,
-                    "حركة_" + S(_product, "name", "الصنف") + ".pdf", export);
+                    "حركة_" + S(_product, "name", "الصنف") + ".pdf", export, _store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة حركة الصنف: " + ex.GetBaseException().Message, "حركة الصنف", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة حركة الصنف", ex, "تعذر تجهيز معاينة حركة الصنف. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
         private static string MovementTypeLabel(string type)

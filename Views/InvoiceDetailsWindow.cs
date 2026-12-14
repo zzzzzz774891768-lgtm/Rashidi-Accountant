@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -149,9 +149,9 @@ namespace Rashidi.Accountant.Windows.Views
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, storeName, Text(_store, "address"), Text(_store, "phone"), kindLabel,
                     subtitle, summary, _userName, headers, rows, _store);
-                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export);
+                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export, _store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة الفاتورة", ex, "تعذر تجهيز معاينة الفاتورة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private static bool MoneyBool(JObject source, string key)

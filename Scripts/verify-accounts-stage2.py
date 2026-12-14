@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static acceptance checks for the dedicated Windows accounts stage (not a compiler)."""
 from pathlib import Path
 import re
@@ -52,7 +52,7 @@ check('SaveAccountWithOpeningTransaction' in workspace and 'CommitBatch(mutation
 for token in ['openingType != "opening"', 'partyId, id', 'accountLine == null', 'ValidateJournalLinesBalanced', 'archivedPreviousActive']:
     check(token in workspace, 'Opening validation/archive preservation ' + token)
 
-for token in ['txtFromDate', 'txtToDate', 'cmbLedgerType', 'txtLedgerSearch', 'txtPreviousBalance', 'txtPeriodSummary', 'Counterpart', 'UserName', 'btnAccountInvoice', 'btnArchiveAccount', 'btnRestoreAccount', 'btnDeleteAccount', 'txtCreditWarning', 'btnPrintLedger']:
+for token in ['dpFromDate', 'dpToDate', 'cmbLedgerType', 'txtLedgerSearch', 'txtPreviousBalance', 'txtPeriodSummary', 'Counterpart', 'UserName', 'btnAccountInvoice', 'btnArchiveAccount', 'btnRestoreAccount', 'btnDeleteAccount', 'txtCreditWarning', 'btnPrintLedger', 'txtPeriodDebit', 'txtPeriodCredit', 'txtPeriodNet', 'txtNetStatus']:
     check(token in ledger_xaml + ledger_cs, 'Account ledger component ' + token)
 for token in ['ComputeSignedLineDelta', 'TransactionSortKey', 'periodOpening', 'رصيد سابق / منقول', 'IsOpeningForAccount', 'ComputeAccountBalances', 'MatchesLedgerType', 'alayh_only', 'lahu_only', 'invoices_only', 'vouchers_only', 'CopyBalance_Click', 'CopyPhone_Click', 'WhatsApp_Click']:
     check(token in ledger_cs, 'Account ledger calculation/action ' + token)

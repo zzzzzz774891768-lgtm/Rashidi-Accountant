@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 namespace Rashidi.Accountant.Windows.Views.Pages
@@ -19,6 +19,60 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void AnnualClose_Click(object sender, RoutedEventArgs e) { AnnualCloseRequested?.Invoke(this, EventArgs.Empty); }
         public void ShowAnnualClose(bool visible) { btnAnnualClose.Visibility = visible ? Visibility.Visible : Visibility.Collapsed; }
 
-        public StatusView() { InitializeComponent(); }
+        /// <summary>يفتح مجلد السجلات في المستكشف لمراجعة آخر الأخطاء.</summary>
+        private void OpenErrorLog_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var path = Rashidi.Accountant.Windows.Services.ErrorReporter.LogPath;
+                var folder = System.IO.Path.GetDirectoryName(path);
+                if (!System.IO.Directory.Exists(folder)) System.IO.Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"");
+                RefreshErrorSummary();
+            }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("فتح سجل الأخطاء", ex, "تعذّر فتح مجلد السجلات. جرّب مرة أخرى.");
+            }
+        }
+
+        /// <summary>يعرض آخر رسالة خطأ مسجّلة على هذا الجهاز بجانب مسار الملف.</summary>
+        public void RefreshErrorSummary()
+        {
+            if (txtErrorSummary == null) return;
+            try
+            {
+                var path = Rashidi.Accountant.Windows.Services.ErrorReporter.LogPath;
+                if (txtErrorPath != null) txtErrorPath.Text = path;
+                if (!System.IO.File.Exists(path))
+                {
+                    txtErrorSummary.Text = "لا توجد أخطاء مسجلة اليوم — كل شيء يعمل.";
+                    return;
+                }
+                var lines = System.IO.File.ReadAllLines(path);
+                var last = "لا توجد تفاصيل.";
+                for (var index = lines.Length - 1; index >= 0; index--)
+                {
+                    var line = (lines[index] ?? String.Empty).Trim();
+                    if (line.Length == 0) continue;
+                    if (line.StartsWith("الرسالة:", StringComparison.Ordinal) || line.StartsWith("الخطأ:", StringComparison.Ordinal) ||
+                        line.StartsWith("الشاشة:", StringComparison.Ordinal) || line.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        last = line;
+                        if (line.StartsWith("الرسالة:", StringComparison.Ordinal) || line.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0) break;
+                    }
+                }
+                txtErrorSummary.Text = last;
+            }
+            catch { txtErrorSummary.Text = "تعذّر قراءة ملف السجل."; }
+        }
+
+        /// <summary>تُستدعى كل مرة تُعرض فيها الصفحة لتحديث ملخص الأخطاء.</summary>
+        public void Refresh()
+        {
+            RefreshErrorSummary();
+        }
+
+        public StatusView() { InitializeComponent(); Loaded += (sender, args) => RefreshErrorSummary(); }
     }
 }

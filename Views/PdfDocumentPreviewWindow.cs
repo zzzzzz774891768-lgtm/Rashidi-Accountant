@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -6,7 +6,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
+using Newtonsoft.Json.Linq;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -22,7 +24,7 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly string _defaultFileName;
 
         public PdfDocumentPreviewWindow(string title, string subtitle, string summary,
-            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf)
+            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf, JObject storeSettings = null)
         {
             Title = "معاينة المستند — " + (title ?? "تقرير");
             Width = 1180;
@@ -35,7 +37,7 @@ namespace Rashidi.Accountant.Windows.Views
             FontFamily = new FontFamily("Segoe UI");
             _exportPdf = exportPdf;
             _defaultFileName = SafeFileName(defaultFileName);
-            _document = BuildDocument(title, subtitle, summary, headers, rows);
+            _document = BuildDocument(title, subtitle, summary, headers, rows, storeSettings);
 
             var root = new Grid { Margin = new Thickness(14) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -90,14 +92,25 @@ namespace Rashidi.Accountant.Windows.Views
         }
 
         public static void ShowPreview(Window owner, string title, string subtitle, string summary,
-            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf)
+            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf, JObject storeSettings = null)
         {
-            var window = new PdfDocumentPreviewWindow(title, subtitle, summary, headers, rows, defaultFileName, exportPdf);
-            if (owner != null) window.Owner = owner;
+            var window = new PdfDocumentPreviewWindow(title, subtitle, summary, headers, rows, defaultFileName, exportPdf, storeSettings);
+            // WPF يرفض إسناد Owner لنافذة لم تُعرض بعد (كصفحة كشف الحساب المدمجة)،
+            // وهذا كان سبب خطأ تصدير PDF من شاشة الحسابات. نجرب المالك ثم الشاشة الرئيسية بهدوء.
+            var candidates = new List<Window>();
+            if (owner != null) candidates.Add(owner);
+            if (Application.Current != null && Application.Current.MainWindow != null) candidates.Add(Application.Current.MainWindow);
+            candidates.AddRange(Application.Current == null ? new List<Window>() : Application.Current.Windows.OfType<Window>());
+            foreach (var candidate in candidates)
+            {
+                if (candidate == null || ReferenceEquals(candidate, window)) continue;
+                if (!candidate.IsLoaded && !candidate.IsVisible) continue;
+                try { window.Owner = candidate; break; } catch { /* مالك غير صالح: نكمل بلا مالك */ }
+            }
             window.ShowDialog();
         }
 
-        private FlowDocument BuildDocument(string title, string subtitle, string summary, IList<string> headers, IList<IList<string>> rows)
+        private FlowDocument BuildDocument(string title, string subtitle, string summary, IList<string> headers, IList<IList<string>> rows, JObject storeSettings)
         {
             var document = new FlowDocument
             {
@@ -111,14 +124,43 @@ namespace Rashidi.Accountant.Windows.Views
                 IsColumnWidthFlexible = false,
                 Background = Brushes.White
             };
-            document.Blocks.Add(new Paragraph(new Run("محاسب الراشدي"))
-            { FontSize = 18, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brush("#0F172A"), Margin = new Thickness(0, 0, 0, 3) });
-            document.Blocks.Add(new Paragraph(new Run(title ?? "تقرير"))
-            { FontSize = 16, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brush("#1D4ED8"), Margin = new Thickness(0, 0, 0, 3) });
-            if (!String.IsNullOrWhiteSpace(subtitle))
-                document.Blocks.Add(new Paragraph(new Run(subtitle)) { FontSize = 9, TextAlignment = TextAlignment.Center, Foreground = Brush("#475569"), Margin = new Thickness(0, 0, 0, 5) });
-            if (!String.IsNullOrWhiteSpace(summary))
-                document.Blocks.Add(new Paragraph(new Run(summary)) { FontSize = 9, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right, Foreground = Brush("#1E293B"), Margin = new Thickness(0, 0, 0, 8) });
+
+            var storeName = First(storeSettings, "name", "storeName");
+            if (String.IsNullOrWhiteSpace(storeName)) storeName = "محاسب الراشدي";
+            var storeAddress = First(storeSettings, "address");
+            var storePhone = First(storeSettings, "phone");
+            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"] == null ? null : storeSettings["logoDataUrl"].ToString());
+
+            // ═══ ترويسة المستند: الشعار فوق، المحل يميناً، العميل/الفترة يساراً ═══
+            if (logo != null)
+            {
+                var logoBlock = new BlockUIContainer(new Image { Source = logo, Height = 50, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center })
+                { Margin = new Thickness(0, 0, 0, 4) };
+                document.Blocks.Add(logoBlock);
+            }
+            document.Blocks.Add(new Paragraph(new Run(storeName))
+            { FontSize = 15, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brushes.White,
+              Background = Brush("#0F172A"), Padding = new Thickness(0, 4, 0, 4), Margin = new Thickness(0, 0, 0, 5) });
+
+            var letterhead = new Table { CellSpacing = 0, BorderThickness = new Thickness(0), FlowDirection = FlowDirection.RightToLeft };
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(50, GridUnitType.Star) });
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(2, GridUnitType.Star) });
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(48, GridUnitType.Star) });
+            var headRow = new TableRow();
+            headRow.Cells.Add(InfoCell("بيانات المحل", new[] { storeName, "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress), "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone) }));
+            headRow.Cells.Add(new TableCell(new Paragraph()) { Padding = new Thickness(0), BorderThickness = new Thickness(0) });
+            var partyLines = new List<string>();
+            foreach (var part in (subtitle ?? String.Empty).Split(new[] { '•' }, StringSplitOptions.RemoveEmptyEntries))
+                if (part.Trim().Length > 0) partyLines.Add(part.Trim());
+            if (partyLines.Count == 0) partyLines.Add("لا توجد بيانات طرف محددة");
+            partyLines.Add("المستند: " + (String.IsNullOrWhiteSpace(title) ? "تقرير" : title));
+            if (!String.IsNullOrWhiteSpace(summary)) partyLines.Add(summary);
+            headRow.Cells.Add(InfoCell("بيانات الحساب / المستند", partyLines.ToArray()));
+            var headGroup = new TableRowGroup();
+            headGroup.Rows.Add(headRow);
+            letterhead.RowGroups.Add(headGroup);
+            letterhead.Margin = new Thickness(0, 0, 0, 8);
+            document.Blocks.Add(letterhead);
 
             var safeHeaders = headers == null || headers.Count == 0 ? new List<string> { "البيان" } : headers.ToList();
             var safeRows = rows == null ? new List<IList<string>>() : rows.Where(x => x != null).ToList();
@@ -145,6 +187,61 @@ namespace Rashidi.Accountant.Windows.Views
             document.Blocks.Add(new Paragraph(new Run("تاريخ المعاينة: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm")))
             { FontSize = 8, Foreground = Brush("#64748B"), TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 10, 0, 0) });
             return document;
+        }
+
+        /// <summary>لوحة بيانات داخل الترويسة بإطار ذهبي خفيف.</summary>
+        private static TableCell InfoCell(string label, string[] lines)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = label, FontSize = 8.6, FontWeight = FontWeights.Bold, Foreground = Brush("#9C6F06"), Margin = new Thickness(0, 0, 0, 2) });
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (String.IsNullOrWhiteSpace(lines[index])) continue;
+                stack.Children.Add(new TextBlock
+                {
+                    Text = lines[index], FontSize = index == 0 ? 9.6 : 8.8, TextWrapping = TextWrapping.Wrap,
+                    FontWeight = index == 0 ? FontWeights.Bold : FontWeights.Normal,
+                    Foreground = Brushes.Black, FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right
+                });
+            }
+            var paragraph = new Paragraph { Margin = new Thickness(0), TextAlignment = TextAlignment.Right };
+            paragraph.Inlines.Add(new InlineUIContainer(stack) { BaselineAlignment = BaselineAlignment.Center });
+            return new TableCell(paragraph)
+            {
+                Padding = new Thickness(7), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(0.9),
+                Background = Brush("#FCF9F3")
+            };
+        }
+
+        private static string First(JObject store, params string[] keys)
+        {
+            if (store == null) return String.Empty;
+            foreach (var key in keys)
+            {
+                if (store[key] == null || store[key].Type == JTokenType.Null) continue;
+                var value = store[key].ToString().Trim();
+                if (value.Length > 0 && value != "—") return value;
+            }
+            return String.Empty;
+        }
+
+        private static BitmapSource DecodeLogo(string dataUrl)
+        {
+            if (String.IsNullOrWhiteSpace(dataUrl)) return null;
+            var marker = dataUrl.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
+            if (marker < 0) return null;
+            try
+            {
+                var bytes = Convert.FromBase64String(dataUrl.Substring(marker + 7));
+                var image = new BitmapImage();
+                using (var stream = new MemoryStream(bytes))
+                {
+                    image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream;
+                    image.DecodePixelWidth = 240; image.EndInit(); image.Freeze();
+                }
+                return image;
+            }
+            catch { return null; }
         }
 
         private static TableRow CreateRow(IList<string> values, IList<string> headers, bool header, int index, int columnCount)
@@ -229,7 +326,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تعذر حفظ PDF: " + ex.GetBaseException().Message, "حفظ PDF", MessageBoxButton.OK, MessageBoxImage.Error);
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر حفظ PDF", ex, "تعذر حفظ PDF. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى.");
             }
         }
 
@@ -246,7 +343,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تعذرت الطباعة من المعاينة: " + ex.GetBaseException().Message, "الطباعة", MessageBoxButton.OK, MessageBoxImage.Error);
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذرت الطباعة من المعاينة", ex, "تعذرت الطباعة من المعاينة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى.");
             }
         }
 

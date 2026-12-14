@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,7 +25,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 _config = FirebaseConfig.Load(); _auth = new FirebaseAuthClient(_config); _db = new FirebaseRestClient(_config); _local = new LocalStore(); _sessions = new SessionService(_config, _auth, _db, _local);
             }
-            catch (Exception ex) { txtError.Text = ex.Message; btnSubmit.IsEnabled = false; }
+            catch (Exception ex) { txtError.Text = "تعذّر التحقق من بيانات الدخول. تحقق من الاتصال بالإنترنت وحاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تسجيل الدخول", ex, txtError.Text); btnSubmit.IsEnabled = false; }
         }
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
@@ -77,7 +77,7 @@ namespace Rashidi.Accountant.Windows.Views
                 win.Show();
                 Close();
             }
-            catch (Exception ex) { txtError.Text = "تعذر فتح قاعدة التجربة المحلية: " + ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر فتح قاعدة البيانات المحلية على هذا الجهاز. تحقق من مساحة القرص والصلاحيات."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("وضع التجربة المحلي", ex, txtError.Text); }
         }
 
         private void Toggle_Click(object sender, RoutedEventArgs e)
@@ -102,7 +102,7 @@ namespace Rashidi.Accountant.Windows.Views
                     : await _sessions.SignInAsync(txtEmail.Text, txtPassword.Password);
                 OpenMain(session);
             }
-            catch (Exception ex) { txtError.Text = ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر إكمال العملية. راجع البيانات المدخلة وحاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تسجيل الدخول", ex, txtError.Text); }
             finally { SetBusy(false); }
         }
         private async void Forgot_Click(object sender, RoutedEventArgs e)
@@ -111,7 +111,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (String.IsNullOrWhiteSpace(txtEmail.Text)) { txtError.Text = "أدخل البريد الإلكتروني أولاً."; return; }
             SetBusy(true);
             try { await _sessions.SendPasswordResetAsync(txtEmail.Text); txtError.Foreground = System.Windows.Media.Brushes.DarkGreen; txtError.Text = "تم إرسال رسالة استعادة كلمة المرور إن كان البريد مسجلاً."; }
-            catch (Exception ex) { txtError.Text = ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر إكمال العملية. راجع البيانات المدخلة وحاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تسجيل الدخول", ex, txtError.Text); }
             finally { SetBusy(false); }
         }
         private void SetBusy(bool value)

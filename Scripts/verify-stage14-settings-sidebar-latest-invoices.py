@@ -115,16 +115,15 @@ check("Settings action buttons are wired to actual application operations", all(
 # Sidebar routes, search and permission visibility.
 drawer_markup = main_xaml.split('<StackPanel x:Name="drawerNavigation"', 1)[1].split('</StackPanel>', 1)[0]
 drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9_]+)"[^>]*Click="Navigate_Click"', drawer_markup))
-expected_drawer = {
-    "account_profile", "syncNow", "settings", "aiAssistant", "dashboard", "accounts", "invoices", "products",
-    "transactions", "dailyTransactions", "dailyJournalEntries", "dailyClosings", "annualClosings", "reports",
-    "statistics", "stockAdjustment", "serviceOrders", "printingCopyRecordsV31", "users", "devices", "auditLogs", "systemStatus"
-}
-check("Sidebar has all 22 Android-aligned account, sync, work and administration destinations", drawer_tags == expected_drawer)
+expected_drawer = {"signIn", "aiAssistant", "chat", "syncNow", "settings", "infoCenter"}
+check("Sidebar holds every secondary destination exactly once", drawer_tags == expected_drawer)
+# منع التكرار: أي قسم موجود في شريط التنقل أو القائمة المنسدلة لا يتكرر في القائمة الجانبية.
+primary_destinations = {"dashboard", "accounts", "invoices", "sales", "statistics", "dailyTransactions", "serviceOrders", "printingCopyRecordsV31", "products", "reports", "dailyClosings"}
+check("Sidebar repeats no destination that the top navigation already owns", not (drawer_tags & primary_destinations))
 check("Sidebar uses a dedicated search and a vertically scrollable grouped list", "txtDrawerSearch" in main_xaml and "DrawerSearch_TextChanged" in main_xaml and '<ScrollViewer Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\"' in main_xaml)
 check("Sidebar filters inaccessible sections using granular permissions", "CanOpenSection(tag) ? Visibility.Visible : Visibility.Collapsed" in main and "button.Visibility = allowed && matches" in main)
 check("Sidebar hides empty category headings during search and permission filtering", "var hasVisibleItem = false;" in main and "heading.Visibility = hasVisibleItem" in main)
-check("Sidebar keeps selected section highlighted", "var active = String.Equals(tag, _section" in main and 'BrushFromHex("#F2B544")' in main)
+check("Sidebar keeps selected section highlighted in gold", "var active = String.Equals(tag, _section" in main and 'BrushFromHex("#F2C557")' in main)
 check("Navigation rejects unauthorized sections before page construction", "if (!CanOpenSection(requestedSection))" in main and "لا تملك الصلاحية اللازمة لفتح هذا القسم" in main)
 check("Products workspace remains accessible to users granted stock-adjustment permission", 'case "products": return HasAnyPermission("view_products", "manage_products", "stock_adjustment")' in main)
 

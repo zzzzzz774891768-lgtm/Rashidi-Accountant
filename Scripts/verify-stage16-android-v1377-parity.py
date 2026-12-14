@@ -73,20 +73,34 @@ check("Backup controls honor the Android manage_backups exception in System Mana
 check("System/archive use their dedicated Android permission grants", 'if (section == "archive") return _canManageTrashArchive;' in settings_cs and 'if (section == "system") return _isAdmin || _canManageBackups;' in settings_cs)
 check("PIN management action is scoped to the security settings category", 'btnManagePin.Visibility = _section == "security"' in settings_cs and 'x:Name="btnManagePin"' in settings_xaml)
 # Android uses five bottom-navigation destinations; desktop-only tools remain in the side drawer.
-topbar_match = re.search(r'<!-- شريط التنقل الرئيسي.*?</Border>', main_xaml, re.S)
+topbar_match = re.search(r'<!-- الشريط العلوي:.*?</Border>', main_xaml, re.S)
 topbar = topbar_match.group(0) if topbar_match else ""
-topbar_tags = re.findall(r'Tag="([a-zA-Z]+)"', topbar)
-check("Main navigation has exactly the five Android destinations in Android order", topbar_tags == ["dashboard", "accounts", "sales", "statistics", "operations"])
-check("Five primary-navigation IDs match the pinned Android manifest", topbar_tags == [item["id"] for item in android.get("bottomNavigation", [])])
+topbar_tags = re.findall(r'Tag="([A-Za-z0-9_]+)"', topbar)
+# سطح المكتب يضيف تبويبَي «البرمجة» و«الطباعة والتصوير» لأن شاشة الهاتف لا تتسع لهما،
+# مع الحفاظ على ترتيب أندرويد الخمسة الأول نفسه بلا تغيير.
+check("Main navigation keeps the five Android destinations first and in Android order",
+      topbar_tags[:5] == [item["id"] for item in android.get("bottomNavigation", [])])
+check("Desktop adds only the two documented extra destinations after the Android five",
+      topbar_tags[5:] == ["serviceOrders", "printingCopyRecordsV31"])
 check("Android sales tab opens the unified invoice workspace for sales and purchases", 'case "sales": section = "invoices"; break;' in main_cs and 'case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases");' in main_cs)
-check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasPermission("view_statistics")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "manage_service_orders")']))
-check("Drawer provides profile and sync actions before workspace navigation", 'Tag="account_profile"' in main_xaml and 'Tag="syncNow"' in main_xaml and 'Text="الحساب والمزامنة السحابية"' in main_xaml)
-check("Drawer provides Android-aligned settings and AI group", 'Text="الإدارة والذكاء الاصطناعي والمحادثات"' in main_xaml and 'Tag="settings"' in main_xaml and 'Tag="aiAssistant"' in main_xaml)
-check("Drawer includes synchronization center and customization/security controls", 'مركز المزامنة والحالة' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
-check("Sidebar uses Android V1.3.77 tools/services and customization/security group labels", 'Text="الأدوات والخدمات الإضافية"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="مكتبة واتصالات الراشدي"' in main_xaml)
+check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasAnyPermission("view_statistics", "view_reports")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "view_products", "manage_products")']))
+# القائمة الجانبية أعيد بناؤها بطلب صريح من صاحب المحل: ستة أهداف ثانوية فقط،
+# وزر تسجيل الدخول يظهر عند عدم وجود حساب مسجل على الجهاز.
+check("Drawer provides sign-in only when no account exists, before the sync shortcut",
+      'Tag="signIn"' in main_xaml and 'var noAccount = _session == null || _session.IsLocal;' in main_cs
+      and main_xaml.index('Tag="signIn"') < main_xaml.index('Tag="syncNow"'))
+check("Drawer provides the assistant, chat, settings and information center", all(x in main_xaml for x in ['Tag="aiAssistant"', 'Tag="chat"', 'Tag="settings"', 'Tag="infoCenter"']) and 'مركز المعلومات' in main_xaml)
+check("Drawer includes the sync shortcut and customization/security controls", 'Tag="syncNow"' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
+check("Sidebar uses a grouped shortcut label and the customization/security label", 'Text="الوصول السريع"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="محاسب الراشدي"' in main_xaml)
 check("Profile and sync drawer actions have real handlers and 800ms anti-repeat", 'target == "account_profile"' in main_cs and 'target == "syncNow"' in main_cs and 'TotalMilliseconds < 800d' in main_cs)
 check("Daily operations tab opens the Windows daily-operations surface for Android operations", 'case "operations": section = "dailyTransactions";' in main_cs)
-check("Desktop tools are grouped under the operations navigation destination", 'section == "stockAdjustment" || section == "products" || section == "serviceOrders" || section == "printingCopyRecordsV31"' in main_cs and 'SetTabButton(btnTabOperations, key == "operations")' in main_cs)
+# «البرمجة» و«الطباعة والتصوير» صار لهما تبويبان مستقلان بطلب صاحب المحل،
+# والمنتجات/التسوية الجردية ما زالتا تحت تبويب «اليومية».
+check("Desktop tools are grouped under their navigation destinations",
+      'section == "stockAdjustment" || section == "products"' in main_cs
+      and 'SetTabButton(btnTabOperations, key == "operations")' in main_cs
+      and 'else if (section == "serviceOrders") key = "programming";' in main_cs
+      and 'else if (section == "printingCopyRecordsV31") key = "printing";' in main_cs)
 check("Store legal-name validation runs on personal/store settings, not account profile", 'view.SelectedSection == "personal" && String.IsNullOrWhiteSpace((string)patch["name"])' in main_cs)
 
 expected_reports = [item["id"] for item in android.get("reports", [])]
@@ -127,7 +141,10 @@ check("Preview-before-output source remains registered in project", "Views\\PdfD
 # Build pipeline checks.
 check("Stage 16 Android parity verifier runs before NuGet restore", "verify-stage16-android-v1377-parity.py" in workflow and workflow.index("verify-stage16-android-v1377-parity.py") < workflow.index("Restore NuGet packages"))
 check("Stage 17 product cost/quantity parity verifier runs before NuGet restore", "verify-stage17-product-cost-quantity-android-v1377.py" in workflow and workflow.index("verify-stage17-product-cost-quantity-android-v1377.py") < workflow.index("Restore NuGet packages"))
-check("Windows CI executes every Python verifier before NuGet restore", "Get-ChildItem -Path .\\Scripts -Filter 'verify-*.py' -File" in workflow and "python -m compileall -q .\\Scripts" in workflow and workflow.index("Run every Python verification script before build") < workflow.index("Restore NuGet packages"))
+check("Windows CI executes every Python verifier before NuGet restore",
+      "python -m compileall -q ./Scripts" in workflow
+      and "Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File" in workflow
+      and workflow.index("Verify every remaining script and byte-compile the verifier suite") < workflow.index("Restore NuGet packages"))
 check("Windows CI executes PowerShell source validation before build", "./Scripts/verify-source.ps1" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
 

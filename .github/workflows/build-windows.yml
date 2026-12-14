@@ -7,6 +7,10 @@ on:
       - master
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -22,6 +26,7 @@ jobs:
       - name: Auto Unzip Phone Update
         shell: pwsh
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { Write-Host 'Pull request check: skipping auto-unzip/auto-commit.'; return }
           $zip = Get-ChildItem -Filter '*.zip' | Select-Object -First 1
           if ($zip) {
             New-Item -ItemType Directory -Force -Path _tmp_upd | Out-Null
@@ -79,13 +84,107 @@ jobs:
         shell: pwsh
         run: python ./Scripts/verify-stage8-home-journal-pdf.py
 
+      # كل أدوات التحقق تُشغَّل صراحةً قبل استعادة الحزم والبناء. كانت سبع أدوات
+      # تُترك خارج CI فتفشل بصمت عند أي تعديل تصميمي أو وظيفي لاحق.
+      - name: Verify stage 9 accounts parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage9-accounts-parity.py
+
+      - name: Verify stage 10 PDF, daily and annual closing
+        shell: pwsh
+        run: python ./Scripts/verify-stage10-pdf-daily-annual.py
+
+      - name: Verify stage 11 invoice, products and preview
+        shell: pwsh
+        run: python ./Scripts/verify-stage11-invoice-products-preview.py
+
+      - name: Verify stage 12 visual design system
+        shell: pwsh
+        run: python ./Scripts/verify-stage12-visual-design.py
+
+      - name: Verify stage 13 PDF and Android parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage13-pdf-android-parity.py
+
+      - name: Verify stage 14 settings and sidebar
+        shell: pwsh
+        run: python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py
+
+      - name: Verify stage 15 financial display redesign
+        shell: pwsh
+        run: python ./Scripts/verify-stage15-financial-display-redesign.py
+
+      - name: Verify stage 16 Android V1.3.77 parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage16-android-v1377-parity.py
+
+      - name: Verify stage 17 product cost and quantity parity
+        shell: pwsh
+        run: python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py
+
+      - name: Verify every remaining script and byte-compile the verifier suite
+        shell: pwsh
+        run: |
+          python -m compileall -q ./Scripts
+          if ($LASTEXITCODE -ne 0) { throw "Scripts failed to byte-compile" }
+          $known = @(
+            'verify-source.py','verify-accounts-stage1-regressions.py','verify-accounts-stage2.py',
+            'verify-delivery-stage1.py','verify-invoices-stage2.py','verify-operations-stage5.py',
+            'verify-products-stage4.py','verify-reports-stage3.py','verify-stage6-ui.py',
+            'verify-stage7-data-ui.py','verify-stage8-home-journal-pdf.py','verify-stage9-accounts-parity.py',
+            'verify-stage10-pdf-daily-annual.py','verify-stage11-invoice-products-preview.py',
+            'verify-stage12-visual-design.py','verify-stage13-pdf-android-parity.py',
+            'verify-stage14-settings-sidebar-latest-invoices.py','verify-stage15-financial-display-redesign.py',
+            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py'
+          )
+          foreach ($script in $known) {
+            python (Join-Path 'Scripts' $script)
+            if ($LASTEXITCODE -ne 0) { throw "Verifier failed: $script" }
+          }
+          $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
+          $uncovered = $onDisk | Where-Object { $known -notcontains $_ }
+          if ($uncovered) { throw ("Uncovered verifier(s): " + ($uncovered -join ', ')) }
+
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
 
       - name: Build Release x86
         shell: pwsh
-        run: msbuild .\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:minimal
+        run: |
+          # نسجّل أخطاء الترجمة في ملف ونرفعه دائماً: سجل التشغيل لا يُقرأ دائماً من كل الأجهزة،
+          # فتصحيح البناء يحتاج نص الخطأ كاملاً بدون تخمين.
+          msbuild .\Rashidi.Accountant.Windows.sln /m /t:Rebuild /p:Configuration=Release /p:Platform=x86 /p:BuildProjectReferences=true /verbosity:normal 2>&1 | Tee-Object -FilePath build.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $lines = Select-String -Path build.log -Pattern 'error (CS|MSB|MC|XA)[0-9]+' | ForEach-Object { $_.Line.Trim() }
+            $lines | ForEach-Object { Write-Host $_ }
+            # كل خطأ ترجمة يُنشر كتعليق (annotation) على البناء: تعليقات البناء تُقرأ من أي أداة
+            # بينما سجل التشغيل وملفات البناء قد لا تكون متاحة. أول 10 أخطاء تكفي للتشخيص.
+            $lines | Select-Object -First 10 | ForEach-Object {
+              $text = $_
+              $message = $text
+              $file = ''
+              $lineNumber = 0
+              if ($text -match '^\s*(?<file>[^()]+\.(cs|xaml|csproj|sln))\((?<line>[0-9]+)(,[0-9]+)?\)\s*:\s*(?<msg>.+)$') {
+                $file = $Matches['file'].Trim()
+                $lineNumber = [int]$Matches['line']
+                $message = $Matches['msg'].Trim()
+              }
+              if ($file -ne '') { Write-Host "::error file=$file,line=$lineNumber::$message" }
+              else { Write-Host "::error::$message" }
+            }
+            Write-Host "::error::Build failed with exit code $code"
+            exit $code
+          }
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
 
       - name: Verify compiled payload
         shell: pwsh
@@ -132,7 +231,7 @@ jobs:
           retention-days: 1
 
       - name: Publish GitHub Release on every successful build
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

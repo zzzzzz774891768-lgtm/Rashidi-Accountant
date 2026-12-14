@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -25,8 +25,9 @@ namespace Rashidi.Accountant.Windows.Services
         private const double RenderDpi = 144.0;
         private const double Margin = 27.0;
         private const double HeaderTop = 20.0;
-        private const double HeaderCardHeight = 130.0;
-        private const double TableTop = 166.0;
+        private const double HeaderCardHeight = 146.0;
+        private const double TableTop = 182.0;
+        private const double HeaderStripHeight = 22.0;
         private const double TableHeaderHeight = 32.0;
         private const double TableBottomLimit = 870.0;
         private const double SummaryTop = 888.0;
@@ -200,37 +201,91 @@ namespace Rashidi.Accountant.Windows.Services
             dc.DrawRoundedRectangle(Brush(Color.FromRgb(253, 230, 138)), null,
                 new Rect(headerRect.X, headerRect.Y, headerRect.Width, 5), 3, 3);
 
+            var innerLeft = headerRect.X + 8;
+            var innerRight = headerRect.Right - 8;
+            var innerTop = headerRect.Y + 11;
+
+            // ═══ الشعار فوق في منتصف الترويسة، ثم قسمان: المحل يميناً والعميل/التقرير يساراً ═══
             if (logo != null)
             {
-                // Keep the uploaded store logo's original aspect ratio; Android uses FitCenter
-                // rather than stretching the logo to fill a square.
-                var boxSize = 62.0;
+                var boxSize = 52.0;
                 var sourceWidth = Math.Max(1.0, logo.Width);
                 var sourceHeight = Math.Max(1.0, logo.Height);
                 var scale = Math.Min(boxSize / sourceWidth, boxSize / sourceHeight);
                 var drawWidth = sourceWidth * scale;
                 var drawHeight = sourceHeight * scale;
-                var drawX = Margin + 10 + (boxSize - drawWidth) / 2.0;
-                var drawY = HeaderTop + 16 + (boxSize - drawHeight) / 2.0;
-                dc.DrawImage(logo, new Rect(drawX, drawY, drawWidth, drawHeight));
+                dc.DrawImage(logo, new Rect(innerLeft + (innerRight - innerLeft - drawWidth) / 2.0,
+                    innerTop + (boxSize - drawHeight) / 2.0, drawWidth, drawHeight));
             }
-            var textLeft = logo == null ? Margin + 10 : Margin + 78;
-            var textWidth = PageWidth - Margin * 2 - (textLeft - Margin) - 10;
+
+            var stripTop = innerTop + (logo != null ? 54.0 : 2.0);
+            var stripRect = new Rect(innerLeft, stripTop, innerRight - innerLeft, HeaderStripHeight);
+            dc.DrawRoundedRectangle(Brush(Color.FromRgb(15, 23, 42)), null, stripRect, 4, 4);
             DrawText(dc, String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
-                new Rect(textLeft, 31, textWidth, 24), 15.5, true,
-                Color.FromRgb(15, 23, 42), TextAlignment.Center, 1);
-            var contact = String.Join("    •    ", new[] { storeAddress, storePhone }.Where(value => !String.IsNullOrWhiteSpace(value)));
-            DrawText(dc, contact, new Rect(textLeft, 56, textWidth, 17), 9.2, false,
-                Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
-            DrawText(dc, title ?? "تقرير", new Rect(textLeft, 75, textWidth, 25), 14.5, true,
-                Color.FromRgb(30, 64, 175), TextAlignment.Center, 1);
-            DrawText(dc, subtitle ?? String.Empty, new Rect(textLeft, 101, textWidth, 18), 9.0, false,
-                Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
+                new Rect(stripRect.X + 10, stripRect.Y + 2, stripRect.Width - 20, stripRect.Height - 4), 12.5, true,
+                Colors.White, TextAlignment.Center, 1);
+
+            var columnsTop = stripTop + HeaderStripHeight + 5;
+            var columnsHeight = headerRect.Bottom - columnsTop - 5;
+            var gap = 12.0;
+            var columnWidth = (innerRight - innerLeft - gap) / 2.0;
+
+            // يمين الصفحة: بيانات المحل
+            var rightRect = new Rect(innerRight - columnWidth, columnsTop, columnWidth, columnsHeight);
+            DrawColumnBlock(dc, "بيانات المحل", rightRect,
+                new[]
+                {
+                    String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
+                    "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress),
+                    "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone)
+                });
+
+            // يسار الصفحة: العميل/الطرف + عنوان التقرير والفترة
+            var leftRect = new Rect(innerLeft, columnsTop, columnWidth, columnsHeight);
+            var partyLines = SplitPartyMeta(subtitle);
+            var lines = new List<string>();
+            lines.AddRange(partyLines);
+            lines.Add("المستند: " + (String.IsNullOrWhiteSpace(title) ? "تقرير" : title));
             var summaryText = summary ?? String.Empty;
-            if (String.IsNullOrWhiteSpace(summaryText))
-                summaryText = "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
-            DrawText(dc, summaryText, new Rect(textLeft, 121, textWidth, 24), 9.0, true,
-                Color.FromRgb(30, 41, 59), TextAlignment.Right, 2);
+            if (String.IsNullOrWhiteSpace(summaryText)) summaryText = "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
+            lines.Add(summaryText);
+            DrawColumnBlock(dc, "بيانات الحساب / المستند", leftRect, lines.ToArray());
+
+            DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
+                new Rect(innerLeft, headerRect.Bottom - 13, innerRight - innerLeft, 11), 7.6, false,
+                Color.FromRgb(100, 116, 139), TextAlignment.Center, 1);
+        }
+
+        /// <summary>لوحة بيانات صغيرة داخل الترويسة: عنوان ذهبي وسطور مقروءة.</summary>
+        private static void DrawColumnBlock(DrawingContext dc, string label, Rect bounds, string[] lines)
+        {
+            dc.DrawRoundedRectangle(Brush(Color.FromRgb(252, 249, 243)),
+                new Pen(Brush(Color.FromRgb(214, 162, 42)), 0.9), bounds, 5, 5);
+            DrawText(dc, label, new Rect(bounds.X + 7, bounds.Y + 3, bounds.Width - 14, 14), 8.6, true,
+                Color.FromRgb(156, 111, 6), TextAlignment.Right, 1);
+            var y = bounds.Y + 18.0;
+            var lineHeight = 14.0;
+            var available = Math.Max(1, (int)Math.Floor((bounds.Height - 22.0) / lineHeight));
+            for (var index = 0; index < lines.Length && index < available; index++)
+            {
+                var bold = index == 0;
+                DrawText(dc, lines[index],
+                    new Rect(bounds.X + 7, y + index * lineHeight, bounds.Width - 14, lineHeight - 2),
+                    bold ? 9.4 : 8.7, bold, Color.FromRgb(17, 24, 39), TextAlignment.Right, 1);
+            }
+        }
+
+        /// <summary>يحوّل وصف الحساب/الفترة إلى سطور قصيرة صالحة للوحة البيانات.</summary>
+        private static IList<string> SplitPartyMeta(string meta)
+        {
+            var result = new List<string>();
+            foreach (var part in (meta ?? String.Empty).Split(new[] { '•' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var clean = part.Trim();
+                if (clean.Length > 0) result.Add(clean);
+            }
+            if (result.Count == 0) result.Add("لا توجد بيانات طرف محددة");
+            return result;
         }
 
         private static double DrawFullGridTable(DrawingContext dc, IList<string> headers,

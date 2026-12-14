@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -53,7 +53,7 @@ namespace Rashidi.Accountant.Windows.Views
                 _workspace.AdjustStock(cmbProduct.SelectedValue == null ? "" : cmbProduct.SelectedValue.ToString(), cmbWarehouse.SelectedValue == null ? "WH-MAIN" : cmbWarehouse.SelectedValue.ToString(), qty, txtReason.Text, _canManageAccounts, _userName);
                 DialogResult = true; Close();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر اعتماد تسوية الجرد", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر اعتماد تسوية الجرد", ex, "تعذر اعتماد تسوية الجرد. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; Close(); }
         private static string S(JObject o, string key) { return o == null || o[key] == null ? "" : o[key].ToString(); }

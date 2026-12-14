@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -29,6 +29,67 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly Action<JObject, Window> _createInvoice;
         private readonly Action<string, Window> _openInvoice;
         private List<LedgerRow> _rows = new List<LedgerRow>();
+        private bool _embedded;
+        private bool _loaded;
+        private Action _backRequested;
+
+        /// <summary>
+        /// المالك الآمن للنوافذ الفرعية. عند التضمين لا تكون هذه النافذة معروضة،
+        /// وتعيين Owner لنافذة غير معروضة يرفع InvalidOperationException وقت التشغيل.
+        /// </summary>
+        private Window ChildOwner
+        {
+            get
+            {
+                // الشاشة المضمَّنة لا تُعرض ككشف مستقل؛ لذلك أي نافذة فرعية تحتاج أباً حقيقياً ظاهراً.
+                // أي محاولة نسبة نافذة إلى نافذة غير معروضة (أو غير محمّلة) تُفشل ShowDialog برسالة إنجليزية.
+                if (!_embedded && IsLoaded && IsVisible) return this;
+                var main = Application.Current == null ? null : Application.Current.MainWindow;
+                if (main != null && main != this && main.IsLoaded && main.IsVisible) return main;
+                foreach (Window candidate in Application.Current.Windows)
+                {
+                    if (candidate != null && candidate != this && candidate.IsLoaded && candidate.IsVisible) return candidate;
+                }
+                return null;
+            }
+        }
+
+        /// <summary>يعرض نافذة فرعية بأمان: يضبط الأب فقط إذا كان صالحاً بلا استثناء.</summary>
+        private bool ShowChildDialog(Window dialog)
+        {
+            if (dialog == null) return false;
+            if (!TryAttachOwner(dialog, ChildOwner)) return false;
+            return dialog.ShowDialog() == true;
+        }
+
+        private static bool TryAttachOwner(Window dialog, Window owner)
+        {
+            if (dialog == null)
+            {
+                MessageBox.Show("تعذّر تجهيز النافذة المطلوبة.", "محاسب الراشدي", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            if (owner == null) return true; // تُعرض مستقلة؛ أفضل من رسالة إنجليزية غامضة.
+            try { dialog.Owner = owner; return true; }
+            catch (Exception) { return true; } // تعيين الأب اختياري: لا نُفشل العملية بسببه.
+        }
+
+        /// <summary>
+        /// يحوّل نافذة كشف الحساب إلى منطقة كاملة داخل الشاشة الرئيسية بدل نافذة منفصلة.
+        /// يُستدعى قبل العرض فقط: Content يصبح الصفحة نفسها وزر «رجوع» يعود للسجل.
+        /// </summary>
+        public ContentControl ActivateEmbedded(Action backRequested)
+        {
+            _embedded = true;
+            _backRequested = backRequested;
+            WindowStyle = WindowStyle.None;
+            ShowInTaskbar = false;
+            ResizeMode = ResizeMode.NoResize;
+            Background = Brushes.Transparent;
+            var host = new ContentControl { Content = Content, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+            Content = null;
+            return host;
+        }
 
         public AccountDetailWindow(AccountingWorkspaceService workspace, JObject account, FirebaseSession session, Action changed, Action<JObject, Window> createInvoice = null, Action<string, Window> openInvoice = null)
         {
@@ -41,6 +102,7 @@ namespace Rashidi.Accountant.Windows.Views
             InitializeComponent();
             BuildLedgerContextMenu();
             LoadStatement();
+            _loaded = true;
         }
 
         private void LoadStatement()
@@ -67,12 +129,11 @@ namespace Rashidi.Accountant.Windows.Views
             var id = (string)_account["id"] ?? "";
             var explicitOpening = transactions.Any(tx => IsOpeningForAccount(tx, id));
             var running = explicitOpening ? 0d : MoneyMath.D(_account, "openingBalance");
-            var fromDate = NormalizeDateFilter(txtFromDate.Text);
-            var toDate = NormalizeDateFilter(txtToDate.Text);
+            var fromDate = SelectedDateFilter(dpFromDate);
+            var toDate = SelectedDateFilter(dpToDate);
             if (fromDate.Length > 0 && toDate.Length > 0 && String.CompareOrdinal(fromDate, toDate) > 0)
             {
                 var swap = fromDate; fromDate = toDate; toDate = swap;
-                txtFromDate.Text = fromDate; txtToDate.Text = toDate;
             }
             var periodOpening = running;
             var visibleRows = new List<LedgerRow>();
@@ -140,12 +201,30 @@ namespace Rashidi.Accountant.Windows.Views
             double fullBalance;
             if (!currentBalances.TryGetValue(id, out fullBalance)) fullBalance = running;
             gridLedger.ItemsSource = _rows;
+            if (txtEmptyLedger != null) txtEmptyLedger.Visibility = visibleRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             txtAccountName.Text = (string)_account["name"] ?? "حساب";
-            txtAccountMeta.Text = "الفئة: " + First(_account, "category") + "  •  الكود: " + First(_account, "code") + "  •  رقم الحساب: " + First(_account, "accountNumber") + "  •  الهاتف: " + First(_account, "phone") + "  •  البريد: " + First(_account, "email") + "  •  العنوان: " + First(_account, "address");
+            // سطر تعريفي متوسط الطول: المهم فقط، وبيانات الاتصال في لمح البصر.
+            var metaParts = new List<string>();
+            var categoryLabel = First(_account, "category");
+            metaParts.Add(CategoryLabel(categoryLabel));
+            if (!String.IsNullOrWhiteSpace(First(_account, "phone"))) metaParts.Add("هاتف " + First(_account, "phone"));
+            if (!String.IsNullOrWhiteSpace(First(_account, "accountNumber"))) metaParts.Add("حساب " + First(_account, "accountNumber"));
+            if (!String.IsNullOrWhiteSpace(First(_account, "code"))) metaParts.Add("كود " + First(_account, "code"));
+            if (!String.IsNullOrWhiteSpace(First(_account, "address"))) metaParts.Add(First(_account, "address"));
+            txtAccountMeta.Text = String.Join("   •   ", metaParts);
             txtCurrentBalance.Text = Format(fullBalance);
             txtBalanceStatus.Text = AccountBalanceStatus(_account, fullBalance);
-            txtDebitTotal.Text = Format(lahuTotal);
-            txtCreditTotal.Text = Format(alayhTotal);
+            txtAccountStatusPill.Text = MoneyMath.B(_account, "isArchived") ? "حساب مؤرشف" : "حساب نشط";
+            txtPeriodDebit.Text = Format(lahuTotal);
+            txtPeriodCredit.Text = Format(alayhTotal);
+            // الصافي = عليه − له: موجب يعني مبلغاً مستحقاً على الحساب، سالب يعني له.
+            var periodNet = alayhTotal - lahuTotal;
+            txtPeriodNet.Text = Format(Math.Abs(periodNet));
+            txtPeriodNet.Foreground = Math.Abs(periodNet) < 0.005d
+                ? new SolidColorBrush(Color.FromRgb(0x4A, 0x37, 0x08))
+                : periodNet > 0 ? new SolidColorBrush(Color.FromRgb(0xAE, 0x21, 0x18)) : new SolidColorBrush(Color.FromRgb(0x0E, 0x7A, 0x54));
+            txtNetStatus.Text = Math.Abs(periodNet) < 0.005d ? "متزن" : periodNet > 0 ? "عليه" : "له";
+            txtNetStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x1C, 0x14, 0x08));
             txtCreditLimit.Text = Format(MoneyMath.D(_account, "creditLimit"));
             txtDueDays.Text = MoneyMath.D(_account, "dueDays").ToString("0", CultureInfo.InvariantCulture) + " يوم";
             var isCustomer = String.Equals((string)_account["category"], "customer", StringComparison.OrdinalIgnoreCase);
@@ -153,10 +232,11 @@ namespace Rashidi.Accountant.Windows.Views
             var creditLimitEnabled = MoneyMath.B(_account, "creditLimitEnabled") || creditLimit > 0.005d;
             var customerDebt = Math.Max(0d, -fullBalance);
             var exceededCreditLimit = isCustomer && creditLimitEnabled && creditLimit > 0.005d && customerDebt > creditLimit + 0.005d;
-            txtCreditWarning.Visibility = exceededCreditLimit ? Visibility.Visible : Visibility.Collapsed;
+            txtCreditWarningBox.Visibility = exceededCreditLimit ? Visibility.Visible : Visibility.Collapsed;
             if (exceededCreditLimit) txtCreditWarning.Text = "تنبيه: المبلغ المستحق لنا على العميل " + Format(customerDebt) + " تجاوز حد التعامل المحدد " + Format(creditLimit) + " بمقدار " + Format(customerDebt - creditLimit) + ".";
             txtPreviousBalance.Text = "الرصيد السابق: " + Format(periodOpening);
-            txtPeriodSummary.Text = "الحركات المعروضة: " + visibleRows.Count.ToString("N0", CultureInfo.InvariantCulture) + " • له: " + Format(lahuTotal) + " • عليه: " + Format(alayhTotal);
+            if (txtRowCount != null) txtRowCount.Text = visibleRows.Count.ToString("N0", CultureInfo.InvariantCulture) + " حركة";
+            txtPeriodSummary.Text = "الحركات: " + visibleRows.Count.ToString("N0", CultureInfo.InvariantCulture) + " • له: " + Format(lahuTotal) + " • عليه: " + Format(alayhTotal);
             var isArchived = MoneyMath.B(_account, "isArchived");
             btnArchiveAccount.Visibility = isArchived ? Visibility.Collapsed : Visibility.Visible;
             btnRestoreAccount.Visibility = isArchived ? Visibility.Visible : Visibility.Collapsed;
@@ -176,6 +256,26 @@ namespace Rashidi.Accountant.Windows.Views
             btnExportPdf.IsEnabled = _session.Can("export_share_pdf");
         }
 
+        /// <summary>اسم التصنيف بالعربية بدل رمزه الإنجليزي.</summary>
+        private static string CategoryLabel(string category)
+        {
+            switch ((category ?? String.Empty).Trim().ToLowerInvariant())
+            {
+                case "customer": return "عميل";
+                case "supplier": return "مورد";
+                case "cashbox": return "صندوق نقدي";
+                case "bank": return "بنك";
+                case "wallet": return "محفظة إلكترونية";
+                case "capital": return "رأس المال";
+                case "drawings": return "مسحوبات";
+                case "expense": return "مصروفات تشغيلية";
+                case "daily_expense": return "مصروفات يومية";
+                case "revenue": return "إيرادات";
+                case "": return "حساب";
+                default: return category;
+            }
+        }
+
         private static bool IsOpeningForAccount(JObject tx, string accountId)
         {
             var type = (string)tx["type"] ?? "";
@@ -184,6 +284,21 @@ namespace Rashidi.Accountant.Windows.Views
             if (partyId.Length > 0) return partyId == accountId;
             var counterId = (string)tx["counterAccountId"] ?? "";
             return (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Any(line => (string)line["accountId"] == accountId && accountId != counterId);
+        }
+
+        /// <summary>تاريخ مختار من التقويم بصيغة موحّدة، أو فراغ عند عدم الاختيار.</summary>
+        private static string SelectedDateFilter(DatePicker picker)
+        {
+            if (picker == null || picker.SelectedDate == null) return String.Empty;
+            return picker.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>تغيير أحد التاريخين يعيد تحميل الكشف مباشرة بلا زر إضافي.</summary>
+        private void DateFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_loaded) return;
+            try { LoadStatement(); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تصفية كشف الحساب بالتاريخ", ex, "تعذّر تحديث الكشف بالتاريخ المحدد. جرّب تاريخاً آخر."); }
         }
 
         private static string NormalizeDateFilter(string value)
@@ -258,6 +373,19 @@ namespace Rashidi.Accountant.Windows.Views
             gridLedger.ContextMenu = menu;
         }
 
+        /// <summary>
+        /// كثافة العرض: مضغوطة لعرض أكبر عدد من الحركات، أو مريحة للقراءة الطويلة.
+        /// </summary>
+        private bool _comfortableRows;
+
+        private void ToggleDensity_Click(object sender, RoutedEventArgs e)
+        {
+            _comfortableRows = !_comfortableRows;
+            gridLedger.RowHeight = _comfortableRows ? 32d : 24d;
+            gridLedger.FontSize = _comfortableRows ? 13d : 12d;
+            if (btnDensity != null) btnDensity.Content = _comfortableRows ? "⤢ كثافة: مضغوطة" : "⤢ كثافة: مريحة";
+        }
+
         private void GridLedger_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
             var row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
@@ -279,7 +407,7 @@ namespace Rashidi.Accountant.Windows.Views
         {
             var row = gridLedger.SelectedItem as LedgerRow;
             if (row == null || String.IsNullOrWhiteSpace(row.InvoiceId) || _openInvoice == null) return;
-            _openInvoice(row.InvoiceId, this);
+            _openInvoice(row.InvoiceId, ChildOwner);
         }
 
         private void LedgerAction_Click(object sender, RoutedEventArgs e)
@@ -291,7 +419,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 if (String.Equals(Convert.ToString(item.Tag), "open", StringComparison.Ordinal) && _openInvoice != null)
                 {
-                    _openInvoice(row.InvoiceId, this);
+                    _openInvoice(row.InvoiceId, ChildOwner);
                     return;
                 }
                 MessageBox.Show("هذه الحركة ناتجة عن فاتورة رقم " + row.InvoiceId + ". يمكن معاينتها مباشرة، ويجب تعديلها أو حذفها من شاشة الفاتورة حتى ينعكس أثر المخزون والأرصدة بشكل صحيح.", "حركة مرتبطة بفاتورة", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -323,31 +451,39 @@ namespace Rashidi.Accountant.Windows.Views
                 }
                 try
                 {
-                    Window editor;
-                    if (isManual) editor = new ManualJournalWindow(_workspace, _session, transaction) { Owner = this };
-                    else editor = new PartyVoucherWindow(_workspace, partyAccount, _session.Name, _session.Uid, transaction) { Owner = this };
-                    if (editor.ShowDialog() == true) { LoadStatement(); if (_changed != null) _changed(); }
+                    Window editor = isManual
+                        ? new ManualJournalWindow(_workspace, _session, transaction)
+                        : (Window)new PartyVoucherWindow(_workspace, partyAccount, _session.Name, _session.Uid, transaction);
+                    if (ShowChildDialog(editor)) { LoadStatement(); if (_changed != null) _changed(); }
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تعديل الحركة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                catch (Exception ex)
+                {
+                    Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعديل حركة مالية", ex,
+                        "تعذّر تعديل هذه الحركة. إن كانت مرتبطة بفاتورة فيجب تعديلها من شاشة الفاتورة.");
+                }
             }
             else
             {
                 if (MessageBox.Show("سيتم حذف طرفي القيد المزدوج منطقياً وإعادة احتساب أرصدة الحسابات. هل تريد المتابعة؟", "حذف حركة مالية", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 try { _workspace.DeleteManualTransaction(row.Id); LoadStatement(); if (_changed != null) _changed(); }
-                catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حذف الحركة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                catch (Exception ex)
+                {
+                    Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("حذف حركة مالية", ex,
+                        "تعذّر حذف هذه الحركة. لم تُجرَ أي تغييرات على بياناتك.");
+                }
             }
         }
 
         private void ApplyFilters_Click(object sender, RoutedEventArgs e)
         {
             try { LoadStatement(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تحقق من نطاق التاريخ", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تحقق من نطاق التاريخ", ex, "تعذّرت العملية: تحقق من نطاق التاريخ. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void ClearFilters_Click(object sender, RoutedEventArgs e)
         {
-            txtFromDate.Text = String.Empty;
-            txtToDate.Text = String.Empty;
+            if (dpFromDate != null) dpFromDate.SelectedDate = null;
+            if (dpToDate != null) dpToDate.SelectedDate = null;
             txtLedgerSearch.Text = String.Empty;
             cmbLedgerType.SelectedIndex = 0;
             LoadStatement();
@@ -359,14 +495,14 @@ namespace Rashidi.Accountant.Windows.Views
             var balanceText = txtCurrentBalance.Text ?? "0.00";
             if (MessageBox.Show("الحساب: " + (string)_account["name"] + "\nالرقم: " + ((string)_account["accountNumber"] ?? (string)_account["code"] ?? "—") + "\nالرصيد الحالي: " + balanceText + "\nسيُخفى من القوائم النشطة مع الاحتفاظ بكشفه وفواتيره التاريخية. هل تريد الأرشفة؟", "أرشفة الحساب", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try { _workspace.ArchiveAccount((string)_account["id"]); if (_changed != null) _changed(); Close(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر أرشفة الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر أرشفة الحساب", ex, "تعذر أرشفة الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void RestoreAccount_Click(object sender, RoutedEventArgs e)
         {
             if (!CanManageAccount()) { MessageBox.Show("لا تملك صلاحية استعادة هذا الحساب."); return; }
             try { _workspace.RestoreAccount((string)_account["id"]); if (_changed != null) _changed(); Close(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر استعادة الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر استعادة الحساب", ex, "تعذر استعادة الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void DeleteAccount_Click(object sender, RoutedEventArgs e)
@@ -374,7 +510,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (!CanManageAccount()) { MessageBox.Show("لا تملك صلاحية حذف هذا الحساب."); return; }
             if (MessageBox.Show("الحساب: " + (string)_account["name"] + "\nالرقم: " + ((string)_account["accountNumber"] ?? (string)_account["code"] ?? "—") + "\nالرصيد: " + txtCurrentBalance.Text + "\nلن يُحذف إلا إذا كان بلا حركات أو فواتير ورصيده صفري. سيبقى الحذف منطقياً فقط. هل تريد المتابعة؟", "حذف الحساب", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             try { _workspace.DeleteUnusedAccount((string)_account["id"]); if (_changed != null) _changed(); Close(); }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حذف الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حذف الحساب", ex, "تعذر حذف الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private bool CanManageAccount()
@@ -435,10 +571,14 @@ namespace Rashidi.Accountant.Windows.Views
             { MessageBox.Show("لا تملك صلاحية تسجيل سند لهذا الحساب."); return; }
             try
             {
-                var editor = new PartyVoucherWindow(_workspace, _account, _session.Name, _session.Uid) { Owner = this };
-                if (editor.ShowDialog() == true) { LoadStatement(); if (_changed != null) _changed(); }
+                var editor = new PartyVoucherWindow(_workspace, _account, _session.Name, _session.Uid);
+                if (ShowChildDialog(editor)) { LoadStatement(); if (_changed != null) _changed(); }
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح السند", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("سند قبض / صرف", ex,
+                    "تعذّر فتح سند القبض/الصرف لهذا الحساب. تأكد من وجود حساب صندوق نشط، ثم أعد المحاولة.");
+            }
         }
 
         private void ManualJournal_Click(object sender, RoutedEventArgs e)
@@ -446,10 +586,14 @@ namespace Rashidi.Accountant.Windows.Views
             if (!_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية إنشاء القيود."); return; }
             try
             {
-                var editor = new ManualJournalWindow(_workspace, _session) { Owner = this };
-                if (editor.ShowDialog() == true) { LoadStatement(); if (_changed != null) _changed(); }
+                var editor = new ManualJournalWindow(_workspace, _session);
+                if (ShowChildDialog(editor)) { LoadStatement(); if (_changed != null) _changed(); }
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر فتح القيد المزدوج", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("قيد محاسبي", ex,
+                    "تعذّر فتح نافذة القيد المحاسبي. تحقق من صلاحياتك ثم أعد المحاولة.");
+            }
         }
 
         private void Edit_Click(object sender, RoutedEventArgs e)
@@ -457,16 +601,20 @@ namespace Rashidi.Accountant.Windows.Views
             var category = (string)_account["category"] ?? "";
             if (!_session.Can("manage_accounts") && !((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes")))
             { MessageBox.Show("لا تملك صلاحية تعديل هذا الحساب."); return; }
-            var editor = new AccountEditorWindow(_workspace, _account) { Owner = this };
-            if (editor.ShowDialog() != true || editor.Account == null) return;
             try
             {
+                var editor = new AccountEditorWindow(_workspace, _account);
+                if (!ShowChildDialog(editor) || editor.Account == null) return;
                 _account.RemoveAll();
                 foreach (var property in editor.Account.Properties()) _account.Add(property.Name, property.Value == null ? JValue.CreateNull() : property.Value.DeepClone());
                 LoadStatement();
                 if (_changed != null) _changed();
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر تحديث الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعديل حساب", ex,
+                    "تعذّر فتح أو حفظ تعديل الحساب. لم يتغيّر أي شيء في بياناتك.");
+            }
         }
 
 
@@ -505,8 +653,8 @@ namespace Rashidi.Accountant.Windows.Views
                 }).ToList();
                 var currency = First(store, "currencySymbol", "currency", "currencyCode");
                 if (String.IsNullOrWhiteSpace(currency)) currency = "ر.ي";
-                var periodFrom = String.IsNullOrWhiteSpace(txtFromDate.Text) ? "البداية" : txtFromDate.Text.Trim();
-                var periodTo = String.IsNullOrWhiteSpace(txtToDate.Text) ? "حتى الآن" : txtToDate.Text.Trim();
+                var periodFrom = dpFromDate == null || dpFromDate.SelectedDate == null ? "البداية" : dpFromDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var periodTo = dpToDate == null || dpToDate.SelectedDate == null ? "حتى الآن" : dpToDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + txtPeriodSummary.Text;
                 var showBalanceOnPrint = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
                 var summary = showBalanceOnPrint
@@ -518,9 +666,9 @@ namespace Rashidi.Accountant.Windows.Views
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
                             accountName, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
                             txtBalanceStatus.Text, currency, _session.Name, pdfRows, store);
-                    });
+                    }, store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة كشف الحساب: " + ex.GetBaseException().Message, "كشف الحساب", MessageBoxButton.OK, MessageBoxImage.Error); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة كشف الحساب", ex, "تعذر تجهيز معاينة كشف الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private static void AddPrintRow(TableRowGroup group, string[] values, bool header)
@@ -555,37 +703,45 @@ namespace Rashidi.Accountant.Windows.Views
             if (digits.Length < 9) { MessageBox.Show("أضف رقم هاتف صحيحاً للحساب أولاً."); return; }
             var storeName = (string)store["storeName"] ?? "المحل";
             var status = txtBalanceStatus.Text;
-            var messageText = "كشف حساب من " + storeName + "\n" + (string)_account["name"] + "\n" + status + ": " + txtCurrentBalance.Text + "\nإجمالي له: " + txtDebitTotal.Text + "\nإجمالي عليه: " + txtCreditTotal.Text;
+            var messageText = "كشف حساب من " + storeName + "\n" + (string)_account["name"] + "\n" + status + ": " + txtCurrentBalance.Text + "\nإجمالي له: " + txtPeriodDebit.Text + "\nإجمالي عليه: " + txtPeriodCredit.Text;
             var message = Uri.EscapeDataString(messageText);
             try { Process.Start(new ProcessStartInfo("https://wa.me/" + digits + "?text=" + message) { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show("تعذر فتح واتساب: " + ex.Message); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر فتح واتساب", ex, "تعذر فتح واتساب. لم يتغيّر أي شيء في بياناتك."); }
         }
         private void AccountInvoice_Click(object sender, RoutedEventArgs e)
         {
             if (_createInvoice == null) { MessageBox.Show("إنشاء الفاتورة غير متاح من هذه النافذة."); return; }
-            _createInvoice((JObject)_account.DeepClone(), this);
+            _createInvoice((JObject)_account.DeepClone(), ChildOwner);
         }
         private void CopyBalance_Click(object sender, RoutedEventArgs e)
         {
             try { Clipboard.SetText(txtCurrentBalance.Text ?? "0"); MessageBox.Show("تم نسخ الرصيد.", "نسخ", MessageBoxButton.OK, MessageBoxImage.Information); }
-            catch (Exception ex) { MessageBox.Show("تعذر نسخ الرصيد: " + ex.Message); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر نسخ الرصيد", ex, "تعذر نسخ الرصيد. لم يتغيّر أي شيء في بياناتك."); }
         }
         private void CopyAccountNumber_Click(object sender, RoutedEventArgs e)
         {
             var value = (string)_account["accountNumber"] ?? (string)_account["code"] ?? "";
             if (String.IsNullOrWhiteSpace(value)) { MessageBox.Show("لا يوجد رقم حساب لنسخه."); return; }
             try { Clipboard.SetText(value); MessageBox.Show("تم نسخ رقم الحساب.", "نسخ", MessageBoxButton.OK, MessageBoxImage.Information); }
-            catch (Exception ex) { MessageBox.Show("تعذر نسخ رقم الحساب: " + ex.Message); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر نسخ رقم الحساب", ex, "تعذر نسخ رقم الحساب. لم يتغيّر أي شيء في بياناتك."); }
         }
         private void CopyPhone_Click(object sender, RoutedEventArgs e)
         {
             var value = (string)_account["phone"] ?? (string)_account["whatsapp"] ?? String.Empty;
             if (String.IsNullOrWhiteSpace(value)) { MessageBox.Show("لا يوجد رقم هاتف محفوظ لهذا الحساب."); return; }
             try { Clipboard.SetText(value); MessageBox.Show("تم نسخ رقم الهاتف.", "نسخ", MessageBoxButton.OK, MessageBoxImage.Information); }
-            catch (Exception ex) { MessageBox.Show("تعذر نسخ رقم الهاتف: " + ex.Message); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر نسخ رقم الهاتف", ex, "تعذر نسخ رقم الهاتف. لم يتغيّر أي شيء في بياناتك."); }
         }
 
-        private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
+        private void Close_Click(object sender, RoutedEventArgs e)
+        {
+            if (_embedded)
+            {
+                if (_backRequested != null) _backRequested();
+                return;
+            }
+            Close();
+        }
 
         private sealed class LedgerRow
         {
