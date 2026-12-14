@@ -281,6 +281,110 @@ jobs:
           Write-Host ('Bundled recovery tool: ' + (Join-Path $recoveryTarget $photoRec.Name))
           Remove-Item -LiteralPath $downloadRoot -Recurse -Force
 
+      - name: Try optional scrcpy, iOS and Heimdall x86 tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $toolsRoot = Join-Path (Get-Location) 'bin\Release\x86\Tools'
+          $optionalRoot = Join-Path (Get-Location) '_optional_phone_tools'
+          New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Scrcpy'), (Join-Path $toolsRoot 'iOS'), (Join-Path $toolsRoot 'Heimdall'), $optionalRoot | Out-Null
+
+          function Get-PeMachine([string]$path) {
+            $stream = [System.IO.File]::OpenRead($path)
+            try {
+              $reader = New-Object -TypeName System.IO.BinaryReader -ArgumentList $stream
+              if ($reader.ReadUInt16() -ne 0x5A4D) { throw "Invalid PE header: $path" }
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadInt32()
+              if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE offset: $path" }
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $path" }
+              return $reader.ReadUInt16()
+            } finally { $stream.Dispose() }
+          }
+
+          # scrcpy 1.17 is pinned as requested. This is an optional archived release;
+          # if its old Windows asset is unavailable, the build continues without it.
+          try {
+            $zip = Join-Path $optionalRoot 'scrcpy-win32-v1.17.zip'
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/scrcpy-win32-v1.17.zip' -OutFile $zip -UseBasicParsing
+            $extract = Join-Path $optionalRoot 'scrcpy'
+            Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+            $exe = Get-ChildItem -Path $extract -Filter 'scrcpy.exe' -File -Recurse | Select-Object -First 1
+            if (!$exe -or (Get-PeMachine $exe.FullName) -ne 0x014c) { throw 'scrcpy executable is missing or not x86.' }
+            Get-ChildItem -Path $exe.Directory.FullName -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force
+            Write-Host 'Optional scrcpy x86 staged.'
+          } catch {
+            Write-Warning ('Optional scrcpy was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
+            Remove-Item -LiteralPath (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Scrcpy') | Out-Null
+          }
+
+          # The official Windows-binaries project publishes release assets. Accept only
+          # an archive which actually contains all requested executables as PE x86.
+          try {
+            $headers = @{ 'User-Agent' = 'RashidiAccountant-Windows-Build' }
+            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' -Headers $headers -TimeoutSec 30
+            $iosStaged = $false
+            foreach ($asset in @($release.assets | Where-Object { $_.name -match '\.zip$' })) {
+              $zip = Join-Path $optionalRoot ([IO.Path]::GetFileName($asset.name))
+              $extract = Join-Path $optionalRoot ('ios-' + [Guid]::NewGuid().ToString('N'))
+              try {
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 90
+                Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+                $required = @('ideviceinfo.exe', 'idevicediagnostics.exe', 'idevicebackup2.exe')
+                $found = @{}
+                foreach ($name in $required) {
+                  $candidate = Get-ChildItem -Path $extract -Filter $name -File -Recurse | Select-Object -First 1
+                  if (!$candidate) { throw ('Asset does not contain ' + $name) }
+                  if ((Get-PeMachine $candidate.FullName) -ne 0x014c) { throw ('Asset executable is not x86: ' + $name) }
+                  $found[$name] = $candidate
+                }
+                $sourceDir = $found['ideviceinfo.exe'].Directory.FullName
+                foreach ($name in $required) {
+                  if ($found[$name].Directory.FullName -ne $sourceDir) { throw 'The iOS executables are not colocated; refusing to stage a possibly incomplete dependency set.' }
+                }
+                Get-ChildItem -Path $sourceDir -Force | Copy-Item -Destination (Join-Path $toolsRoot 'iOS') -Recurse -Force
+                if ((Test-Path (Join-Path $toolsRoot 'iOS\ideviceinfo.exe')) -and (Test-Path (Join-Path $toolsRoot 'iOS\idevicediagnostics.exe')) -and (Test-Path (Join-Path $toolsRoot 'iOS\idevicebackup2.exe'))) {
+                  $iosStaged = $true
+                  Write-Host ('Optional libimobiledevice x86 staged from ' + $asset.name)
+                  break
+                }
+                throw 'iOS tools were not copied completely.'
+              } catch {
+                Write-Warning ('Skipping libimobiledevice archive ' + $asset.name + ': ' + $_.Exception.Message)
+                Remove-Item -LiteralPath (Join-Path $toolsRoot 'iOS') -Recurse -Force -ErrorAction SilentlyContinue
+                New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'iOS') | Out-Null
+              }
+            }
+            if (!$iosStaged) { Write-Warning 'No official libimobiledevice x86 package containing the requested tools was available; continuing.' }
+          } catch {
+            Write-Warning ('Optional libimobiledevice lookup/download failed; UI will show it as unavailable: ' + $_.Exception.Message)
+          }
+
+          # Heimdall Suite's official Windows x86 archive is linked by its project website.
+          # Flashing remains user-operated in Heimdall Frontend; the app does not auto-flash.
+          try {
+            $zip = Join-Path $optionalRoot 'heimdall-suite-1.4.0-win32.zip'
+            Invoke-WebRequest -Uri 'https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
+            $extract = Join-Path $optionalRoot 'heimdall'
+            Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+            $cli = Get-ChildItem -Path $extract -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1
+            $gui = Get-ChildItem -Path $extract -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1
+            if (!$cli -or !$gui) { throw 'Heimdall CLI or frontend is missing.' }
+            if ((Get-PeMachine $cli.FullName) -ne 0x014c -or (Get-PeMachine $gui.FullName) -ne 0x014c) { throw 'Heimdall package is not x86.' }
+            Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Heimdall') -Recurse -Force
+            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall CLI was not copied into Tools.' }
+            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall frontend was not copied into Tools.' }
+            Write-Host 'Optional Heimdall x86 suite staged with adjacent runtime and driver files.'
+          } catch {
+            Write-Warning ('Optional Heimdall was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
+            Remove-Item -LiteralPath (Join-Path $toolsRoot 'Heimdall') -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Heimdall') | Out-Null
+          }
+
+          Remove-Item -LiteralPath $optionalRoot -Recurse -Force -ErrorAction SilentlyContinue
+
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup -y --no-progress
