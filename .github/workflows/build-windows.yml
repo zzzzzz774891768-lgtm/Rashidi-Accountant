@@ -131,11 +131,18 @@ jobs:
       - name: Verify bundled USB and recovery tools integration
         continue-on-error: true
         shell: pwsh
-        run: python ./Scripts/verify-device-tools.py
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          python ./Scripts/verify-device-tools.py
 
       - name: Verify every remaining script and byte-compile the verifier suite
         shell: pwsh
         run: |
+          # GitHub Actions يشغّل pwsh بمتغير PSNativeCommandUseErrorActionPreference=true،
+          # فأي أداة تحقق تُعيد رمزاً غير صفري تُنهي الخطوة كاملة قبل فحصنا. نعطّله هنا
+          # لنستطيع قراءة رمز الخروج بأنفسنا وتقرير أي أداة تُفشل البناء فعلاً.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = 'Continue'
           Write-Host "::group::Byte-compile verifier suite"
           python -m compileall -q ./Scripts
           Write-Host "compileall exit: $LASTEXITCODE"
