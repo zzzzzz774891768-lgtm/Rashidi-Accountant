@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -175,7 +175,7 @@ namespace Rashidi.Accountant.Windows.Views
                 Order["notes"] = txtNotes.Text.Trim(); Order["isArchived"] = false; Order["isDeleted"] = false; Order["updatedAt"] = now;
                 DialogResult = true;
             }
-            catch (Exception ex) { txtError.Text = ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر حفظ طلب الصيانة: تحقّق من الحقول المطلوبة ثم حاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("حفظ طلب صيانة", ex, txtError.Text); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
     }

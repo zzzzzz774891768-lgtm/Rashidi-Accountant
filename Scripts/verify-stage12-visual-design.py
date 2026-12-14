@@ -134,7 +134,9 @@ check('All %d data tables retain bounded layouts and native grid scrolling' % da
 # Check layout corrections and screen-wide scroll routes.
 check('Statistics view gives its DataGrid a star-sized row instead of StackPanel expansion', 'gridRecords" Grid.Row="2"' in read('Views/Pages/StatisticsView.xaml') and '<RowDefinition Height="*" />' in read('Views/Pages/StatisticsView.xaml'))
 check('Printing/copying grid is placed in a star-sized row, not an unbounded StackPanel', 'DataGrid Grid.Row="1" x:Name="gridRecords"' in read('Views/Pages/PrintingCopyingView.xaml'))
-check('Main navigation matches Android with five equally allocated destinations', '<UniformGrid Rows="1" Columns="5" FlowDirection="RightToLeft"' in read('Views/MainWindow.xaml') and 'btnTabOperations' in read('Views/MainWindow.xaml'))
+check('Main navigation exposes the seven desktop destinations on equally allocated tabs',
+      '<UniformGrid Rows="1" Columns="7" FlowDirection="RightToLeft"' in read('Views/MainWindow.xaml')
+      and all(x in read('Views/MainWindow.xaml') for x in ['btnTabOperations', 'btnTabProgramming', 'btnTabPrinting']))
 check('Dashboard has an independently vertically scrollable card workspace', 'ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"' in read('Views/Pages/DashboardView.xaml'))
 check('Account categories retain a dedicated scroll area', '<ScrollViewer VerticalScrollBarVisibility="Auto"' in read('Views/Pages/AccountsView.xaml'))
 check('Settings navigation and settings fields remain independently scrollable', read('Views/Pages/SettingsView.xaml').count('<ScrollViewer') >= 2)

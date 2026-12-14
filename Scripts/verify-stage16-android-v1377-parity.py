@@ -73,20 +73,34 @@ check("Backup controls honor the Android manage_backups exception in System Mana
 check("System/archive use their dedicated Android permission grants", 'if (section == "archive") return _canManageTrashArchive;' in settings_cs and 'if (section == "system") return _isAdmin || _canManageBackups;' in settings_cs)
 check("PIN management action is scoped to the security settings category", 'btnManagePin.Visibility = _section == "security"' in settings_cs and 'x:Name="btnManagePin"' in settings_xaml)
 # Android uses five bottom-navigation destinations; desktop-only tools remain in the side drawer.
-topbar_match = re.search(r'<!-- شريط التنقل الرئيسي.*?</Border>', main_xaml, re.S)
+topbar_match = re.search(r'<!-- الشريط العلوي:.*?</Border>', main_xaml, re.S)
 topbar = topbar_match.group(0) if topbar_match else ""
-topbar_tags = re.findall(r'Tag="([a-zA-Z]+)"', topbar)
-check("Main navigation has exactly the five Android destinations in Android order", topbar_tags == ["dashboard", "accounts", "sales", "statistics", "operations"])
-check("Five primary-navigation IDs match the pinned Android manifest", topbar_tags == [item["id"] for item in android.get("bottomNavigation", [])])
+topbar_tags = re.findall(r'Tag="([A-Za-z0-9_]+)"', topbar)
+# سطح المكتب يضيف تبويبَي «البرمجة» و«الطباعة والتصوير» لأن شاشة الهاتف لا تتسع لهما،
+# مع الحفاظ على ترتيب أندرويد الخمسة الأول نفسه بلا تغيير.
+check("Main navigation keeps the five Android destinations first and in Android order",
+      topbar_tags[:5] == [item["id"] for item in android.get("bottomNavigation", [])])
+check("Desktop adds only the two documented extra destinations after the Android five",
+      topbar_tags[5:] == ["serviceOrders", "printingCopyRecordsV31"])
 check("Android sales tab opens the unified invoice workspace for sales and purchases", 'case "sales": section = "invoices"; break;' in main_cs and 'case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases");' in main_cs)
-check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasPermission("view_statistics")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "manage_service_orders")']))
-check("Drawer provides profile and sync actions before workspace navigation", 'Tag="account_profile"' in main_xaml and 'Tag="syncNow"' in main_xaml and 'Text="الحساب والمزامنة السحابية"' in main_xaml)
-check("Drawer provides Android-aligned settings and AI group", 'Text="الإدارة والذكاء الاصطناعي"' in main_xaml and 'Tag="settings"' in main_xaml and 'Tag="aiAssistant"' in main_xaml)
-check("Drawer includes synchronization center and customization/security controls", 'مركز المزامنة والحالة' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
-check("Sidebar uses grouped operations and customization/security labels", 'Text="العمليات اليومية والمخزون"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="محاسب الراشدي"' in main_xaml)
+check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasAnyPermission("view_statistics", "view_reports")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "view_products", "manage_products")']))
+# القائمة الجانبية أعيد بناؤها بطلب صريح من صاحب المحل: ستة أهداف ثانوية فقط،
+# وزر تسجيل الدخول يظهر عند عدم وجود حساب مسجل على الجهاز.
+check("Drawer provides sign-in only when no account exists, before the sync shortcut",
+      'Tag="signIn"' in main_xaml and 'var noAccount = _session == null || _session.IsLocal;' in main_cs
+      and main_xaml.index('Tag="signIn"') < main_xaml.index('Tag="syncNow"'))
+check("Drawer provides the assistant, chat, settings and information center", all(x in main_xaml for x in ['Tag="aiAssistant"', 'Tag="chat"', 'Tag="settings"', 'Tag="infoCenter"']) and 'مركز المعلومات' in main_xaml)
+check("Drawer includes the sync shortcut and customization/security controls", 'Tag="syncNow"' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
+check("Sidebar uses a grouped shortcut label and the customization/security label", 'Text="الوصول السريع"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="محاسب الراشدي"' in main_xaml)
 check("Profile and sync drawer actions have real handlers and 800ms anti-repeat", 'target == "account_profile"' in main_cs and 'target == "syncNow"' in main_cs and 'TotalMilliseconds < 800d' in main_cs)
 check("Daily operations tab opens the Windows daily-operations surface for Android operations", 'case "operations": section = "dailyTransactions";' in main_cs)
-check("Desktop tools are grouped under the operations navigation destination", 'section == "stockAdjustment" || section == "products" || section == "serviceOrders" || section == "printingCopyRecordsV31"' in main_cs and 'SetTabButton(btnTabOperations, key == "operations")' in main_cs)
+# «البرمجة» و«الطباعة والتصوير» صار لهما تبويبان مستقلان بطلب صاحب المحل،
+# والمنتجات/التسوية الجردية ما زالتا تحت تبويب «اليومية».
+check("Desktop tools are grouped under their navigation destinations",
+      'section == "stockAdjustment" || section == "products"' in main_cs
+      and 'SetTabButton(btnTabOperations, key == "operations")' in main_cs
+      and 'else if (section == "serviceOrders") key = "programming";' in main_cs
+      and 'else if (section == "printingCopyRecordsV31") key = "printing";' in main_cs)
 check("Store legal-name validation runs on personal/store settings, not account profile", 'view.SelectedSection == "personal" && String.IsNullOrWhiteSpace((string)patch["name"])' in main_cs)
 
 expected_reports = [item["id"] for item in android.get("reports", [])]
@@ -119,7 +133,7 @@ check("PDF output is A4 portrait", "/MediaBox [0 0 595 842]" in pdf_cs)
 check("PDF uses RTL Arabic shaping and Tahoma text", "FlowDirection.RightToLeft" in pdf_cs and 'new FontFamily("Tahoma")' in pdf_cs)
 check("PDF tables use repeated header, full-grid rules and alternating rows", all(x in pdf_cs for x in ["DrawFullGridTable", "DrawLine(borderPen", "zebraFill"]))
 check("PDF reads Android footer, signatures and remaining-balance settings", all(x in pdf_cs for x in ["invoiceFooterNote", "showPdfSignatures", "showRemainingBalanceOnPrint"]))
-check("PDF logo keeps its original aspect ratio inside the circular header", "Math.Min((logoRect.Width - 10) / Math.Max(1.0, logo.Width), (logoRect.Height - 10) / Math.Max(1.0, logo.Height))" in pdf_cs and "var drawWidth = logo.Width * scale" in pdf_cs and "var drawHeight = logo.Height * scale" in pdf_cs and "new EllipseGeometry(logoRect)" in pdf_cs)
+check("PDF logo keeps its original aspect ratio", "Math.Min(boxSize / sourceWidth, boxSize / sourceHeight)" in pdf_cs and "drawWidth" in pdf_cs and "drawHeight" in pdf_cs)
 check("Visible WPF labels do not expose مدين/دائن terms", not any(term in p.read_text(encoding="utf-8-sig", errors="replace") for p in (ROOT / "Views").rglob("*.xaml") for term in ["مدين", "دائن"]))
 check("PDF export and printing route through shared preview window", "PdfDocumentPreviewWindow.ShowPreview" in main_cs and "ShowPreview" in preview_cs)
 check("Preview-before-output source remains registered in project", "Views\\PdfDocumentPreviewWindow.cs" in project and "Services\\PdfExportService.cs" in project)

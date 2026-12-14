@@ -1,10 +1,88 @@
-<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.AIHubView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
+﻿<UserControl x:Class="Rashidi.Accountant.Windows.Views.Pages.AIHubView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
 <UserControl.Resources>
-  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#F1EDE4"/><Setter Property="Foreground" Value="#1E2A38"/><Setter Property="BorderThickness" Value="0"/></Style>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="40"/><Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#F1EDE4"/></Style>
+  <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}"/><Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="AlternatingRowBackground" Value="#FCF9F3"/><Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="#F2EDE1"/></Style>
+  <Style x:Key="InfoBullet" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="#4A3708"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,3,0,3"/></Style>
+  <Style x:Key="InfoCard" TargetType="Border"><Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="11,9"/><Setter Property="Margin" Value="3"/></Style>
 </UserControl.Resources>
-<Grid Margin="8"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<StackPanel><TextBlock Text="المساعد الذكي" FontSize="24" FontWeight="Bold" Foreground="#1E2A38"/><TextBlock Text="Gemini • OpenRouter • Groq — لا تُرسل مفاتيح API أو بيانات حساسة داخل المحادثة." Foreground="#6E7B89" Margin="0,3,0,8"/></StackPanel>
-<Border Grid.Row="1" Background="White" CornerRadius="12" Padding="14"><ScrollViewer><StackPanel x:Name="conversationPanel"><TextBlock Text="يعمل التحليل المحلي مباشرة على بيانات هذا الجهاز ولا يرسلها إلى أي مزود خارجي. اسأل عن المبيعات أو الأرباح أو المخزون أو المصروفات أو الديون." Foreground="#6E7B89" TextWrapping="Wrap"/></StackPanel></ScrollViewer></Border>
-<DockPanel Grid.Row="2" Margin="0,8,0,0"><Button DockPanel.Dock="Left" Content="إرسال" Background="#D9A420" Click="Send_Click"/><TextBox x:Name="txtPrompt" Height="42" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center"/></DockPanel></Grid>
+<Grid Margin="4">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+  <!-- سطر واحد: عنوان المركز + أزرار الأوضاع الثلاثة، بلا شريط أدوات كبير -->
+  <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="11" Padding="12,8" Margin="0,0,0,7">
+    <DockPanel LastChildFill="True">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1"/>
+        <TextBlock x:Name="txtHubTitle" Text="المساعد الذكي" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
+        <Border Style="{StaticResource AppBadgeStyle}" Margin="8,0,0,0">
+          <TextBlock x:Name="txtHubBadge" Text="تحليل محلي" FontSize="10.5" FontWeight="Bold" Foreground="#7A5A05"/>
+        </Border>
+      </StackPanel>
+      <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Center">
+        <Button x:Name="btnModeAssistant" Content="🤖 المساعد" Padding="14,6" Click="ModeAssistant_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
+        <Button x:Name="btnModeChat" Content="💬 الدردشة" Padding="14,6" Click="ModeChat_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
+        <Button x:Name="btnModeInfo" Content="ℹ️ مركز المعلومات" Padding="14,6" Click="ModeInfo_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
+      </WrapPanel>
+    </DockPanel>
+  </Border>
+
+  <!-- وضع المحادثة (المساعد والدردشة) -->
+  <Grid x:Name="conversationModePanel" Grid.Row="1">
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="14">
+      <ScrollViewer x:Name="conversationScroller" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="conversationPanel">
+          <TextBlock Text="يعمل التحليل المحلي مباشرة على بيانات هذا الجهاز ولا يرسلها إلى أي مزود خارجي. اسأل عن المبيعات أو الأرباح أو المخزون أو المصروفات أو الديون." Foreground="#6B7885" TextWrapping="Wrap"/>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+    <DockPanel Grid.Row="1" Margin="0,8,0,0">
+      <Button DockPanel.Dock="Left" Content="إرسال" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" Click="Send_Click"/>
+      <TextBox x:Name="txtPrompt" Height="42" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" ToolTip="اكتب سؤالك أو ملاحظتك ثم اضغط إرسال"/>
+    </DockPanel>
+  </Grid>
+
+  <!-- وضع مركز المعلومات: معلومات الاستخدام فقط بلا محادثة -->
+  <ScrollViewer x:Name="infoModePanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+    <StackPanel>
+      <Border Style="{StaticResource InfoCard}" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentBrush}">
+        <StackPanel>
+          <TextBlock Text="دليل الاستخدام السريع" FontSize="14" FontWeight="Bold" Foreground="#4A3708"/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="• الشريط العلوي: الرئيسية، الحسابات، الفواتير، الإحصائيات، اليومية، البرمجة، الطباعة والتصوير."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="• زر ☰ على اليمين يفتح القائمة الجانبية: المساعد، الدردشة، المزامنة، الإعدادات، مركز المعلومات."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="• اضغط على أي حساب مرة واحدة لفتح كشفه الكامل؛ زر «رجوع» أعلى كل شاشة يعيدك خطوة للوراء."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="• زر «ملء الشاشة» في الفواتير يخفي كل الأشرطة لتظهر أكبر عدد ممكن من الصفوف."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="• البحث العام أعلى الشاشة يبحث بالاسم أو الباركود أو رقم الفاتورة."/>
+        </StackPanel>
+      </Border>
+
+      <UniformGrid Columns="3" Margin="-3,3,-3,3">
+        <Border Style="{StaticResource InfoCard}"><StackPanel><TextBlock Text="الحفظ والمزامنة" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/><TextBlock Style="{StaticResource InfoBullet}" Text="كل عملية تُحفظ أولاً في قاعدة SQLite على هذا الجهاز ثم تُرفع للسحابة. انقطاع الإنترنت لا يضيّع أي فاتورة."/></StackPanel></Border>
+        <Border Style="{StaticResource InfoCard}"><StackPanel><TextBlock Text="النسخ الاحتياطي" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/><TextBlock Style="{StaticResource InfoBullet}" Text="تُنشأ نسخة تلقائية قبل أي ترحيل بيانات. يمكنك إنشاء نسخة يدوية من الإعدادات في أي وقت."/></StackPanel></Border>
+        <Border Style="{StaticResource InfoCard}"><StackPanel><TextBlock Text="الحماية" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/><TextBlock Style="{StaticResource InfoBullet}" Text="قفل التطبيق برمز PIN من القائمة الجانبية. لا تشارك الرمز مع أحد، وبدّله إذا شككت في معرفته."/></StackPanel></Border>
+      </UniformGrid>
+
+      <Border Style="{StaticResource InfoCard}">
+        <StackPanel>
+          <TextBlock Text="معلومات الجهاز والحساب" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" Margin="0,0,0,4"/>
+          <TextBlock x:Name="txtInfoDevice" Style="{StaticResource InfoBullet}" Text="الجهاز: —"/>
+          <TextBlock x:Name="txtInfoAccount" Style="{StaticResource InfoBullet}" Text="الحساب: —"/>
+          <TextBlock x:Name="txtInfoStore" Style="{StaticResource InfoBullet}" Text="المحل: —"/>
+          <TextBlock x:Name="txtInfoData" Style="{StaticResource InfoBullet}" Text="البيانات: —"/>
+          <TextBlock Style="{StaticResource InfoBullet}" Foreground="#9B1C13" Text="تحذير: الاحتفاظ بنسخة احتياطية خارج الجهاز يحميك من تعطّل القرص أو سرقة الجهاز."/>
+        </StackPanel>
+      </Border>
+
+      <Border Style="{StaticResource InfoCard}" Margin="3,3,3,10">
+        <StackPanel>
+          <TextBlock Text="أسئلة متكررة" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" Margin="0,0,0,4"/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="لماذا لا يظهر زر تسجيل الدخول؟ — لأنه يظهر فقط عند عدم وجود حساب مسجل على هذا الجهاز."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="لماذا لا أرى بعض الأقسام؟ — لأن صلاحيات المستخدم الحالي لا تسمح بها. راجع «المستخدمون والصلاحيات» في الإعدادات."/>
+          <TextBlock Style="{StaticResource InfoBullet}" Text="أين أجد التقارير والإغلاق اليومي؟ — من الإعدادات أو من صفحة الإحصائيات واليومية؛ لم تُكرَّر في القائمة الجانبية."/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Grid>
 </UserControl>

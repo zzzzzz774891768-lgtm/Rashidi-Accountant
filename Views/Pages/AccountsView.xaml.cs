@@ -57,10 +57,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void BuildCoreCategoryCards()
         {
             AddCategoryCard(new AccountCategoryCardData { Id = "all", Title = "جميع الحسابات", Icon = "▦", Description = "دليل الحسابات الكامل", Accent = "#1D4ED8" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "C", Description = "أرصدة العملاء وما لهم أو عليهم", Accent = "#0F766E" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "S", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "customer", Title = "العملاء", Icon = "👥", Description = "أرصدة العملاء وما لهم أو عليهم", Accent = "#0F766E" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "supplier", Title = "الموردون", Icon = "🚚", Description = "المستحقات وأرصدة الموردين", Accent = "#2563EB" });
             AddCategoryCard(new AccountCategoryCardData { Id = "cashbox", Title = "الصناديق النقدية", Icon = "▣", Description = "النقد المتاح والصندوق الرئيسي", Accent = "#B45309" });
-            AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "B", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
+            AddCategoryCard(new AccountCategoryCardData { Id = "bank", Title = "البنوك والمصارف", Icon = "🏛", Description = "الحسابات والتحويلات البنكية", Accent = "#1E40AF" });
             AddCategoryCard(new AccountCategoryCardData { Id = "wallet", Title = "المحافظ الإلكترونية", Icon = "▤", Description = "المحافظ وأرصدة الدفع الإلكتروني", Accent = "#7C3AED" });
             AddCategoryCard(new AccountCategoryCardData { Id = "capital_drawings", Title = "رأس المال والسحوبات", Icon = "◆", Description = "رأس المال والإضافات والمسحوبات", Accent = "#0F766E" });
             AddCategoryCard(new AccountCategoryCardData { Id = "expense", Title = "المصروفات التشغيلية", Icon = "↘", Description = "الإيجار والرواتب والكهرباء وغيرها", Accent = "#DC2626" });
@@ -72,27 +72,27 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             var cardContent = new StackPanel { Margin = new Thickness(3) };
             var head = new DockPanel();
-            var icon = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(ColorFromHex(data.Accent)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = data.Icon, Foreground = Brushes.White, FontSize = 18, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            var icon = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(ColorFromHex(data.Accent)), VerticalAlignment = VerticalAlignment.Center, Child = new TextBlock { Text = data.Icon, Foreground = Brushes.White, FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
             head.Children.Add(icon);
-            var title = new TextBlock { Text = data.Title, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#172B45")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new TextBlock { Text = data.Title, FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex("#1C2430")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             head.Children.Add(title);
             cardContent.Children.Add(head);
-            var count = new TextBlock { Text = "0 حساب نشط", FontSize = 11, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
+            var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10.5, Foreground = new SolidColorBrush(ColorFromHex("#6B7885")), Margin = new Thickness(0, 6, 0, 1) };
             cardContent.Children.Add(count);
             var balance = new TextBlock { Text = "—", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(data.Accent)), TextTrimming = TextTrimming.CharacterEllipsis };
             cardContent.Children.Add(balance);
-            var description = new TextBlock { Text = data.Description, FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
+            var description = new TextBlock { Text = data.Description, FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#93A0AE")), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) };
             cardContent.Children.Add(description);
-            var border = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(11), Child = cardContent };
-            var button = new Button { Tag = data.Id, Width = 194, Height = 102, Margin = new Thickness(4), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DCE5F0")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = data.Description };
+            var border = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#E6DCC8")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(11), Child = cardContent };
+            var button = new Button { Tag = data.Id, Width = 196, Height = 104, Margin = new Thickness(4), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#E6DCC8")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = data.Description };
             button.Click += CategoryButton_Click;
             button.MouseEnter += (s, e) => { button.BorderBrush = new SolidColorBrush(ColorFromHex(data.Accent)); button.BorderThickness = new Thickness(2); };
             button.MouseLeave += (s, e) =>
             {
                 var selected = String.Equals(_selectedCategory, data.Id, StringComparison.OrdinalIgnoreCase);
-                button.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#1D4ED8" : "#DCE5F0"));
+                button.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#D6A22A" : "#E6DCC8"));
                 button.BorderThickness = new Thickness(selected ? 2 : 1);
-                button.Background = new SolidColorBrush(ColorFromHex(selected ? "#EFF6FF" : "#FFFFFF"));
+                button.Background = new SolidColorBrush(ColorFromHex(selected ? "#FDF1D2" : "#FFFFFF"));
             };
             categoryCards.Children.Add(button);
             _categoryButtons[data.Id] = button;
@@ -110,7 +110,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var countText = button.Resources["CountText"] as TextBlock;
                 var balanceText = button.Resources["BalanceText"] as TextBlock;
                 if (countText != null) countText.Text = summary.IsRestricted ? "الحسابات محمية بالصلاحية" : summary.Count.ToString("N0") + " حساب نشط";
-                if (balanceText != null) balanceText.Text = summary.IsRestricted ? " الرصيد مخفي" : (summary.BalanceText ?? "—");
+                if (balanceText != null) balanceText.Text = summary.IsRestricted ? "🔒 الرصيد مخفي" : (summary.BalanceText ?? "—");
                 button.ToolTip = summary.Description;
                 button.IsEnabled = !summary.IsRestricted;
                 button.Opacity = summary.IsRestricted ? 0.7 : 1.0;
@@ -162,17 +162,18 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             foreach (var item in _categoryButtons)
             {
                 var selected = String.Equals(item.Key, _selectedCategory, StringComparison.OrdinalIgnoreCase);
-                item.Value.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#1D4ED8" : "#DCE5F0"));
+                item.Value.BorderBrush = new SolidColorBrush(ColorFromHex(selected ? "#D6A22A" : "#E6DCC8"));
                 item.Value.BorderThickness = new Thickness(selected ? 2 : 1);
-                item.Value.Background = new SolidColorBrush(ColorFromHex(selected ? "#EFF6FF" : "#FFFFFF"));
+                item.Value.Background = new SolidColorBrush(ColorFromHex(selected ? "#FDF1D2" : "#FFFFFF"));
             }
             txtArchiveHint.Text = archived ? "وضع الأرشيف: الاستعادة تعيد الحساب للقائمة النشطة دون حذف تاريخه." : "";
             RestoreSelectedButtonEnabled = archived;
-            // Selecting a category switches to a focused account-list view. This prevents the
-            // cards and summary panels from squeezing the actual account list off small screens.
+            // السلوك السابق: اختيار تصنيف ينتقل إلى شاشة قائمة مستقلة تختفي فيها البطاقات
+            // والمؤشرات، ويبقى زر «التصنيفات» للرجوع. هذا ما طلبه صاحب المحل صراحةً.
             categorySection.Visibility = _listMode ? Visibility.Collapsed : Visibility.Visible;
             overviewCards.Visibility = _listMode ? Visibility.Collapsed : Visibility.Visible;
             btnBackToCategories.Visibility = _listMode ? Visibility.Visible : Visibility.Collapsed;
+            if (btnBackHeader != null) btnBackHeader.Visibility = _listMode ? Visibility.Visible : Visibility.Collapsed;
             dailyExpenseQuickPanel.Visibility = !_listMode && !archived && _selectedCategory == "daily_expense" && _canUseQuickExpenses ? Visibility.Visible : Visibility.Collapsed;
             operatingExpenseBreakdownPanel.Visibility = !_listMode && !archived && _selectedCategory == "expense" ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -211,17 +212,17 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 if (String.IsNullOrWhiteSpace(id)) continue;
                 activeIds.Add(id);
                 var name = S(category, "name");
-                var emoji = "C";
+                var emoji = String.IsNullOrWhiteSpace(S(category, "emoji")) ? "📂" : S(category, "emoji");
                 var accent = String.IsNullOrWhiteSpace(S(category, "accentColorHex")) ? "#7C3AED" : S(category, "accentColorHex");
                 var content = new StackPanel { Margin = new Thickness(1) };
                 var header = new DockPanel();
                 header.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(ColorFromHex(accent)), Child = new TextBlock { Text = emoji, Foreground = Brushes.White, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
                 header.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.Bold, FontSize = 12, Foreground = new SolidColorBrush(ColorFromHex("#5B21B6")), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
                 content.Children.Add(header);
-                var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10, Foreground = new SolidColorBrush(ColorFromHex("#64748B")), Margin = new Thickness(0, 6, 0, 1) };
-                var balance = new TextBlock { Text = "—", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(accent)), TextTrimming = TextTrimming.CharacterEllipsis };
+                var count = new TextBlock { Text = "0 حساب نشط", FontSize = 10.5, Foreground = new SolidColorBrush(ColorFromHex("#6B7885")), Margin = new Thickness(0, 6, 0, 1) };
+                var balance = new TextBlock { Text = "—", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(ColorFromHex(accent)), TextTrimming = TextTrimming.CharacterEllipsis };
                 content.Children.Add(count); content.Children.Add(balance);
-                content.Children.Add(new TextBlock { Text = S(category, "nature") == "credit" ? "الرصيد يميل إلى (له)" : "الرصيد يميل إلى (عليه)", FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#94A3B8")), Margin = new Thickness(0, 4, 0, 0) });
+                content.Children.Add(new TextBlock { Text = S(category, "nature") == "credit" ? "الرصيد يميل إلى (له)" : "الرصيد يميل إلى (عليه)", FontSize = 9, Foreground = new SolidColorBrush(ColorFromHex("#93A0AE")), Margin = new Thickness(0, 4, 0, 0) });
                 var border = new Border { Background = new SolidColorBrush(ColorFromHex("#FAF8FF")), BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(9), Child = content };
                 var button = new Button { Tag = "custom:" + id, Width = 184, Height = 91, Margin = new Thickness(3), Padding = new Thickness(2), Background = Brushes.White, BorderBrush = new SolidColorBrush(ColorFromHex("#DDD6FE")), BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = border, ToolTip = name };
                 button.Click += CategoryButton_Click;
@@ -369,6 +370,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             categorySection.Visibility = Visibility.Collapsed;
             overviewCards.Visibility = Visibility.Collapsed;
             btnBackToCategories.Visibility = Visibility.Visible;
+            if (btnBackHeader != null) btnBackHeader.Visibility = Visibility.Visible;
             CategorySelected?.Invoke(id);
         }
         private void SortAccounts_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -381,8 +383,43 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void BalanceFilter_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;
-            if (button != null && button.Tag != null) BalanceFilterSelected?.Invoke(button.Tag.ToString());
+            if (button == null || button.Tag == null) return;
+            var tag = button.Tag.ToString();
+            // العلامة الذهبية تنتقل إلى مرشّح الرصيد المختار فقط.
+            SetBalanceFilterVisual(tag);
+            if (BalanceFilterSelected != null) BalanceFilterSelected(tag);
         }
+
+        private void SetBalanceFilterVisual(string tag)
+        {
+            var active = String.IsNullOrWhiteSpace(tag) ? "all" : tag.Trim();
+            SetFilterButton(btnFilterAll, active == "all");
+            SetFilterButton(btnFilterAlayh, active == "alayh");
+            SetFilterButton(btnFilterLahu, active == "lahu");
+            SetFilterButton(btnFilterZero, active == "zero");
+        }
+
+        private static void SetFilterButton(Button button, bool active)
+        {
+            if (button == null) return;
+            if (active)
+            {
+                button.Background = new SolidColorBrush(ColorFromHex("#D6A22A"));
+                button.Foreground = new SolidColorBrush(ColorFromHex("#1C1408"));
+                button.BorderBrush = new SolidColorBrush(ColorFromHex("#9C6F06"));
+                button.FontWeight = FontWeights.Bold;
+            }
+            else
+            {
+                button.ClearValue(Button.BackgroundProperty);
+                button.ClearValue(Button.ForegroundProperty);
+                button.ClearValue(Button.BorderBrushProperty);
+                button.FontWeight = FontWeights.SemiBold;
+            }
+        }
+
+        /// <summary>يُستدعى من النافذة الرئيسية لتثبيت العلامة على المرشّح الفعلي بعد إعادة التحميل.</summary>
+        public void SetActiveBalanceFilter(string tag) { SetBalanceFilterVisual(tag); }
         private void CategoryFilter_Click(object sender, RoutedEventArgs e) { _listMode = true; CategorySelected?.Invoke("archived"); }
         private void RestoreSelected_Click(object sender, RoutedEventArgs e) { AccountActionRequested?.Invoke("restore"); }
         private void BackToCategories_Click(object sender, RoutedEventArgs e) { _listMode = false; _selectedCategory = "all"; CategorySelected?.Invoke("all"); }

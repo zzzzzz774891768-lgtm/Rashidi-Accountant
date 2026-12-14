@@ -7,8 +7,8 @@
       <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="MinRowHeight" Value="24"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
-      <Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#E9DFCC"/><Setter Property="EnableRowVirtualization" Value="True"/>
+      <Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}"/><Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="#E6DCC8"/><Setter Property="EnableRowVirtualization" Value="True"/>
       <Setter Property="EnableColumnVirtualization" Value="True"/>
       <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
       <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
@@ -16,7 +16,7 @@
     </Style>
     <Style TargetType="DataGridRow" BasedOn="{StaticResource AppDataGridRowStyle}">
       <Setter Property="MinHeight" Value="24"/>
-      <Setter Property="Foreground" Value="#1C2733"/>
+      <Setter Property="Foreground" Value="{StaticResource AppTextBrush}"/>
       <Style.Triggers>
         <DataTrigger Binding="{Binding Status}" Value="منخفض المخزون"><Setter Property="Foreground" Value="#B45309"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger>
         <DataTrigger Binding="{Binding Status}" Value="نفد المخزون"><Setter Property="Foreground" Value="#B91C1C"/><Setter Property="FontWeight" Value="Bold"/></DataTrigger>
@@ -27,23 +27,28 @@
   </UserControl.Resources>
   <Grid Margin="6">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,5">
-      <StackPanel DockPanel.Dock="Right">
-        <TextBlock Text="المنتجات والمخازن" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
-        <TextBlock Text="الأصناف والفئات والمخازن والباركود والكميات والأسعار وحركة المخزون" Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,0"/>
+    <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="0,0,0,6">
+    <DockPanel LastChildFill="True">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1" VerticalAlignment="Stretch"/>
+        <StackPanel>
+          <TextBlock Text="المنتجات والمخازن" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+          <TextBlock Text="الأصناف والفئات والمخازن والباركود والكميات والأسعار وحركة المخزون" Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,0"/>
+        </StackPanel>
       </StackPanel>
       <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left">
-        <Button x:Name="btnNewProduct" Content="＋ صنف جديد" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold" Click="CreateProduct_Click"/>
+        <Button x:Name="btnNewProduct" Content="＋ صنف جديد" Padding="14,6" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateProduct_Click"/>
         <Button x:Name="btnNewComposite" Content="＋ صنف مركّب" Click="CreateComposite_Click"/>
         <Button x:Name="btnEditProduct" Content="تعديل المحدد" Click="EditProduct_Click"/>
         <Button x:Name="btnCategories" Content="الفئات" Click="Categories_Click"/>
         <Button x:Name="btnWarehouses" Content="المخازن" Click="Warehouses_Click"/>
         <Button x:Name="btnTransfer" Content="تحويل مخزني" Click="Transfer_Click"/>
         <Button x:Name="btnAdjust" Content="تسوية جرد" Click="Adjustment_Click"/>
-        <Button x:Name="btnMovement" Content="حركة الصنف" Click="Movement_Click"/><Button x:Name="btnExportPdf" Content=" معاينة / PDF" Click="ExportPdf_Click"/><Button x:Name="btnFocusMode" Content=" ملء الشاشة" Click="FullScreen_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="White"/>
+        <Button x:Name="btnMovement" Content="حركة الصنف" Click="Movement_Click"/><Button x:Name="btnExportPdf" Content="📄 معاينة / PDF" Click="ExportPdf_Click"/><Button x:Name="btnFocusMode" Content="⛶ ملء الشاشة" Click="FullScreen_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="White"/>
       </WrapPanel>
     </DockPanel>
-    <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="5" Margin="0,0,0,5">
+    </Border>
+    <Border Grid.Row="1" Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8,6" Margin="0,0,0,7">
       <StackPanel>
         <WrapPanel VerticalAlignment="Center">
           <TextBlock Text="بحث الصنف" VerticalAlignment="Center" Margin="2,0"/>
@@ -69,7 +74,8 @@
         </WrapPanel>
       </StackPanel>
     </Border>
-    <DataGrid x:Name="gridRecords" Grid.Row="2" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="Grid_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+    <Border Grid.Row="2" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="5">
+    <DataGrid x:Name="gridRecords" SelectionMode="Single" SelectionUnit="FullRow" SelectionChanged="Grid_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">
       <DataGrid.Columns>
         <DataGridTextColumn Header="اسم الصنف" Binding="{Binding Name}" Width="2*"/>
         <DataGridTextColumn Header="كود الصنف" Binding="{Binding Code}" Width=".9*"/>
@@ -85,7 +91,8 @@
         <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width=".8*"/>
       </DataGrid.Columns>
     </DataGrid>
-    <Border Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="7" Padding="8,4" Margin="0,5,0,0">
+    </Border>
+    <Border Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="9" Padding="11,6" Margin="0,6,0,0">
       <DockPanel>
         <TextBlock x:Name="txtProductSummary" Text="عدد الأصناف: 0" FontWeight="SemiBold" FontSize="12" Foreground="#4A3708"/>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">

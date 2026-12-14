@@ -3,109 +3,139 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI" MinWidth="520">
  <UserControl.Resources>
-  <Style x:Key="SettingsActionButtonStyle" TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
-   <Setter Property="Padding" Value="13,8"/><Setter Property="Margin" Value="3"/>
-   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="38"/>
-  </Style>
+  <!-- تصميم الإعدادات: هيكل فخم بثلاث طبقات — شريط عنوان ذهبي، لوحة تنقّل فحمية، لوحة محتوى بيضاء -->
   <Style x:Key="SettingsNavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
-   <Setter Property="Padding" Value="12,9"/><Setter Property="Margin" Value="2,2,2,3"/>
-   <Setter Property="MinHeight" Value="42"/><Setter Property="HorizontalContentAlignment" Value="Right"/>
-   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#F1EDE4"/>
+   <Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3,1"/><Setter Property="Height" Value="34"/><Setter Property="MinHeight" Value="34"/>
+   <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#E7DFCF"/>
    <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
-   <Setter Property="Padding" Value="13,8"/><Setter Property="Margin" Value="3"/>
-   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="38"/>
+   <Setter Property="Padding" Value="12,6"/><Setter Property="Margin" Value="3"/>
+   <Setter Property="MinHeight" Value="34"/><Setter Property="Height" Value="34"/>
+   <Setter Property="FontSize" Value="12.5"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Background" Value="#F5EFE3"/><Setter Property="Foreground" Value="#1C2430"/><Setter Property="BorderBrush" Value="#E2D7C1"/>
   </Style>
   <Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}">
-   <Setter Property="Padding" Value="10,7"/><Setter Property="Margin" Value="0,5,0,2"/><Setter Property="MinHeight" Value="38"/>
+   <Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="0,4,0,0"/><Setter Property="MinHeight" Value="34"/><Setter Property="BorderBrush" Value="#D5C7AC"/>
   </Style>
   <Style TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}">
-   <Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,5,0,2"/><Setter Property="MinHeight" Value="38"/>
+   <Setter Property="Padding" Value="8,5"/><Setter Property="Margin" Value="0,4,0,0"/><Setter Property="MinHeight" Value="34"/><Setter Property="BorderBrush" Value="#D5C7AC"/>
   </Style>
   <Style TargetType="PasswordBox" BasedOn="{StaticResource AppPasswordBoxStyle}">
-   <Setter Property="Padding" Value="10,7"/><Setter Property="Margin" Value="0,5,0,2"/><Setter Property="MinHeight" Value="38"/>
+   <Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="0,4,0,0"/><Setter Property="MinHeight" Value="34"/><Setter Property="BorderBrush" Value="#D5C7AC"/>
+  </Style>
+  <!-- شريحة اسم القسم داخل لوحة التنقّل -->
+  <Style x:Key="SettingsGroupLabelStyle" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#C9A13A"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="FontSize" Value="10.5"/><Setter Property="Margin" Value="10,11,8,4"/>
   </Style>
  </UserControl.Resources>
- <Grid Margin="5">
+
+ <Grid Margin="3,0,3,2">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border x:Name="settingsHeaderBorder" Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="13" Padding="15" Margin="0,0,0,10">
+
+  <!-- ① شريط عنوان فخم: فحمي متدرّج بحدود ذهبية، أيقونة ذهبية، وحالة الحفظ على اليسار -->
+  <Border x:Name="settingsHeaderBorder" Grid.Row="0" CornerRadius="12" Padding="16,10" Margin="0,0,0,7"
+          BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
+   <Border.Background>
+    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+     <GradientStop Color="#141C26" Offset="0"/>
+     <GradientStop Color="#26323F" Offset="1"/>
+    </LinearGradientBrush>
+   </Border.Background>
+   <Border.Effect><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.14"/></Border.Effect>
    <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <Border Width="44" Height="44" CornerRadius="12" Background="#FFF5DC" VerticalAlignment="Center" Margin="0,0,12,0">
-     <TextBlock x:Name="txtSettingsHeaderIcon" Text="" FontSize="25" Foreground="#1E2A38" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Border Width="42" Height="42" CornerRadius="11" Background="#2E3A48" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,12,0">
+     <TextBlock x:Name="txtSettingsHeaderIcon" Text="⚙" FontSize="21" Foreground="{StaticResource AppAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-     <TextBlock x:Name="txtSettingsHeaderTitle" Text="مركز إعدادات محاسب الراشدي" FontSize="22" FontWeight="Bold" Foreground="#1E2A38"/>
-     <TextBlock x:Name="txtSettingsHeaderSubtitle" Text="نظّم بيانات المنشأة، الفواتير، المخزون، الأمان والمزامنة من مكان واحد." FontSize="12" Foreground="#6E7B89" TextWrapping="Wrap" Margin="0,3,0,0"/>
+     <TextBlock x:Name="txtSettingsHeaderTitle" Text="الإعدادات" FontSize="19" FontWeight="Bold" Foreground="White"/>
+     <TextBlock x:Name="txtSettingsHeaderSubtitle" Text="اضبط المحل والفواتير والمخزون والأمان والمزامنة من مكان واحد." FontSize="11.5" Foreground="#BFB4A0" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    </StackPanel>
+    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+     <Border Background="#2E3A48" CornerRadius="7" Padding="9,4" HorizontalAlignment="Left" BorderBrush="#3E4A59" BorderThickness="1">
+      <TextBlock x:Name="txtSettingsStatus" Text="جاهز" Foreground="#D9C79B" FontSize="11" FontWeight="SemiBold"/>
+     </Border>
     </StackPanel>
    </Grid>
   </Border>
+
   <Grid Grid.Row="1">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="242" MinWidth="190" MaxWidth="285"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-   <Border Grid.Column="0" Background="#1E2A38" CornerRadius="13" Padding="9" Margin="0,0,9,0" BorderBrush="#263F5C" BorderThickness="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="255" MinWidth="205" MaxWidth="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+   <!-- ② لوحة التنقّل: فحمية بحدود ذهبية، بحث نحيف، مجموعات ذهبية، وشريط سفلي -->
+   <Border Grid.Column="0" Background="#1B2430" CornerRadius="12" Padding="7" Margin="0,0,8,0"
+           BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <StackPanel Grid.Row="0" Margin="8,8,8,10">
-      <TextBlock Text="الأقسام" FontSize="17" FontWeight="Bold" Foreground="White"/>
-      <TextBlock Text="اختر مجموعة الإعدادات" FontSize="11" Foreground="#AFC0D4" Margin="0,3,0,0"/>
+     <StackPanel Grid.Row="1" Margin="2,0,2,4">
+      <TextBox x:Name="txtSettingsSearch" Height="32" Margin="0" FontSize="11.5" Padding="8,4"
+               Background="#26313D" Foreground="White" BorderBrush="#3E4A59" CaretBrush="White"
+               ToolTip="ابحث عن قسم إعدادات" TextChanged="SearchSettings_TextChanged"/>
      </StackPanel>
-     <TextBox x:Name="txtSettingsSearch" Grid.Row="1" Height="38" Margin="3,0,3,8" Background="#203B58" Foreground="White" BorderBrush="#45617F" CaretBrush="White" ToolTip="ابحث عن قسم إعدادات" TextChanged="SearchSettings_TextChanged"/>
      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
       <StackPanel x:Name="settingsNavigation">
-       <TextBlock Text="الحساب وبيانات المنشأة" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,9,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الحساب والملف الشخصي" Tag="account_profile" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  بيانات المحل والبيانات الشخصية" Tag="personal" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات التطبيق والمظهر واللغة" Tag="language" Click="Section_Click"/>
-       <TextBlock Text="التشغيل والفواتير" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الفئات وأنواع الخدمات" Tag="categories_and_services" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات الإغلاق اليومي والسنوي" Tag="daily_closing_settings" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات الفواتير والطباعة" Tag="printing" Click="Section_Click"/>
-       <TextBlock Text="التواصل والخدمات الذكية" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الإشعارات والتنبيهات" Tag="notifications" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إعدادات وأتمتة واتساب" Tag="whatsapp" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الذكاء الاصطناعي (المساعد الذكي)" Tag="ai_assistant" Click="Section_Click"/>
-       <TextBlock Text="الإدارة والحماية" Foreground="#D9A420" FontWeight="Bold" FontSize="11" Margin="9,13,8,4"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الأمان وقفل التطبيق (PIN)" Tag="security" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  المستخدمون والصلاحيات" Tag="users" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  قسم الأرشفة واستعادة المحذوفات" Tag="archive" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  إدارة النظام" Tag="system" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  الملخص الذكي (الأسبوعي والشهري)" Tag="smart_recap" Click="Section_Click"/>
-       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="  المطور" Tag="developer" Click="Section_Click"/>
+       <TextBlock Text="الحساب وبيانات المنشأة" Style="{StaticResource SettingsGroupLabelStyle}"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👤  الحساب والملف الشخصي" Tag="account_profile" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🏪  بيانات المحل والشخصية" Tag="personal" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🎨  المظهر واللغة" Tag="language" Click="Section_Click"/>
+       <TextBlock Text="التشغيل والفواتير" Style="{StaticResource SettingsGroupLabelStyle}"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🏷️  الفئات وأنواع الخدمات" Tag="categories_and_services" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔒  الإغلاق اليومي والسنوي" Tag="daily_closing_settings" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🖨️  الفواتير والطباعة" Tag="printing" Click="Section_Click"/>
+       <TextBlock Text="التواصل والخدمات الذكية" Style="{StaticResource SettingsGroupLabelStyle}"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔔  الإشعارات والتنبيهات" Tag="notifications" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="💬  إعدادات واتساب" Tag="whatsapp" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🤖  المساعد الذكي" Tag="ai_assistant" Click="Section_Click"/>
+       <TextBlock Text="الإدارة والحماية" Style="{StaticResource SettingsGroupLabelStyle}"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="🔐  الأمان وقفل التطبيق" Tag="security" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👥  المستخدمون والصلاحيات" Tag="users" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="📦  الأرشفة واستعادة المحذوفات" Tag="archive" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="⚙️  إدارة النظام" Tag="system" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="✨  الملخص الذكي" Tag="smart_recap" Click="Section_Click"/>
+       <Button Style="{StaticResource SettingsNavigationButtonStyle}" Content="👨‍💻  المطور" Tag="developer" Click="Section_Click"/>
       </StackPanel>
      </ScrollViewer>
-     <Border Grid.Row="3" BorderBrush="#36516E" BorderThickness="0,1,0,0" Padding="8,10,8,4" Margin="3,8,3,0">
-      <TextBlock Text="محاسب الراشدي  •  إعدادات مستقلة ومنظمة" Foreground="#AFC0D4" FontSize="10" TextAlignment="Center" TextWrapping="Wrap"/>
+     <Border Grid.Row="3" BorderBrush="#33404E" BorderThickness="0,1,0,0" Padding="6,7,6,2" Margin="2,6,2,0">
+      <TextBlock Text="محاسب الراشدي  •  إصدار سطح المكتب" Foreground="#8C8474" FontSize="10" TextAlignment="Center" TextWrapping="Wrap"/>
      </Border>
     </Grid>
    </Border>
-   <Border x:Name="settingsContentBorder" Grid.Column="1" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="13" Padding="15">
+
+   <!-- ③ لوحة المحتوى: بيضاء بحدود دافئة، عنوان ذهبي رقيق، حقول في بطاقات، وشريط حفظ ثابت -->
+   <Border x:Name="settingsContentBorder" Grid.Column="1" Background="{StaticResource AppSurfaceBrush}"
+           BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="0">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <StackPanel Grid.Row="0" Margin="2,0,2,10">
-      <TextBlock Text="إعدادات القسم" FontSize="11" Foreground="#B7791F" FontWeight="Bold"/>
-      <TextBlock x:Name="txtSettingsPageTitle" Text="ملف الحساب والنشاط التجاري" FontSize="21" FontWeight="Bold" Foreground="#1E2A38" Margin="0,2,0,0"/>
-      <TextBlock x:Name="txtSettingsSectionDescription" TextWrapping="Wrap" Foreground="#6E7B89" FontSize="12" Margin="0,4,0,0"/>
-     </StackPanel>
-     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
+
+     <Border Grid.Row="0" Background="{StaticResource AppAccentSoftBrush}" CornerRadius="12,12,0,0" Padding="14,8" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,0,0,1">
+      <StackPanel>
+       <TextBlock Text="القسم الحالي" FontSize="10.5" Foreground="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
+       <TextBlock x:Name="txtSettingsPageTitle" Text="الإعدادات" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" Margin="0,1,0,0"/>
+       <TextBlock x:Name="txtSettingsSectionDescription" TextWrapping="Wrap" Foreground="#6B7885" FontSize="11.5" Margin="0,3,0,0"/>
+      </StackPanel>
+     </Border>
+
+     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True" Padding="10,8,10,4">
       <StackPanel x:Name="sectionFieldsHost"/>
      </ScrollViewer>
-     <Border x:Name="settingsFooterBorder" Grid.Row="2" Background="#FCF8F0" BorderBrush="#F1EDE4" BorderThickness="1" CornerRadius="10" Padding="9" Margin="0,10,0,0">
-      <StackPanel>
-       <WrapPanel>
-        <Button x:Name="btnEditAccountProfile" Content=" تعديل بيانات حساب الدخول" Click="EditAccountProfile_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button x:Name="btnSystemTools" Content=" إدارة المخازن" Click="SystemTools_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button x:Name="btnSystemDevices" Content=" إدارة الأجهزة المتصلة" Click="SystemDevices_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button Content=" حفظ إعدادات القسم" Background="#D9A420" Foreground="#1E2A38" FontWeight="Bold" Click="Save_Click"/>
-        <Button x:Name="btnManagePin" Content="تعيين / تغيير PIN" Click="Pin_Click"/>
-        <Button Content=" قفل التطبيق" Background="#1E2A38" Foreground="White" Click="Lock_Click"/>
-        <Button x:Name="btnManageUsers" Content="إدارة المستخدمين والصلاحيات" Click="ManageUsers_Click" Visibility="Collapsed" Background="#FDF1D2" Foreground="#8A6206"/>
-        <Button x:Name="btnBackup" Content="إنشاء نسخة احتياطية" Click="Backup_Click" Visibility="Collapsed"/>
-        <Button x:Name="btnRestore" Content="استعادة نسخة احتياطية" Click="Restore_Click" Visibility="Collapsed"/>
-        <Button x:Name="btnRunDiagnostics" Content="فحص سلامة البيانات" Click="Diagnostics_Click" Visibility="Collapsed"/>
-       </WrapPanel>
-       <TextBlock x:Name="txtSettingsStatus" Foreground="#6E7B89" TextWrapping="Wrap" Margin="4,7,4,1"/>
-      </StackPanel>
+
+     <Border x:Name="settingsFooterBorder" Grid.Row="2" Background="#FDF9F2" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,12,12" Padding="10,7">
+      <WrapPanel>
+       <Button Content="💾 حفظ إعدادات القسم" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="Save_Click"/>
+       <Button x:Name="btnEditAccountProfile" Content="👤 تعديل بيانات الحساب" Click="EditAccountProfile_Click" Visibility="Collapsed" Background="#FBF0D6" Foreground="#9C6F06"/>
+       <Button x:Name="btnManagePin" Content="🔑 تعيين / تغيير PIN" Click="Pin_Click"/>
+       <Button Content="🔒 قفل التطبيق" Background="{StaticResource AppPrimaryBrush}" Foreground="White" BorderBrush="{StaticResource AppPrimaryBrush}" Click="Lock_Click"/>
+       <Button x:Name="btnManageUsers" Content="👥 إدارة المستخدمين" Click="ManageUsers_Click" Visibility="Collapsed" Background="#FBF0D6" Foreground="#9C6F06"/>
+       <Button x:Name="btnSystemTools" Content="🏢 إدارة المخازن" Click="SystemTools_Click" Visibility="Collapsed" Background="#FBF0D6" Foreground="#9C6F06"/>
+       <Button x:Name="btnSystemDevices" Content="💻 الأجهزة المتصلة" Click="SystemDevices_Click" Visibility="Collapsed" Background="#FBF0D6" Foreground="#9C6F06"/>
+       <Button x:Name="btnBackup" Content="💾 نسخة احتياطية" Click="Backup_Click" Visibility="Collapsed"/>
+       <Button x:Name="btnRestore" Content="♻ استعادة نسخة" Click="Restore_Click" Visibility="Collapsed"/>
+       <Button x:Name="btnRunDiagnostics" Content="🩺 فحص سلامة البيانات" Click="Diagnostics_Click" Visibility="Collapsed"/>
+      </WrapPanel>
      </Border>
     </Grid>
    </Border>

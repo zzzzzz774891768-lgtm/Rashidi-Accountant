@@ -3,21 +3,51 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
  <UserControl.Resources>
-  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="26"/><Setter Property="ColumnHeaderHeight" Value="30"/><Setter Property="AlternatingRowBackground" Value="#FCF8F0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DED3BE"/><Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
+   <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="CanUserAddRows" Value="False"/>
+   <Setter Property="IsReadOnly" Value="True"/><Setter Property="HeadersVisibility" Value="Column"/>
+   <Setter Property="GridLinesVisibility" Value="All"/><Setter Property="RowHeight" Value="28"/>
+   <Setter Property="ColumnHeaderHeight" Value="32"/><Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}"/>
+   <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/><Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+   <Setter Property="CanUserSortColumns" Value="True"/><Setter Property="EnableRowVirtualization" Value="True"/>
+   <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+  </Style>
  </UserControl.Resources>
  <Grid Margin="4">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,0,0,10"><TextBlock Text="سجل الإغلاقات اليومية" FontSize="18" FontWeight="Bold" Foreground="#1E2A38"/><TextBlock Text="مراجعة محاضر جرد الصندوق والفروق المرحلة. إنشاء الإغلاق اليومي يتم من الشاشة الرئيسية فقط." Foreground="#6E7B89" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
-  <DataGrid x:Name="gridRecords" Grid.Row="1">
-   <DataGrid.Columns>
-    <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="100"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="80"/>
-    <DataGridTextColumn Header="رقم المحضر" Binding="{Binding Reference}" Width="130"/><DataGridTextColumn Header="الصندوق" Binding="{Binding Name}" Width="1.3*"/>
-    <DataGridTextColumn Header="الرصيد الافتتاحي" Binding="{Binding OpeningBalance}" Width="130"/><DataGridTextColumn Header="المقبوضات" Binding="{Binding Receipts}" Width="115"/>
-    <DataGridTextColumn Header="المدفوعات" Binding="{Binding Payments}" Width="115"/><DataGridTextColumn Header="الرصيد الدفتري" Binding="{Binding Total}" Width="125"/>
-    <DataGridTextColumn Header="الجرد الفعلي" Binding="{Binding ActualBalance}" Width="125"/><DataGridTextColumn Header="الفرق" Binding="{Binding Difference}" Width="110"/>
-    <DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="110"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/>
-   </DataGrid.Columns>
-  </DataGrid>
-  <Border Grid.Row="2" Margin="0,8,0,0" Background="#FFFBEB" CornerRadius="7" Padding="9"><TextBlock x:Name="txtSummary" Text="لا توجد إغلاقات مسجلة" FontWeight="SemiBold" Foreground="#92400E"/></Border>
+
+  <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,10">
+   <DockPanel LastChildFill="True">
+    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock Text="سجل الإغلاقات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+     <TextBlock Text="مراجعة محاضر جرد الصندوق والفروق المرحلة. إنشاء الإغلاق اليومي يتم من الشاشة الرئيسية فقط."
+                Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+
+  <Border Grid.Row="1" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+          BorderThickness="1" CornerRadius="12" Padding="5">
+   <DataGrid x:Name="gridRecords">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="100"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="80"/>
+     <DataGridTextColumn Header="رقم المحضر" Binding="{Binding Reference}" Width="130"/><DataGridTextColumn Header="الصندوق" Binding="{Binding Name}" Width="1.3*"/>
+     <DataGridTextColumn Header="الرصيد الافتتاحي" Binding="{Binding OpeningBalance}" Width="130"/><DataGridTextColumn Header="المقبوضات" Binding="{Binding Receipts}" Width="115"/>
+     <DataGridTextColumn Header="المدفوعات" Binding="{Binding Payments}" Width="115"/><DataGridTextColumn Header="الرصيد الدفتري" Binding="{Binding Total}" Width="125"/>
+     <DataGridTextColumn Header="الجرد الفعلي" Binding="{Binding ActualBalance}" Width="125"/><DataGridTextColumn Header="الفرق" Binding="{Binding Difference}" Width="110"/>
+     <DataGridTextColumn Header="المستخدم" Binding="{Binding User}" Width="110"/><DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="100"/>
+    </DataGrid.Columns>
+   </DataGrid>
+  </Border>
+
+  <Border Grid.Row="2" Margin="0,9,0,0" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"
+          BorderThickness="1" CornerRadius="9" Padding="12,8">
+   <DockPanel LastChildFill="True">
+    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
+    <TextBlock x:Name="txtSummary" Text="لا توجد إغلاقات مسجلة" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
  </Grid>
 </UserControl>

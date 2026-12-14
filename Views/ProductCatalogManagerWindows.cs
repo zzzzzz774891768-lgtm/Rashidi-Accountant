@@ -154,7 +154,7 @@ namespace Rashidi.Accountant.Windows.Views
         private void SetStatus(string text) { _status.Text = text; }
         private static string S(JObject x, string key, string fallback = "") { return x == null || x[key] == null ? fallback : x[key].ToString(); }
         private static Button Button(string text, Action action) { var b = new Button { Content = text, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(3) }; b.Click += delegate { action(); }; return b; }
-        private sealed class WarehouseItem { public string Id { get; set; } public string Name { get; set; } public string Location { get; set; } public bool IsDefault { get; set; } public string Display { get { return (IsDefault ? " الافتراضي • " : "") + Name + (String.IsNullOrWhiteSpace(Location) ? "" : " • " + Location) + "  [" + Id + "]"; } } }
+        private sealed class WarehouseItem { public string Id { get; set; } public string Name { get; set; } public string Location { get; set; } public bool IsDefault { get; set; } public string Display { get { return (IsDefault ? "★ الافتراضي • " : "") + Name + (String.IsNullOrWhiteSpace(Location) ? "" : " • " + Location) + "  [" + Id + "]"; } } }
     }
 
     public sealed class WarehouseEditorDialog : Window
@@ -210,7 +210,7 @@ namespace Rashidi.Accountant.Windows.Views
             double qty; if (!MoneyMath.TryParseDoubleInput(_quantity.Text, out qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
             if (_product.SelectedValue == null || _from.SelectedValue == null || _to.SelectedValue == null) { MessageBox.Show("اختر الصنف والمخزنين."); return; }
             try { _workspace.TransferProductStock(_product.SelectedValue.ToString(), _from.SelectedValue.ToString(), _to.SelectedValue.ToString(), qty, _userName); DialogResult = true; }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر التحويل", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر التحويل", ex, "تعذر التحويل. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private static ComboBox AddCombo(Grid grid, int row, string label)
         {

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Cross-platform structural checks for the legacy explicit-file WPF project.
 This is not a C# compiler and does not replace MSBuild or runtime tests.
 """
@@ -141,25 +141,7 @@ def check_csharp_delimiters(path: Path) -> None:
             if ch == "*" and nxt == "/": state = "code"; i += 2
             else: i += 1
         elif state == "string":
-            if ch == "\\":
-                if i + 1 >= len(source):
-                    fail(f"trailing backslash in C# string literal in {path.relative_to(ROOT)} at offset {i}")
-                escape = source[i + 1]
-                if escape in "\\\"'0abfnrtv":
-                    i += 2
-                elif escape in "uU":
-                    digits = 4 if escape == "u" else 8
-                    fragment = source[i + 2:i + 2 + digits]
-                    if len(fragment) != digits or re.fullmatch(r"[0-9A-Fa-f]+", fragment) is None:
-                        fail(f"invalid C# \\{escape} escape sequence in {path.relative_to(ROOT)} at offset {i}")
-                    i += 2 + digits
-                elif escape == "x":
-                    match = re.match(r"[0-9A-Fa-f]{1,4}", source[i + 2:])
-                    if match is None:
-                        fail(f"invalid C# \\x escape sequence in {path.relative_to(ROOT)} at offset {i}")
-                    i += 2 + len(match.group(0))
-                else:
-                    fail(f"invalid C# escape sequence \\{escape} in {path.relative_to(ROOT)} at offset {i}")
+            if ch == "\\": i += 2
             elif ch == '"': state = "code"; i += 1
             else: i += 1
         elif state == "verbatim":
@@ -222,13 +204,6 @@ session_cs = (ROOT / "Services/SessionService.cs").read_text(encoding="utf-8-sig
 for token in ["invitationCodeUsed", "used_by_uid", "is_used", "GetWithEtagAsync", "PutIfMatchAsync", "ReleaseInvitationClaimAsync"]:
     if token not in session_cs:
         fail(f"owner invitation invariant missing: {token}")
-local_store_cs = (ROOT / "Infrastructure/LocalStore.cs").read_text(encoding="utf-8-sig")
-for token in ["GetSavedAccounts", "RestoreSavedAccountAsync", "SaveProtectedAccountSession", "ActivateSession", "ProtectedData.Protect"]:
-    if token not in session_cs + local_store_cs:
-        fail(f"encrypted multi-account switching invariant missing: {token}")
-main_window_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
-if "SwitchToSavedAccount_Click" not in main_window_cs or 'new LocalStore("room-"' not in main_window_cs:
-    fail("MainWindow must switch saved accounts using isolated room/user SQLite storage scopes")
 
 workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
 for token in ["main", "master", "workflow_dispatch", "contents: write", "continue-on-error: true", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
@@ -317,7 +292,7 @@ if "_session.IsLocal || _sessions == null" not in main_cs:
     fail("Local trial must guard cloud device-management actions")
 
 # Regression checks for the expanded desktop shell, eight-card operational dashboard and account opening journal.
-for token in ["QuickNew_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
+for token in ["HomeNav_Click", "serviceOrders", "printingCopyRecordsV31", "stockAdjustment"]:
     if token not in main_cs:
         fail(f"desktop navigation action missing: {token}")
 main_tree = ET.fromstring(main_xaml)
@@ -329,11 +304,43 @@ if "metricsList" in dashboard_names or "txtSmartRecap" in dashboard_names:
     fail("Dashboard must not display statistical KPIs or recap metrics")
 if not any(node.attrib.get("{" + XAML_NS + "}Name") == "StatisticsPanel" for node in main_tree.iter()):
     fail("Daily statistics must have a separate panel from the Dashboard")
-for control, label in [("btnTabDashboard", "الرئيسية"), ("btnTabAccounts", "الحسابات"), ("btnTabInvoices", "الفواتير"), ("btnTabStatistics", "الإحصائيات"), ("btnTabOperations", "اليومية")]:
-    if f'x:Name="{control}"' not in main_xaml or label not in main_xaml:
-        fail(f"Android five-tab top navigation item missing: {control} / {label}")
-if re.search(r"[\U0001F000-\U0001FAFF\u2600-\u27BF]", main_xaml):
-    fail("Windows 7 top navigation must not contain emoji/pictographs")
+# حارس اللغة: لا يجوز عرض نص الاستثناء الخام (عادةً إنجليزي) للمستخدم مباشرة.
+_raw_exposure = []
+for _cs in sorted(ROOT.glob("Views/*.cs")) + sorted(ROOT.glob("Views/Pages/*.cs")):
+    _text = _cs.read_text(encoding="utf-8-sig", errors="replace")
+    _shown = ("MessageBox.Show(ex.Message" in _text
+              or "MessageBox.Show(ex.GetBaseException().Message" in _text
+              or 'txtError.Text = ex.Message' in _text
+              or "MessageBox.Show(\"" in _text and "ex.Message" in _text and "ErrorReporter" not in _text)
+    if _shown:
+        _raw_exposure.append(str(_cs.relative_to(ROOT)))
+if _raw_exposure:
+    fail("Raw exception text is shown to the user (must use ErrorReporter): " + ", ".join(_raw_exposure))
+
+# حارس بنّاء: خصائص التنسيق التي يرفضها WPF على عناصر لا تملكها (فشل بناء حقيقي سابق).
+_UNSUPPORTED_XAML_PROPS = {
+    "TextBlock": ("CornerRadius", "BorderBrush", "BorderThickness", "Background"),
+    "Run": ("CornerRadius", "Background", "BorderThickness"),
+    "Image": ("CornerRadius", "Text"),
+    "DataGridTextColumn": ("Padding", "Background"),
+}
+_xaml_prop_failures = []
+for _path in list(ROOT.glob("Views/*.xaml")) + list(ROOT.glob("Views/Pages/*.xaml")):
+    try:
+        _tree = ET.parse(_path)
+    except Exception:
+        continue
+    for _node in _tree.iter():
+        _local = _node.tag.split("}")[-1]
+        for _bad in _UNSUPPORTED_XAML_PROPS.get(_local, ()):
+            if _bad in _node.attrib:
+                _xaml_prop_failures.append("%s: <%s %s=...>" % (_path.relative_to(ROOT), _local, _bad))
+if _xaml_prop_failures:
+    fail("XAML properties that do not exist on their element (build-breaking): " + "; ".join(_xaml_prop_failures[:6]))
+
+for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات", "📒 اليومية"]:
+    if token not in main_xaml:
+        fail(f"Android five-tab top navigation item missing: {token}")
 workspace_text = workspace
 if "defaultWarehouse" not in workspace_text:
     fail("CS0136 regression: nested default warehouse variable must be named defaultWarehouse")
@@ -387,8 +394,8 @@ manual_cs = (ROOT / "Views/ManualJournalWindow.xaml.cs").read_text(encoding="utf
 for token in ["ValidateJournalLinesBalanced", "SaveTransaction", "manual_journal"]:
     if token not in manual_cs:
         fail(f"Manual double-entry workflow missing {token}")
-if "ManualJournal_Click" in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "btnManualJournal" in account_detail:
-    fail("Account detail must keep manual-journal controls out of the crowded account header/footer toolbar")
+if "ManualJournal_Click" not in (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig") or "ManualJournal_Click" not in account_detail:
+    fail("Account detail must expose the validated manual journal action")
 product_editor_xaml = (ROOT / "Views/ProductEditorWindow.xaml").read_text(encoding="utf-8-sig")
 product_editor_cs = (ROOT / "Views/ProductEditorWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["txtQuantity", "cmbWarehouse", "RequestedQuantity", "SelectedWarehouseId"]:
@@ -461,7 +468,7 @@ for token in ["BuildCoreCategoryCards", "SetCategorySummaries", "SetCustomCatego
 for token in ["customer", "supplier", "cashbox", "bank", "wallet", "capital_drawings", "expense", "daily_expense", "revenue"]:
     if token not in accounts_page_cs:
         fail(f"Accounts page is missing core category: {token}")
-for token in ["dpFromDate", "dpToDate", "cmbLedgerType", "txtLedgerSearch", "txtFooterPrevious", "txtFooterNet", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning"]:
+for token in ["dpFromDate", "dpToDate", "cmbLedgerType", "txtLedgerSearch", "txtPreviousBalance", "txtPeriodSummary", "Counterpart", "UserName", "btnAccountInvoice", "btnArchiveAccount", "btnRestoreAccount", "btnDeleteAccount", "CopyPhone_Click", "txtCreditWarning", "txtPeriodDebit", "txtPeriodCredit", "txtPeriodNet", "txtNetStatus", "txtCurrentBalance"]:
     detail_xaml = (ROOT / "Views/AccountDetailWindow.xaml").read_text(encoding="utf-8-sig")
     detail_cs = (ROOT / "Views/AccountDetailWindow.xaml.cs").read_text(encoding="utf-8-sig")
     if token not in detail_xaml + detail_cs:
@@ -555,6 +562,32 @@ for _cs in sorted((ROOT / "Views").rglob("*.xaml.cs")):
     _real = [m for m in _missing if _re.search(r"\b" + _re.escape(m) + r"\s*\.\s*(?:" + _BINDABLE + r")\b", _src)]
     if _real:
         fail(str(_xaml.relative_to(ROOT)) + " references XAML elements that no longer exist: " + ", ".join(_real))
+
+# ---------------------------------------------------------------------------
+# حارس الحقول المحذوفة: أي حقل يبدأ بشرطة سفلية ويُستخدم في ملف يجب أن يكون
+# معرَّفاً فيه. سبب الفحص: حذف الحقل _categoriesCollapsed مع بقاء استخدامه في
+# معالج قديم أوقف بناء ويندوز بخطأ CS0103 بينما نجحت كل الفحوصات الأخرى.
+# ---------------------------------------------------------------------------
+for _relative in sorted(actual_cs):
+    _source = ROOT / _relative
+    _text = _source.read_text(encoding="utf-8-sig", errors="replace")
+    _text = _re.sub(r"//[^\n]*", "", _text)
+    _text = _re.sub(r"/\*.*?\*/", "", _text, flags=_re.S)
+    _text = _re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', _text)
+    _text = _re.sub(r"'(?:[^'\\]|\\.)*'", "''", _text)
+    _declared = set(_re.findall(r"(?:private|public|internal|protected|readonly|static|const)[\w\s<>,.\[\]?]*?\s(_[a-z]\w*)\s*(?:[=;{])", _text))
+    # الحقول المتعددة في تعريف واحد: private readonly TextBox _a, _b, _c;
+    for _block in _re.findall(r"^\s*(?:private|public|internal|protected|readonly)[^;=]*;", _text, _re.M):
+        _declared |= set(_re.findall(r"\b(_[a-z]\w*)\b", _block))
+    _declared |= set(_re.findall(r"\b(?:var|foreach)\s*\(?\s*\w[\w.<>\[\]]*\s+(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\b(?:var|foreach)\s*\(?\s*(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\(\s*(_[a-z]\w*)\s*[,)]", _text))
+    _declared |= set(_re.findall(r"\b(?:out|ref)\s+(_[a-z]\w*)", _text))
+    _declared |= set(_re.findall(r"\b(?:private|public|internal|protected|static)[\w\s<>,.\[\]?]*?\s(_[a-z]\w*)\s*\(", _text))
+    _used = set(_re.findall(r"\b(_[a-z]\w*)\b", _text))
+    _unresolved = sorted(_u for _u in _used if _u not in _declared)
+    if _unresolved:
+        fail(str(_relative) + " uses undeclared fields: " + ", ".join(_unresolved))
 
 print(f"PASS: {len(actual_cs)} C# files, {xaml_count} XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.")
 print("NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.")

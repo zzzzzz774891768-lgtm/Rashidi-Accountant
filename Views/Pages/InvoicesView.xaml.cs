@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Rashidi.Accountant.Windows.Models;
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
@@ -130,18 +131,66 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 StatusFilterSelected?.Invoke(item == null || item.Tag == null ? "all" : item.Tag.ToString());
             }
         }
-        private void Tab_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null && b.Tag != null) SectionSelected?.Invoke(b.Tag.ToString()); }
+        private void Tab_Click(object sender, RoutedEventArgs e)
+        {
+            var b = sender as Button;
+            if (b == null || b.Tag == null) return;
+            // العلامة الصفراء تنتقل فوراً إلى التبويب المختار قبل إعادة تحميل الصفوف.
+            var tag = b.Tag.ToString();
+            SetActiveTab(tag);
+            if (SectionSelected != null) SectionSelected(tag);
+        }
+
+        /// <summary>
+        /// يضع العلامة الذهبية على تبويب واحد فقط (النشط) ويعيد الباقي إلى مظهره المحايد.
+        /// يُستدعى من النقر ومن التزامن مع الشريط العلوي كي لا تبقى العلامة على «الكل».
+        /// </summary>
+        public void SetActiveTab(string section)
+        {
+            var active = String.IsNullOrWhiteSpace(section) ? "invoices" : section.Trim();
+            SetTabVisual(btnTabAll, active == "invoices" || active == "all");
+            SetTabVisual(btnTabSales, active == "sales");
+            SetTabVisual(btnTabWholesale, active == "wholesale");
+            SetTabVisual(btnTabPurchases, active == "purchases");
+            SetTabVisual(btnTabReturns, active == "returns");
+            SetTabVisual(btnTabQuotations, active == "quotations");
+        }
+
+        private static void SetTabVisual(Button button, bool selected)
+        {
+            if (button == null) return;
+            if (selected)
+            {
+                button.Background = new SolidColorBrush(ColorFromHex("#D9A420"));
+                button.Foreground = new SolidColorBrush(ColorFromHex("#20170A"));
+                button.BorderBrush = new SolidColorBrush(ColorFromHex("#A97A08"));
+                button.FontWeight = FontWeights.Bold;
+            }
+            else
+            {
+                button.ClearValue(Button.BackgroundProperty);
+                button.ClearValue(Button.ForegroundProperty);
+                button.ClearValue(Button.BorderBrushProperty);
+                button.FontWeight = FontWeights.SemiBold;
+            }
+        }
         public void ResetFocusModeUi()
         {
             _focusMode = false;
-            if (btnFocusMode != null) btnFocusMode.Content = " ملء الشاشة";
+            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
         }
         private void FullScreen_Click(object sender, RoutedEventArgs e)
         {
             _focusMode = !_focusMode;
             var main = Window.GetWindow(this) as MainWindow;
             if (main != null) main.SetWorkspaceFocusMode(_focusMode);
-            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : " ملء الشاشة";
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+        }
+
+        private static System.Windows.Media.Color ColorFromHex(string hex)
+        {
+            try { return (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); }
+            catch { return System.Windows.Media.Colors.Gray; }
         }
 
         public InvoicesView() { InitializeComponent(); gridRecords.ItemsSource = _invoiceRows; _isReady = true; }

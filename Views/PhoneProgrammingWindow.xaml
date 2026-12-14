@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="برمجة الجوال - محاسب الراشدي"
-        Width="1260" Height="880" MinWidth="980" MinHeight="680"
+        Width="1280" Height="900" MinWidth="1000" MinHeight="700"
         WindowStartupLocation="CenterOwner" Background="{StaticResource AppBackgroundBrush}"
         FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="13" Loaded="Window_Loaded">
     <Window.Resources>
@@ -10,9 +10,9 @@
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Margin" Value="4"/>
             <Setter Property="MinHeight" Value="34"/>
-            <Setter Property="Foreground" Value="#203044"/>
-            <Setter Property="Background" Value="#E7EDF3"/>
-            <Setter Property="BorderBrush" Value="#CAD4DF"/>
+            <Setter Property="Foreground" Value="{StaticResource AppTextBrush}"/>
+            <Setter Property="Background" Value="#F6F1E6"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -20,40 +20,113 @@
         <Style TargetType="GroupBox">
             <Setter Property="Margin" Value="5"/>
             <Setter Property="Padding" Value="10"/>
-            <Setter Property="BorderBrush" Value="#D5DEE7"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#203044"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}"/>
             <Setter Property="FontWeight" Value="Bold"/>
         </Style>
         <Style TargetType="TextBox" BasedOn="{StaticResource AppTextBoxStyle}">
             <Setter Property="Padding" Value="6"/>
             <Setter Property="Margin" Value="4"/>
-            <Setter Property="BorderBrush" Value="#C9D3DD"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderStrongBrush}"/>
+        </Style>
+
+        <!-- شريط التبويبات في الأعلى: صفّ أفقي أنيق بخط ذهبي للتبويب النشط. -->
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource AppMutedBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabSurface" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="0,0,0,3" CornerRadius="10,10,0,0" Padding="16,10,16,8"
+                                TextElement.Foreground="{TemplateBinding Foreground}">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
+                                <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource AppAccentBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource AppAccentDeepBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="{StaticResource AppSurfaceAltBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- TabControl ببطاقة بيضاء بزوايا ناعمة وشريط تبويبات واضح في الأعلى. -->
+        <Style TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="{StaticResource AppSurfaceAltBrush}"
+                                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1,1,1,0"
+                                    CornerRadius="14,14,0,0" Padding="10,6,10,0">
+                                <TabPanel IsItemsHost="True" Background="Transparent"/>
+                            </Border>
+                            <Border Grid.Row="1" Background="{StaticResource AppSurfaceBrush}"
+                                    BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
+                                    CornerRadius="0,0,14,14">
+                                <ContentPresenter ContentSource="SelectedContent" Margin="6"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- بطاقة معلومة صغيرة لعرض خصائص الهاتف -->
+        <Style x:Key="InfoChipStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AppSurfaceAltBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="MinWidth" Value="150"/>
         </Style>
     </Window.Resources>
-    <Grid Margin="12">
+
+    <Grid Margin="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="220"/>
+            <RowDefinition Height="300"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="White" BorderBrush="#D8E0E8" BorderThickness="1" CornerRadius="9" Padding="14" Margin="0,0,0,8">
+        <!-- الترويسة -->
+        <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1" CornerRadius="14" Padding="16,13" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="برمجة الجوال" FontSize="23" FontWeight="Bold" Foreground="#1F3348"/>
-                    <TextBlock Text="تشخيص Android وFastboot وiOS وSamsung، مع سجل أوامر قابل للإلغاء." Foreground="#617286" Margin="0,3,0,0"/>
-                    <TextBlock x:Name="txtToolStatus" Text="جارٍ فحص الأدوات المرفقة..." Foreground="#8A6B2B" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                </StackPanel>
+                <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,12,1"/>
+                    <StackPanel>
+                        <TextBlock Text="برمجة الجوال" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+                        <TextBlock Text="تشخيص Android وFastboot وiOS وSamsung، مع تأكيد قبل كل إجراء وإمكانية الإلغاء." Foreground="{StaticResource AppMutedBrush}" Margin="0,3,0,0"/>
+                        <TextBlock x:Name="txtToolStatus" Text="جارٍ فحص الأدوات المرفقة..." Foreground="{StaticResource AppAccentDeepBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </DockPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="تحديث حالة الأدوات" Click="RefreshTools_Click"/>
-                    <Button Content="إغلاق" Click="Close_Click" Background="#F1F4F7"/>
+                    <Button Content="تحديث حالة الأدوات" Click="RefreshTools_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"/>
+                    <Button Content="إغلاق" Click="Close_Click" Background="#F4EFE4"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="1" Background="White" BorderBrush="#D8E0E8" BorderThickness="1">
+        <!-- التبويبات في صفّ أعلى الشاشة -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0">
             <TabItem Header="Android / ADB">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <Grid Margin="8">
@@ -61,11 +134,12 @@
                         <StackPanel Grid.Column="0">
                             <GroupBox Header="فحص الجهاز والشبكة">
                                 <WrapPanel>
-                                    <Button Content="قراءة معلومات الجوال" Click="ReadAndroid_Click" Background="#DCEBFA"/>
+                                    <Button Content="قراءة معلومات الجوال" Click="ReadAndroid_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                    <Button Content="تخطي رمز الجوال للبرمجة" Click="SkipPasscode_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
                                     <Button Content="فحص الشبكة ونوع 4G" Click="ReadNetwork_Click"/>
                                     <Button Content="فتح إعدادات APN" Click="OpenApn_Click"/>
                                     <DockPanel LastChildFill="True" Margin="4">
-                                        <Button DockPanel.Dock="Left" Content="إعداد APN للشبكة المختارة" Click="ApplyApn_Click" Background="#DDF2E6"/>
+                                        <Button DockPanel.Dock="Left" Content="إعداد APN للشبكة المختارة" Click="ApplyApn_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
                                         <ComboBox x:Name="cmbApnProfile" SelectedIndex="0" MinWidth="175" VerticalContentAlignment="Center">
                                             <ComboBoxItem Content="يمن موبايل 4G" Tag="yemenmobile"/>
                                             <ComboBoxItem Content="سبأفون" Tag="sabafon"/>
@@ -77,7 +151,7 @@
                                     <Button Content="إرشادات نسيان رمز القفل" Click="ForgotPasscodeGuide_Click"/>
                                     <Button Content="إعادة تشغيل Recovery" Click="RebootRecovery_Click"/>
                                     <Button Content="إعادة تشغيل Bootloader" Click="RebootBootloader_Click"/>
-                                    <Button x:Name="btnCreateServiceTicket" Content="إنشاء طلب صيانة للجهاز" Click="CreateTicket_Click" IsEnabled="False" Background="#DDF2E6"/>
+                                    <Button x:Name="btnCreateServiceTicket" Content="إنشاء طلب صيانة للجهاز" Click="CreateTicket_Click" IsEnabled="False" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
                                 </WrapPanel>
                             </GroupBox>
                             <GroupBox Header="النسخ الاحتياطي والاستعادة">
@@ -87,10 +161,10 @@
                                         <TextBox x:Name="txtCustomerName" Text="عميل عام" MinWidth="180"/>
                                     </DockPanel>
                                     <WrapPanel>
-                                        <Button Content="نسخ DCIM والتنزيلات والمستندات" Click="BackupAndroid_Click" Background="#DDF2E6"/>
-                                        <Button Content="استعادة النسخة إلى الهاتف" Click="RestoreAndroid_Click" Background="#FFF0D2"/>
+                                        <Button Content="نسخ DCIM والتنزيلات والمستندات" Click="BackupAndroid_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                        <Button Content="استعادة النسخة إلى الهاتف" Click="RestoreAndroid_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"/>
                                     </WrapPanel>
-                                    <TextBlock Text="يُنشأ مجلد منفصل باسم العميل في Documents\\Rashidi Accountant\\Phone Jobs." Foreground="#68798A" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                    <TextBlock Text="يُنشأ مجلد منفصل باسم العميل في Documents\\Rashidi Accountant\\Phone Jobs." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
                                 </StackPanel>
                             </GroupBox>
                         </StackPanel>
@@ -99,13 +173,18 @@
                                 <StackPanel>
                                     <WrapPanel>
                                         <Button Content="اختيار APK وتثبيته" Click="InstallApk_Click"/>
+                                        <Button Content="البحث عن التطبيقات المثبّتة" Click="BrowseApps_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"/>
                                     </WrapPanel>
-                                    <DockPanel>
-                                        <TextBlock Text="اسم حزمة التطبيق" VerticalAlignment="Center" Margin="4"/>
-                                        <TextBox x:Name="txtPackageName" Text="com.example.app" MinWidth="190"/>
-                                    </DockPanel>
-                                    <Button Content="إزالة التطبيق للمستخدم الحالي" Click="UninstallPackage_Click" Background="#FCE7E7" Foreground="#8F2525" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="تُستخدم pm uninstall --user 0. لا تُحذف ملفات النظام ولا تُنفذ أوامر إزالة جماعية." Foreground="#68798A" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                    <TextBlock Text="اختر التطبيق من القائمة، ثم اضغط «إزالة التطبيق المحدد» لإزالته من الهاتف." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5,2,5,0"/>
+                                    <Border Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="5,4,5,2">
+                                        <StackPanel>
+                                            <TextBlock Text="التطبيق المحدد للإزالة" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                                            <TextBlock x:Name="txtSelectedApp" Text="لم يتم اختيار تطبيق بعد" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBox x:Name="txtPackageName" Text="" Visibility="Collapsed"/>
+                                    <Button Content="إزالة التطبيق المحدد" Click="UninstallPackage_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="تُزال الحزمة لهذا المستخدم فقط (pm uninstall --user 0). لا تُحذف ملفات النظام ولا تُنفذ أوامر إزالة جماعية." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
                                 </StackPanel>
                             </GroupBox>
                             <GroupBox Header="التقرير والوسائط والتحديث">
@@ -121,79 +200,226 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="الشبكة و 4G">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <GroupBox Header="تشخيص الشبكة — افهم السبب أولاً">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="تشخيص شبكة عميق (عربي)" Click="DiagnoseNetwork_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                        <Button Content="اختبار اتصال فعلي (ping)" Click="TestConnectivity_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="التشخيص يقرأ الشريحة والمشغّل ووضع الطيران ووضع الشبكة والإشارة وAPN وسجل الراديو، ثم يعرض السبب الأرجح والخطوات بالعربية. القراءة فقط." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="إصلاح سريع">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="تفعيل بيانات الجوال" Click="EnableData_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                        <Button Content="إعادة تسجيل الشبكة (دورة وضع الطيران)" Click="CycleAirplane_Click"/>
+                                        <Button Content="وضع 4G فقط" Click="ForceLte_Click"/>
+                                        <Button Content="وضع تلقائي يسمح بـ4G" Click="ForceAutoNetwork_Click"/>
+                                        <Button Content="إعادة وضع الشبكة الافتراضي" Click="ResetNetworkMode_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="دورة وضع الطيران تقطع الاتصال لثوانٍ ثم تعيد تسجيل الشبكة. وضع 4G فقط يجبر الإعداد على LTE؛ إن تجاهله الجهاز يظهر ذلك صراحة في التقرير." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="إعادة ضبط الشبكة — نفّذها قبل الإصلاح">
+                                <StackPanel>
+                                    <Button Content="إعادة ضبط إعدادات الشبكة" Click="ResetNetwork_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                    <TextBlock Text="تُعيد ضبط: APNs إلى إعدادات المزود، وضع الشبكة إلى الافتراضي، نسيان شبكات Wi-Fi المحفوظة (ستُعاد كلمة مرورها لاحقاً)، تفعيل البيانات، ودورة تسجيل. لا تُحذف تطبيقات ولا ملفات ولا حسابات." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <GroupBox Header="إدارة APN من الحاسوب">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="قراءة كل APNs" Click="ListApns_Click"/>
+                                        <Button Content="تفعيل APN من القائمة" Click="PickApn_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                        <Button Content="إضافة APN جديد" Click="AddApn_Click"/>
+                                        <Button Content="تعديل APN" Click="EditApn_Click"/>
+                                        <Button Content="حذف APN" Click="DeleteApn_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                        <Button Content="استعادة APNs الافتراضية" Click="RestoreApns_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="القراءة والتفعيل والإضافة والتعديل والحذف تتم من هنا عبر ADB؛ إن منع النظام العملية (صلاحية APN محظورة) يُفتح محرر APN الرسمي في الجوال بالقيم نفسها لحفظها يدوياً." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="Wi-Fi">
+                                <WrapPanel>
+                                    <Button Content="فحص Wi-Fi" Click="WifiDiagnose_Click"/>
+                                    <Button Content="تشغيل/إيقاف Wi-Fi" Click="ToggleWifi_Click"/>
+                                    <Button Content="نسيان شبكات Wi-Fi المحفوظة" Click="ForgetWifi_Click"/>
+                                </WrapPanel>
+                            </GroupBox>
+                            <GroupBox Header="إصلاح تلقائي شامل مع تقرير">
+                                <StackPanel>
+                                    <Button Content="إصلاح شبكة كامل مع تقرير عربي" Click="FullNetworkRepair_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                    <TextBlock Text="تدرّج واحد: تشخيص ← إطفاء الطيران إن كان مفعّلاً ← تفعيل البيانات ← وضع يسمح بـ4G إن كان يمنعه ← استعادة APN إن لم يوجد ← إعادة تسجيل ← اختبار نبضات إنترنت، ثم حكم نهائي بالعربية." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Fastboot">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="معلومات وضع Bootloader">
-                        <StackPanel>
-                            <TextBlock Text="اقرأ Product وSerial وحالة القفل قبل أي إجراء. قد تختلف الحقول المدعومة حسب الشركة والطراز." TextWrapping="Wrap" Foreground="#56697B" Margin="5"/>
-                            <Button Content="فحص جهاز Fastboot" Click="ReadFastboot_Click" HorizontalAlignment="Right" Background="#DCEBFA"/>
-                        </StackPanel>
-                    </GroupBox>
-                    <GroupBox Header="مسح بيانات المستخدم">
-                        <StackPanel>
-                            <TextBlock Text="تحذير: fastboot -w يمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الصور والملفات والتطبيقات دون إمكانية استعادتها. يجب أخذ نسخة احتياطية وموافقة مالك الجهاز. لا يتم المسح إلا بعد تأكيدين منفصلين وإعادة مطابقة الرقم التسلسلي." TextWrapping="Wrap" Foreground="#912D2D" Margin="5"/>
-                            <Button Content="فورمات Fastboot (مسح كامل)" Click="FastbootFormat_Click" Background="#FCE1E1" Foreground="#8F2525" HorizontalAlignment="Right"/>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="معلومات وضع Bootloader">
+                            <StackPanel>
+                                <TextBlock Text="اقرأ Product وSerial وحالة القفل قبل أي إجراء. قد تختلف الحقول المدعومة حسب الشركة والطراز." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <Button Content="فحص جهاز Fastboot" Click="ReadFastboot_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Header="مسح بيانات المستخدم">
+                            <StackPanel>
+                                <TextBlock Text="تحذير: fastboot -w يمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الصور والملفات والتطبيقات دون إمكانية استعادتها. يجب أخذ نسخة احتياطية وموافقة مالك الجهاز. لا يتم المسح إلا بعد تأكيدين منفصلين وإعادة مطابقة الرقم التسلسلي." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                                <Button Content="فورمات Fastboot (مسح كامل)" Click="FastbootFormat_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </GroupBox>
+                        <GroupBox Header="إعادة ضبط المصنع (تمسح كل شيء وتزيل الرمز)">
+                            <StackPanel>
+                                <TextBlock Text="إعادة ضبط المصنع تعيد الهاتف إلى حالة الوكالة: تمسح جميع البيانات والصور والتطبيقات والرمز/النمط/كلمة المرور وحساب Google. استخدمها عندما يكون العميل ناسياً رمزه ولا يمكن فتح الهاتف. تتطلب موافقة مالك الجهاز وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل حتى لو كان الهاتف مقفلاً برمز لكنه يقبل وضع Bootloader؛ الطريقة الثانية عبر ADB وتعمل إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Content="إعادة ضبط المصنع (Fastboot)" Click="FactoryResetFastboot_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                    <Button Content="إعادة ضبط المصنع (ADB)" Click="FactoryResetAdb_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="عرض وتحكم scrcpy">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="عرض شاشة Android والتحكم بالماوس والكيبورد">
-                        <StackPanel>
-                            <TextBlock Text="يتطلب اتصال ADB وتفعيل USB debugging والموافقة على مفتاح هذا الكمبيوتر من الهاتف. تشغيل scrcpy يفتح نافذة منفصلة ويمكن إغلاقها من شريطها." TextWrapping="Wrap" Foreground="#56697B" Margin="5"/>
-                            <Button Content="تشغيل scrcpy" Click="LaunchScrcpy_Click" HorizontalAlignment="Right" Background="#DCEBFA"/>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="عرض شاشة Android والتحكم بالماوس والكيبورد">
+                            <StackPanel>
+                                <TextBlock Text="يتطلب اتصال ADB وتفعيل USB debugging والموافقة على مفتاح هذا الكمبيوتر من الهاتف. تشغيل scrcpy يفتح نافذة منفصلة ويمكن إغلاقها من شريطها." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <Button Content="تشغيل scrcpy" Click="LaunchScrcpy_Click" HorizontalAlignment="Right" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="iPhone / iPad">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="libimobiledevice">
-                        <StackPanel>
-                            <TextBlock Text="يتطلب تعريف Apple Mobile Device/USB Trust على الكمبيوتر، وفتح قفل الجهاز والضغط على الوثوق بهذا الكمبيوتر. النسخ الاحتياطي لا يتجاوز قفل الجهاز ولا يستخرج بيانات دون موافقة صاحبه." TextWrapping="Wrap" Foreground="#56697B" Margin="5"/>
-                            <WrapPanel>
-                                <Button Content="قراءة معلومات iPhone / iPad" Click="ReadIos_Click" Background="#DCEBFA"/>
-                                <Button Content="تشخيص iPhone / iPad" Click="IosDiagnostics_Click"/>
-                                <Button Content="نسخ احتياطي iOS" Click="BackupIos_Click" Background="#DDF2E6"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="libimobiledevice">
+                            <StackPanel>
+                                <TextBlock Text="يتطلب تعريف Apple Mobile Device/USB Trust على الكمبيوتر، وفتح قفل الجهاز والضغط على الوثوق بهذا الكمبيوتر. النسخ الاحتياطي لا يتجاوز قفل الجهاز ولا يستخرج بيانات دون موافقة صاحبه." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <WrapPanel>
+                                    <Button Content="قراءة معلومات iPhone / iPad" Click="ReadIos_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                    <Button Content="تشخيص iPhone / iPad" Click="IosDiagnostics_Click"/>
+                                    <Button Content="نسخ احتياطي iOS" Click="BackupIos_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="Samsung / Heimdall">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="أداة Heimdall الرسمية المفتوحة المصدر">
-                        <StackPanel>
-                            <TextBlock Text="تعمل مع أجهزة Samsung المدعومة في Download Mode. التفليش الخاطئ أو ملف bootloader غير المتوافق قد يسبب تعطّل الجهاز. يلزم التحقق من الطراز وملفات firmware وPIT قبل التنفيذ." TextWrapping="Wrap" Foreground="#8E3D2C" Margin="5"/>
-                            <Button Content="فتح Heimdall Frontend" Click="LaunchHeimdall_Click" HorizontalAlignment="Right"/>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="أداة Heimdall الرسمية المفتوحة المصدر">
+                            <StackPanel>
+                                <TextBlock Text="تعمل مع أجهزة Samsung المدعومة في Download Mode. التفليش الخاطئ أو ملف bootloader غير المتوافق قد يسبب تعطّل الجهاز. يلزم التحقق من الطراز وملفات firmware وPIT قبل التنفيذ." TextWrapping="Wrap" Foreground="{StaticResource AppAccentDeepBrush}" Margin="5"/>
+                                <Button Content="فتح Heimdall Frontend" Click="LaunchHeimdall_Click" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="استعادة الملفات">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
-                    <GroupBox Header="PhotoRec / TestDisk">
-                        <StackPanel>
-                            <TextBlock Text="استعادة الملفات المحذوفة من بطاقة ذاكرة أو فلاش USB. لا تحفظ الملفات المستعادة على القرص نفسه حتى لا تُكتب فوق البيانات القابلة للاسترجاع. قد تحتاج صلاحية المسؤول." TextWrapping="Wrap" Foreground="#56697B" Margin="5"/>
-                            <WrapPanel HorizontalAlignment="Right">
-                                <Button Content="تشغيل PhotoRec" Click="LaunchPhotoRec_Click" Background="#DDF2E6"/>
-                                <Button Content="إنشاء تذكرة لخدمة الاستعادة" Click="CreateRecoveryTicket_Click"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </GroupBox>
+                        <GroupBox Header="PhotoRec / TestDisk">
+                            <StackPanel>
+                                <TextBlock Text="استعادة الملفات المحذوفة من بطاقة ذاكرة أو فلاش USB. لا تحفظ الملفات المستعادة على القرص نفسه حتى لا تُكتب فوق البيانات القابلة للاسترجاع. قد تحتاج صلاحية المسؤول." TextWrapping="Wrap" Foreground="{StaticResource AppMutedBrush}" Margin="5"/>
+                                <WrapPanel HorizontalAlignment="Right">
+                                    <Button Content="تشغيل PhotoRec" Click="LaunchPhotoRec_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                    <Button Content="إنشاء تذكرة لخدمة الاستعادة" Click="CreateRecoveryTicket_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </GroupBox>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="#D8E0E8" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,8,0,0">
+        <!-- لوحة معلومات الهاتف: تحت التبويبات، بدل صندوق الأوامر الأسود -->
+        <Border Grid.Row="2" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1" CornerRadius="14" Padding="16,13" Margin="0,10,0,0">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                <DockPanel Grid.Row="0" Margin="0,0,0,5">
-                    <Button x:Name="btnCancelOperation" DockPanel.Dock="Left" Content="إلغاء الأمر الجاري" Click="CancelOperation_Click" IsEnabled="False" Background="#FCE7E7" Foreground="#8F2525"/>
-                    <TextBlock x:Name="txtOperationStatus" Text="جاهز. سيظهر تأكيد تفصيلي ثم تأكيد نهائي قبل تنفيذ أي إجراء." VerticalAlignment="Center" FontWeight="Bold" Foreground="#36506A" TextWrapping="Wrap"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                    <Button x:Name="btnCancelOperation" DockPanel.Dock="Left" Content="إلغاء الأمر الجاري" Click="CancelOperation_Click" IsEnabled="False" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,12,1"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="معلومات الهاتف" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+                        <TextBlock x:Name="txtOperationStatus" Text="جاهز. سيظهر تأكيد تفصيلي ثم تأكيد نهائي قبل تنفيذ أي إجراء." FontWeight="SemiBold" Foreground="{StaticResource AppMutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        <ProgressBar x:Name="prgOperation" Height="4" Margin="0,6,0,0" IsIndeterminate="True" Visibility="Collapsed"
+                                     Foreground="{StaticResource AppAccentBrush}" Background="{StaticResource AppSurfaceSunkenBrush}" BorderThickness="0"/>
+                    </StackPanel>
                 </DockPanel>
-                <TextBox x:Name="txtOutput" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="11" Background="#111B28" Foreground="#DCE7F2" BorderThickness="0"/>
+
+                <WrapPanel Grid.Row="1" Margin="0,0,0,6">
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="الموديل" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoModel" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="الشركة" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoManufacturer" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="إصدار Android" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoAndroid" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="الرقم التسلسلي" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoSerial" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="المعالج" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoProcessor" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoChipStyle}">
+                        <StackPanel>
+                            <TextBlock Text="البطارية" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                            <TextBlock x:Name="txtInfoBattery" Text="—" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Border>
+                </WrapPanel>
+
+                <Border Grid.Row="2" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="12,8">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <TextBlock Text="تفاصيل الجهاز ومخرجات الفحص" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource AppAccentDeepBrush}" Margin="0,0,0,6"/>
+                        <TextBox x:Name="txtOutput" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                 FontFamily="Segoe UI" FontSize="12" Margin="0" Padding="0"
+                                 Background="Transparent" Foreground="{StaticResource AppTextBrush}" BorderThickness="0"
+                                 Text="لم يتم فحص أي جهاز بعد. اضغط «قراءة معلومات الجوال» لتظهر معلومات الهاتف هنا."/>
+                    </Grid>
+                </Border>
             </Grid>
         </Border>
     </Grid>

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 09 Android-parity checks for the Windows accounts workspace.
 Static source/XAML verification only; it does not compile WPF or render a real PDF.
 """
@@ -66,14 +66,15 @@ check("Directory PDF uses same PDF 1.4 writer/xref path", 'WritePdf(filePath, pa
 check("Directory PDF carries page number and total account count", 'عدد الحسابات:' in pdf_cs and 'DrawFooter(dc, userName, pageNumber, pageCount, totalRows)' in pdf_cs)
 
 # Scrollable account categories and large account lists.
-check("Account category collection has its own vertical scroll area", '<ScrollViewer VerticalScrollBarVisibility="Auto"' in accounts_xaml and 'MaxHeight="176"' in accounts_xaml)
+check("Account category collection has its own vertical scroll area",
+      '<ScrollViewer VerticalScrollBarVisibility="Auto"' in accounts_xaml and 'MaxHeight="250"' in accounts_xaml and 'x:Name="categorySection"' in accounts_xaml)
 check("Account list supports both scroll axes", 'ScrollViewer.VerticalScrollBarVisibility="Auto"' in accounts_xaml and 'ScrollViewer.HorizontalScrollBarVisibility="Auto"' in accounts_xaml)
 check("Account list is virtualized for large collections", 'EnableRowVirtualization="True"' in accounts_xaml and 'VirtualizingPanel.VirtualizationMode" Value="Recycling"' in accounts_xaml)
 check("Account list and statement use full grid lines", 'GridLinesVisibility" Value="All"' in accounts_xaml and 'GridLinesVisibility="All"' in ledger_xaml)
 # الكثافة الجديدة: صفوف مضغوطة عمداً لرؤية أكبر عدد من الحسابات في الشاشة.
-check("Account list uses compact row height and warm alternating row backgrounds", 'RowHeight" Value="27"' in accounts_xaml and 'AlternatingRowBackground" Value="#FCF8F0"' in accounts_xaml)
+check("Account list uses compact row height and warm alternating row backgrounds", 'RowHeight" Value="27"' in accounts_xaml and 'AlternatingRowBackground" Value="#FCF9F3"' in accounts_xaml)
 check("Account statement list remains virtualized and vertically scrollable", 'ScrollViewer.VerticalScrollBarVisibility="Auto"' in ledger_xaml and 'EnableRowVirtualization="True"' in ledger_xaml and 'VirtualizationMode="Recycling"' in ledger_xaml)
-check("Account statement shows previous balance and full transaction columns", 'txtFooterPrevious' in ledger_xaml and all(x in ledger_xaml for x in ['Binding=\"{Binding Lahu}\"', 'Binding=\"{Binding Alayh}\"', 'Binding=\"{Binding Balance}\"', 'Binding=\"{Binding Counterpart}\"', 'Binding=\"{Binding UserName}\"']))
+check("Account statement shows previous balance and full transaction columns", 'txtPreviousBalance' in ledger_xaml and all(x in ledger_xaml for x in ['Debit', 'Credit', 'Balance', 'Counterpart', 'UserName']))
 check("Account list opens the account detail window and supports keyboard Enter", 'Click="OpenRow_Click"' in accounts_xaml and 'PreviewKeyDown="GridRecords_PreviewKeyDown"' in accounts_xaml and 'AccountOpenRequested' in accounts_cs)
 check("Account-detail PDF remains wired to the statement exporter", 'PdfExportService.ExportAccountStatement' in ledger_cs and 'btnExportPdf' in ledger_xaml)
 check("PDF service and account pages remain registered in the explicit csproj", 'Services\\PdfExportService.cs' in project and 'Views\\Pages\\AccountsView.xaml' in project and 'Views\\AccountDetailWindow.xaml' in project)

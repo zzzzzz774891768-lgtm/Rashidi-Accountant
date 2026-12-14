@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -17,6 +17,18 @@ namespace Rashidi.Accountant.Windows.Views
 {
     public partial class InvoiceEditorWindow : Window
     {
+
+        /// <summary>تاريخ مخزَّن → تقويم (أداة موحّدة في DatePickerHelper).</summary>
+        private static DateTime? ParseStoredDate(string storedValue)
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.Parse(storedValue);
+        }
+
+        /// <summary>التاريخ المختار → نص yyyy-MM-dd للتخزين.</summary>
+        private string SelectedDateText()
+        {
+            return Rashidi.Accountant.Windows.Services.DatePickerHelper.ToStoredText(dpDate);
+        }
         private readonly AccountingWorkspaceService _workspace;
         private readonly string _editId;
         private readonly string _userName;
@@ -67,7 +79,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (warehousePicks.Count == 0) warehousePicks.Add(new PickItem("WH-MAIN", "المخزن الرئيسي"));
             cmbWarehouse.ItemsSource = warehousePicks;
             cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
-            txtDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dpDate.SelectedDate = DateTime.Today;
             if (_existing != null) LoadExisting();
             else { txtTitle.Text = "إنشاء فاتورة " + ((ComboBoxItem)cmbKind.SelectedItem).Content + (wholesaleMode ? " جملة" : ""); SelectDefaults(); }
             chkWholesale.IsChecked = _existing != null ? MoneyMath.B(_existing, "isWholesaleSaleV31") : wholesaleMode;
@@ -105,7 +117,7 @@ namespace Rashidi.Accountant.Windows.Views
         private void LoadExisting()
         {
             txtTitle.Text = "تعديل فاتورة " + (string)_existing["number"];
-            txtDate.Text = (string)_existing["date"] ?? txtDate.Text; txtNumber.Text = (string)_existing["number"] ?? "";
+            dpDate.SelectedDate = ParseStoredDate((string)_existing["date"]); txtNumber.Text = (string)_existing["number"] ?? "";
             txtNotes.Text = (string)_existing["notes"] ?? ""; txtDiscount.Text = N(_existing, "discount").ToString(CultureInfo.InvariantCulture);
             txtTax.Text = N(_existing, "tax").ToString(CultureInfo.InvariantCulture); txtPaid.Text = N(_existing, "paidAmount").ToString(CultureInfo.InvariantCulture);
             SelectComboByTag(cmbPayment, (string)_existing["paymentMethod"] ?? "cash");
@@ -340,7 +352,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var store = _workspace.ReadStore() ?? new JObject();
                 var partyName = party == null ? "غير محدد" : party.Name;
                 var selectedWarehouse = cmbWarehouse.SelectedItem as PickItem;
-                var subtitle = "رقم المستند: " + number + " • التاريخ: " + txtDate.Text.Trim() + " • الطرف: " + partyName + " • الدفع: " + payment + " • المخزن: " + (selectedWarehouse == null ? "غير محدد" : selectedWarehouse.Name);
+                var subtitle = "رقم المستند: " + number + " • التاريخ: " + SelectedDateText() + " • الطرف: " + partyName + " • الدفع: " + payment + " • المخزن: " + (selectedWarehouse == null ? "غير محدد" : selectedWarehouse.Name);
                 var showRemaining = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
                 var summary = txtSubtotal.Text + " • " + txtTotal.Text + " • المدفوع: " + txtPaid.Text +
                     (showRemaining ? " • المتبقي: " + txtRemaining.Text : String.Empty) +
@@ -349,9 +361,9 @@ namespace Rashidi.Accountant.Windows.Views
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, First(store, "name", "storeName"), First(store, "address"), First(store, "phone"),
                     kindLabel, subtitle, summary, _userName, headers, rows, store);
-                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel, subtitle, summary, headers, rows, fileName, export);
+                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel, subtitle, summary, headers, rows, fileName, export, store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة الفاتورة", ex, "تعذر تجهيز معاينة الفاتورة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private static string First(JObject obj, params string[] keys)
@@ -372,7 +384,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var draft = new JObject {
                     ["kind"] = Kind, ["isWholesaleSaleV31"] = Kind == "sale" && chkWholesale.IsChecked == true,
                     ["paymentMethod"] = paymentTag, ["partyId"] = party.Id, ["receiveAccountId"] = cash.Id,
-                    ["warehouseId"] = warehouse.Id, ["date"] = txtDate.Text.Trim(), ["number"] = txtNumber.Text.Trim(),
+                    ["warehouseId"] = warehouse.Id, ["date"] = SelectedDateText(), ["number"] = txtNumber.Text.Trim(),
                     ["discount"] = NText(txtDiscount.Text, 0), ["tax"] = NText(txtTax.Text, 0), ["paidAmount"] = NText(txtPaid.Text, 0),
                     ["notes"] = txtNotes.Text, ["items"] = new JArray(_lines.Select(x => x.ToJson()))
                 };
@@ -380,7 +392,7 @@ namespace Rashidi.Accountant.Windows.Views
                 MessageBox.Show("تم حفظ الفاتورة " + (string)result.Invoice["number"] + " وترحيل القيد وحركات المخزون محلياً إلى طابور مزامنة Firebase.", "تم الحفظ", MessageBoxButton.OK, MessageBoxImage.Information);
                 DialogResult = true;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "لم يتم حفظ الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("لم يتم حفظ الفاتورة", ex, "تعذّرت العملية: لم يتم حفظ الفاتورة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)

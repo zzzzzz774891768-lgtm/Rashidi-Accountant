@@ -115,14 +115,10 @@ check("Settings action buttons are wired to actual application operations", all(
 # Sidebar routes, search and permission visibility.
 drawer_markup = main_xaml.split('<StackPanel x:Name="drawerNavigation"', 1)[1].split('</StackPanel>', 1)[0]
 drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9_]+)"[^>]*Click="Navigate_Click"', drawer_markup))
-expected_drawer = {
-    "account_profile", "syncNow", "settings", "aiAssistant", "users", "devices", "auditLogs", "products",
-    "transactions", "dailyJournalEntries", "dailyClosings", "annualClosings", "reports",
-    "stockAdjustment", "serviceOrders", "printingCopyRecordsV31", "systemStatus"
-}
+expected_drawer = {"signIn", "aiAssistant", "chat", "syncNow", "settings", "infoCenter"}
 check("Sidebar holds every secondary destination exactly once", drawer_tags == expected_drawer)
 # منع التكرار: أي قسم موجود في شريط التنقل أو القائمة المنسدلة لا يتكرر في القائمة الجانبية.
-primary_destinations = {"dashboard", "accounts", "invoices", "sales", "statistics", "dailyTransactions"}
+primary_destinations = {"dashboard", "accounts", "invoices", "sales", "statistics", "dailyTransactions", "serviceOrders", "printingCopyRecordsV31", "products", "reports", "dailyClosings"}
 check("Sidebar repeats no destination that the top navigation already owns", not (drawer_tags & primary_destinations))
 check("Sidebar uses a dedicated search and a vertically scrollable grouped list", "txtDrawerSearch" in main_xaml and "DrawerSearch_TextChanged" in main_xaml and '<ScrollViewer Grid.Row=\"2\" VerticalScrollBarVisibility=\"Auto\"' in main_xaml)
 check("Sidebar filters inaccessible sections using granular permissions", "CanOpenSection(tag) ? Visibility.Visible : Visibility.Collapsed" in main and "button.Visibility = allowed && matches" in main)

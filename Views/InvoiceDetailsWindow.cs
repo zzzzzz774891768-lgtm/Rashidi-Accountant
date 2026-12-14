@@ -109,7 +109,7 @@ namespace Rashidi.Accountant.Windows.Views
             var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             var notes = new TextBlock { Text = "ملاحظات: " + Text(invoice, "notes"), FontSize = 11, Foreground = Brush("#64748B"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             bottom.Children.Add(notes);
-            var document = new Button { Content = " معاينة PDF / طباعة", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Left };
+            var document = new Button { Content = "📄 معاينة PDF / طباعة", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(8, 0, 0, 0), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Left };
             document.Click += DocumentPreview_Click;
             DockPanel.SetDock(document, Dock.Left);
             bottom.Children.Add(document);
@@ -149,9 +149,9 @@ namespace Rashidi.Accountant.Windows.Views
                 Action<string> export = null;
                 if (_canExportPdf) export = path => PdfExportService.ExportGridReport(path, storeName, Text(_store, "address"), Text(_store, "phone"), kindLabel,
                     subtitle, summary, _userName, headers, rows, _store);
-                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export);
+                PdfDocumentPreviewWindow.ShowPreview(this, kindLabel + " رقم " + number, subtitle, summary, headers, rows, fileName, export, _store);
             }
-            catch (Exception ex) { MessageBox.Show("تعذر تجهيز معاينة الفاتورة: " + ex.GetBaseException().Message, "معاينة الفاتورة", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة الفاتورة", ex, "تعذر تجهيز معاينة الفاتورة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private static bool MoneyBool(JObject source, string key)

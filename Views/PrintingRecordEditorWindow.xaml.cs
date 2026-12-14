@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Windows;
 using Newtonsoft.Json.Linq;
@@ -44,7 +44,7 @@ namespace Rashidi.Accountant.Windows.Views
                 Record["isDeleted"] = false; Record["updatedAt"] = now;
                 DialogResult = true;
             }
-            catch (Exception ex) { txtError.Text = ex.Message; }
+            catch (Exception ex) { txtError.Text = "تعذّر حفظ البيانات: تحقّق من الحقول المطلوبة ثم حاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("حفظ بيانات", ex, txtError.Text); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
     }

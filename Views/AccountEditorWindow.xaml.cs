@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
@@ -148,7 +148,7 @@ namespace Rashidi.Accountant.Windows.Views
                 }
                 DialogResult = true;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "تعذر حفظ الحساب", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ الحساب", ex, "تعذر حفظ الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
         }
 
         private void Category_SelectionChanged(object sender, SelectionChangedEventArgs e)

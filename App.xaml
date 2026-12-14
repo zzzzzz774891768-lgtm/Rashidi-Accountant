@@ -8,30 +8,40 @@
             deep ink text and a clear golden accent so numbers, headers and the
             primary action of every screen read instantly.
         -->
-        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FBF7EF" />
+        <!--
+            ═══════════════════════════════════════════════════════════════════
+             نظام التصميم الجديد — «الراشدي الذهبي»
+             خلفية بورسلين دافئة، أسطح بيضاء نقيّة، حبر جوزي عميق، ذهب مصقول.
+             كل لون هنا مصدر واحد للحقيقة: تغييره يغيّر التطبيق كله.
+            ═══════════════════════════════════════════════════════════════════
+        -->
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F7F3EA" />
         <SolidColorBrush x:Key="AppSurfaceBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FDF9F2" />
-        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#1E2A38" />
-        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#2C3A4B" />
-        <SolidColorBrush x:Key="AppAccentBrush" Color="#D9A420" />
-        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#A97A08" />
-        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FDF1D2" />
-        <SolidColorBrush x:Key="AppTextBrush" Color="#1C2733" />
-        <SolidColorBrush x:Key="AppMutedBrush" Color="#6E7B89" />
-        <SolidColorBrush x:Key="AppBorderBrush" Color="#E9DFCC" />
-        <SolidColorBrush x:Key="AppGridLineBrush" Color="#F0E8D8" />
-        <SolidColorBrush x:Key="AppFocusBrush" Color="#C99A17" />
-        <SolidColorBrush x:Key="AppSuccessBrush" Color="#0F7A54" />
-        <SolidColorBrush x:Key="AppDangerBrush" Color="#B3261E" />
+        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FCF9F3" />
+        <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#F2EDE1" />
+        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#1C2430" />
+        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#2B3644" />
+        <SolidColorBrush x:Key="AppAccentBrush" Color="#D6A22A" />
+        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#9C6F06" />
+        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FBF0D6" />
+        <SolidColorBrush x:Key="AppAccentLineBrush" Color="#E8C877" />
+        <SolidColorBrush x:Key="AppTextBrush" Color="#1A222C" />
+        <SolidColorBrush x:Key="AppMutedBrush" Color="#6B7885" />
+        <SolidColorBrush x:Key="AppBorderBrush" Color="#E6DCC8" />
+        <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#D5C7AC" />
+        <SolidColorBrush x:Key="AppGridLineBrush" Color="#F0E9DA" />
+        <SolidColorBrush x:Key="AppFocusBrush" Color="#C08F13" />
+        <SolidColorBrush x:Key="AppSuccessBrush" Color="#0E7A54" />
+        <SolidColorBrush x:Key="AppDangerBrush" Color="#AE2118" />
 
         <!-- Compatibility aliases used by existing screens and code. -->
-        <SolidColorBrush x:Key="NavyBrush" Color="#1E2A38" />
-        <SolidColorBrush x:Key="AmberBrush" Color="#D9A420" />
-        <SolidColorBrush x:Key="GreenBrush" Color="#0F7A54" />
-        <SolidColorBrush x:Key="RedBrush" Color="#B3261E" />
-        <SolidColorBrush x:Key="PageBrush" Color="#FBF7EF" />
-        <SolidColorBrush x:Key="TextBrush" Color="#1C2733" />
-        <SolidColorBrush x:Key="BorderBrushSoft" Color="#E9DFCC" />
+        <SolidColorBrush x:Key="NavyBrush" Color="#1C2430" />
+        <SolidColorBrush x:Key="AmberBrush" Color="#D6A22A" />
+        <SolidColorBrush x:Key="GreenBrush" Color="#0E7A54" />
+        <SolidColorBrush x:Key="RedBrush" Color="#AE2118" />
+        <SolidColorBrush x:Key="PageBrush" Color="#F7F3EA" />
+        <SolidColorBrush x:Key="TextBrush" Color="#1A222C" />
+        <SolidColorBrush x:Key="BorderBrushSoft" Color="#E6DCC8" />
 
         <Style x:Key="AppWindowStyle" TargetType="Window">
             <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
@@ -70,9 +80,9 @@
             <Setter Property="FontFamily" Value="Segoe UI" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Background" Value="#E8EEF5" />
-            <Setter Property="Foreground" Value="#20364F" />
-            <Setter Property="BorderBrush" Value="#D8E1EC" />
+            <Setter Property="Background" Value="#F5EFE3" />
+            <Setter Property="Foreground" Value="#243040" />
+            <Setter Property="BorderBrush" Value="#E2D7C1" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -93,10 +103,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.90" />
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.92" />
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{StaticResource AppAccentLineBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.76" />
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.78" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{StaticResource AppFocusBrush}" />
@@ -173,11 +184,14 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Background" Value="White" />
             <Setter Property="Foreground" Value="{StaticResource AppTextBrush}" />
-            <Setter Property="BorderBrush" Value="#DED3BE" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderStrongBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AppAccentLineBrush}" />
+                </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
                     <Setter Property="BorderBrush" Value="{StaticResource AppFocusBrush}" />
                     <Setter Property="BorderThickness" Value="1.5" />
@@ -197,7 +211,7 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Background" Value="White" />
             <Setter Property="Foreground" Value="{StaticResource AppTextBrush}" />
-            <Setter Property="BorderBrush" Value="#DED3BE" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderStrongBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style TargetType="ComboBox" BasedOn="{StaticResource AppComboBoxStyle}" />
@@ -210,7 +224,7 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Background" Value="White" />
             <Setter Property="Foreground" Value="{StaticResource AppTextBrush}" />
-            <Setter Property="BorderBrush" Value="#DED3BE" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderStrongBrush}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
         <Style TargetType="PasswordBox" BasedOn="{StaticResource AppPasswordBoxStyle}" />
@@ -222,7 +236,7 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Background" Value="White" />
             <Setter Property="Foreground" Value="{StaticResource AppTextBrush}" />
-            <Setter Property="BorderBrush" Value="#DED3BE" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderStrongBrush}" />
         </Style>
         <Style TargetType="DatePicker" BasedOn="{StaticResource AppDatePickerStyle}" />
 
@@ -251,9 +265,11 @@
             <Setter Property="RowHeight" Value="27" />
             <Setter Property="MinRowHeight" Value="25" />
             <Setter Property="ColumnHeaderHeight" Value="31" />
-            <Setter Property="AlternatingRowBackground" Value="#FCF8F0" />
-            <Setter Property="RowBackground" Value="White" />
-            <Setter Property="Background" Value="White" />
+            <Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}" />
+            <Setter Property="RowBackground" Value="{StaticResource AppSurfaceBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}" />
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource AppGridLineBrush}" />
+            <Setter Property="VerticalGridLinesBrush" Value="{StaticResource AppGridLineBrush}" />
             <Setter Property="GridLinesVisibility" Value="All" />
             <Setter Property="HeadersVisibility" Value="Column" />
             <Setter Property="CanUserAddRows" Value="False" />
@@ -289,8 +305,8 @@
         <Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}" />
 
         <Style x:Key="AppDataGridHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#F6EDDA" />
-            <Setter Property="Foreground" Value="#4A3708" />
+            <Setter Property="Background" Value="#F4EDDD" />
+            <Setter Property="Foreground" Value="#6B4D06" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Padding" Value="8,4" />
@@ -303,23 +319,23 @@
 
         <Style x:Key="AppDataGridRowStyle" TargetType="DataGridRow">
             <Setter Property="MinHeight" Value="25" />
-            <Setter Property="Foreground" Value="#1C2733" />
+            <Setter Property="Foreground" Value="{StaticResource AppTextBrush}" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FDF4DF" />
+                    <Setter Property="Background" Value="#FBF3E0" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#FBE9BF" />
-                    <Setter Property="Foreground" Value="#3A2B06" />
+                    <Setter Property="Background" Value="{StaticResource AppAccentSoftBrush}" />
+                    <Setter Property="Foreground" Value="#4A3708" />
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style TargetType="DataGridRow" BasedOn="{StaticResource AppDataGridRowStyle}" />
 
         <Style x:Key="AppListViewStyle" TargetType="ListView">
-            <Setter Property="Background" Value="White" />
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
@@ -347,6 +363,122 @@
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
             <Setter Property="CanContentScroll" Value="True" />
+        </Style>
+
+        <!-- ═══ شريط تمرير نحيف بلمسة ذهبية: يبدو حديثاً بدل الأشرطة الرمادية القديمة ═══ -->
+        <Style x:Key="AppScrollBarThumbStyle" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbSurface" CornerRadius="4" Background="#D8CDB6" Margin="2" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="{StaticResource AppAccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbSurface" Property="Background" Value="{StaticResource AppAccentDeepBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AppScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Width" Value="11" />
+            <Setter Property="MinWidth" Value="11" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource AppScrollBarThumbStyle}" />
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton x:Name="PageNext" Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" IsTabStop="False" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton x:Name="PagePrev" Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" IsTabStop="False" />
+                                </Track.DecreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                                <Setter TargetName="PagePrev" Property="Command" Value="ScrollBar.PageLeftCommand" />
+                                <Setter TargetName="PageNext" Property="Command" Value="ScrollBar.PageRightCommand" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="Height" Value="11" />
+                    <Setter Property="MinHeight" Value="11" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="ScrollBar" BasedOn="{StaticResource AppScrollBarStyle}" />
+
+        <!-- ═══ بطاقة موحّدة: تُستخدم في كل الشاشات بدل تكرار الحدود يدوياً ═══ -->
+        <Style x:Key="AppCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+
+        <!-- شريط عنوان قسم: سطح حبري بحدود ذهبية رقيقة -->
+        <Style x:Key="AppSectionHeaderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AppPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
+
+        <!-- عنوان رئيسي داخل الشاشة -->
+        <Style x:Key="AppPageTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- سطر توضيحي صغير -->
+        <Style x:Key="AppCaptionStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource AppMutedBrush}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <!-- رقم مالي: واضح ومحاذى -->
+        <Style x:Key="AppAmountTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        </Style>
+
+        <!-- شارة ذهبية صغيرة (عداد أو تصنيف) -->
+        <Style x:Key="AppBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AppAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppAccentLineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
         <Style TargetType="ToolTip">

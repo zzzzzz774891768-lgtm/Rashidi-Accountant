@@ -1,15 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using Microsoft.Win32;
+using Newtonsoft.Json.Linq;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -23,14 +22,9 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly FlowDocument _document;
         private readonly Action<string> _exportPdf;
         private readonly string _defaultFileName;
-        private readonly string _storeName;
-        private readonly string _storeAddress;
-        private readonly string _storePhone;
-        private readonly string _logoDataUrl;
 
         public PdfDocumentPreviewWindow(string title, string subtitle, string summary,
-            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf,
-            string storeName = null, string storeAddress = null, string storePhone = null, string logoDataUrl = null)
+            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf, JObject storeSettings = null)
         {
             Title = "معاينة المستند — " + (title ?? "تقرير");
             Width = 1180;
@@ -43,34 +37,30 @@ namespace Rashidi.Accountant.Windows.Views
             FontFamily = new FontFamily("Segoe UI");
             _exportPdf = exportPdf;
             _defaultFileName = SafeFileName(defaultFileName);
-            _storeName = String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName;
-            _storeAddress = storeAddress ?? String.Empty;
-            _storePhone = storePhone ?? String.Empty;
-            _logoDataUrl = logoDataUrl ?? String.Empty;
-            _document = BuildDocument(title, subtitle, summary, headers, rows, _storeName, _storeAddress, _storePhone, _logoDataUrl);
+            _document = BuildDocument(title, subtitle, summary, headers, rows, storeSettings);
 
             var root = new Grid { Margin = new Thickness(14) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var heading = new Border { Background = Brushes.White, BorderBrush = Brush("#E8D8B8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 8) };
+            var heading = new Border { Background = Brush("#10233F"), CornerRadius = new CornerRadius(12), Padding = new Thickness(15), Margin = new Thickness(0, 0, 0, 8) };
             var headingStack = new StackPanel();
-            headingStack.Children.Add(new TextBlock { Text = title ?? "تقرير", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#1E293B") });
-            headingStack.Children.Add(new TextBlock { Text = subtitle ?? String.Empty, FontSize = 10.5, Foreground = Brush("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
-            headingStack.Children.Add(new TextBlock { Text = summary ?? String.Empty, FontSize = 10.5, Foreground = Brush("#8A6206"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+            headingStack.Children.Add(new TextBlock { Text = title ?? "تقرير", FontSize = 21, FontWeight = FontWeights.Bold, Foreground = Brushes.White });
+            headingStack.Children.Add(new TextBlock { Text = subtitle ?? String.Empty, FontSize = 11, Foreground = Brush("#D8E4F2"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+            headingStack.Children.Add(new TextBlock { Text = summary ?? String.Empty, FontSize = 11, Foreground = Brush("#FBBF24"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0) });
             heading.Child = headingStack;
             Grid.SetRow(heading, 0);
             root.Children.Add(heading);
 
             var actions = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 8) };
             var rightActions = new StackPanel { Orientation = Orientation.Horizontal };
-            var print = new Button { Content = " معاينة ثم طباعة", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#0F172A"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+            var print = new Button { Content = "🖨 معاينة ثم طباعة", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#0F172A"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
             print.Click += Print_Click;
             rightActions.Children.Add(print);
             if (_exportPdf != null)
             {
-                var save = new Button { Content = " حفظ PDF", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+                var save = new Button { Content = "📄 حفظ PDF", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
                 save.Click += SavePdf_Click;
                 rightActions.Children.Add(save);
             }
@@ -102,17 +92,25 @@ namespace Rashidi.Accountant.Windows.Views
         }
 
         public static void ShowPreview(Window owner, string title, string subtitle, string summary,
-            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf,
-            string storeName = null, string storeAddress = null, string storePhone = null, string logoDataUrl = null)
+            IList<string> headers, IList<IList<string>> rows, string defaultFileName, Action<string> exportPdf, JObject storeSettings = null)
         {
-            var window = new PdfDocumentPreviewWindow(title, subtitle, summary, headers, rows, defaultFileName, exportPdf,
-                storeName, storeAddress, storePhone, logoDataUrl);
-            if (owner != null) window.Owner = owner;
+            var window = new PdfDocumentPreviewWindow(title, subtitle, summary, headers, rows, defaultFileName, exportPdf, storeSettings);
+            // WPF يرفض إسناد Owner لنافذة لم تُعرض بعد (كصفحة كشف الحساب المدمجة)،
+            // وهذا كان سبب خطأ تصدير PDF من شاشة الحسابات. نجرب المالك ثم الشاشة الرئيسية بهدوء.
+            var candidates = new List<Window>();
+            if (owner != null) candidates.Add(owner);
+            if (Application.Current != null && Application.Current.MainWindow != null) candidates.Add(Application.Current.MainWindow);
+            candidates.AddRange(Application.Current == null ? new List<Window>() : Application.Current.Windows.OfType<Window>());
+            foreach (var candidate in candidates)
+            {
+                if (candidate == null || ReferenceEquals(candidate, window)) continue;
+                if (!candidate.IsLoaded && !candidate.IsVisible) continue;
+                try { window.Owner = candidate; break; } catch { /* مالك غير صالح: نكمل بلا مالك */ }
+            }
             window.ShowDialog();
         }
 
-        private FlowDocument BuildDocument(string title, string subtitle, string summary, IList<string> headers, IList<IList<string>> rows,
-            string storeName, string storeAddress, string storePhone, string logoDataUrl)
+        private FlowDocument BuildDocument(string title, string subtitle, string summary, IList<string> headers, IList<IList<string>> rows, JObject storeSettings)
         {
             var document = new FlowDocument
             {
@@ -127,37 +125,45 @@ namespace Rashidi.Accountant.Windows.Views
                 Background = Brushes.White
             };
 
-            var headerGrid = new Grid { Width = 737.70, Height = 118, FlowDirection = FlowDirection.RightToLeft, Margin = new Thickness(0) };
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var storePanel = new StackPanel { Margin = new Thickness(8, 8, 8, 4), VerticalAlignment = VerticalAlignment.Center };
-            storePanel.Children.Add(new TextBlock { Text = storeName ?? "محاسب الراشدي", FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brush("#1E293B"), TextAlignment = TextAlignment.Right });
-            storePanel.Children.Add(new TextBlock { Text = storeAddress ?? String.Empty, FontSize = 9, Foreground = Brush("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-            storePanel.Children.Add(new TextBlock { Text = String.IsNullOrWhiteSpace(storePhone) ? String.Empty : "الهاتف: " + storePhone, FontSize = 9, Foreground = Brush("#64748B"), Margin = new Thickness(0, 2, 0, 0) });
-            storePanel.Children.Add(new TextBlock { Text = "صفحة 1 — معاينة", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brush("#A57916"), Margin = new Thickness(0, 5, 0, 0) });
-            Grid.SetColumn(storePanel, 0);
-            headerGrid.Children.Add(storePanel);
+            var storeName = First(storeSettings, "name", "storeName");
+            if (String.IsNullOrWhiteSpace(storeName)) storeName = "محاسب الراشدي";
+            var storeAddress = First(storeSettings, "address");
+            var storePhone = First(storeSettings, "phone");
+            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"] == null ? null : storeSettings["logoDataUrl"].ToString());
 
-            var logoEllipse = new Ellipse { Width = 72, Height = 72, Stroke = Brush("#B4851E"), StrokeThickness = 1.8, Fill = Brush("#FAF7EF"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var previewLogo = DecodeLogo(logoDataUrl);
-            if (previewLogo != null) logoEllipse.Fill = new ImageBrush(previewLogo) { Stretch = Stretch.UniformToFill };
-            Grid.SetColumn(logoEllipse, 1);
-            headerGrid.Children.Add(logoEllipse);
+            // ═══ ترويسة المستند: الشعار فوق، المحل يميناً، العميل/الفترة يساراً ═══
+            if (logo != null)
+            {
+                var logoBlock = new BlockUIContainer(new Image { Source = logo, Height = 50, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center })
+                { Margin = new Thickness(0, 0, 0, 4) };
+                document.Blocks.Add(logoBlock);
+            }
+            document.Blocks.Add(new Paragraph(new Run(storeName))
+            { FontSize = 15, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = Brushes.White,
+              Background = Brush("#0F172A"), Padding = new Thickness(0, 4, 0, 4), Margin = new Thickness(0, 0, 0, 5) });
 
-            var reportPanel = new StackPanel { Margin = new Thickness(8, 8, 8, 4), VerticalAlignment = VerticalAlignment.Center };
-            reportPanel.Children.Add(new TextBlock { Text = title ?? "تقرير", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = Brush("#1E293B"), TextWrapping = TextWrapping.Wrap });
-            reportPanel.Children.Add(new TextBlock { Text = subtitle ?? String.Empty, FontSize = 9, Foreground = Brush("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-            reportPanel.Children.Add(new TextBlock { Text = "التاريخ: " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), FontSize = 9, Foreground = Brush("#1E293B"), Margin = new Thickness(0, 4, 0, 0) });
-            reportPanel.Children.Add(new TextBlock { Text = "عدد البنود: " + (rows == null ? 0 : rows.Count).ToString("N0", CultureInfo.InvariantCulture), FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brush("#A57916"), Margin = new Thickness(0, 2, 0, 0) });
-            Grid.SetColumn(reportPanel, 2);
-            headerGrid.Children.Add(reportPanel);
-            var headerBorder = new Border { Background = Brushes.White, BorderBrush = Brush("#E8D8B8"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, 5), Child = headerGrid };
-            document.Blocks.Add(new BlockUIContainer(headerBorder) { Margin = new Thickness(0, 0, 0, 8) });
+            var letterhead = new Table { CellSpacing = 0, BorderThickness = new Thickness(0), FlowDirection = FlowDirection.RightToLeft };
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(50, GridUnitType.Star) });
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(2, GridUnitType.Star) });
+            letterhead.Columns.Add(new TableColumn { Width = new GridLength(48, GridUnitType.Star) });
+            var headRow = new TableRow();
+            headRow.Cells.Add(InfoCell("بيانات المحل", new[] { storeName, "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress), "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone) }));
+            headRow.Cells.Add(new TableCell(new Paragraph()) { Padding = new Thickness(0), BorderThickness = new Thickness(0) });
+            var partyLines = new List<string>();
+            foreach (var part in (subtitle ?? String.Empty).Split(new[] { '•' }, StringSplitOptions.RemoveEmptyEntries))
+                if (part.Trim().Length > 0) partyLines.Add(part.Trim());
+            if (partyLines.Count == 0) partyLines.Add("لا توجد بيانات طرف محددة");
+            partyLines.Add("المستند: " + (String.IsNullOrWhiteSpace(title) ? "تقرير" : title));
+            if (!String.IsNullOrWhiteSpace(summary)) partyLines.Add(summary);
+            headRow.Cells.Add(InfoCell("بيانات الحساب / المستند", partyLines.ToArray()));
+            var headGroup = new TableRowGroup();
+            headGroup.Rows.Add(headRow);
+            letterhead.RowGroups.Add(headGroup);
+            letterhead.Margin = new Thickness(0, 0, 0, 8);
+            document.Blocks.Add(letterhead);
 
-            var safeHeaders = headers == null || headers.Count == 0 ? new List<string> { "البيان" } : headers.Select(NormalizeDigits).ToList();
-            var safeRows = rows == null ? new List<IList<string>>() : rows.Where(x => x != null).Select(x => (IList<string>)x.Select(NormalizeDigits).ToList()).ToList();
-            EnsureSerialColumn(safeHeaders, safeRows);
+            var safeHeaders = headers == null || headers.Count == 0 ? new List<string> { "البيان" } : headers.ToList();
+            var safeRows = rows == null ? new List<IList<string>>() : rows.Where(x => x != null).ToList();
             var contentWidth = 737.70;
             var weights = safeHeaders.Select((header, index) => ColumnWeight(header, index, safeHeaders.Count)).ToList();
             var totalWeight = Math.Max(1.0, weights.Sum());
@@ -178,34 +184,48 @@ namespace Rashidi.Accountant.Windows.Views
             if (safeRows.Count == 0) bodyGroup.Rows.Add(CreateRow(new[] { "لا توجد سجلات مطابقة" }, safeHeaders, false, 0, safeHeaders.Count));
             table.RowGroups.Add(bodyGroup);
             document.Blocks.Add(table);
-
-            var summaryText = String.IsNullOrWhiteSpace(summary) ? "اكتمل عرض جميع السجلات." : NormalizeDigits(summary);
-            var summaryPanel = new Border { Background = Brush("#FEF3C7"), BorderBrush = Brush("#D6B35A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(9), Margin = new Thickness(0, 10, 0, 7) };
-            summaryPanel.Child = new TextBlock { Text = summaryText, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brush("#1F2937"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right };
-            document.Blocks.Add(new BlockUIContainer(summaryPanel));
-
-            var signatures = new Grid { Width = 737.70, Height = 55, FlowDirection = FlowDirection.RightToLeft };
-            signatures.ColumnDefinitions.Add(new ColumnDefinition());
-            signatures.ColumnDefinitions.Add(new ColumnDefinition());
-            var managementSignature = SignaturePreviewBlock("توقيع المحاسب / الإدارة");
-            var stampSignature = SignaturePreviewBlock("الختم والاعتماد");
-            Grid.SetColumn(managementSignature, 0); Grid.SetColumn(stampSignature, 1);
-            signatures.Children.Add(managementSignature); signatures.Children.Add(stampSignature);
-            document.Blocks.Add(new BlockUIContainer(signatures));
-            document.Blocks.Add(new Paragraph(new Run("تاريخ المعاينة: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)))
-            { FontSize = 8, Foreground = Brush("#64748B"), TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 8, 0, 0) });
+            document.Blocks.Add(new Paragraph(new Run("تاريخ المعاينة: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm")))
+            { FontSize = 8, Foreground = Brush("#64748B"), TextAlignment = TextAlignment.Left, Margin = new Thickness(0, 10, 0, 0) });
             return document;
         }
 
-        private static Border SignaturePreviewBlock(string label)
+        /// <summary>لوحة بيانات داخل الترويسة بإطار ذهبي خفيف.</summary>
+        private static TableCell InfoCell(string label, string[] lines)
         {
-            var stack = new StackPanel { Margin = new Thickness(12, 4, 12, 0) };
-            stack.Children.Add(new Border { BorderBrush = Brush("#334155"), BorderThickness = new Thickness(0, 0, 0, 1), Height = 22 });
-            stack.Children.Add(new TextBlock { Text = label, FontSize = 8.5, Foreground = Brush("#475569"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
-            return new Border { Child = stack };
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = label, FontSize = 8.6, FontWeight = FontWeights.Bold, Foreground = Brush("#9C6F06"), Margin = new Thickness(0, 0, 0, 2) });
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (String.IsNullOrWhiteSpace(lines[index])) continue;
+                stack.Children.Add(new TextBlock
+                {
+                    Text = lines[index], FontSize = index == 0 ? 9.6 : 8.8, TextWrapping = TextWrapping.Wrap,
+                    FontWeight = index == 0 ? FontWeights.Bold : FontWeights.Normal,
+                    Foreground = Brushes.Black, FlowDirection = FlowDirection.RightToLeft, TextAlignment = TextAlignment.Right
+                });
+            }
+            var paragraph = new Paragraph { Margin = new Thickness(0), TextAlignment = TextAlignment.Right };
+            paragraph.Inlines.Add(new InlineUIContainer(stack) { BaselineAlignment = BaselineAlignment.Center });
+            return new TableCell(paragraph)
+            {
+                Padding = new Thickness(7), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(0.9),
+                Background = Brush("#FCF9F3")
+            };
         }
 
-        private static BitmapImage DecodeLogo(string dataUrl)
+        private static string First(JObject store, params string[] keys)
+        {
+            if (store == null) return String.Empty;
+            foreach (var key in keys)
+            {
+                if (store[key] == null || store[key].Type == JTokenType.Null) continue;
+                var value = store[key].ToString().Trim();
+                if (value.Length > 0 && value != "—") return value;
+            }
+            return String.Empty;
+        }
+
+        private static BitmapSource DecodeLogo(string dataUrl)
         {
             if (String.IsNullOrWhiteSpace(dataUrl)) return null;
             var marker = dataUrl.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
@@ -213,40 +233,15 @@ namespace Rashidi.Accountant.Windows.Views
             try
             {
                 var bytes = Convert.FromBase64String(dataUrl.Substring(marker + 7));
-                var bitmap = new BitmapImage();
+                var image = new BitmapImage();
                 using (var stream = new MemoryStream(bytes))
-                { bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.DecodePixelWidth = 256; bitmap.EndInit(); bitmap.Freeze(); }
-                return bitmap;
+                {
+                    image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream;
+                    image.DecodePixelWidth = 240; image.EndInit(); image.Freeze();
+                }
+                return image;
             }
             catch { return null; }
-        }
-
-        private static bool LooksLikeIsoDate(string value)
-        {
-            return value != null && value.Length >= 10 && value[0] >= '0' && value[0] <= '9' &&
-                value[1] >= '0' && value[1] <= '9' && value[2] >= '0' && value[2] <= '9' &&
-                value[3] >= '0' && value[3] <= '9' && value[4] == '-' && value[7] == '-';
-        }
-
-        private static string NormalizeDigits(string value)
-        {
-            if (String.IsNullOrEmpty(value)) return String.Empty;
-            var chars = value.ToCharArray();
-            for (var i = 0; i < chars.Length; i++)
-            {
-                if (chars[i] >= '\u0660' && chars[i] <= '\u0669') chars[i] = (char)('0' + chars[i] - '\u0660');
-                else if (chars[i] >= '\u06F0' && chars[i] <= '\u06F9') chars[i] = (char)('0' + chars[i] - '\u06F0');
-            }
-            return new string(chars);
-        }
-
-        private static void EnsureSerialColumn(IList<string> headers, IList<IList<string>> rows)
-        {
-            var serialIndex = -1;
-            for (var i = 0; i < headers.Count; i++) if (headers[i] == "م" || headers[i] == "#") { serialIndex = i; break; }
-            if (serialIndex < 0) { headers.Insert(0, "م"); serialIndex = 0; }
-            for (var i = 0; i < rows.Count; i++)
-                if (rows[i] != null && rows[i].Count == headers.Count - 1) rows[i].Insert(serialIndex, (i + 1).ToString(CultureInfo.InvariantCulture));
         }
 
         private static TableRow CreateRow(IList<string> values, IList<string> headers, bool header, int index, int columnCount)
@@ -265,15 +260,13 @@ namespace Rashidi.Accountant.Windows.Views
             for (var i = 0; i < columnCount; i++)
             {
                 var text = values != null && i < values.Count ? values[i] ?? String.Empty : String.Empty;
-                var headerText = headers != null && i < headers.Count ? headers[i] : String.Empty;
                 var paragraph = new Paragraph(new Run(text))
                 {
                     Margin = new Thickness(0),
                     FontSize = header ? headerFont : bodyFont,
                     LineHeight = (header ? headerFont : bodyFont) + 3,
                     FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal,
-                    TextAlignment = header ? TextAlignment.Center : CellAlignment(headerText, text),
-                    FlowDirection = LooksLikeIsoDate(text) && headerText.IndexOf("التاريخ", StringComparison.Ordinal) >= 0 ? FlowDirection.LeftToRight : FlowDirection.RightToLeft,
+                    TextAlignment = header ? TextAlignment.Center : CellAlignment(headers != null && i < headers.Count ? headers[i] : String.Empty, text),
                     Foreground = Brushes.Black
                 };
                 var cellBackground = background;
@@ -304,7 +297,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (h == "م" || h == "#" || new[] { "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "العدد", "الهاتف", "الحالة" }.Any(token => h.Contains(token)))
                 return TextAlignment.Center;
             var text = (value ?? String.Empty).Trim();
-            if (text == "-" || text == "" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0)))
+            if (text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0)))
                 return TextAlignment.Center;
             return TextAlignment.Right;
         }
@@ -333,7 +326,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تعذر حفظ PDF: " + ex.GetBaseException().Message, "حفظ PDF", MessageBoxButton.OK, MessageBoxImage.Error);
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر حفظ PDF", ex, "تعذر حفظ PDF. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى.");
             }
         }
 
@@ -350,7 +343,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("تعذرت الطباعة من المعاينة: " + ex.GetBaseException().Message, "الطباعة", MessageBoxButton.OK, MessageBoxImage.Error);
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذرت الطباعة من المعاينة", ex, "تعذرت الطباعة من المعاينة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى.");
             }
         }
 
@@ -369,7 +362,7 @@ namespace Rashidi.Accountant.Windows.Views
         private static string SafeFileName(string value)
         {
             var text = String.IsNullOrWhiteSpace(value) ? "تقرير.pdf" : value.Trim();
-            var invalid = System.IO.Path.GetInvalidFileNameChars();
+            var invalid = Path.GetInvalidFileNameChars();
             text = new string(text.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
             return text.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? text : text + ".pdf";
         }

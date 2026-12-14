@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net;
 using System.Threading.Tasks;
@@ -30,9 +30,9 @@ namespace Rashidi.Accountant.Windows
             e.Handled = true;
             try
             {
-                MessageBox.Show("حدث خطأ غير متوقع، وتم منع إغلاق واجهة البرنامج. احفظ عملك ثم أعد المحاولة.\n\nالتفاصيل: " +
-                    (e.Exception == null ? "غير متاحة" : e.Exception.GetBaseException().Message),
-                    "محاسب الراشدي - خطأ غير متوقع", MessageBoxButton.OK, MessageBoxImage.Error);
+                // رسالة عربية مفهومة + زر نسخ التفاصيل، بدل نص الاستثناء الإنجليزي الخام.
+                Rashidi.Accountant.Windows.Services.ErrorReporter.Report("خطأ غير متوقع في الواجهة", e.Exception,
+                    "حدث خطأ غير متوقع، وتم منع إغلاق البرنامج. بياناتك سليمة. احفظ عملك ثم أعد المحاولة.");
             }
             catch { /* لا نسمح لفشل عرض الرسالة بإخفاء الخطأ الأصلي. */ }
         }

@@ -16,7 +16,7 @@ namespace Rashidi.Accountant.Windows.Services
     /// Optional phone-service tools. All command execution is asynchronous, line-streamed,
     /// cancellable and time-bounded for low-memory Windows 7 x86 computers.
     /// </summary>
-    public sealed class PhoneProgrammingService
+    public sealed partial class PhoneProgrammingService
     {
         private readonly string _root;
         private readonly DeviceToolsService _deviceTools;
@@ -72,20 +72,41 @@ namespace Rashidi.Accountant.Windows.Services
                 SerialNumber = serialNumber,
                 BatterySummary = SafeOutput(battery)
             };
+            var model = ExtractProperty(properties.Output, "ro.product.model");
+            var manufacturer = ExtractProperty(properties.Output, "ro.product.manufacturer");
             var result = new StringBuilder();
-            result.AppendLine("=== خصائص Android ===");
-            AppendProperty(result, properties.Output, "ro.product.model", "الموديل");
-            AppendProperty(result, properties.Output, "ro.product.manufacturer", "الشركة");
-            AppendProperty(result, properties.Output, "ro.product.device", "اسم الجهاز");
-            AppendProperty(result, properties.Output, "ro.board.platform", "منصة اللوحة");
-            AppendProperty(result, properties.Output, "ro.hardware", "Hardware");
-            AppendProperty(result, properties.Output, "ro.build.version.release", "إصدار Android");
-            AppendProperty(result, properties.Output, "ro.build.version.sdk", "API Level");
-            result.AppendLine("الرقم التسلسلي: " + serialNumber);
-            result.AppendLine("\n=== البطارية والحرارة ===\n" + SafeOutput(battery));
-            result.AppendLine("\n=== الذاكرة ===\n" + SafeOutput(memory));
-            result.AppendLine("\n=== التخزين /data ===\n" + SafeOutput(storage));
-            result.AppendLine("\n=== حالة الشبكة ===\n" + SelectNetworkLines(SafeOutput(network)));
+            result.AppendLine("=== ملخص نتيجة الفحص ===");
+            result.AppendLine("تم الاتصال بالهاتف وقراءة بياناته بنجاح. النتيجة باختصار:");
+            result.AppendLine("• الهاتف: " + DescribeValue(manufacturer, "الشركة غير معروفة") + " — " + DescribeValue(model, "الموديل غير معروف"));
+            result.AppendLine("• إصدار أندرويد: " + DescribeValue(ExtractProperty(properties.Output, "ro.build.version.release"), "غير معروف"));
+            result.AppendLine("• الرقم التسلسلي: " + DescribeValue(serialNumber, "غير متاح"));
+            result.AppendLine("• المعالج: " + DescribeValue(DetectProcessor(board, hardware), "غير معروف"));
+            result.AppendLine("• البطارية: " + DescribeBatterySummary(battery.Output));
+            result.AppendLine("• الذاكرة: " + DescribeMemory(memory.Output));
+            result.AppendLine("• التخزين الداخلي (/data): " + DescribeStorage(storage.Output));
+            result.AppendLine("• الشبكة: " + (network.Success ? SelectNetworkLines(SafeOutput(network)) : "لم تُقرأ بيانات الشبكة"));
+            result.AppendLine();
+            result.AppendLine("=== تفاصيل الفحص ===");
+            result.AppendLine("الموديل: " + DescribeValue(model, "غير متاح"));
+            result.AppendLine("الشركة المصنعة: " + DescribeValue(manufacturer, "غير متاح"));
+            result.AppendLine("اسم الجهاز الداخلي: " + DescribeValue(ExtractProperty(properties.Output, "ro.product.device"), "غير متاح"));
+            result.AppendLine("منصة اللوحة: " + DescribeValue(board, "غير متاح"));
+            result.AppendLine("نوع العتاد (Hardware): " + DescribeValue(hardware, "غير متاح"));
+            result.AppendLine("إصدار أندرويد: " + DescribeValue(ExtractProperty(properties.Output, "ro.build.version.release"), "غير متاح"));
+            result.AppendLine("مستوى واجهة البرمجة (API): " + DescribeValue(ExtractProperty(properties.Output, "ro.build.version.sdk"), "غير متاح"));
+            result.AppendLine("الرقم التسلسلي: " + DescribeValue(serialNumber, "غير متاح"));
+            result.AppendLine();
+            result.AppendLine("=== البطارية ===");
+            result.AppendLine(DescribeBattery(battery.Output));
+            result.AppendLine();
+            result.AppendLine("=== الذاكرة (RAM) ===");
+            result.AppendLine(DescribeMemory(memory.Output));
+            result.AppendLine();
+            result.AppendLine("=== مساحة التخزين ===");
+            result.AppendLine(DescribeStorage(storage.Output));
+            result.AppendLine();
+            result.AppendLine("=== حالة الشبكة والاتصال ===");
+            result.AppendLine(network.Success ? SelectNetworkLines(SafeOutput(network)) : "لم تُقرأ بيانات الشبكة من الهاتف.");
             return PhoneToolResult.SuccessResult(result.ToString());
         }
 
@@ -119,8 +140,12 @@ namespace Rashidi.Accountant.Windows.Services
             var product = await RunProcessAsync(fastboot, "-s " + Quote(serial) + " getvar product", 15000, token, output).ConfigureAwait(false);
             var unlocked = await RunProcessAsync(fastboot, "-s " + Quote(serial) + " getvar unlocked", 15000, token, output).ConfigureAwait(false);
             var secure = await RunProcessAsync(fastboot, "-s " + Quote(serial) + " getvar secure", 15000, token, output).ConfigureAwait(false);
-            var info = "Serial: " + serial + Environment.NewLine + "Product: " + SafeOutput(product) + Environment.NewLine +
-                       "Unlocked: " + SafeOutput(unlocked) + Environment.NewLine + "Secure: " + SafeOutput(secure);
+            var info = "=== معلومات وضع Bootloader (Fastboot) ===" + Environment.NewLine +
+                       "• الرقم التسلسلي: " + serial + Environment.NewLine +
+                       "• اسم المنتج/الطراز (Product): " + DescribeFastbootValue(product.Output, "غير معروف") + Environment.NewLine +
+                       "• حالة فتح Bootloader (Unlocked): " + DescribeFastbootValue(unlocked.Output, "غير معروفة") + Environment.NewLine +
+                       "• حالة الحماية (Secure): " + DescribeFastbootValue(secure.Output, "غير معروفة") + Environment.NewLine +
+                       "• النتيجة: تم الاتصال بالهاتف في وضع Fastboot وقراءة بياناته. لا يتيح Fastboot قراءة الأسماء التجارية؛ استخدم تبويب Android / ADB لقراءة تفاصيل الجهاز الكاملة بعد الإقلاع.";
             return new PhoneToolResult { Success = product.Success, Output = info, DeviceSerial = serial };
         }
 
@@ -343,6 +368,279 @@ namespace Rashidi.Accountant.Windows.Services
             };
         }
 
+        /// <summary>جلب قائمة التطبيقات المثبّتة مع أسمائها المعروضة (بالعربية إن وُجدت).</summary>
+        public async Task<PhoneToolResult> ListInstalledAppsAsync(CancellationToken token, Action<string> output)
+        {
+            var packages = await ListPackageNamesInternalAsync(token, output, "shell pm list packages -3").ConfigureAwait(false);
+            if (!packages.Success) return packages;
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var labels = await RunAdbAsync("shell pm list packages --show-label", 30000, token, output).ConfigureAwait(false);
+            if (labels.Success)
+            {
+                foreach (var line in labels.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var trimmed = line.Trim();
+                    if (!trimmed.StartsWith("package:", StringComparison.OrdinalIgnoreCase)) continue;
+                    var body = trimmed.Substring("package:".Length);
+                    var cut = body.IndexOfAny(new[] { ' ', '=' });
+                    if (cut <= 0) continue;
+                    var name = body.Substring(0, cut).Trim().TrimEnd(':');
+                    var label = body.Substring(cut + 1).Trim().TrimStart('\'').TrimEnd('\'');
+                    if (name.Length > 0 && label.Length > 0) names[name] = label;
+                }
+            }
+            var packageList = packages.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+            var lines = new List<string>();
+            foreach (var pkg in packageList)
+            {
+                string label;
+                names.TryGetValue(pkg, out label);
+                lines.Add((String.IsNullOrWhiteSpace(label) ? "" : label + "  |  ") + pkg);
+            }
+            return PhoneToolResult.SuccessResult(String.Join(Environment.NewLine, lines));
+        }
+
+        // يعيد أسماء الحزم فقط (سطر لكل حزمة) لاستخدامها في نافذة اختيار التطبيقات.
+        public async Task<PhoneToolResult> ListPackageNamesAsync(CancellationToken token, Action<string> output)
+        {
+            return await ListPackageNamesInternalAsync(token, output, "shell pm list packages -3").ConfigureAwait(false);
+        }
+
+        private async Task<PhoneToolResult> ListPackageNamesInternalAsync(CancellationToken token, Action<string> output, string command)
+        {
+            var list = await RunAdbAsync(command, 30000, token, output).ConfigureAwait(false);
+            if (!list.Success) return list;
+            var names = list.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => x.StartsWith("package:", StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.Substring("package:".Length).Trim())
+                .Where(x => x.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (names.Count == 0) return PhoneToolResult.Failed("لم يتم العثور على تطبيقات مثبتة للمستخدم على الهاتف. تأكد من تفعيل تصحيح USB والسماح للكمبيوتر.");
+            return PhoneToolResult.SuccessResult(String.Join(Environment.NewLine, names));
+        }
+
+        /// <summary>
+        /// إعادة ضبط المصنع الكاملة عبر Fastboot: يمسح userdata وcache (وmetadata إن وُجدت)
+        /// ثم يعيد التشغيل. يتطلب جهاز Fastboot واحداً ومطابقة الرقم التسلسلي.
+        /// </summary>
+        public async Task<PhoneToolResult> FactoryResetFastbootAsync(string approvedSerial, CancellationToken token, Action<string> output)
+        {
+            var fastboot = FindTool("PlatformTools", "fastboot.exe");
+            if (fastboot == null) return PhoneToolResult.Failed("أداة Fastboot غير متوفرة في Tools\\PlatformTools.");
+            var devices = await RunProcessAsync(fastboot, "devices", 15000, token, output).ConfigureAwait(false);
+            if (!devices.Success) return devices;
+            var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2).ToList();
+            if (rows.Count != 1 || !String.Equals(rows[0][0], approvedSerial, StringComparison.OrdinalIgnoreCase))
+                return PhoneToolResult.Failed("تغير جهاز Fastboot بعد التأكيد. ألغيت عملية إعادة الضبط دون مسح.");
+            var product = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " getvar product", 15000, token, output).ConfigureAwait(false);
+            if (!product.Success || String.IsNullOrWhiteSpace(product.Output)) return PhoneToolResult.Failed("تعذر التحقق من المنتج؛ لم تُنفّذ إعادة الضبط.");
+            var erase = new StringBuilder();
+            var ok = true;
+            foreach (var target in new[] { "userdata", "cache" })
+            {
+                token.ThrowIfCancellationRequested();
+                var result = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " erase " + target, 180000, token, output).ConfigureAwait(false);
+                erase.AppendLine("مسح " + target + ": " + (result.Success ? "تم" : "لم يتم") + " " + SafeOutput(result));
+                if (result.WasCancelled || result.TimedOut) return result;
+                if (!result.Success) ok = false;
+            }
+            await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " erase metadata", 60000, token, output).ConfigureAwait(false);
+            if (!ok)
+                return new PhoneToolResult { Success = false, Output = erase.ToString(), ErrorMessage = "لم تكتمل عملية إعادة ضبط المصنع؛ راجع السجل." };
+            var reboot = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " reboot", 30000, token, output).ConfigureAwait(false);
+            erase.AppendLine("إعادة تشغيل الهاتف: " + (reboot.Success ? "تم" : "لم يتم") + " " + SafeOutput(reboot));
+            return new PhoneToolResult { Success = reboot.Success, Output = erase.ToString() + Environment.NewLine + "اكتملت إعادة ضبط المصنع. عند إعادة تشغيل الهاتف سيطلب الإعداد الأولي.", DeviceSerial = approvedSerial };
+        }
+
+        /// <summary>
+        /// إعادة ضبط المصنع بدون Fastboot عبر ADB (يعمل على أجهزة كثيرة) ثم إعادة التشغيل.
+        /// </summary>
+        public async Task<PhoneToolResult> FactoryResetAdbAsync(CancellationToken token, Action<string> output)
+        {
+            var reset = await RunAdbAsync("shell am broadcast -p android --receiver-foreground -a android.intent.action.FACTORY_RESET", 20000, token, output).ConfigureAwait(false);
+            if (reset.Success && SafeOutput(reset).IndexOf("result=-1", StringComparison.OrdinalIgnoreCase) < 0 &&
+                SafeOutput(reset).IndexOf("Permission Denial", StringComparison.OrdinalIgnoreCase) < 0)
+                return reset;
+            var fallback = await RunAdbAsync("shell broadcast -a android.intent.action.MASTER_CLEAR", 20000, token, output).ConfigureAwait(false);
+            if (fallback.Success) return fallback;
+            return PhoneToolResult.Failed("لم يسمح الهاتف بإعادة ضبط المصنع عبر ADB. استخدم «إعادة ضبط المصنع (Fastboot)» من تبويب Fastboot. " + SafeOutput(fallback));
+        }
+
+        private static string DescribeValue(string value, string fallback)
+        {
+            return String.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+        }
+
+        private static string DescribeBatterySummary(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return "لم تُقرأ";
+            var level = Regex.Match(text, @"level:\s*(?<v>\d+)", RegexOptions.IgnoreCase);
+            var status = Regex.Match(text, @"status:\s*(?<v>\d+)", RegexOptions.IgnoreCase);
+            var temp = Regex.Match(text, @"temperature:\s*(?<v>\d+)", RegexOptions.IgnoreCase);
+            var parts = new List<string>();
+            if (level.Success) parts.Add("نسبة الشحن " + level.Groups["v"].Value + "%");
+            if (status.Success) parts.Add(ArabicBatteryStatus(status.Groups["v"].Value));
+            if (temp.Success) parts.Add("الحرارة " + ArabicTemperature(temp.Groups["v"].Value));
+            return parts.Count == 0 ? FirstMeaningfulLine(text) : String.Join(" — ", parts);
+        }
+
+        private static string FirstMeaningfulLine(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return String.Empty;
+            foreach (var raw in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0) continue;
+                if (line.StartsWith("Current Battery Service state", StringComparison.OrdinalIgnoreCase)) continue;
+                return line;
+            }
+            return String.Empty;
+        }
+
+        // بطارية: يترجم حقول dumpsys battery الشائعة إلى عربية مفهومة.
+        private static string DescribeBattery(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return "لم تُقرأ بيانات البطارية.";
+            var lines = new List<string>();
+            foreach (var raw in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("Current Battery Service state", StringComparison.OrdinalIgnoreCase)) continue;
+                var parts = line.Split(new[] { ':' }, 2);
+                if (parts.Length < 2) { lines.Add("• " + line); continue; }
+                var key = parts[0].Trim().ToLowerInvariant();
+                var val = parts[1].Trim();
+                switch (key)
+                {
+                    case "ac powered": lines.Add("• موصول بالكهرباء (AC): " + ArabicYesNo(val)); break;
+                    case "usb powered": lines.Add("• موصول بمنفذ USB: " + ArabicYesNo(val)); break;
+                    case "wireless powered": lines.Add("• شحن لاسلكي: " + ArabicYesNo(val)); break;
+                    case "status": lines.Add("• حالة الشحن: " + ArabicBatteryStatus(val)); break;
+                    case "health": lines.Add("• حالة البطارية: " + ArabicBatteryHealth(val)); break;
+                    case "present": lines.Add("• البطارية موجودة: " + ArabicYesNo(val)); break;
+                    case "level": lines.Add("• نسبة الشحن: " + val + "%"); break;
+                    case "voltage": lines.Add("• الجهد: " + val + " ملي فولت"); break;
+                    case "temperature": lines.Add("• الحرارة: " + ArabicTemperature(val)); break;
+                    case "technology": lines.Add("• نوع البطارية: " + val); break;
+                    default: lines.Add("• " + parts[0].Trim() + ": " + val); break;
+                }
+            }
+            return lines.Count == 0 ? "لم تُقرأ بيانات البطارية." : String.Join(Environment.NewLine, lines);
+        }
+
+
+        private static string ArabicYesNo(string value)
+        {
+            var v = (value ?? String.Empty).Trim();
+            return v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) ? "نعم" : "لا";
+        }
+
+        private static string ArabicBatteryStatus(string value)
+        {
+            switch ((value ?? String.Empty).Trim().ToLowerInvariant())
+            {
+                case "1": case "unknown": return "غير معروفة";
+                case "2": case "charging": return "جارٍ الشحن";
+                case "3": case "discharging": return "يُستهلك (لا يشحن)";
+                case "4": case "not charging": return "موصول لكن لا يشحن";
+                case "5": case "full": return "ممتلئة";
+                default: return value;
+            }
+        }
+
+        private static string ArabicBatteryHealth(string value)
+        {
+            switch ((value ?? String.Empty).Trim().ToLowerInvariant())
+            {
+                case "1": case "unknown": return "غير معروفة";
+                case "2": case "good": return "جيدة";
+                case "3": case "overheat": return "ساخنة";
+                case "4": case "dead": return "تالفة";
+                case "5": case "over voltage": return "جهد زائد";
+                case "6": case "unspecified failure": return "عطل غير محدد";
+                case "7": case "cold": return "باردة";
+                default: return value;
+            }
+        }
+
+        private static string ArabicTemperature(string value)
+        {
+            double tenths;
+            if (Double.TryParse((value ?? String.Empty).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out tenths))
+                return (tenths / 10d).ToString("0.0", CultureInfo.InvariantCulture) + " درجة مئوية";
+            return value;
+        }
+
+        // ذاكرة: يقرأ إجمالي/المتاح من dumpsys meminfo ويعرضه بالعربية.
+        private static string DescribeMemory(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return "لم تُقرأ بيانات الذاكرة.";
+            var lines = new List<string>();
+            var total = Regex.Match(text, @"Total RAM:\s*(?<v>[0-9,]+\s*[A-Za-z]*)", RegexOptions.IgnoreCase);
+            var free = Regex.Match(text, @"Free RAM:\s*(?<v>[0-9,]+\s*[A-Za-z]*)", RegexOptions.IgnoreCase);
+            var used = Regex.Match(text, @"Used RAM:\s*(?<v>[0-9,]+\s*[A-Za-z]*)", RegexOptions.IgnoreCase);
+            if (total.Success) lines.Add("• إجمالي الذاكرة: " + total.Groups["v"].Value.Trim());
+            if (used.Success) lines.Add("• الذاكرة المستخدمة: " + used.Groups["v"].Value.Trim());
+            if (free.Success) lines.Add("• الذاكرة المتاحة: " + free.Groups["v"].Value.Trim());
+            var lost = Regex.Match(text, @"Lost RAM:\s*(?<v>[0-9,]+\s*[A-Za-z]*)", RegexOptions.IgnoreCase);
+            if (lost.Success) lines.Add("• الذاكرة المفقودة: " + lost.Groups["v"].Value.Trim());
+            var apps = Regex.Match(text, @"(?<v>[0-9]+)\s+processes", RegexOptions.IgnoreCase);
+            if (apps.Success) lines.Add("• التطبيقات قيد التشغيل: " + apps.Groups["v"].Value.Trim());
+            return lines.Count == 0 ? "تعذر استخراج ملخص الذاكرة؛ الجهاز لم يعرض الأرقام المتوقعة." : String.Join(Environment.NewLine, lines);
+        }
+
+        // تخزين: يترجم سطر df /data إلى مساحة كلية/مستخدمة/متاحة.
+        private static string DescribeStorage(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return "لم تُقرأ بيانات التخزين.";
+            var row = Regex.Match(text, @"^(?<fs>\S+)\s+(?<blocks>\d+)\s+(?<used>\d+)\s+(?<avail>\d+)\s+(?<pct>\d+)%\s+(?<mount>\S+)", RegexOptions.Multiline);
+            if (!row.Success) return "التخزين /data: " + SafeOutput(new PhoneToolResult { Output = text });
+            var blocks = ParseLong(row.Groups["blocks"].Value);
+            var used = ParseLong(row.Groups["used"].Value);
+            var avail = ParseLong(row.Groups["avail"].Value);
+            var pct = row.Groups["pct"].Value;
+            return "• المساحة الكلية: " + FormatSize(blocks) + Environment.NewLine +
+                   "• المستخدمة: " + FormatSize(used) + " (" + pct + "%)" + Environment.NewLine +
+                   "• المتاحة: " + FormatSize(avail);
+        }
+
+        private static long ParseLong(string value)
+        {
+            long parsed;
+            return Int64.TryParse((value ?? String.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed) ? parsed : 0;
+        }
+
+        private static string FormatSize(long kilobytes)
+        {
+            if (kilobytes <= 0) return "غير معروف";
+            var bytes = kilobytes * 1024d;
+            if (bytes >= 1024d * 1024d * 1024d) return (bytes / (1024d * 1024d * 1024d)).ToString("0.00", CultureInfo.InvariantCulture) + " جيجابايت";
+            if (bytes >= 1024d * 1024d) return (bytes / (1024d * 1024d)).ToString("0.0", CultureInfo.InvariantCulture) + " ميجابايت";
+            return (bytes / 1024d).ToString("0.0", CultureInfo.InvariantCulture) + " كيلوبايت";
+        }
+
+        // يقرأ قيمة getvar من مخرجات fastboot (السطر الذي يحتوي على colon) ويترجمها للعربية.
+        private static string DescribeFastbootValue(string output, string fallback)
+        {
+            if (String.IsNullOrWhiteSpace(output)) return fallback;
+            var line = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .FirstOrDefault(x => x.IndexOf(':') > 0 && !x.StartsWith("Finished", StringComparison.OrdinalIgnoreCase) && !x.StartsWith("OKAY", StringComparison.OrdinalIgnoreCase));
+            if (String.IsNullOrWhiteSpace(line)) return fallback;
+            var value = line.Substring(line.IndexOf(':') + 1).Trim();
+            if (value.Length == 0 || value.Equals("no", StringComparison.OrdinalIgnoreCase) && line.IndexOf("unlocked", StringComparison.OrdinalIgnoreCase) < 0) return fallback;
+            if (line.IndexOf("unlocked", StringComparison.OrdinalIgnoreCase) >= 0)
+                return value.Equals("yes", StringComparison.OrdinalIgnoreCase) ? "مفتوح (yes)" : value.Equals("no", StringComparison.OrdinalIgnoreCase) ? "مقفل (no)" : value;
+            if (line.IndexOf("secure", StringComparison.OrdinalIgnoreCase) >= 0)
+                return value.Equals("yes", StringComparison.OrdinalIgnoreCase) ? "الحماية مفعّلة (yes)" : value.Equals("no", StringComparison.OrdinalIgnoreCase) ? "الحماية متوقفة (no)" : value;
+            return value;
+        }
+
         private static string ParseOperatorNumeric(string output)
         {
             foreach (var candidate in (output ?? String.Empty).Split(new[] { ',', '\r', '\n', ' ' }, StringSplitOptions.RemoveEmptyEntries))
@@ -381,6 +679,74 @@ namespace Rashidi.Accountant.Windows.Services
                 return second;
             return PhoneToolResult.Failed("لم يسمح إصدار Android بفتح RadioInfo أو إعدادات شبكة الهاتف مباشرة. افتح إعدادات الشبكة يدوياً من الهاتف. " +
                 (String.IsNullOrWhiteSpace(second.Output) ? first.Output : second.Output));
+        }
+
+        /// <summary>
+        /// «تخطي رمز الجوال للبرمجة»: يوقف شاشة القفل مؤقتاً أثناء البرمجة دون الحاجة إلى
+        /// إدخال الرمز على الهاتف. يستخدم أوامر Android الرسمية عبر ADB:
+        ///   input keyevent KEYCODE_WAKEUP / wm dismiss-keyguard / locksettings set-disabled true
+        /// ثم يتحقق من النتيجة بـ locksettings get-disabled. إذا كان الهاتف يطلب «السماح
+        /// بتصحيح USB» ينتظر البرنامج حتى يضغط العميل «موافق» على الهاتف (عدة محاولات).
+        /// لا بد من تفعيل USB debugging مسبقاً على الهاتف (إعدادات المطور).
+        /// </summary>
+        public async Task<PhoneToolResult> SkipPasscodeForProgrammingAsync(CancellationToken token, Action<string> output)
+        {
+            var notes = new StringBuilder();
+            notes.AppendLine("=== تخطي رمز الجوال للبرمجة ===");
+            var adb = FindTool("PlatformTools", "adb.exe");
+            if (adb == null) return PhoneToolResult.Failed("ADB غير مرفق في Tools\\PlatformTools.");
+            var ready = await WaitForAdbDeviceAsync(token, output, 45).ConfigureAwait(false);
+            if (!ready.Success)
+            {
+                notes.AppendLine("لم يظهر الهاتف كجهاز ADB مصرّح. تأكد من: تفعيل خيارات المطور ثم تصحيح USB (USB debugging) على الهاتف، ثم اضغط «موافق» على نافذة «السماح بتصحيح USB» التي تظهر على شاشة الهاتف. إن كانت الشاشة مقفلة برمز ولم يسبق السماح لهذا الكمبيوتر فلن يظهر الجهاز؛ في هذه الحالة افتح الشاشة مرة واحدة ووافق ثم أعد المحاولة.");
+                return PhoneToolResult.Failed(notes.ToString());
+            }
+            var wake = await RunAdbAsync("shell input keyevent KEYCODE_WAKEUP", 10000, token, output).ConfigureAwait(false);
+            if (!wake.Success) return wake;
+            notes.AppendLine("1) إيقاظ الشاشة: تم");
+            await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, output).ConfigureAwait(false);
+            notes.AppendLine("2) محاولة إزاحة قفل الشاشة: تمت");
+            await RunAdbAsync("shell input keyevent KEYCODE_MENU", 8000, token, output).ConfigureAwait(false);
+            var disable = await RunAdbAsync("shell locksettings set-disabled true", 15000, token, output).ConfigureAwait(false);
+            if (!disable.Success)
+            {
+                notes.AppendLine("3) لم يقبل الهاتف تعطيل رمز القفل.");
+                notes.AppendLine("السبب الأكثر شيوعاً: جهاز إدارة أو حساب Google (FRP) يفرض الرمز، أو إصدار Android أقدم من 7، أو رفض الهاتف الأمر بسبب تصريح USB ناقص.");
+                notes.AppendLine("الخطوة التالية المقترحة: أعد المحاولة واضغط «موافق» على الهاتف عند ظهور نافذة تصحيح USB، ثم جرّب فورمات Fastboot من تبويب Fastboot إذا بقي الرمز.");
+                return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذر تعطيل رمز القفل عبر ADB." };
+            }
+            notes.AppendLine("3) إرسال أمر تعطيل رمز القفل: تم");
+            var verify = await RunAdbAsync("shell locksettings get-disabled", 10000, token, output).ConfigureAwait(false);
+            if (verify.Success) notes.AppendLine("4) التحقق من الحالة: " + (SafeOutput(verify).IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0 ? "رمز القفل معطّل الآن (يمكن استخدام الهاتف بدون رمز)" : SafeOutput(verify)));
+            notes.AppendLine("تم تخطي رمز القفل للبرمجة. بعد انتهاء العمل أعد تفعيل القفل من: الإعدادات ← الأمان ← قفل الشاشة.");
+            return PhoneToolResult.SuccessResult(notes.ToString());
+        }
+
+        // ينتظر ظهور جهاز ADB بحالة device حتى يضغط العميل «موافق» على نافذة التصريح في الهاتف.
+        private async Task<PhoneToolResult> WaitForAdbDeviceAsync(CancellationToken token, Action<string> output, int seconds)
+        {
+            var adb = FindTool("PlatformTools", "adb.exe");
+            if (adb == null) return PhoneToolResult.Failed("ADB غير مرفق.");
+            for (var attempt = 0; attempt < Math.Max(1, seconds / 3); attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+                var devices = await RunProcessAsync(adb, "devices", 10000, token, output).ConfigureAwait(false);
+                if (devices.Success)
+                {
+                    var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
+                        .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                        .Where(parts => parts.Length >= 2).ToList();
+                    if (rows.Any(parts => String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase)))
+                        return PhoneToolResult.SuccessResult("الجهاز جاهز عبر ADB.");
+                    if (rows.Any(parts => String.Equals(parts[1], "unauthorized", StringComparison.OrdinalIgnoreCase)))
+                        output?.Invoke("الهاتف متصل لكنه بانتظار تصريح: اضغط «موافق» على نافذة «السماح بتصحيح USB» على شاشة الهاتف...");
+                    else if (rows.Any(parts => String.Equals(parts[1], "recovery", StringComparison.OrdinalIgnoreCase) || String.Equals(parts[1], "sideload", StringComparison.OrdinalIgnoreCase)))
+                        return PhoneToolResult.SuccessResult("الجهاز جاهز عبر ADB.");
+                }
+                await Task.Delay(3000, token).ConfigureAwait(false);
+            }
+            return PhoneToolResult.Failed("لم يظهر الهاتف كجهاز ADB مصرّح خلال " + seconds.ToString(CultureInfo.InvariantCulture) + " ثانية.");
         }
 
         public Task<PhoneToolResult> RebootRecoveryAsync(CancellationToken token) { return RunAdbAsync("reboot recovery", 15000, token, null); }
@@ -617,10 +983,57 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static string SelectNetworkLines(string text)
         {
-            var lines = (text ?? String.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            var raw = (text ?? String.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(line => line.IndexOf("operator", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("networktype", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("dataNetworkType", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("voiceNetworkType", StringComparison.OrdinalIgnoreCase) >= 0)
                 .Take(40).ToArray();
-            return lines.Length == 0 ? "لم تعرض طبقة الاتصالات نوع الشبكة ضمن الصلاحيات المتاحة." : String.Join(Environment.NewLine, lines);
+            if (raw.Length == 0) return "لم تعرض طبقة الاتصالات نوع الشبكة ضمن الصلاحيات المتاحة.";
+            var translated = new List<string>();
+            foreach (var line in raw)
+            {
+                var trimmed = line.Trim();
+                var parts = trimmed.Split(new[] { '=' }, 2);
+                if (parts.Length == 2)
+                {
+                    var key = parts[0].Trim();
+                    var value = CleanNetworkValue(parts[1]);
+                    var label = key.IndexOf("dataNetworkType", StringComparison.OrdinalIgnoreCase) >= 0 ? "نوع شبكة البيانات"
+                        : key.IndexOf("voiceNetworkType", StringComparison.OrdinalIgnoreCase) >= 0 ? "نوع شبكة المكالمات"
+                        : key.IndexOf("networktype", StringComparison.OrdinalIgnoreCase) >= 0 ? "نوع الشبكة"
+                        : key.IndexOf("sim.operator", StringComparison.OrdinalIgnoreCase) >= 0 ? "مشغّل الشريحة"
+                        : "المشغّل الحالي";
+                    translated.Add("• " + label + ": " + value);
+                }
+                else
+                {
+                    translated.Add("• " + ArabicNetworkWords(trimmed));
+                }
+            }
+            return translated.Count == 0 ? "لم تعرض طبقة الاتصالات نوع الشبكة ضمن الصلاحيات المتاحة." : String.Join(Environment.NewLine, translated.Distinct());
+        }
+
+        private static string CleanNetworkValue(string value)
+        {
+            var cleaned = (value ?? String.Empty).Trim().Trim('{', '}', '"', '\'', ' ');
+            if (cleaned.Length == 0 || cleaned.Equals("null", StringComparison.OrdinalIgnoreCase)) return "غير معروف";
+            return ArabicNetworkWords(cleaned);
+        }
+
+        private static string ArabicNetworkWords(string value)
+        {
+            var text = (value ?? String.Empty).Trim();
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "UNKNOWN", "غير معروفة" }, { "LTE", "شبكة LTE (4G)" }, { "LTE_CA", "شبكة LTE متقدمة (4G+)" },
+                { "NR", "شبكة 5G" }, { "HSPA", "شبكة HSPA (3G)" }, { "HSPAP", "شبكة HSPA+ (3G)" },
+                { "HSDPA", "شبكة HSDPA (3G)" }, { "HSUPA", "شبكة HSUPA (3G)" }, { "UMTS", "شبكة UMTS (3G)" },
+                { "EDGE", "شبكة EDGE (2G)" }, { "GPRS", "شبكة GPRS (2G)" }, { "GSM", "شبكة GSM (2G)" },
+                { "CDMA", "شبكة CDMA" }, { "EVDO_A", "شبكة EVDO" }, { "IDEN", "شبكة IDEN" }, { "IWLAN", "شبكة Wi-Fi للاتصال" }
+            };
+            string hit;
+            if (map.TryGetValue(text, out hit)) return hit;
+            var upper = text.ToUpperInvariant();
+            if (map.TryGetValue(upper, out hit)) return hit;
+            return text;
         }
 
         private static string SafeOutput(PhoneToolResult result) { return result == null || String.IsNullOrWhiteSpace(result.Output) ? "لا توجد مخرجات." : result.Output.Trim(); }
