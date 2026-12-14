@@ -1036,7 +1036,12 @@ namespace Rashidi.Accountant.Windows.Views
             if (serviceOrders != null)
             {
                 serviceOrders.NewRequested += async (s, e) => await CreateServiceOrderAsync(null, null);
-                serviceOrders.DeviceServiceOrderRequested += async (device, note) => await CreateServiceOrderAsync(device, note);
+                serviceOrders.PhoneProgrammingRequested += (s, e) =>
+                {
+                    var phoneWindow = new PhoneProgrammingWindow { Owner = this, WindowState = WindowState.Maximized };
+                    phoneWindow.DeviceServiceOrderRequested += async (device, note) => await CreateServiceOrderAsync(device, note);
+                    phoneWindow.Show();
+                };
                 serviceOrders.EditRequested += (s, e) => EditSelected();
                 serviceOrders.DeleteRequested += async (s, e) => await DeleteServiceOrderOrPrintingAsync();
                 serviceOrders.DailyInvoiceRequested += (s, e) => OpenDailyServicesInvoice();

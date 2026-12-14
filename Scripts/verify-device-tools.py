@@ -45,6 +45,9 @@ page_cs = read("Views/Pages/ServiceOrdersView.xaml.cs")
 editor_xaml = read("Views/ServiceOrderEditorWindow.xaml")
 editor_cs = read("Views/ServiceOrderEditorWindow.xaml.cs")
 main_cs = read("Views/MainWindow.xaml.cs")
+phone_xaml = read("Views/PhoneProgrammingWindow.xaml")
+phone_cs = read("Views/PhoneProgrammingWindow.xaml.cs")
+phone_service = read("Services/PhoneProgrammingService.cs")
 workflow = read(".github/workflows/build-windows.yml")
 installer = read("Installer/Rashidi-Accountant.iss")
 
@@ -90,15 +93,18 @@ for token, label in [
 check("Task.Run(() =>" in service, "External command execution must run on a worker thread.")
 check("180000" in service, "Fastboot wipe should have a bounded long-running timeout.")
 check("Directory.GetFiles(RecoveryDirectory" in service, "Recovery executable discovery must support nested archive folders.")
-check("AndroidDeviceInfo" in page_cs and "DeviceServiceOrderRequested" in page_cs, "USB detection must be passed to service-order creation.")
+check('PhoneProgrammingRequested' in page_cs and 'PhoneProgramming_Click' in page_cs,
+      "ServiceOrdersView must expose the separate phone-programming window without embedding USB actions.")
+check('CheckDevice_Click' not in page_cs and 'FastbootFormat_Click' not in page_cs and 'أدوات USB والفني' not in page_xaml,
+      "The old embedded USB toolbar must be removed so the maintenance workspace retains its full height.")
 check("ApplyDetectedDevice" in editor_cs and 'Order[\"deviceModel\"]' in editor_cs and 'Order[\"deviceSerial\"]' in editor_cs,
       "Service-order editor must populate and persist detected device model and serial.")
 check("CreateServiceOrderAsync" in main_cs and "DeviceServiceOrderRequested" in main_cs, "MainWindow must create a service order from USB/recovery context.")
-check("fastboot -w" in page_cs and page_cs.count("MessageBox.Show(") >= 2, "Fastboot wipe must show two confirmations before erasing.")
-check("FormatFastbootAsync(product.DeviceSerial)" in page_cs, "Fastboot wipe must be bound to the serial displayed during confirmation.")
-check("APN = internet" in page_cs or "APN: internet" in page_cs, "Yemen APN instructions should include SabaFon APN.")
-check("YOU-DATA" in page_cs and "Internet.ytel" in page_cs and "ymdata" in page_cs, "Yemen network guide is missing one of the four requested operator settings.")
-check("*#*#4636#*#*" in page_cs, "Network testing code is missing from the guide.")
+check("fastboot -w" in phone_cs and phone_cs.count("MessageBox.Show(") >= 3, "Fastboot wipe must show detailed and final confirmations before erasing.")
+check('_service.FormatFastbootAsync(detected.DeviceSerial' in phone_cs, "Fastboot wipe must be bound to the serial displayed during confirmation.")
+check("APN = internet" in phone_cs or "APN: internet" in phone_cs, "Yemen APN instructions should include SabaFon APN.")
+check("YOU-DATA" in phone_cs and "Internet.ytel" in phone_cs and "ymdata" in phone_cs, "Yemen network guide is missing one of the four requested operator settings.")
+check("*#*#4636#*#*" in phone_cs, "Network testing code is missing from the independent phone-programming guide.")
 
 page_handlers = xaml_event_handlers("Views/Pages/ServiceOrdersView.xaml")
 editor_handlers = xaml_event_handlers("Views/ServiceOrderEditorWindow.xaml")
@@ -137,6 +143,92 @@ check('Source: "..\\bin\\Release\\x86\\Tools\\*"; DestDir: "{app}\\Tools";' in i
 check("skipifsourcedoesntexist" in installer.lower(), "Installer Tools line must tolerate a missing optional Tools folder.")
 check("New-Object -TypeName System.IO.BinaryReader -ArgumentList $stream" in workflow,
       "The PE machine verifier should use unambiguous PowerShell BinaryReader construction.")
+
+
+# Independent full-screen phone-programming workspace.
+phone_xaml = read("Views/PhoneProgrammingWindow.xaml")
+phone_cs = read("Views/PhoneProgrammingWindow.xaml.cs")
+phone_service = read("Services/PhoneProgrammingService.cs")
+check('<Page Include="Views\\PhoneProgrammingWindow.xaml">' in csproj, "PhoneProgrammingWindow.xaml is not registered as a WPF Page.")
+check('<Compile Include="Views\\PhoneProgrammingWindow.xaml.cs">' in csproj, "PhoneProgrammingWindow.xaml.cs is not registered.")
+check('<Compile Include="Services\\PhoneProgrammingService.cs" />' in csproj, "PhoneProgrammingService.cs is not registered.")
+check('PhoneProgrammingRequested' in page_cs and 'PhoneProgramming_Click' in page_cs and 'Click="PhoneProgramming_Click"' in page_xaml,
+      "ServiceOrdersView must expose a separate button/event to open phone programming.")
+check('ApnGuide_Click' in phone_cs and 'ForgotPasscodeGuide_Click' in phone_cs and 'CreateRecoveryTicket_Click' in phone_cs and 'Click="ApnGuide_Click"' in phone_xaml and 'Click="ForgotPasscodeGuide_Click"' in phone_xaml and 'Click="CreateRecoveryTicket_Click"' in phone_xaml,
+      "APN 4G guide and PhotoRec service-ticket actions must live in the independent phone-programming window.")
+check('Click="ApplyApn_Click"' in phone_xaml and 'cmbApnProfile' in phone_xaml and 'ConfigureApnAsync' in phone_service,
+      "Standalone phone window must allow selecting and applying Yemen Mobile, Sabafon or YOU APN profiles.")
+for token, label in [
+    ('content insert --uri content://telephony/carriers', 'direct carrier-provider APN insertion'),
+    ('android.intent.action.INSERT', 'fallback native APN editor'),
+    ('--es apn ', 'OEM APN intent extras'),
+    ('gsm.sim.operator.numeric', 'SIM-based MCC/MNC detection'),
+    ('ParseOperatorNumeric', 'MCC/MNC validation'),
+    ('Name = "Yemen Mobile 4G", Apn = "ymdata"', 'Yemen Mobile APN preset'),
+    ('Name = "SabaFon Net", Apn = "internet"', 'Sabafon APN preset'),
+    ('Name = "YOU", Apn = "YOU-DATA"', 'YOU APN preset'),
+]:
+    check(token in phone_service, f"APN setup path missing {label}.")
+check('new PhoneProgrammingWindow' in main_cs and 'phoneWindow.Show()' in main_cs,
+      "MainWindow must open the independent phone-programming window.")
+check('public event Action<AndroidDeviceInfo, string> DeviceServiceOrderRequested' in phone_cs,
+      "Phone programming window must be able to create a service order from the detected device.")
+check('MessageBox.Show(this, firstText' in phone_cs and 'هل أنت متأكد من المتابعة الآن؟' in phone_cs,
+      "Every device feature must show detailed first confirmation and final confirmation.")
+check('BeginOutputReadLine' in phone_service and 'BeginErrorReadLine' in phone_service and 'WaitForExit(150)' in phone_service,
+      "External process runner must stream output line-by-line while polling asynchronously.")
+check('Loaded="Window_Loaded"' in phone_xaml and 'Task.Run(() => _service.GetToolStatus())' in phone_cs,
+      "Tool discovery must run off the WPF UI thread when the phone-programming window opens.")
+check('CancellationToken' in phone_service and 'token.IsCancellationRequested' in phone_service and 'process.Kill()' in phone_service,
+      "External process runner must support cancellation and terminate a cancelled process.")
+check('CreateNoWindow = true' in phone_service and 'UseShellExecute = false' in phone_service,
+      "Command-line tools must run hidden with redirected output.")
+check('Task.Run(() =>' in phone_service and 'Math.Max(1000, timeout)' in phone_service,
+      "External commands must run on worker threads with a bounded timeout.")
+for token, label in [
+    ('ReadAndroidDetailsAsync', 'Android detail collection'), ('get-serialno', 'USB serial-number query'), ('dumpsys battery', 'battery and thermal report'),
+    ('dumpsys meminfo', 'memory report'), ('df -h /data', 'storage report'),
+    ('BackupAndroidAsync', 'Android backup'), ('/sdcard/DCIM', 'DCIM backup'), ('/sdcard/Download', 'Download backup'),
+    ('/sdcard/Documents', 'Documents backup'), ('RestoreAndroidAsync', 'Android restore'),
+    ('InstallApkAsync', 'APK install'), ('install -r ', 'APK replacement install'),
+    ('pm uninstall --user 0', 'current-user package removal'), ('CreateDiagnosticReportAsync', 'phone diagnostic report'),
+    ('screencap -p', 'screen capture'), ('screenrecord --time-limit', 'screen recording'),
+    ('SideloadUpdateAsync', 'Recovery sideload'), ('shell am start -a android.settings.APN_SETTINGS', 'APN screen launch'),
+    ('com.android.settings/.RadioInfo', 'RadioInfo launch'), ('ReadFastbootDetailsAsync', 'Fastboot product/unlocked info'),
+    ('FormatFastbootAsync', 'Fastboot wipe revalidation'), ('ideviceinfo.exe', 'iOS information utility'),
+    ('ReadIosDiagnosticsAsync', 'iOS diagnostics operation'), ('idevicediagnostics.exe', 'iOS diagnostics binary validation in CI'), ('idevicebackup2.exe', 'iOS backup utility'),
+    ('scrcpy.exe', 'scrcpy launch'), ('heimdall-frontend.exe', 'Heimdall frontend'),
+    ('LaunchPhotoRecAsync', 'PhotoRec recovery launch'), ('GetToolStatus', 'optional tool availability status'),
+    ('System.IO.Path.GetInvalidFileNameChars()', 'safe PDF file name path resolution')
+]:
+    target = phone_service if token in phone_service else phone_cs if token in phone_cs else (workflow if token in workflow else read('Views/PdfDocumentPreviewWindow.cs'))
+    check(token in target, f"Phone-programming integration missing {label}.")
+
+check('scrcpy-win32-v1.17.zip' in workflow and 'Try optional scrcpy, iOS and Heimdall x86 tools' in workflow,
+      "CI must try the official scrcpy 1.17 x86 release as an optional tool.")
+check('api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' in workflow,
+      "CI must resolve libimobiledevice Windows binaries from its official release repository.")
+check('heimdall-suite-1.4.0-win32.zip' in workflow and 'bitbucket.org/benjamin_dobell/heimdall/downloads' in workflow,
+      "CI must try the official Heimdall Suite Win32 package.")
+check('Optional libimobiledevice' in workflow and 'Optional Heimdall' in workflow and 'Optional scrcpy' in workflow,
+      "Optional tool download failures must be warnings, not mandatory build failures.")
+check("Get-PeMachine $exe.FullName" in workflow and '0x014c' in workflow,
+      "Optional tools must be verified as 32-bit x86 PE executables before staging.")
+check('FindTool("Scrcpy"' in phone_service and 'FindTool("iOS"' in phone_service and 'FindTool("Heimdall"' in phone_service,
+      "Phone programming service must resolve optional tools from their documented Tools subfolders.")
+check('لا توفر الشاشة تجاوز رمز PIN' in read('Docs/PHONE_PROGRAMMING_GUIDE_AR.md'),
+      "User guide must state that lock-screen bypass is not supported.")
+check('using System.Windows.Shapes;' in read('Views/PdfDocumentPreviewWindow.cs') and 'System.IO.Path.GetInvalidFileNameChars()' in read('Views/PdfDocumentPreviewWindow.cs'),
+      "PDF preview must retain the Shapes import and fully-qualified IO Path usage.")
+
+phone_handlers = xaml_event_handlers("Views/PhoneProgrammingWindow.xaml")
+for handler in sorted(phone_handlers):
+    check(re.search(r"\b" + re.escape(handler) + r"\s*\(", phone_cs) is not None,
+          f"PhoneProgrammingWindow XAML event handler not found in code-behind: {handler}")
+    if handler not in ("Close_Click", "CancelOperation_Click"):
+        method = re.search(r"private\s+(?:async\s+)?void\s+" + re.escape(handler) + r"\s*\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\Z)", phone_cs, re.S)
+        check(method is not None and "RunConfirmedAsync(" in method.group(1),
+              f"Phone action {handler} must pass through both confirmation dialogs.")
 
 if failures:
     print("DEVICE TOOLS VERIFICATION FAILED")

@@ -1,0 +1,450 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using Rashidi.Accountant.Windows.Models;
+using Rashidi.Accountant.Windows.Services;
+
+namespace Rashidi.Accountant.Windows.Views
+{
+    public partial class PhoneProgrammingWindow : Window
+    {
+        private readonly PhoneProgrammingService _service = new PhoneProgrammingService();
+        private CancellationTokenSource _operationCts;
+        private AndroidDeviceInfo _lastDevice;
+        private bool _closeAfterOperation;
+
+        public event Action<AndroidDeviceInfo, string> DeviceServiceOrderRequested;
+
+        public PhoneProgrammingWindow()
+        {
+            InitializeComponent();
+        }
+
+        private async void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            txtToolStatus.Text = "جارٍ فحص مجلد الأدوات في الخلفية...";
+            try
+            {
+                var status = await Task.Run(() => _service.GetToolStatus());
+                if (IsLoaded) txtToolStatus.Text = status;
+            }
+            catch (Exception ex)
+            {
+                if (IsLoaded) txtToolStatus.Text = "تعذر فحص الأدوات: " + ex.Message;
+            }
+        }
+
+        private void AppendOutput(string line)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action<string>(AppendOutput), line);
+                return;
+            }
+            txtOutput.AppendText((line ?? String.Empty) + Environment.NewLine);
+            txtOutput.ScrollToEnd();
+        }
+
+        private async Task RunConfirmedAsync(string title, string detailedWarning, Func<CancellationToken, Task<PhoneToolResult>> action)
+        {
+            if (_operationCts != null) return;
+            var firstText = detailedWarning + Environment.NewLine + Environment.NewLine +
+                "التأكيد الأول: هل تريد الانتقال إلى التأكيد النهائي؟";
+            if (MessageBox.Show(this, firstText, title + " - شرح العملية", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            if (MessageBox.Show(this, "هل أنت متأكد من المتابعة الآن؟", title + " - التأكيد النهائي", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            _operationCts = new CancellationTokenSource();
+            btnCancelOperation.IsEnabled = true;
+            txtOperationStatus.Text = "جارٍ التنفيذ: " + title;
+            AppendOutput("\n=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===");
+            try
+            {
+                var result = await action(_operationCts.Token);
+                var output = result == null ? "لم تُرجع العملية نتيجة." : result.Output;
+                AppendOutput(output);
+                txtOperationStatus.Text = result != null && result.Success ? "اكتملت العملية: " + title :
+                    result != null && result.WasCancelled ? "تم إلغاء العملية: " + title : "لم تكتمل العملية: " + title;
+                if (String.Equals(title, "فحص الأدوات المدمجة", StringComparison.Ordinal) && result != null)
+                    txtToolStatus.Text = output ?? String.Empty;
+                if (result == null || !result.Success)
+                    MessageBox.Show(this, output ?? "تعذر تنفيذ العملية.", title, MessageBoxButton.OK,
+                        result != null && result.WasCancelled ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+            catch (OperationCanceledException)
+            {
+                txtOperationStatus.Text = "تم إلغاء العملية: " + title;
+                AppendOutput("تم إلغاء العملية.");
+            }
+            catch (Exception ex)
+            {
+                txtOperationStatus.Text = "حدث خطأ: " + title;
+                AppendOutput(ex.ToString());
+                MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                _operationCts.Dispose();
+                _operationCts = null;
+                btnCancelOperation.IsEnabled = false;
+                if (_closeAfterOperation)
+                {
+                    _closeAfterOperation = false;
+                    Dispatcher.BeginInvoke(new Action(Close));
+                }
+            }
+        }
+
+        private async void RefreshTools_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فحص الأدوات المدمجة",
+                "سيتم فحص وجود ملفات الأدوات داخل مجلد Tools فقط. لن يتم الاتصال بأي هاتف ولن تتغير أي بيانات.",
+                async token => PhoneToolResult.SuccessResult(await Task.Run(() => _service.GetToolStatus(), token)));
+        }
+
+        private async void ReadAndroid_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("قراءة معلومات Android",
+                "سيقرأ البرنامج خصائص Android العامة والرقم التسلسلي وحالة البطارية والحرارة والذاكرة والتخزين ومعلومات الشبكة المتاحة عبر ADB. لا تُمسح أو تُعدّل بيانات الهاتف. يتطلب ذلك تفعيل USB debugging والموافقة على هذا الكمبيوتر.",
+                async token =>
+                {
+                    var result = await _service.ReadAndroidDetailsAsync(token, AppendOutput);
+                    if (result.Success)
+                    {
+                        _lastDevice = _service.LastDetectedAndroidInfo;
+                        btnCreateServiceTicket.IsEnabled = _lastDevice != null;
+                    }
+                    return result;
+                });
+        }
+
+        private async void ReadNetwork_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فحص الشبكة و4G",
+                "سيقرأ اسم مشغل الشبكة ونوع الاتصال الحالي وبعض بيانات خدمة الهاتف عبر ADB. قد لا تعرض بعض الشركات كل الحقول. لن يغيّر وضع الشبكة أو إعدادات الشريحة.",
+                token => _service.ReadNetworkAsync(token, AppendOutput));
+        }
+
+        private async void OpenApn_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فتح إعدادات APN",
+                "سيرسل البرنامج أمراً لفتح صفحة نقاط الوصول APN على الهاتف. لن يضيف أو يغيّر أي نقطة وصول بنفسه، ويمكنك مراجعة الإعدادات على شاشة الهاتف.",
+                token => _service.OpenApnAsync(token));
+        }
+
+        private async void OpenRadioInfo_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فتح RadioInfo",
+                "سيحاول فتح شاشة معلومات الهاتف/اختبار الشبكة RadioInfo. توافر الشاشة يعتمد على إصدار Android والشركة. لن يغيّر نوع الشبكة تلقائياً.",
+                token => _service.OpenRadioInfoAsync(token));
+        }
+
+        private async void ForgotPasscodeGuide_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إرشادات استعادة الوصول الرسمية",
+                "سيعرض البرنامج خيارات الاستعادة الرسمية عند نسيان رمز القفل فقط. لن يجرّب رموزاً أو يستغل ثغرات أو يعطّل الحماية. قد تتطلب إجراءات الشركة المصنّعة إثبات الملكية أو إعادة ضبط المصنع، وقد تمسح بيانات الهاتف نهائياً.",
+                token =>
+                {
+                    const string guidance = "عند نسيان رمز قفل الهاتف:\n\n" +
+                        "1) استخدم حساب الشركة المصنّعة أو وسائل استرداد الحساب الرسمية المرتبطة بالجهاز.\n" +
+                        "2) راجع تعليمات الدعم الرسمية لطراز الجهاز واحتفظ بإثبات الملكية.\n" +
+                        "3) إذا لم يوجد خيار استرداد يحافظ على البيانات، فقد تكون إعادة ضبط المصنع الرسمية هي الخيار المتاح، وهي تمسح بيانات المستخدم.\n" +
+                        "4) بعد إعادة الضبط، قد يطلب Android حساب Google السابق بسبب حماية FRP؛ استخدم بيانات الحساب الأصلي أو دعم الشركة مع إثبات الشراء.\n\n" +
+                        "لا توفر هذه الشاشة تجاوز PIN أو النمط أو كلمة المرور أو قفل التنشيط، ولا تستخرج بيانات القفل.";
+                    MessageBox.Show(this, guidance, "استعادة الوصول دون تجاوز الحماية", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return Task.FromResult(PhoneToolResult.SuccessResult("تم عرض إرشادات الاستعادة الرسمية؛ لم يُرسل أي أمر إلى الهاتف."));
+                });
+        }
+
+        private async void RebootRecovery_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة التشغيل إلى Recovery",
+                "سيُعاد تشغيل الهاتف إلى بيئة Recovery. لن يتم مسح البيانات بمجرد إعادة التشغيل، لكن بعض خيارات Recovery مثل Wipe data قد تمسحها إذا اخترتها يدوياً. احفظ عملك وتأكد من أن الهاتف متصل ومصرح عبر ADB.",
+                token => _service.RebootRecoveryAsync(token));
+        }
+
+        private async void RebootBootloader_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة التشغيل إلى Bootloader",
+                "سيُعاد تشغيل الهاتف إلى Bootloader/Download/Fastboot بحسب الشركة. لا يمسح الأمر البيانات بحد ذاته، لكن أوامر التفليش أو المسح اللاحقة قد تتلف النظام أو تحذف الملفات.",
+                token => _service.RebootBootloaderAsync(token));
+        }
+
+        private async void CreateTicket_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastDevice == null) return;
+            await RunConfirmedAsync("إنشاء طلب صيانة",
+                "سيُفتح محرر طلب صيانة جديد ويُعبّأ بمعلومات الموديل والرقم التسلسلي التي قرأها ADB. لن يتم حفظ الطلب إلا بعد مراجعتك والضغط على حفظ.",
+                token =>
+                {
+                    DeviceServiceOrderRequested?.Invoke(_lastDevice, "طلب صيانة من شاشة برمجة الجوال بعد فحص USB.");
+                    return Task.FromResult(PhoneToolResult.SuccessResult("تم فتح محرر طلب الصيانة للمراجعة."));
+                });
+        }
+
+        private async void BackupAndroid_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("نسخ Android الاحتياطي",
+                "سينسخ البرنامج مجلدات DCIM وDownload وDocuments من الهاتف إلى مجلد العميل على الكمبيوتر. قد تحتوي هذه المجلدات على صور ومستندات شخصية؛ احفظ النسخة في مكان آمن ولا تشاركها دون إذن المالك. لا يحذف الأمر الملفات من الهاتف.",
+                token => _service.BackupAndroidAsync(txtCustomerName.Text, token, AppendOutput));
+        }
+
+        private async void RestoreAndroid_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("استعادة نسخة Android",
+                "سينسخ البرنامج مجلدات DCIM وDownload وDocuments من مجلد العميل على الكمبيوتر إلى الهاتف، وقد يستبدل ملفات ذات أسماء متطابقة. راجع مصدر النسخة والعميل قبل التنفيذ. لا يستخدم هذا الإجراء لتجاوز قفل الشاشة.",
+                token => _service.RestoreAndroidAsync(txtCustomerName.Text, token, AppendOutput));
+        }
+
+        private async void InstallApk_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تثبيت تطبيق APK",
+                "سيُطلب منك اختيار ملف APK ثم يرسل ADB أمر install -r لتثبيته أو تحديثه. ثبّت فقط ملفاً موثوقاً ومناسباً لطراز الهاتف؛ التطبيقات قد تطلب صلاحيات للوصول إلى بيانات الجهاز.",
+                token =>
+                {
+                    var dialog = new OpenFileDialog { Filter = "Android APK (*.apk)|*.apk", CheckFileExists = true, Multiselect = false };
+                    if (dialog.ShowDialog(this) != true) return Task.FromResult(PhoneToolResult.Cancelled("لم يتم اختيار ملف APK."));
+                    return _service.InstallApkAsync(dialog.FileName, token, AppendOutput);
+                });
+        }
+
+        private async void UninstallPackage_Click(object sender, RoutedEventArgs e)
+        {
+            var packageName = txtPackageName.Text.Trim();
+            await RunConfirmedAsync("إزالة تطبيق Android",
+                "سيحاول ADB تنفيذ pm uninstall --user 0 للحزمة " + packageName + ". ستُزال الحزمة لهذا المستخدم فقط، وقد تتوقف وظيفة التطبيق أو ميزة مرتبطة به؛ بعض حزم النظام لا يمكن إزالتها وقد يؤدي تعطيلها إلى خلل. لا تدخل أسماء الإعدادات أو الهاتف أو واجهة النظام أو مزودي النظام. لن ينفذ البرنامج إزالة جماعية؛ تحقق من اسم الحزمة قبل الموافقة.",
+                token => _service.UninstallPackageAsync(packageName, token, AppendOutput));
+        }
+
+        private async void DiagnosticReport_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إنشاء تقرير فحص",
+                "سيقرأ البرنامج معلومات البطارية والحرارة والذاكرة والتخزين والمشغل ونوع الشبكة، ثم يحفظ تقريراً نصياً في مجلد العميل على الكمبيوتر. قد يتضمن التقرير معلومات تعريفية للجهاز؛ احتفظ به بسرية.",
+                token => _service.CreateDiagnosticReportAsync(txtCustomerName.Text, token, AppendOutput));
+        }
+
+        private async void OpenReport_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فتح التقرير للطباعة",
+                "سيتم فتح آخر تقرير فحص محفوظ في المفكرة. لن يتم إرسال الطباعة تلقائياً؛ راجع محتوى التقرير ثم اختر طباعة من المفكرة عند رغبتك.",
+                token => _service.OpenLastDiagnosticReport());
+        }
+
+        private async void Screenshot_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تصوير شاشة الهاتف",
+                "سيأخذ البرنامج لقطة للشاشة الحالية عبر screencap وينقلها إلى مجلد العميل على الكمبيوتر. قد تظهر في اللقطة إشعارات أو بيانات شخصية؛ لا تشاركها دون إذن صاحب الجهاز.",
+                token => _service.CaptureScreenshotAsync(txtCustomerName.Text, token, AppendOutput));
+        }
+
+        private async void ScreenRecord_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تسجيل شاشة الهاتف",
+                "سيبدأ تسجيل شاشة الهاتف لمدة 30 ثانية ثم ينقل ملف MP4 إلى مجلد العميل. قد يسجل التسجيل إشعارات أو معلومات حساسة. يمكن إلغاء الأمر، وتحتاج مساحة كافية على الهاتف والكمبيوتر.",
+                token => _service.RecordScreenAsync(txtCustomerName.Text, 30, token, AppendOutput));
+        }
+
+        private async void Sideload_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تحديث رسمي عبر Recovery sideload",
+                "سيُطلب منك اختيار حزمة تحديث ZIP ثم يرسل ADB sideload إلى Recovery. الحزمة غير الصحيحة أو المعدلة قد تفشل في التثبيت أو تعطل النظام. استخدم فقط تحديثاً رسمياً مطابقاً لطراز الهاتف وإصداره، ووصل الشاحن ولا تفصل الكابل أثناء التثبيت.",
+                token =>
+                {
+                    var dialog = new OpenFileDialog { Filter = "Recovery update (*.zip)|*.zip", CheckFileExists = true, Multiselect = false };
+                    if (dialog.ShowDialog(this) != true) return Task.FromResult(PhoneToolResult.Cancelled("لم يتم اختيار حزمة تحديث."));
+                    return _service.SideloadUpdateAsync(dialog.FileName, token, AppendOutput);
+                });
+        }
+
+        private async void ReadFastboot_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فحص Fastboot",
+                "سيقرأ البرنامج قائمة الأجهزة وProduct وحالتي unlocked وsecure المتاحتين في Bootloader. هذه قراءة فقط ولا تنفذ أي مسح أو تفليش.",
+                token => _service.ReadFastbootDetailsAsync(token, AppendOutput));
+        }
+
+        private async void FastbootFormat_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("التحقق من جهاز Fastboot قبل المسح",
+                "سيبدأ أولاً بفحص جهاز Fastboot وقراءة رقمه التسلسلي وProduct فقط. بعد ظهور بيانات الجهاز سيُطلب تأكيدان إضافيان منفصلان لمسح البيانات. لن يحدث مسح في هذه المرحلة.",
+                async token =>
+                {
+                    var detected = await _service.ReadFastbootDetailsAsync(token, AppendOutput);
+                    if (!detected.Success) return detected;
+                    AppendOutput("تم اكتشاف الجهاز المراد مسحه:\n" + detected.Output);
+                    var first = MessageBox.Show(this,
+                        "التأكيد الأول للمسح:\n" + detected.Output + "\n\nfastboot -w سيمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الملفات والصور نهائياً. هل تريد المتابعة إلى التأكيد النهائي؟",
+                        "تحذير مسح Fastboot", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (first != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغي المسح بعد التأكيد الأول.");
+                    var second = MessageBox.Show(this, "هل أنت متأكد من المتابعة الآن ومسح الجهاز ذي الرقم " + detected.DeviceSerial + "؟", "التأكيد النهائي للمسح", MessageBoxButton.YesNo, MessageBoxImage.Stop);
+                    if (second != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغي المسح قبل التنفيذ.");
+                    txtOperationStatus.Text = "جارٍ التحقق من الرقم التسلسلي ثم تنفيذ fastboot -w...";
+                    return await _service.FormatFastbootAsync(detected.DeviceSerial, token, AppendOutput);
+                });
+        }
+
+        private async void LaunchScrcpy_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("عرض شاشة الهاتف والتحكم بها",
+                "سيتم تشغيل scrcpy من مجلد Tools\\Scrcpy في نافذة مستقلة لعرض شاشة Android والتحكم بالماوس والكيبورد. يتطلب USB debugging وموافقة الهاتف. لا يُتجاوز قفل الشاشة ولا تُقرأ رموزه.",
+                token => _service.LaunchScrcpyAsync());
+        }
+
+        private async void ReadIos_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("قراءة معلومات iPhone / iPad",
+                "سيشغّل libimobiledevice ideviceinfo لقراءة معلومات الجهاز عبر USB. يجب فتح الجهاز والموافقة على الوثوق بهذا الكمبيوتر. لن تتم محاولة تخطي رمز القفل أو قفل التنشيط.",
+                token => _service.ReadIosInfoAsync(token, AppendOutput));
+        }
+
+        private async void IosDiagnostics_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تشخيص iPhone / iPad",
+                "سيشغّل idevicediagnostics diagnostics لطلب معلومات تشخيصية يتيحها نظام iOS بعد الوثوق بهذا الكمبيوتر. قد يرفض الجهاز بعض البيانات حسب الإصدار؛ لن ينفذ إعادة تشغيل أو تغيير إعدادات.",
+                token => _service.ReadIosDiagnosticsAsync(token, AppendOutput));
+        }
+
+        private async void BackupIos_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("نسخ iPhone / iPad احتياطياً",
+                "سيستخدم idevicebackup2 لإنشاء نسخة احتياطية محلية داخل مجلد العميل. قد تتطلب العملية فتح الهاتف والوثوق بالكمبيوتر ومساحة تخزين كافية، وقد لا تشمل بيانات محمية أو غير متاحة عبر واجهات Apple. لن تتجاوز رمز القفل أو قفل التنشيط.",
+                token => _service.BackupIosAsync(txtCustomerName.Text, token, AppendOutput));
+        }
+
+        private async void LaunchHeimdall_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تشغيل Heimdall لسامسونج",
+                "سيتم فتح Heimdall Frontend/CLI. لا يبدأ التفليش تلقائياً؛ اختيار ملفات خاطئة أو bootloader غير متوافق أو انقطاع USB/الطاقة قد يتسبب في تعطيل الهاتف. تحقق من رقم الطراز وملفات firmware ومخطط PIT قبل بدء التفليش داخل الأداة.",
+                token => _service.LaunchHeimdallAsync());
+        }
+
+
+        private async void ApplyApn_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = cmbApnProfile.SelectedItem as ComboBoxItem;
+            var code = selected == null || selected.Tag == null ? String.Empty : selected.Tag.ToString();
+            var profile = PhoneProgrammingService.GetApnProfile(code);
+            if (profile == null)
+            {
+                MessageBox.Show(this, "اختر شبكة APN صحيحة.", "إعداد APN", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var details = "سيحاول البرنامج أولاً إضافة نقطة الوصول مباشرة عبر content insert إلى content://telephony/carriers. قد يمنع Android ذلك لعدم توفر صلاحية WRITE_APN_SETTINGS. عند الرفض سيفتح محرر ACTION_INSERT ويرسل الحقول الإضافية التي تدعمها بعض واجهات الشركات. قد تتجاهل واجهة AOSP هذه الحقول؛ راجع القيم واحفظها يدوياً إن لزم. لن تُمسح بيانات ولا يُغيّر APN الافتراضي تلقائياً.\n\n" +
+                "الشبكة: " + profile.Name + "\nAPN: " + profile.Apn + "\nالمستخدم: " + (String.IsNullOrEmpty(profile.User) ? "فارغ" : profile.User) +
+                "\nكلمة المرور: " + (String.IsNullOrEmpty(profile.Password) ? "فارغة" : profile.Password) +
+                "\nMCC/MNC: " + (String.IsNullOrEmpty(profile.Mcc) ? "حسب الشريحة" : profile.Mcc + "/" + profile.Mnc);
+            await RunConfirmedAsync("إعداد APN - " + profile.Name, details,
+                token => _service.ConfigureApnAsync(profile, token, AppendOutput));
+        }
+
+        private async void ApnGuide_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("عرض دليل APN و4G لشبكات اليمن",
+                "سيعرض البرنامج دليلاً إرشادياً محلياً لقيم APN الشائعة وكود فحص الشبكة. فتح الدليل لا يرسل أو يغيّر إعدادات الهاتف. القيم غير الرسمية يجب تأكيدها من مزود الخدمة قبل تطبيقها.",
+                token =>
+                {
+                    ShowApnGuide();
+                    return Task.FromResult(PhoneToolResult.SuccessResult("تم فتح دليل APN و4G."));
+                });
+        }
+
+        private void ShowApnGuide()
+        {
+            var window = new Window
+            {
+                Title = "دليل إعدادات APN و4G لشبكات اليمن",
+                Width = 760, Height = 680, MinWidth = 560, MinHeight = 480,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this, FlowDirection = FlowDirection.RightToLeft,
+                Background = (Brush)FindResource("AppBackgroundBrush"), FontFamily = new FontFamily("Segoe UI")
+            };
+            var root = new DockPanel { Margin = new Thickness(14) };
+            var close = new Button { Content = "إغلاق الدليل", Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left };
+            close.Click += (s, args) => window.Close();
+            DockPanel.SetDock(close, Dock.Bottom);
+            root.Children.Add(close);
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = "إعداد نقاط الوصول واختيار شبكة 4G", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("AppPrimaryBrush"), Margin = new Thickness(0, 0, 0, 10) });
+            AddGuideSection(content, "يمن موبايل 4G", "اسم نقطة الوصول: Yemen Mobile 4G\nAPN: ymdata\nاسم المستخدم: ymdata\nكلمة المرور: ymdata\nاختيار LTE/4G يعتمد على الشريحة والطراز وتغطية الخدمة.");
+            AddGuideSection(content, "سبأفون", "APN = internet. اترك بقية الحقول فارغة ما لم تزودك الشركة بقيم مختلفة. يمكن طلب إعدادات الإنترنت بإرسال كلمة Net إلى 6633 وفق تعليمات الشركة.");
+            AddGuideSection(content, "YOU", "تعرض إرشادات الخدمة APN باسم YOU-DATA، ويُترك اسم المستخدم وكلمة المرور فارغين ما لم توجّه الشركة بخلاف ذلك. قد تحتاج الشريحة إلى تفعيل/استبدال لتعمل خدمة 4G.");
+            AddGuideSection(content, "واي (Y / Y Telecom)", "قيمة Internet.ytel متداولة وغير مؤكدة من مصدر رسمي. لا تستبدل إعداداً موجوداً إلا بعد تأكيد القيمة من دعم الشركة.");
+            AddGuideSection(content, "قائمة اختبار الهاتف", "كود معلومات الهاتف: *#*#4636#*#*\nقد لا يعمل على بعض إصدارات Android أو الشركات. تجنب تغيير نمط الشبكة إلى LTE only دون معرفة أثره على المكالمات.");
+            content.Children.Add(new TextBlock
+            {
+                Text = "المعالج الذي جرى اكتشافه: " + (_lastDevice == null ? "لم يتم فحص جهاز" : _lastDevice.ProcessorFamily) + ". معرفة المعالج وحدها لا تثبت دعم ترددات 4G؛ يجب التحقق من طراز الهاتف وترددات الشبكة.",
+                TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("AppMutedBrush"), Margin = new Thickness(3, 8, 3, 12)
+            });
+            scroll.Content = content;
+            root.Children.Add(scroll);
+            window.Content = root;
+            window.ShowDialog();
+        }
+
+        private void AddGuideSection(Panel parent, string title, string text)
+        {
+            var border = new Border
+            {
+                Background = Brushes.White, BorderBrush = (Brush)FindResource("AppBorderBrush"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(11), Margin = new Thickness(0, 0, 0, 9)
+            };
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.Bold, FontSize = 15, Foreground = (Brush)FindResource("AppPrimaryBrush"), Margin = new Thickness(0, 0, 0, 5) });
+            stack.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("AppTextBrush"), Margin = new Thickness(0, 0, 0, 2) });
+            border.Child = stack;
+            parent.Children.Add(border);
+        }
+
+        private async void CreateRecoveryTicket_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إنشاء تذكرة خدمة لاستعادة الملفات",
+                "سيفتح محرر طلب صيانة جديد بعنوان استعادة الصور والملفات. يمكنك إدخال العميل والتكلفة والتفاصيل قبل الحفظ. لا يبدأ هذا الزر عملية استعادة جديدة.",
+                token =>
+                {
+                    DeviceServiceOrderRequested?.Invoke(_lastDevice, "طلب خدمة: استعادة الصور والملفات المحذوفة من بطاقة ذاكرة أو وحدة USB باستخدام PhotoRec. لا تحفظ النتائج على وسيط المصدر.");
+                    return Task.FromResult(PhoneToolResult.SuccessResult("تم فتح محرر تذكرة الاستعادة."));
+                });
+        }
+
+        private async void LaunchPhotoRec_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("استعادة الملفات عبر PhotoRec",
+                "سيتم فتح PhotoRec لاستعادة الملفات من قرص/بطاقة ذاكرة تحددها بنفسك. لا تحفظ الملفات المستعادة على المصدر نفسه حتى لا تُكتب فوق البيانات. تشغيل الأداة قد يطلب صلاحيات المسؤول لقراءة الأقراص منخفضة المستوى.",
+                token => _service.LaunchPhotoRecAsync());
+        }
+
+        private void CancelOperation_Click(object sender, RoutedEventArgs e)
+        {
+            if (_operationCts != null && !_operationCts.IsCancellationRequested)
+            {
+                _operationCts.Cancel();
+                txtOperationStatus.Text = "تم إرسال طلب الإلغاء؛ جارٍ إيقاف العملية الخارجية...";
+            }
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e) { Close(); }
+
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (_operationCts != null)
+            {
+                var answer = MessageBox.Show(this, "توجد عملية جارية. هل تريد إلغاءها وإغلاق شاشة برمجة الجوال؟", "عملية جارية", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer != MessageBoxResult.Yes) { e.Cancel = true; return; }
+                _closeAfterOperation = true;
+                _operationCts.Cancel();
+                e.Cancel = true;
+                return;
+            }
+            base.OnClosing(e);
+        }
+    }
+
+}
