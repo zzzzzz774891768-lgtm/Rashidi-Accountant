@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Stage 08 static acceptance checks: home layout, journal separation and account PDF export.
 This is source/XAML verification only. It does not compile C#, run WPF or execute SQLite/Firebase.
 """
@@ -93,7 +93,7 @@ check("PDF table columns use smart weighted RTL widths across the full printable
 check("PDF pages are rendered and written one at a time to limit x86 memory usage", "Render one page at a time" in pdf_cs and "Func<int, byte[]> renderPage" in pdf_cs and "var image = renderPage(i)" in pdf_cs)
 check("PDF service and new pages are explicitly included in the legacy csproj", all(token in project for token in ["Services\\PdfExportService.cs", "Views\\Pages\\DailyTransactionsView.xaml", "Views\\Pages\\DailyClosingsView.xaml"]))
 check("GitHub workflow runs the Stage 8 verifier before NuGet restore/build", "verify-stage8-home-journal-pdf.py" in workflow and workflow.index("verify-stage8-home-journal-pdf.py") < workflow.index("Restore NuGet packages"))
-check("GitHub and Inno Setup output paths consistently use Release x86", ".\\bin\\Release\\x86\\" in workflow and "..\\bin\\Release\\x86\\" in installer and "bin\\Release\\" not in workflow.replace("bin\\Release\\x86\\", ""))
+check("GitHub and Inno Setup output paths consistently use Release x86", ".\\bin\\Release\\x86\\" in workflow and "..\\bin\\Release\\x86\\" in installer and "bin\\Release\\" not in workflow.replace("bin\\Release\\x86", ""))
 
 print("RESULT: %d passed, %d failed" % (PASS, FAIL))
 print("LIMITATION: static XAML/source checks only; no C# compiler, MSBuild, WPF runtime, real PDF rendering or Windows 7 execution is performed by this script.")

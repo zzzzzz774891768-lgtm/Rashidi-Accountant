@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -51,7 +51,7 @@ foreach ($file in $allXaml) {
         if (!(Test-Path $codePath) -and $rel -ne 'App.xaml') { throw "Missing code-behind for $rel" }
         if (Test-Path $codePath) {
             $code = Get-Content -Raw $codePath
-            foreach ($attr in @('Click','Loaded','Closing','PreviewKeyDown','SelectionChanged','TextChanged','MouseDoubleClick','KeyDown','PreviewKeyUp','KeyUp','Checked','Unchecked','LostFocus','GotFocus','PreviewTextInput','DropDownClosed','ContentRendered','PasswordChanged','ValueChanged')) {
+            foreach ($attr in @('Click','Loaded','Closing','PreviewKeyDown','SelectionChanged','TextChanged','MouseDoubleClick','KeyDown','PreviewKeyUp','KeyUp','Checked','Unchecked','LostFocus','GotFocus','PreviewTextInput','DropDownClosed','ContentRendered','PasswordChanged','ValueChanged','SelectedDateChanged')) {
                 $events = @($xaml.SelectNodes("//*[@$attr]") | ForEach-Object { $_.GetAttribute($attr) } | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*$' } | Select-Object -Unique)
                 foreach ($eventName in $events) { if ($code -notmatch ('\b' + [regex]::Escape($eventName) + '\s*\(')) { throw "XAML event handler '$eventName' not found in $codePath" } }
             }
@@ -149,7 +149,17 @@ if ($previewText -notmatch 'PrintDocument' -or $accountDetailText -notmatch 'Sho
 $accountEditorText = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('ACC-CAP-RETAINED','SaveAccountWithOpeningTransaction','txtCreditLimit','txtDueDays')) { if ($accountEditorText -notmatch [regex]::Escape($token)) { throw "Account opening/editor field missing: $token" } }
 $mainXamlText = Get-Content (Join-Path $root 'Views/MainWindow.xaml') -Raw
-foreach ($token in @('🏠 الرئيسية','🏦 الحسابات','🧾 الفواتير','📈 الإحصائيات','📒 اليومية')) { if ($mainXamlText -notmatch [regex]::Escape($token)) { throw "Android five-tab navigation item missing: $token" } }
+$navItems = @(
+    [pscustomobject]@{ Name = 'btnTabDashboard'; Label = 'الرئيسية' },
+    [pscustomobject]@{ Name = 'btnTabAccounts'; Label = 'الحسابات' },
+    [pscustomobject]@{ Name = 'btnTabInvoices'; Label = 'الفواتير' },
+    [pscustomobject]@{ Name = 'btnTabStatistics'; Label = 'الإحصائيات' },
+    [pscustomobject]@{ Name = 'btnTabOperations'; Label = 'اليومية' }
+)
+foreach ($entry in $navItems) {
+    if ($mainXamlText -notmatch ('x:Name="' + [regex]::Escape($entry.Name) + '"') -or $mainXamlText -notmatch [regex]::Escape($entry.Label)) { throw "Android five-tab navigation item missing: $($entry.Name)" }
+}
+if ($mainXamlText -match '[\uD800-\uDBFF][\uDC00-\uDFFF]' -or $mainXamlText -match '[\u2600-\u27BF]') { throw 'Main navigation must use Windows 7-compatible text/symbols without emoji.' }
 $dashboardStart = $mainXamlText.IndexOf('<Grid x:Name="DashboardPanel"')
 $statsStart = $mainXamlText.IndexOf('<Grid x:Name="StatisticsPanel"')
 if ($dashboardStart -lt 0 -or $statsStart -lt $dashboardStart) { throw 'Dashboard and separate daily StatisticsPanel are required.' }
@@ -161,7 +171,14 @@ if ($invoiceEditorText -notmatch '!IsLoaded\s*\|\|\s*_initializing') { throw 'In
 $manualJournalXaml = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xaml') -Raw
 $manualJournalCode = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xaml.cs') -Raw
 foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_journal')) { if ($manualJournalCode -notmatch [regex]::Escape($token)) { throw "Manual journal validation/persistence missing: $token" } }
-if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or (Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw) -notmatch 'ManualJournal_Click') { throw 'Account detail must open the manual journal editor.' }
+$accountDetailXaml = Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw
+if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or $accountDetailXaml -match 'ManualJournal_Click|btnManualJournal') { throw 'Manual journal remains available in its dedicated editor and is not duplicated in the crowded account-detail toolbar.' }
+if ($accountDetailXaml -notmatch 'x:Name="dpFromDate"' -or $accountDetailXaml -notmatch 'x:Name="dpToDate"' -or $accountDetailXaml -notmatch 'SelectedDateChanged="DateFilter_Changed"') { throw 'Account statement must use immediate DatePicker filtering rather than manual date textboxes.' }
+$sessionCode = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
+$localStoreCode = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
+if ($sessionCode -notmatch 'GetSavedAccounts' -or $sessionCode -notmatch 'RestoreSavedAccountAsync' -or $sessionCode -notmatch 'PersistSession' -or $localStoreCode -notmatch 'SaveProtectedAccountSession' -or $localStoreCode -notmatch 'ProtectedData.Protect') { throw 'Encrypted saved-account switching must be implemented in SessionService and LocalStore.' }
+if ($sessionCode -notmatch 'ForLocalStore' -or $localStoreCode -notmatch 'session-' -or $localStoreCode -notmatch 'saved-accounts.dpapi') { throw 'Each user/room must have an isolated protected session file and a shared encrypted saved-account index.' }
+if ($mainCode -notmatch 'SwitchToSavedAccount_Click' -or $mainCode -notmatch [regex]::Escape('new LocalStore("room-"')) { throw 'MainWindow must switch to a saved account using its separate room/user database scope.' }
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
 foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
 $accountsXamlPath = Join-Path $root 'Views/Pages/AccountsView.xaml'
@@ -209,6 +226,30 @@ if (([regex]::Matches($settingsPage,'Tag="(?:account_profile|personal|language|c
 $authCodeText = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
 foreach ($token in @('PinLockWindow.IsPinEnabled','new PinLockWindow(roomLocal)','new PinLockWindow(localStore)')) { if ($authCodeText -notmatch [regex]::Escape($token)) { throw "PIN must be checked on cloud/local startup: $token" } }
 if ($mainCode -notmatch 'ChangePin_Click' -or $mainCode -notmatch 'ui.darkTheme') { throw 'Theme persistence and PIN change handlers are required.' }
+
+# Independent phone-programming screen and cancellable tool execution.
+$phoneService = Get-Content (Join-Path $root 'Services/PhoneProgrammingService.cs') -Raw
+$phoneWindowXaml = Get-Content (Join-Path $root 'Views/PhoneProgrammingWindow.xaml') -Raw
+$phoneWindowCode = Get-Content (Join-Path $root 'Views/PhoneProgrammingWindow.xaml.cs') -Raw
+if ($pages -notcontains 'Views/PhoneProgrammingWindow.xaml') { throw 'PhoneProgrammingWindow.xaml is not explicitly registered as a WPF Page.' }
+foreach ($required in @('Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneProgrammingService.cs')) {
+    if ($compiled -notcontains (Normalize-ProjectPath $required)) { throw "Phone programming C# file is not explicitly registered: $required" }
+}
+foreach ($token in @('BeginOutputReadLine','BeginErrorReadLine','WaitForExit(150)','CancellationToken','token.IsCancellationRequested','process.Kill()','CreateNoWindow = true','UseShellExecute = false','Math.Max(1000, timeout)','FormatFastbootAsync','ReadFastbootDetailsAsync','ConfigureApnAsync','content insert --uri content://telephony/carriers','android.intent.action.INSERT','ParseOperatorNumeric','BackupAndroidAsync','RestoreAndroidAsync','LaunchScrcpyAsync','ReadIosInfoAsync','ReadIosDiagnosticsAsync','BackupIosAsync','LaunchHeimdallAsync','LaunchPhotoRecAsync')) {
+    if ($phoneService -notmatch [regex]::Escape($token)) { throw "Phone programming service invariant missing: $token" }
+}
+foreach ($token in @('MessageBox.Show(this, firstText','هل أنت متأكد من المتابعة الآن؟','RunConfirmedAsync','CancelOperation_Click','CreateTicket_Click')) {
+    if ($phoneWindowCode -notmatch [regex]::Escape($token)) { throw "Phone programming confirmation/cancel workflow missing: $token" }
+}
+foreach ($token in @('Click="ReadAndroid_Click"','Click="ApplyApn_Click"','cmbApnProfile','Click="FastbootFormat_Click"','Click="BackupAndroid_Click"','Click="RestoreAndroid_Click"','Click="InstallApk_Click"','Click="UninstallPackage_Click"','Click="Sideload_Click"','Click="LaunchScrcpy_Click"','Click="ReadIos_Click"','Click="LaunchHeimdall_Click"','Click="LaunchPhotoRec_Click"')) {
+    if ($phoneWindowXaml -notmatch [regex]::Escape($token)) { throw "Phone programming XAML action missing: $token" }
+}
+if ($phoneWindowXaml -notmatch [regex]::Escape('BasedOn="{StaticResource AppButtonStyle}"') -or $phoneWindowXaml -notmatch [regex]::Escape('BasedOn="{StaticResource AppTextBoxStyle}"')) { throw 'Phone programming controls must inherit the shared application styles.' }
+$phoneWorkflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
+foreach ($token in @('scrcpy-win32-v1.17.zip','api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest','heimdall-suite-1.4.0-win32.zip','Get-PeMachine $exe.FullName','0x014c','Optional scrcpy','Optional libimobiledevice','Optional Heimdall')) {
+    if ($phoneWorkflow -notmatch [regex]::Escape($token)) { throw "Optional x86 phone-tool CI staging invariant missing: $token" }
+}
+if ($phoneWorkflow -notmatch [regex]::Escape('Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot ''Heimdall'') -Recurse -Force')) { throw 'Heimdall package must stage all adjacent runtime and driver files.' }
 
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow

@@ -42,7 +42,7 @@ check("Old landscape media box and dimensions are removed", "/MediaBox [0 0 842 
 # Android-like typography: body and header fonts no longer use tiny 5.9-8.1 sizes.
 check("PDF body text is raised for standard 1-8 column reports", "count >= 13 ? 9.4 : count >= 9 ? 10.4 : 11.2" in pdf)
 check("PDF header text is bold and larger than body text", "count >= 13 ? 10.0 : count >= 9 ? 11.0 : 11.6" in pdf and "HeaderFontSize(headers.Count)" in pdf)
-check("Cell text supports wrapped Arabic lines with clipping", "FlowDirection.RightToLeft" in pdf and "MaxLineCount" in pdf and "TextTrimming.CharacterEllipsis" in pdf)
+check("Cell text supports wrapped Arabic lines without ellipsis truncation", "FlowDirection.RightToLeft" in pdf and "MaxLineCount" in pdf and "TextTrimming.None" in pdf and "dc.PushClip(new RectangleGeometry(bounds))" in pdf)
 
 # Android table palette and grid treatment.
 check("Table header uses Android golden fill", "Color.FromRgb(253, 230, 138)" in pdf)

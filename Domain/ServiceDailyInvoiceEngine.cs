@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -49,7 +49,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 var customer = (string)order["custName"] ?? String.Empty;
                 var category = (string)order["category"] ?? "خدمة";
                 var title = (string)order["title"] ?? String.Empty;
-                var itemName = "🛠️ " + category + (title.Length == 0 ? String.Empty : " - " + title) +
+                var itemName = "خدمة: " + category + (title.Length == 0 ? String.Empty : " - " + title) +
                     (customer.Length == 0 ? String.Empty : " (" + customer + ")");
                 items.Add(new JObject
                 {
@@ -72,7 +72,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 items.Add(new JObject
                 {
                     ["productId"] = "PRN-ITEM-" + id,
-                    ["name"] = "🖨️ طباعة وتصوير (" + papers.ToString(CultureInfo.InvariantCulture) + " ورقة)" +
+                    ["name"] = "طباعة وتصوير (" + papers.ToString(CultureInfo.InvariantCulture) + " ورقة)" +
                         (notes.Length == 0 ? String.Empty : " - " + notes),
                     ["unit"] = "عملية", ["qty"] = 1d, ["price"] = price, ["cost"] = 0d,
                     ["discount"] = 0d, ["total"] = Math.Round(price, 2, MidpointRounding.AwayFromZero),

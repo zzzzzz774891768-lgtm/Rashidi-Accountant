@@ -853,6 +853,8 @@ namespace Rashidi.Accountant.Windows.Views
             btnConvertQuotation.Visibility = _collection == "quotations" ? Visibility.Visible : Visibility.Collapsed;
             btnConvertQuotation.IsEnabled = false;
             btnVoucher.Visibility = _section == "accounts" ? Visibility.Visible : Visibility.Collapsed;
+            // شاشات المعاملات والحسابات لها أدواتها الخاصة داخل الصفحة، فلا زر حذف مكرر في الشريط.
+            btnDelete.Visibility = _section == "dailyTransactions" || _section == "accounts" ? Visibility.Collapsed : Visibility.Visible;
             btnStockAdjust.Visibility = (_section == "products" || _section == "stockAdjustment") && HasPermission("stock_adjustment") ? Visibility.Visible : Visibility.Collapsed;
             btnSettleJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
             btnArchiveJournal.Visibility = _section == "dailyJournalEntries" && HasPermission("manage_daily_journal") ? Visibility.Visible : Visibility.Collapsed;
@@ -2246,14 +2248,18 @@ namespace Rashidi.Accountant.Windows.Views
                  _collection == "accounts" ? HasPermission("manage_accounts") :
                  _collection == "products" ? HasPermission("manage_products") :
                  _collection == "dailyJournalEntries" ? HasPermission("manage_daily_journal") :
-                 _collection == "transactions" && _section == "transactions" ? CanEditTransaction(selectedNodeForActions) :
+                 _collection == "transactions" && _section == "transactions"
+                     ? (CanEditTransaction(selectedNodeForActions) || !String.IsNullOrWhiteSpace((string)selectedNodeForActions["invoiceId"]))
+                     :
                  _collection == "serviceOrders" || _collection == "printingCopyRecordsV31" ? HasPermission("manage_service_orders") : false);
             btnDelete.IsEnabled = selectedNodeForActions != null &&
                 (_collection == "invoices" ? CanDeleteInvoiceRecord(selectedNodeForActions) :
                  _collection == "quotations" ? (HasPermission("create_sales") || HasPermission("edit_delete_sales")) && !MoneyMath.B(selectedNodeForActions, "isDeleted") :
                  _collection == "accounts" ? CanManageAccountRecord((string)selectedNodeForActions["category"]) :
                  _collection == "dailyJournalEntries" ? HasPermission("manage_daily_journal") :
-                 _collection == "transactions" && _section == "transactions" ? CanEditTransaction(selectedNodeForActions) :
+                 _collection == "transactions" && _section == "transactions"
+                     ? (CanEditTransaction(selectedNodeForActions) || !String.IsNullOrWhiteSpace((string)selectedNodeForActions["invoiceId"]))
+                     :
                  _collection == "serviceOrders" || _collection == "printingCopyRecordsV31" ? HasPermission("manage_service_orders") : false);
         }
         private void OpenQuickDailyExpense(string presetNote)
@@ -3318,6 +3324,22 @@ namespace Rashidi.Accountant.Windows.Views
                 catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر تعديل الحساب", ex, "تعذر تعديل الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
                 return;
             }
+            // المعاملات: الفاتورة المرتبطة تُفتح في مستندها الأصلي بنقرة واحدة على «عرض/تعديل».
+            if (_collection == "transactions" && (_section == "transactions" || _section == "dailyTransactions"))
+            {
+                JObject transaction;
+                try { transaction = JObject.Parse(selected.RawJson ?? "{}"); }
+                catch { MessageBox.Show("تعذر قراءة الحركة المحددة."); return; }
+                var linkedInvoiceId = (string)transaction["invoiceId"] ?? String.Empty;
+                if (linkedInvoiceId.Length > 0)
+                {
+                    OpenInvoicePreviewFromLedger(linkedInvoiceId, this);
+                    return;
+                }
+                if (!CanEditTransaction(transaction)) { MessageBox.Show("هذه الحركة للعرض فقط أو لا تملك صلاحية تعديلها. الفواتير وإغلاقات اليومية تُعدّل من مستندها الأصلي.", "حماية الحركة", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+                OpenUnifiedTransactionDetails();
+                return;
+            }
             if (_collection == "invoices" && _section == "returns")
             {
                 await ProcessReturnForSelectedInvoiceAsync();
@@ -3631,6 +3653,11 @@ namespace Rashidi.Accountant.Windows.Views
             }
             var hasNode = selected != null && node != null;
             bool invoiceEdit = _collection == "invoices" && CanEditInvoiceRecord(node);
+            // في شاشة المعاملات اليومية: «عرض/تعديل» يفتح الفاتورة المرتبطة (OpenInvoicePreviewFromLedger)،
+            // أو يعدّل الحركة اليدوية المؤهلة فقط. الفواتير تُعدّل من مستندها الأصلي.
+            var linkedTxInvoiceId = _collection == "transactions" && (_section == "transactions" || _section == "dailyTransactions") && node != null
+                ? ((string)node["invoiceId"] ?? String.Empty) : String.Empty;
+            if (linkedTxInvoiceId.Length > 0) btnEdit.IsEnabled = true;
             bool otherEdit = (_collection == "products" && _section != "stockAdjustment" && HasPermission("manage_products")) ||
                 (_collection == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"))) ||
                 (_collection == "dailyJournalEntries" && HasPermission("manage_daily_journal")) ||
@@ -3638,7 +3665,8 @@ namespace Rashidi.Accountant.Windows.Views
                 (_collection == "serviceOrders" && HasPermission("manage_service_orders")) ||
                 (_collection == "printingCopyRecordsV31" && HasPermission("manage_service_orders")) ||
                 (_collection == "accounts" && HasPermission("manage_accounts"));
-            btnEdit.IsEnabled = hasNode && (invoiceEdit || otherEdit) && !(_collection == "quotations" && String.Equals((string)node["status"], "converted", StringComparison.OrdinalIgnoreCase));
+            btnEdit.IsEnabled = (hasNode && (invoiceEdit || otherEdit) && !(_collection == "quotations" && String.Equals((string)node["status"], "converted", StringComparison.OrdinalIgnoreCase)))
+                || linkedTxInvoiceId.Length > 0;
             btnConvertQuotation.IsEnabled = _collection == "quotations" && hasNode && HasPermission("create_sales") && !MoneyMath.B(node, "isDeleted") && !String.Equals((string)node["status"], "converted", StringComparison.OrdinalIgnoreCase);
             btnVoucher.IsEnabled = _collection == "accounts" && hasNode && CanAddAccountTransaction((string)node["category"]);
             var journalPaid = node != null && (MoneyMath.B(node, "isPaid") || String.Equals(node["status"]?.ToString(), "paid", StringComparison.OrdinalIgnoreCase));

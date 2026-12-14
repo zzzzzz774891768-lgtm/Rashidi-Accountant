@@ -470,7 +470,7 @@ namespace Rashidi.Accountant.Windows.Services
             formatted.MaxTextHeight = Math.Max(6, bounds.Height);
             formatted.MaxLineCount = Math.Max(1, maxLines);
             formatted.TextAlignment = alignment;
-            formatted.Trimming = TextTrimming.CharacterEllipsis;
+            formatted.Trimming = TextTrimming.None; // العربية تُلتف على سطرين بدل قطع النص بنقاط
             dc.PushClip(new RectangleGeometry(bounds));
             var top = bounds.Y + Math.Max(0, (bounds.Height - formatted.Height) / 2d);
             dc.DrawText(formatted, new Point(bounds.X, top));

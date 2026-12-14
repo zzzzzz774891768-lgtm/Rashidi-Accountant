@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data.SQLite;
@@ -23,6 +23,8 @@ namespace Rashidi.Accountant.Windows.Infrastructure
 
         private readonly string _dbPath;
         private readonly string _sessionPath;
+        private readonly string _savedAccountsPath;
+        private static readonly object SavedAccountsLock = new object();
         private readonly string _connectionString;
         private readonly object _databaseLock;
 
@@ -34,7 +36,10 @@ namespace Rashidi.Accountant.Windows.Infrastructure
                 ? "auth"
                 : System.Text.RegularExpressions.Regex.Replace(storageScope, @"[^A-Za-z0-9_-]", "_");
             _dbPath = Path.Combine(folder, "rashidi-local-" + safeScope + "-x86.db");
-            _sessionPath = Path.Combine(folder, "session.dpapi");
+            _sessionPath = String.Equals(safeScope, "auth", StringComparison.Ordinal)
+                ? Path.Combine(folder, "session.dpapi")
+                : Path.Combine(folder, "session-" + safeScope + ".dpapi");
+            _savedAccountsPath = Path.Combine(folder, "saved-accounts.dpapi");
             _databaseLock = DatabaseLocks.GetOrAdd(_dbPath, path => new object());
             // Do not use connection pooling for this small single-user desktop cache. A pooled
             // connection can retain locks longer than the calling method's using scope.
@@ -540,6 +545,53 @@ namespace Rashidi.Accountant.Windows.Infrastructure
                 return JObject.Parse(Encoding.UTF8.GetString(bytes));
             }
             catch { try { File.Delete(path); } catch { } return null; }
+        }
+
+        /// <summary>Store each signed-in Firebase account separately, encrypted for the current Windows user.</summary>
+        public void SaveProtectedAccountSession(JObject session)
+        {
+            if (session == null || String.IsNullOrWhiteSpace(session["uid"] == null ? null : session["uid"].ToString())) return;
+            lock (SavedAccountsLock)
+            {
+                var accounts = ReadProtectedAccountSessionsInternal();
+                var uid = session["uid"].ToString();
+                var existing = accounts.FirstOrDefault(x => String.Equals((string)x["uid"], uid, StringComparison.Ordinal));
+                if (existing != null) accounts.Remove(existing);
+                accounts.Add((JObject)session.DeepClone());
+                var payload = new JArray(accounts).ToString(Formatting.None);
+                var protectedBytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(payload), Encoding.UTF8.GetBytes("Rashidi.Accountant.Windows.saved-accounts.v1"), DataProtectionScope.CurrentUser);
+                File.WriteAllBytes(_savedAccountsPath, protectedBytes);
+            }
+        }
+
+        public IList<JObject> LoadProtectedAccountSessions()
+        {
+            lock (SavedAccountsLock) return ReadProtectedAccountSessionsInternal().Select(x => (JObject)x.DeepClone()).ToList();
+        }
+
+        public JObject LoadProtectedAccountSession(string uid)
+        {
+            if (String.IsNullOrWhiteSpace(uid)) return null;
+            lock (SavedAccountsLock)
+            {
+                var account = ReadProtectedAccountSessionsInternal().FirstOrDefault(x => String.Equals((string)x["uid"], uid, StringComparison.Ordinal));
+                return account == null ? null : (JObject)account.DeepClone();
+            }
+        }
+
+        private IList<JObject> ReadProtectedAccountSessionsInternal()
+        {
+            if (!File.Exists(_savedAccountsPath)) return new List<JObject>();
+            try
+            {
+                var raw = ProtectedData.Unprotect(File.ReadAllBytes(_savedAccountsPath), Encoding.UTF8.GetBytes("Rashidi.Accountant.Windows.saved-accounts.v1"), DataProtectionScope.CurrentUser);
+                return (JArray.Parse(Encoding.UTF8.GetString(raw))).OfType<JObject>().ToList();
+            }
+            catch
+            {
+                try { File.Delete(_savedAccountsPath); } catch { }
+                return new List<JObject>();
+            }
         }
     }
 

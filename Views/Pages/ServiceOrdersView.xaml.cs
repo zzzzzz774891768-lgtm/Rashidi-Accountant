@@ -1,7 +1,8 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using Rashidi.Accountant.Windows.Models;
+
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
     public partial class ServiceOrdersView : UserControl, IWorkspaceRecordsPage
@@ -13,14 +14,33 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler DailyInvoiceRequested;
         public event Action<string> StatusRequested;
         public event Action<string, string> FilterRequested;
+        public event EventHandler PhoneProgrammingRequested;
+
         public ServiceOrdersView() { InitializeComponent(); }
-        public void SetSummary(int count, double total) { txtSummary.Text = "عدد الطلبات المعروضة: " + count + " • إجمالي مبالغها: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+
+        public void SetSummary(int count, double total)
+        {
+            txtSummary.Text = "عدد الطلبات المعروضة: " + count + " • إجمالي مبالغها: " + total.ToString("N2", CultureInfo.InvariantCulture);
+        }
+
         private void New_Click(object sender, RoutedEventArgs e) { NewRequested?.Invoke(this, EventArgs.Empty); }
+        private void PhoneProgramming_Click(object sender, RoutedEventArgs e) { PhoneProgrammingRequested?.Invoke(this, EventArgs.Empty); }
         private void Edit_Click(object sender, RoutedEventArgs e) { EditRequested?.Invoke(this, EventArgs.Empty); }
         private void Delete_Click(object sender, RoutedEventArgs e) { DeleteRequested?.Invoke(this, EventArgs.Empty); }
         private void DailyInvoice_Click(object sender, RoutedEventArgs e) { DailyInvoiceRequested?.Invoke(this, EventArgs.Empty); }
-        private void Status_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null) StatusRequested?.Invoke(Convert.ToString(b.Tag)); }
-        private void Filter_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null) FilterRequested?.Invoke(Convert.ToString(b.Tag), txtSearch.Text); }
-        private void Search_TextChanged(object sender, TextChangedEventArgs e) { FilterRequested?.Invoke("search", txtSearch == null ? "" : txtSearch.Text); }
+        private void Status_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null) StatusRequested?.Invoke(Convert.ToString(button.Tag));
+        }
+        private void Filter_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button != null) FilterRequested?.Invoke(Convert.ToString(button.Tag), txtSearch.Text);
+        }
+        private void Search_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            FilterRequested?.Invoke("search", txtSearch == null ? String.Empty : txtSearch.Text);
+        }
     }
 }

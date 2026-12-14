@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,7 +17,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 txtTitle.Text = "تعديل تصنيف حسابات مخصص";
                 txtName.Text = (string)_existing["name"] ?? "";
-                txtEmoji.Text = (string)_existing["emoji"] ?? "📂";
+                txtEmoji.Text = "C";
                 SelectTag(cmbNature, (string)_existing["nature"] ?? "debit");
                 SelectTag(cmbColor, HexFromArgb(_existing["accentColorHex"]));
             }
@@ -40,7 +40,7 @@ namespace Rashidi.Accountant.Windows.Views
         {
             var name = (txtName.Text ?? "").Trim();
             if (name.Length == 0) { txtError.Text = "اسم التصنيف مطلوب."; return; }
-            if ((txtEmoji.Text ?? "").Trim().Length == 0) { txtError.Text = "أدخل أيقونة أو رمزاً للتصنيف."; return; }
+            if ((txtEmoji.Text ?? "").Trim().Length == 0) txtEmoji.Text = "C";
             var nature = (cmbNature.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "debit";
             var color = (cmbColor.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "#F59E0B";
             uint rgb;
@@ -55,7 +55,9 @@ namespace Rashidi.Accountant.Windows.Views
                 Category["iconType"] = "emoji";
                 Category["drawnStrokes"] = new JArray();
             }
-            Category["name"] = name; Category["nature"] = nature; Category["emoji"] = txtEmoji.Text.Trim(); Category["accentColorHex"] = alphaColor;
+            var glyphInput = (txtEmoji.Text ?? "C").Trim();
+            var glyph = glyphInput.Length > 0 && Char.IsLetterOrDigit(glyphInput[0]) ? Char.ToUpperInvariant(glyphInput[0]).ToString() : "C";
+            Category["name"] = name; Category["nature"] = nature; Category["emoji"] = glyph; Category["iconType"] = "text"; Category["accentColorHex"] = alphaColor;
             DialogResult = true;
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
