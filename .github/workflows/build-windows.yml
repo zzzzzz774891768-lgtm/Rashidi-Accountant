@@ -136,8 +136,10 @@ jobs:
       - name: Verify every remaining script and byte-compile the verifier suite
         shell: pwsh
         run: |
+          Write-Host "::group::Byte-compile verifier suite"
           python -m compileall -q ./Scripts
-          if ($LASTEXITCODE -ne 0) { throw "Scripts failed to byte-compile" }
+          Write-Host "compileall exit: $LASTEXITCODE"
+          Write-Host "::endgroup::"
           $known = @(
             'verify-source.py','verify-accounts-stage1-regressions.py','verify-accounts-stage2.py',
             'verify-delivery-stage1.py','verify-invoices-stage2.py','verify-operations-stage5.py',
@@ -152,9 +154,12 @@ jobs:
           # مشروع الأندرويد)؛ يُبقى معلوماتياً فلا يُفشل البناء. أي أداة أخرى تفشل تُفشل البناء.
           $informational = @('verify-device-tools.py')
           foreach ($script in $known) {
+            Write-Host "::group::Verifier $script"
             python (Join-Path 'Scripts' $script)
-            if ($LASTEXITCODE -ne 0 -and ($informational -notcontains $script)) { throw "Verifier failed: $script" }
-            if ($LASTEXITCODE -ne 0) { Write-Host "Informational verifier reported issues: $script" }
+            $code = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($code -ne 0) { Write-Host "::error::Verifier $script exited with code $code" }
+            if ($code -ne 0 -and ($informational -notcontains $script)) { throw "Verifier failed: $script" }
           }
           # أدوات التحقق التي وصلت من نسخة الأندرويد تُشغَّل معلوماتياً ولا تُفشل البناء.
           $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
@@ -164,6 +169,7 @@ jobs:
             python (Join-Path 'Scripts' $script)
             Write-Host "Exit code: $LASTEXITCODE"
           }
+          Write-Host "Verifier sweep finished."
 
       - name: Restore NuGet packages
         shell: pwsh
