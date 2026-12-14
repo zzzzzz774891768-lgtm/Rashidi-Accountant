@@ -527,6 +527,209 @@ namespace Rashidi.Accountant.Windows.Views
                 token => _service.LaunchPhotoRecAsync());
         }
 
+        // ==================================================================
+        // تبويب الشبكة و 4G — تشخيص وإصلاح وإدارة APN وWi-Fi
+        // ==================================================================
+
+        private async void DiagnoseNetwork_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تشخيص شبكة عميق",
+                "قراءة فقط: سيتم فحص حالة الشريحة والمشغّل ووضع الطيران ووضع الشبكة وقوة الإشارة وAPN المفعّل وسجل الراديو، ثم عرض السبب الأرجح والخطوات بالعربية. لن يتغيّر أي إعداد في الهاتف.",
+                token => _service.DiagnoseNetworkAsync(token, AppendOutput));
+        }
+
+        private async void TestConnectivity_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("اختبار اتصال فعلي",
+                "سيقرأ حالة اتصال البيانات ثم يرسل 3 نبضات إلى خادم DNS عالمي لاختبار وصول الإنترنت فعلياً. الاختبار آمن ولا يغيّر أي إعداد.",
+                token => _service.TestConnectivityAsync(token, AppendOutput));
+        }
+
+        private async void EnableData_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تفعيل بيانات الجوال",
+                "سيُرسل الأمر svc data enable لتفعيل بيانات الجوال ثم يتحقق من الحالة. لن تُحذف أو تُغيَّر أي بيانات؛ إن كان الاشتراك موقوفاً عند المزود لن ينفع التفعيل.",
+                token => _service.SetMobileDataAsync(true, token, AppendOutput));
+        }
+
+        private async void CycleAirplane_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة تسجيل الشبكة (دورة وضع الطيران)",
+                "سيُفعّل وضع الطيران ثم يُطفئه لإجبار الهاتف على إعادة البحث عن الشبكة — سيختفي الاتصال لثوانٍ. لا تُمسح أي بيانات. إن منع الجهاز بثّ وضع الطيران يظهر تنبيه واضح في التقرير.",
+                token => _service.CycleAirplaneModeAsync(token, AppendOutput));
+        }
+
+        private async void ForceLte_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فرض وضع 4G فقط",
+                "سيضبط إعداد وضع الشبكة على LTE فقط ثم يعيد تسجيل الشبكة ويتحقق من النوع الفعلي. بعض الأجهزة (خاصة بعض موديلات سامسونج) تتجاهل هذا الإعداد؛ يظهر ذلك صراحة في التقرير ولا يُخفي.",
+                token => _service.SetPreferredNetworkModeAsync(11, "وضع 4G فقط", token, AppendOutput));
+        }
+
+        private async void ForceAutoNetwork_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("وضع تلقائي يسمح بـ4G",
+                "سيضبط وضع الشبكة على الوضع التلقائي الذي يسمح بـ4G مع الهبوط إلى 3G/2G حسب التغطية، ثم يعيد التسجيل ويتحقق. هذا الخيار آمن للاستخدام اليومي.",
+                token => _service.SetPreferredNetworkModeAsync(9, "تلقائي يسمح بـ4G", token, AppendOutput));
+        }
+
+        private async void ResetNetworkMode_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة وضع الشبكة الافتراضي",
+                "سيحذف إعدادات وضع الشبكة المكتوبة سابقاً ليعود الجهاز لوضعه التلقائي الأصلي ثم يعيد تسجيل الشبكة. لا تُمسح بيانات.",
+                token => _service.ResetPreferredNetworkModeAsync(token, AppendOutput));
+        }
+
+        private async void ListApns_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("قراءة كل نقاط الوصول APN",
+                "قراءة فقط: سيتم عرض كل نقاط الوصول المكتوبة في الجوال مع تحديد النقطة المفعّلة حالياً. لن يُغيَّر شيء.",
+                token => _service.ListApnsAsync(token, AppendOutput));
+        }
+
+        private async void PickApn_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تفعيل APN من القائمة",
+                "سيتم قراءة قائمة نقاط الوصول ثم فتح نافذة اختيار؛ بعد اختيارك سُفعّل النقطة المختارة كافتراضية ويتضح التحقق من النتيجة. يُغيَّر APN المفعّل فقط دون حذف أي نقطة.",
+                async token =>
+                {
+                    var list = await _service.ListApnsAsync(token, AppendOutput);
+                    if (!list.Success) return list;
+                    var rows = _service.LastApnRows;
+                    if (rows == null || rows.Count == 0) return PhoneToolResult.Failed("لا توجد نقاط وصول لعرضها.");
+                    var display = rows.Select(FormatApnRow).ToList();
+                    var picker = new AppPickerWindow(display, String.Empty,
+                        "تفعيل نقطة وصول (APN)", "اختر النقطة التي تريد جعلها افتراضية ثم اضغط «اختيار».",
+                        "تفعيل النقطة", "عدد نقاط الوصول: ", "لا توجد نقاط وصول للعرض.",
+                        "اختر نقطة وصول من القائمة أولاً.") { Owner = this };
+                    if (picker.ShowDialog() != true) return PhoneToolResult.Cancelled("أُلغي اختيار نقطة الوصول.");
+                    var id = ParseApnId(picker.SelectedPackage);
+                    if (id <= 0) return PhoneToolResult.Failed("تعذّر تحديد النقطة المختارة.");
+                    return await _service.ActivateApnAsync(id, token, AppendOutput);
+                });
+        }
+
+        private async void AddApn_Click(object sender, RoutedEventArgs e)
+        {
+            var editor = new ApnEditorWindow(null) { Owner = this };
+            if (editor.ShowDialog() != true || editor.Entry == null) return;
+            var entry = editor.Entry;
+            await RunConfirmedAsync("إضافة APN: " + entry.Name,
+                "سيُضاف الوصف الجديد إلى جدول APN عبر content insert ثم يُفعَّل تلقائياً إن سمح النظام. إن منع النظام الإدراج (صلاحية WRITE_APN_SETTINGS محظورة) يُفتح محرر APN الرسمي في الجوال بالقيم نفسها لحفظها يدوياً. لن تُحذف نقاط موجودة.",
+                token => _service.SaveApnAsync(entry, token, AppendOutput));
+        }
+
+        private async void EditApn_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تعديل نقطة وصول (APN)",
+                "سيتم قراءة القائمة ثم فتح نافذة الاختيار ومحرر بالقيم الحالية؛ بعد الحفظ تُحدَّث النقطة في الجوال. تعديل حقول نقطة موجودة فقط دون حذف أو إضافة.",
+                async token =>
+                {
+                    var list = await _service.ListApnsAsync(token, AppendOutput);
+                    if (!list.Success) return list;
+                    var id = await PickApnIdAsync("تعديل نقطة وصول", "اختر النقطة التي تريد تعديلها.");
+                    if (id < 0) return PhoneToolResult.Cancelled("أُلغي التعديل.");
+                    if (id == 0) return PhoneToolResult.Failed("تعذّر تحديد النقطة المختارة.");
+                    var entry = (_service.LastApnRows ?? new List<PhoneApnEntry>()).FirstOrDefault(x => x.Id == id);
+                    if (entry == null) return PhoneToolResult.Failed("تعذّر قراءة بيانات النقطة المختارة.");
+                    var editor = new ApnEditorWindow(entry) { Owner = this };
+                    if (editor.ShowDialog() != true || editor.Entry == null) return PhoneToolResult.Cancelled("أُلغي حفظ التعديلات.");
+                    return await _service.SaveApnAsync(editor.Entry, token, AppendOutput);
+                });
+        }
+
+        private async void DeleteApn_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("حذف نقطة وصول (APN)",
+                "سيتم قراءة القائمة ثم فتح نافذة الاختيار؛ بعد اختيارك تظهر رسالة تأكيد إضافية قبل الحذف النهائي للنقطة المختارة. لا يُحذف إلا ما تختاره أنت.",
+                async token =>
+                {
+                    var list = await _service.ListApnsAsync(token, AppendOutput);
+                    if (!list.Success) return list;
+                    var id = await PickApnIdAsync("حذف نقطة وصول", "اختر النقطة التي تريد حذفها نهائياً.");
+                    if (id < 0) return PhoneToolResult.Cancelled("أُلغي الحذف.");
+                    if (id == 0) return PhoneToolResult.Failed("تعذّر تحديد النقطة المختارة.");
+                    var entry = (_service.LastApnRows ?? new List<PhoneApnEntry>()).FirstOrDefault(x => x.Id == id);
+                    var label = entry == null ? ("#" + id) : (entry.Name + " (" + entry.Apn + ")");
+                    var answer = MessageBox.Show(this,
+                        "سيُحذف هذا الوصف نهائياً من الجوال:\n\n" + label + "\n\nهل تريد المتابعة؟",
+                        "تأكيد الحذف", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغي الحذف.");
+                    return await _service.DeleteApnAsync(id, token, AppendOutput);
+                });
+        }
+
+        private async void RestoreApns_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("استعادة APNs الافتراضية",
+                "سيُنفَّذ أمر الاستعادة نفسه المستخدم في إعدادات الجوال (content delete على carriers/restore) لإعادة نقاط وصول المزود الأصلية. نقاطك المضافة يدوياً قد تُزال من الجدول. إن منع النظام يُفتح شاشة APN للاستعادة اليدوية. لا تُمسح بيانات أو حسابات.",
+                token => _service.RestoreDefaultApnsAsync(token, AppendOutput));
+        }
+
+        private async void WifiDiagnose_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("فحص Wi-Fi",
+                "قراءة فقط: حالة Wi-Fi، الشبكة المتصلة وقوة إشارة، الشبكات المحفوظة، والشبكات المحيطة بعد مسح. لن يتغيّر شيء.",
+                token => _service.WifiDiagnoseAsync(token, AppendOutput));
+        }
+
+        private async void ToggleWifi_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("تشغيل/إيقاف Wi-Fi",
+                "سيقرأ الحالة الحالية ثم يعكسها (تشغيل إن كان متوقفاً أو إيقاف إن كان مفعّلاً) ويتحقق من النتيجة. لا تُحذف شبكات محفوظة.",
+                token => _service.ToggleWifiAsync(token, AppendOutput));
+        }
+
+        private async void ForgetWifi_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("نسيان شبكات Wi-Fi المحفوظة",
+                "سيقرأ قائمة الشبكات المحفوظة وينسى كل واحدة منها عبر cmd wifi forget-network. تحذير: ستحتاج لإعادة إدخال كلمات مرور كل شبكة عند الاتصال بها لاحقاً. لا تُمسح بيانات أخرى.",
+                token => _service.ForgetAllWifiAsync(token, AppendOutput));
+        }
+
+        private async void ResetNetwork_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة ضبط إعدادات الشبكة (قبل الإصلاح)",
+                "خطوات معلنة بالترتيب مع تقرير بعد كل خطوة: 1) استعادة APNs إلى إعدادات المزود، 2) حذف إعدادات وضع الشبكة لتعود تلقائية، 3) نسيان شبكات Wi-Fi المحفوظة (ستُعاد كلمة مرورها لاحقاً)، 4) تفعيل بيانات الجوال، 5) دورة وضع الطيران لإعادة التسجيل. تحذير: لن تُحذف تطبيقات ولا ملفات ولا حسابات، لكن إعدادات الشبكة والشبكات المحفوظة ستعود للحالة الأصلية. اقتران Bluetooth لا يُعاد ضبطه هنا.",
+                token => _service.ResetNetworkAsync(token, AppendOutput));
+        }
+
+        private async void FullNetworkRepair_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إصلاح شبكة كامل مع تقرير عربي",
+                "تدرّج تلقائي: تشخيص الحالة ← إطفاء وضع الطيران إن كان مفعّلاً ← تفعيل البيانات إن كانت معطّلة ← ضبط وضع يسمح بـ4G إن كان يمنعه ← استعادة APN إن لم يوجد مفعّل ← إعادة تسجيل الشبكة ← اختبار نبضات إنترنت ← حكم نهائي بالعربية. كل خطوة تُبلَّغ بنجاحها أو فشلها بصراحة. لا تُمسح بيانات أو تطبيقات.",
+                token => _service.FullNetworkRepairAsync(token, AppendOutput));
+        }
+
+        private static string FormatApnRow(PhoneApnEntry row)
+        {
+            var text = (String.IsNullOrWhiteSpace(row.Name) ? "(بدون اسم)" : row.Name) + " — " + row.Apn +
+                (String.IsNullOrWhiteSpace(row.Numeric) ? String.Empty : " (" + row.Numeric + ")");
+            if (row.IsCurrent) text = "✔ " + text;
+            return text + "  |  #" + row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private async Task<int> PickApnIdAsync(string title, string hint)
+        {
+            var rows = _service.LastApnRows;
+            if (rows == null || rows.Count == 0) return 0;
+            var picker = new AppPickerWindow(rows.Select(FormatApnRow).ToList(), String.Empty,
+                title, hint, "اختيار النقطة", "عدد نقاط الوصول: ", "لا توجد نقاط وصول للعرض.",
+                "اختر نقطة وصول من القائمة أولاً.") { Owner = this };
+            if (picker.ShowDialog() != true) return -1;
+            return ParseApnId(picker.SelectedPackage);
+        }
+
+        private static int ParseApnId(string selected)
+        {
+            if (String.IsNullOrWhiteSpace(selected)) return 0;
+            var text = selected.Trim();
+            if (text.StartsWith("#", StringComparison.Ordinal)) text = text.Substring(1);
+            int id;
+            return Int32.TryParse(text, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out id) ? id : 0;
+        }
+
         private void CancelOperation_Click(object sender, RoutedEventArgs e)
         {
             if (_operationCts != null && !_operationCts.IsCancellationRequested)

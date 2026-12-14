@@ -16,7 +16,7 @@ namespace Rashidi.Accountant.Windows.Services
     /// Optional phone-service tools. All command execution is asynchronous, line-streamed,
     /// cancellable and time-bounded for low-memory Windows 7 x86 computers.
     /// </summary>
-    public sealed class PhoneProgrammingService
+    public sealed partial class PhoneProgrammingService
     {
         private readonly string _root;
         private readonly DeviceToolsService _deviceTools;
