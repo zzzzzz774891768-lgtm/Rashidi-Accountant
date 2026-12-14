@@ -19,12 +19,26 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly TextBox _search = new TextBox();
         private readonly TextBlock _count = new TextBlock();
         private readonly Button _choose = new Button();
+        private readonly string _countPrefix;
+        private readonly string _emptyText;
+        private readonly string _notChosenMessage;
 
         public string SelectedPackage { get; private set; }
 
-        public AppPickerWindow(IEnumerable<string> packages, string initialFilter)
+        /// <summary>
+        /// نافذة اختيار من قائمة (تطبيقات أو نقاط وصول APN). النصوص قابلة للتخصيص
+        /// عبر المعاملات الاختيارية؛ القيم الافتراضية تحافظ على سلوك نافذة التطبيقات.
+        /// </summary>
+        public AppPickerWindow(IEnumerable<string> packages, string initialFilter,
+            string windowTitle = "اختيار تطبيق من الهاتف",
+            string headingText = "اختر التطبيق",
+            string hintText = "اكتب جزءاً من اسم التطبيق أو اسم الحزمة للبحث، ثم اختر التطبيق واضغط «اختيار».",
+            string chooseText = "اختيار التطبيق",
+            string countPrefix = "عدد التطبيقات: ",
+            string emptyText = "لا توجد تطبيقات للعرض.",
+            string notChosenMessage = "اختر تطبيقاً من القائمة أولاً.")
         {
-            Title = "اختيار تطبيق من الهاتف";
+            Title = windowTitle;
             Width = 560;
             Height = 620;
             MinWidth = 420;
@@ -50,14 +64,14 @@ namespace Rashidi.Accountant.Windows.Views
             var header = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             header.Children.Add(new TextBlock
             {
-                Text = "اختر التطبيق",
+                Text = headingText,
                 FontSize = 20,
                 FontWeight = FontWeights.Bold,
                 Foreground = TryFindBrush("AppPrimaryBrush", Color.FromRgb(0x1C, 0x24, 0x30))
             });
             header.Children.Add(new TextBlock
             {
-                Text = "اكتب جزءاً من اسم التطبيق أو اسم الحزمة للبحث، ثم اختر التطبيق واضغط «اختيار».",
+                Text = hintText,
                 Foreground = TryFindBrush("AppMutedBrush", Color.FromRgb(0x6B, 0x78, 0x85)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 3, 0, 0)
@@ -86,13 +100,16 @@ namespace Rashidi.Accountant.Windows.Views
             var footer = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             var close = new Button { Content = "إلغاء", Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(6, 0, 0, 0), MinHeight = 34 };
             close.Click += delegate { DialogResult = false; };
-            _choose.Content = "اختيار التطبيق";
+            _choose.Content = chooseText;
             _choose.Padding = new Thickness(16, 7, 16, 7);
             _choose.MinHeight = 34;
             _choose.FontWeight = FontWeights.SemiBold;
             _choose.Background = TryFindBrush("AppAccentBrush", Color.FromRgb(0xD6, 0xA2, 0x2A));
             _choose.Foreground = TryFindBrush("AppPrimaryBrush", Color.FromRgb(0x1C, 0x24, 0x30));
             _choose.Click += delegate { AcceptSelection(); };
+            _countPrefix = countPrefix;
+            _emptyText = emptyText;
+            _notChosenMessage = notChosenMessage;
             _count.VerticalAlignment = VerticalAlignment.Center;
             _count.Foreground = TryFindBrush("AppMutedBrush", Color.FromRgb(0x6B, 0x78, 0x85));
             _count.Margin = new Thickness(0, 0, 0, 0);
@@ -164,17 +181,17 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (shown == 0 && needle.Length == 0)
             {
-                _list.Items.Add("لا توجد تطبيقات للعرض.");
+                _list.Items.Add(_emptyText);
             }
-            _count.Text = "عدد التطبيقات: " + shown.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _count.Text = _countPrefix + shown.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private void AcceptSelection()
         {
             var chosen = _list.SelectedItem as string;
-            if (String.IsNullOrWhiteSpace(chosen) || chosen == "لا توجد تطبيقات للعرض.")
+            if (String.IsNullOrWhiteSpace(chosen) || chosen == _emptyText)
             {
-                MessageBox.Show(this, "اختر تطبيقاً من القائمة أولاً.", "اختيار تطبيق", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, _notChosenMessage, Title, MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var parts = chosen.Split(new[] { "  |  " }, StringSplitOptions.None);

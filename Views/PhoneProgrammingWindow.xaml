@@ -200,6 +200,70 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="الشبكة و 4G">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <GroupBox Header="تشخيص الشبكة — افهم السبب أولاً">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="تشخيص شبكة عميق (عربي)" Click="DiagnoseNetwork_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                        <Button Content="اختبار اتصال فعلي (ping)" Click="TestConnectivity_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="التشخيص يقرأ الشريحة والمشغّل ووضع الطيران ووضع الشبكة والإشارة وAPN وسجل الراديو، ثم يعرض السبب الأرجح والخطوات بالعربية. القراءة فقط." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="إصلاح سريع">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="تفعيل بيانات الجوال" Click="EnableData_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                        <Button Content="إعادة تسجيل الشبكة (دورة وضع الطيران)" Click="CycleAirplane_Click"/>
+                                        <Button Content="وضع 4G فقط" Click="ForceLte_Click"/>
+                                        <Button Content="وضع تلقائي يسمح بـ4G" Click="ForceAutoNetwork_Click"/>
+                                        <Button Content="إعادة وضع الشبكة الافتراضي" Click="ResetNetworkMode_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="دورة وضع الطيران تقطع الاتصال لثوانٍ ثم تعيد تسجيل الشبكة. وضع 4G فقط يجبر الإعداد على LTE؛ إن تجاهله الجهاز يظهر ذلك صراحة في التقرير." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="إعادة ضبط الشبكة — نفّذها قبل الإصلاح">
+                                <StackPanel>
+                                    <Button Content="إعادة ضبط إعدادات الشبكة" Click="ResetNetwork_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                    <TextBlock Text="تُعيد ضبط: APNs إلى إعدادات المزود، وضع الشبكة إلى الافتراضي، نسيان شبكات Wi-Fi المحفوظة (ستُعاد كلمة مرورها لاحقاً)، تفعيل البيانات، ودورة تسجيل. لا تُحذف تطبيقات ولا ملفات ولا حسابات." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <GroupBox Header="إدارة APN من الحاسوب">
+                                <StackPanel>
+                                    <WrapPanel>
+                                        <Button Content="قراءة كل APNs" Click="ListApns_Click"/>
+                                        <Button Content="تفعيل APN من القائمة" Click="PickApn_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                        <Button Content="إضافة APN جديد" Click="AddApn_Click"/>
+                                        <Button Content="تعديل APN" Click="EditApn_Click"/>
+                                        <Button Content="حذف APN" Click="DeleteApn_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                        <Button Content="استعادة APNs الافتراضية" Click="RestoreApns_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="القراءة والتفعيل والإضافة والتعديل والحذف تتم من هنا عبر ADB؛ إن منع النظام العملية (صلاحية APN محظورة) يُفتح محرر APN الرسمي في الجوال بالقيم نفسها لحفظها يدوياً." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                            <GroupBox Header="Wi-Fi">
+                                <WrapPanel>
+                                    <Button Content="فحص Wi-Fi" Click="WifiDiagnose_Click"/>
+                                    <Button Content="تشغيل/إيقاف Wi-Fi" Click="ToggleWifi_Click"/>
+                                    <Button Content="نسيان شبكات Wi-Fi المحفوظة" Click="ForgetWifi_Click"/>
+                                </WrapPanel>
+                            </GroupBox>
+                            <GroupBox Header="إصلاح تلقائي شامل مع تقرير">
+                                <StackPanel>
+                                    <Button Content="إصلاح شبكة كامل مع تقرير عربي" Click="FullNetworkRepair_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
+                                    <TextBlock Text="تدرّج واحد: تشخيص ← إطفاء الطيران إن كان مفعّلاً ← تفعيل البيانات ← وضع يسمح بـ4G إن كان يمنعه ← استعادة APN إن لم يوجد ← إعادة تسجيل ← اختبار نبضات إنترنت، ثم حكم نهائي بالعربية." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Fastboot">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="18">
