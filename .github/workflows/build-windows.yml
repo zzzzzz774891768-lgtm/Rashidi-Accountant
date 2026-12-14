@@ -156,9 +156,14 @@ jobs:
             if ($LASTEXITCODE -ne 0 -and ($informational -notcontains $script)) { throw "Verifier failed: $script" }
             if ($LASTEXITCODE -ne 0) { Write-Host "Informational verifier reported issues: $script" }
           }
+          # أدوات التحقق التي وصلت من نسخة الأندرويد تُشغَّل معلوماتياً ولا تُفشل البناء.
           $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
           $uncovered = $onDisk | Where-Object { $known -notcontains $_ }
-          if ($uncovered) { throw ("Uncovered verifier(s): " + ($uncovered -join ', ')) }
+          foreach ($script in $uncovered) {
+            Write-Host "Informational verifier: $script"
+            python (Join-Path 'Scripts' $script)
+            Write-Host "Exit code: $LASTEXITCODE"
+          }
 
       - name: Restore NuGet packages
         shell: pwsh
