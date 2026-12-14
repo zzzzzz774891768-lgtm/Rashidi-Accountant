@@ -552,7 +552,7 @@ namespace Rashidi.Accountant.Windows.Services
                             {
                                 try { process.Kill(); } catch { }
                                 try { process.WaitForExit(3000); } catch { }
-                                return PhoneToolResult.TimedOut("انتهت مهلة التنفيذ بعد " + timeout.ToString(CultureInfo.InvariantCulture) + " ms.");
+                                return PhoneToolResult.TimedOutResult("انتهت مهلة التنفيذ بعد " + timeout.ToString(CultureInfo.InvariantCulture) + " ms.");
                             }
                         }
                         process.WaitForExit();
@@ -680,7 +680,7 @@ namespace Rashidi.Accountant.Windows.Services
 
         public static PhoneToolResult SuccessResult(string message) { return new PhoneToolResult { Success = true, ExitCode = 0, Output = message ?? String.Empty }; }
         public static PhoneToolResult Failed(string message) { return new PhoneToolResult { Success = false, ExitCode = -1, ErrorMessage = message ?? String.Empty, Output = message ?? String.Empty }; }
-        public static PhoneToolResult TimedOut(string message) { return new PhoneToolResult { Success = false, TimedOut = true, ExitCode = -1, Output = message ?? String.Empty }; }
+        public static PhoneToolResult TimedOutResult(string message) { return new PhoneToolResult { Success = false, TimedOut = true, ExitCode = -1, Output = message ?? String.Empty }; }
         public static PhoneToolResult Cancelled(string message) { return new PhoneToolResult { Success = false, WasCancelled = true, ExitCode = -1, Output = message ?? String.Empty }; }
     }
 }
