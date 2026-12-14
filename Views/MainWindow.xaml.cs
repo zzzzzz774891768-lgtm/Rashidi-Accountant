@@ -1662,7 +1662,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var statsView = PageHost.Content as StatisticsView;
                 if (statsView != null)
                 {
-                    statsView.SetMetrics(F(sales), F(todayProfit), F(purchases), F(expenses), "مبالغ لنا لدى العملاء " + F(customerDebt) + " • مبالغ علينا للموردين " + F(supplierDue) + " • سيولة " + F(liquidity) + " • تكلفة المخزون " + F(inventoryValue) + " • " + txtSmartRecap.Text);
+                    statsView.SetMetrics(F(sales), F(todayProfit), F(purchases), F(expenses), F(liquidity), F(inventoryValue), "مبالغ لنا لدى العملاء " + F(customerDebt) + " • مبالغ علينا للموردين " + F(supplierDue) + " • سيولة " + F(liquidity) + " • تكلفة المخزون " + F(inventoryValue) + " • " + txtSmartRecap.Text);
                     statsView.RecordsGrid.ItemsSource = new List<CloudRow> {
                         new CloudRow { Name = "النقدية والبنوك والمحافظ", Total = F(liquidity), Status = "أرصدة حالية" },
                         new CloudRow { Name = "مبالغ لنا لدى العملاء", Total = F(customerDebt), Status = "مستحق لنا" },
@@ -1677,7 +1677,7 @@ namespace Rashidi.Accountant.Windows.Views
                 metricsList.ItemsSource = new List<MetricItem>();
                 txtSmartRecap.Text = "تعذر حساب مؤشرات اليوم من البيانات الحالية: " + ex.Message;
                 var statsView = PageHost.Content as StatisticsView;
-                if (statsView != null) statsView.SetMetrics("—", "—", "—", "—", txtSmartRecap.Text);
+                if (statsView != null) statsView.SetMetrics("—", "—", "—", "—", "—", "—", txtSmartRecap.Text);
             }
             return Task.FromResult(0);
         }

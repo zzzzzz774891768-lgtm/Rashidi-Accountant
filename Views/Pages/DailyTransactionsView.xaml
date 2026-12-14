@@ -19,14 +19,29 @@
   <!-- الترويسة: شريط ذهبي رفيع + عنوان واضح -->
   <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
           BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,10">
-   <DockPanel LastChildFill="True">
-    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
-    <StackPanel VerticalAlignment="Center">
-     <TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
-     <TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة والتعديل وفق الصلاحيات."
-                Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
-    </StackPanel>
-   </DockPanel>
+   <StackPanel>
+    <DockPanel LastChildFill="True">
+     <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock x:Name="txtTitle" Text="المعاملات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
+      <TextBlock Text="سجل الحركات المالية الفعلية من فواتير وسندات ومصروفات وقيود. هذه الشاشة للعرض والمتابعة والتعديل وفق الصلاحيات."
+                 Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0"/>
+     </StackPanel>
+    </DockPanel>
+    <Border Margin="0,10,0,0" Padding="7,5" Background="{StaticResource AppSurfaceAltBrush}"
+            BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8">
+     <DockPanel LastChildFill="False">
+      <TextBlock Text="الفترة" VerticalAlignment="Center" FontWeight="SemiBold"
+                 Foreground="{StaticResource AppPrimaryBrush}" Margin="3,0,9,0"/>
+      <TextBlock Text="من" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}"/>
+      <DatePicker x:Name="dpFrom" Width="142" Margin="4,0" SelectedDateChanged="DateRange_Changed"/>
+      <TextBlock Text="إلى" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="6,0,0,0"/>
+      <DatePicker x:Name="dpTo" Width="142" Margin="4,0" SelectedDateChanged="DateRange_Changed"/>
+      <TextBlock Text="التصفية تطبّق مباشرة عند تغيير التاريخ" VerticalAlignment="Center"
+                 Foreground="{StaticResource AppMutedBrush}" FontSize="10.5" Margin="10,0,0,0"/>
+     </DockPanel>
+    </Border>
+   </StackPanel>
   </Border>
 
   <!-- الجدول داخل إطار أبيض بزوايا ناعمة -->
