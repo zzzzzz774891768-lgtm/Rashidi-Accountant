@@ -173,13 +173,18 @@
                                 <StackPanel>
                                     <WrapPanel>
                                         <Button Content="اختيار APK وتثبيته" Click="InstallApk_Click"/>
+                                        <Button Content="البحث عن التطبيقات المثبّتة" Click="BrowseApps_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"/>
                                     </WrapPanel>
-                                    <DockPanel>
-                                        <TextBlock Text="اسم حزمة التطبيق" VerticalAlignment="Center" Margin="4"/>
-                                        <TextBox x:Name="txtPackageName" Text="com.example.app" MinWidth="190"/>
-                                    </DockPanel>
-                                    <Button Content="إزالة التطبيق للمستخدم الحالي" Click="UninstallPackage_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="تُستخدم pm uninstall --user 0. لا تُحذف ملفات النظام ولا تُنفذ أوامر إزالة جماعية." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
+                                    <TextBlock Text="اختر التطبيق من القائمة، ثم اضغط «إزالة التطبيق المحدد» لإزالته من الهاتف." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5,2,5,0"/>
+                                    <Border Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="5,4,5,2">
+                                        <StackPanel>
+                                            <TextBlock Text="التطبيق المحدد للإزالة" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                                            <TextBlock x:Name="txtSelectedApp" Text="لم يتم اختيار تطبيق بعد" FontWeight="SemiBold" Foreground="{StaticResource AppPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBox x:Name="txtPackageName" Text="" Visibility="Collapsed"/>
+                                    <Button Content="إزالة التطبيق المحدد" Click="UninstallPackage_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="تُزال الحزمة لهذا المستخدم فقط (pm uninstall --user 0). لا تُحذف ملفات النظام ولا تُنفذ أوامر إزالة جماعية." Foreground="{StaticResource AppMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="5"/>
                                 </StackPanel>
                             </GroupBox>
                             <GroupBox Header="التقرير والوسائط والتحديث">
@@ -207,6 +212,15 @@
                         <StackPanel>
                             <TextBlock Text="تحذير: fastboot -w يمسح بيانات المستخدم والذاكرة المؤقتة وقد يحذف الصور والملفات والتطبيقات دون إمكانية استعادتها. يجب أخذ نسخة احتياطية وموافقة مالك الجهاز. لا يتم المسح إلا بعد تأكيدين منفصلين وإعادة مطابقة الرقم التسلسلي." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
                             <Button Content="فورمات Fastboot (مسح كامل)" Click="FastbootFormat_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="إعادة ضبط المصنع (تمسح كل شيء وتزيل الرمز)">
+                        <StackPanel>
+                            <TextBlock Text="إعادة ضبط المصنع تعيد الهاتف إلى حالة الوكالة: تمسح جميع البيانات والصور والتطبيقات والرمز/النمط/كلمة المرور وحساب Google. استخدمها عندما يكون العميل ناسياً رمزه ولا يمكن فتح الهاتف. تتطلب موافقة مالك الجهاز وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل حتى لو كان الهاتف مقفلاً برمز لكنه يقبل وضع Bootloader؛ الطريقة الثانية عبر ADB وتعمل إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                            <WrapPanel HorizontalAlignment="Right">
+                                <Button Content="إعادة ضبط المصنع (Fastboot)" Click="FactoryResetFastboot_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                                <Button Content="إعادة ضبط المصنع (ADB)" Click="FactoryResetAdb_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
+                            </WrapPanel>
                         </StackPanel>
                     </GroupBox>
                 </StackPanel>

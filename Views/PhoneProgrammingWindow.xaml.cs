@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,6 +41,8 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
+        private int _streamedLines;
+
         private void AppendOutput(string line)
         {
             if (!Dispatcher.CheckAccess())
@@ -46,8 +50,12 @@ namespace Rashidi.Accountant.Windows.Views
                 Dispatcher.BeginInvoke(new Action<string>(AppendOutput), line);
                 return;
             }
-            txtOutput.AppendText((line ?? String.Empty) + Environment.NewLine);
+            var text = PhoneOutputTranslator.TranslateBlock(line ?? String.Empty);
+            if (text.Length == 0) return;
+            if (txtOutput.Text.Length > 60000) txtOutput.Text = txtOutput.Text.Substring(txtOutput.Text.Length - 30000);
+            txtOutput.AppendText(text + Environment.NewLine);
             txtOutput.ScrollToEnd();
+            _streamedLines++;
         }
 
         private async Task RunConfirmedAsync(string title, string detailedWarning, Func<CancellationToken, Task<PhoneToolResult>> action)
@@ -63,13 +71,16 @@ namespace Rashidi.Accountant.Windows.Views
             _operationCts = new CancellationTokenSource();
             btnCancelOperation.IsEnabled = true;
             prgOperation.Visibility = Visibility.Visible;
+            _streamedLines = 0;
             txtOperationStatus.Text = "جارٍ التنفيذ: " + title;
-            AppendOutput("\n=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===");
+            AppendOutput(Environment.NewLine + "=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===");
             try
             {
                 var result = await action(_operationCts.Token);
-                var output = result == null ? "لم تُرجع العملية نتيجة." : result.Output;
-                AppendOutput(output);
+                var output = result == null ? "لم تُرجع العملية نتيجة." : PhoneOutputTranslator.TranslateBlock(result.Output);
+                // المخرجات تُبثّ سطراً بسطر أثناء التنفيذ؛ نتجنب تكرار الكتلة النهائية إن كانت قد ظهرت.
+                if (_streamedLines == 0 || !String.IsNullOrWhiteSpace(output) && !txtOutput.Text.Contains(output))
+                    AppendOutput(output);
                 txtOperationStatus.Text = result != null && result.Success ? "اكتملت العملية: " + title :
                     result != null && result.WasCancelled ? "تم إلغاء العملية: " + title : "لم تكتمل العملية: " + title;
                 if (String.Equals(title, "فحص الأدوات المدمجة", StringComparison.Ordinal) && result != null)
@@ -260,9 +271,34 @@ namespace Rashidi.Accountant.Windows.Views
         private async void UninstallPackage_Click(object sender, RoutedEventArgs e)
         {
             var packageName = txtPackageName.Text.Trim();
+            if (String.IsNullOrWhiteSpace(packageName))
+            {
+                MessageBox.Show(this, "اضغط «البحث عن التطبيقات المثبّتة» أولاً واختر التطبيق الذي تريد إزالته من القائمة.", "إزالة تطبيق", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             await RunConfirmedAsync("إزالة تطبيق Android",
                 "سيحاول ADB تنفيذ pm uninstall --user 0 للحزمة " + packageName + ". ستُزال الحزمة لهذا المستخدم فقط، وقد تتوقف وظيفة التطبيق أو ميزة مرتبطة به؛ بعض حزم النظام لا يمكن إزالتها وقد يؤدي تعطيلها إلى خلل. لا تدخل أسماء الإعدادات أو الهاتف أو واجهة النظام أو مزودي النظام. لن ينفذ البرنامج إزالة جماعية؛ تحقق من اسم الحزمة قبل الموافقة.",
                 token => _service.UninstallPackageAsync(packageName, token, AppendOutput));
+        }
+
+        private async void BrowseApps_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("قراءة قائمة التطبيقات المثبّتة",
+                "سيقرأ البرنامج قائمة التطبيقات المثبّتة على الهاتف عبر ADB (pm list packages) لعرضها في نافذة اختيار مع بحث فوري. القراءة فقط ولا تمسّ أي تطبيق.",
+                async token =>
+                {
+                    var result = await _service.ListInstalledAppsAsync(token, AppendOutput);
+                    if (!result.Success) return result;
+                    var rows = (result.Output ?? String.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+                    var picker = new AppPickerWindow(rows, txtSelectedApp.Text) { Owner = this };
+                    if (picker.ShowDialog() == true && !String.IsNullOrWhiteSpace(picker.SelectedPackage))
+                    {
+                        txtPackageName.Text = picker.SelectedPackage;
+                        txtSelectedApp.Text = picker.SelectedPackage;
+                    }
+                    return PhoneToolResult.SuccessResult("عدد التطبيقات المعروضة: " + rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                });
         }
 
         private async void DiagnosticReport_Click(object sender, RoutedEventArgs e)
@@ -330,6 +366,33 @@ namespace Rashidi.Accountant.Windows.Views
                     txtOperationStatus.Text = "جارٍ التحقق من الرقم التسلسلي ثم تنفيذ fastboot -w...";
                     return await _service.FormatFastbootAsync(detected.DeviceSerial, token, AppendOutput);
                 });
+        }
+
+        private async void FactoryResetFastboot_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("التحقق من جهاز Fastboot قبل إعادة ضبط المصنع",
+                "إعادة ضبط المصنع تمسح جميع بيانات الهاتف: الصور، جهات الاتصال، التطبيقات، الرسائل، والرمز/النمط/كلمة المرور وحساب Google. لا يمكن التراجع. سيبدأ البرنامج بفحص جهاز Fastboot وقراءة الرقم التسلسلي ثم يطلب تأكيدين إضافيين.",
+                async token =>
+                {
+                    var detected = await _service.ReadFastbootDetailsAsync(token, AppendOutput);
+                    if (!detected.Success) return detected;
+                    AppendOutput("تم اكتشاف الجهاز المراد إعادة ضبطه:\n" + detected.Output);
+                    var first = MessageBox.Show(this,
+                        "التأكيد الأول لإعادة ضبط المصنع:\n" + detected.Output + "\n\nسيتم مسح userdata وcache نهائياً وسيعود الهاتف كأنه جديد ويُزال رمز القفل. هل تريد المتابعة إلى التأكيد النهائي؟",
+                        "تحذير إعادة ضبط المصنع", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (first != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغيت إعادة الضبط بعد التأكيد الأول.");
+                    var second = MessageBox.Show(this, "هل أنت متأكد من المتابعة الآن وإعادة ضبط الجهاز ذي الرقم " + detected.DeviceSerial + "؟", "التأكيد النهائي", MessageBoxButton.YesNo, MessageBoxImage.Stop);
+                    if (second != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغيت إعادة الضبط قبل التنفيذ.");
+                    txtOperationStatus.Text = "جارٍ التحقق من الرقم التسلسلي ثم مسح userdata وcache...";
+                    return await _service.FactoryResetFastbootAsync(detected.DeviceSerial, token, AppendOutput);
+                });
+        }
+
+        private async void FactoryResetAdb_Click(object sender, RoutedEventArgs e)
+        {
+            await RunConfirmedAsync("إعادة ضبط المصنع عبر ADB",
+                "إعادة ضبط المصنع تمسح جميع بيانات الهاتف وتزيل الرمز والنمط وكلمة المرور. الطريقة الثانية تعمل إذا كان الهاتف يسمح بتصحيح USB مصرّحاً. إن رفض الهاتف الأمر استخدم «إعادة ضبط المصنع (Fastboot)».",
+                token => _service.FactoryResetAdbAsync(token, AppendOutput));
         }
 
         private async void LaunchScrcpy_Click(object sender, RoutedEventArgs e)
