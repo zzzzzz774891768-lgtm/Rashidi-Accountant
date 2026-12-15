@@ -3,189 +3,256 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FlowDirection="RightToLeft" Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI">
     <UserControl.Resources>
-        <!-- Use the application-wide button template; keep only page-specific grid styling here. -->
+        <!--
+            شاشة الحسابات مرتّبة بالأولوية التالية: السجل أولاً ويملك كل الارتفاع المتبقي،
+            ثم شريط التصفية، ثم شريط المؤشرات الرقيق، ثم بطاقات التصنيفات في شريط صغير قابل للطي.
+        -->
+        <Style TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
+            <Setter Property="Padding" Value="11,5"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="#F5EFE3"/>
+            <Setter Property="Foreground" Value="#1C2430"/>
+            <Setter Property="BorderBrush" Value="#E2D7C1"/>
+        </Style>
         <Style TargetType="DataGrid" BasedOn="{StaticResource AppDataGridStyle}">
             <Setter Property="AutoGenerateColumns" Value="False"/>
             <Setter Property="CanUserAddRows" Value="False"/>
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="HeadersVisibility" Value="Column"/>
             <Setter Property="GridLinesVisibility" Value="All"/>
-            <Setter Property="RowHeight" Value="48"/>
-            <Setter Property="MinRowHeight" Value="44"/>
-            <Setter Property="AlternatingRowBackground" Value="#F7F9FC"/>
+            <Setter Property="RowHeight" Value="27"/>
+            <Setter Property="MinRowHeight" Value="25"/>
+            <Setter Property="ColumnHeaderHeight" Value="28"/>
+            <Setter Property="AlternatingRowBackground" Value="#FCF9F3"/>
             <Setter Property="RowBackground" Value="White"/>
             <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+            <Setter Property="BorderBrush" Value="#E6DCC8"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="EnableRowVirtualization" Value="True"/>
             <Setter Property="EnableColumnVirtualization" Value="True"/>
             <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
             <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
             <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+            <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False"/>
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
         </Style>
         <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}">
-            <Setter Property="Background" Value="#E8EEF7"/>
-            <Setter Property="Foreground" Value="#173B68"/>
+            <Setter Property="Background" Value="#F6EDDA"/>
+            <Setter Property="Foreground" Value="#4A3708"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="8,9"/>
-            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="BorderBrush" Value="#E6DAC1"/>
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
         </Style>
         <Style TargetType="DataGridCell" BasedOn="{StaticResource AppDataGridCellStyle}">
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="#DCE4EF"/>
+            <Setter Property="BorderBrush" Value="#F0E8D8"/>
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="12">
+    <Grid Margin="3,0,3,2">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>  <!-- 0: العنوان والأزرار -->
+            <RowDefinition Height="Auto"/>  <!-- 1: شريط التصفية والبحث -->
+            <RowDefinition Height="Auto"/>  <!-- 2: بطاقات المؤشرات -->
+            <RowDefinition Height="Auto"/>  <!-- 3: قسم التصنيفات -->
+            <RowDefinition Height="*"/>     <!-- 4: سجل الحسابات (يملك كل الباقي) -->
+            <RowDefinition Height="Auto"/>  <!-- 5: صرف يومي سريع / توزيع المصروفات -->
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Background="#112944" CornerRadius="16" Padding="18" Margin="0,0,0,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel>
-                    <TextBlock Text="مركز الحسابات المالية" FontSize="24" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="دليل الحسابات • الأرصدة الفعلية • كشف الحركة • إدارة التصنيفات" FontSize="12" Foreground="#C9D7E8" Margin="0,5,0,0"/>
+        <!-- 0) عنوان نحيف على سطر واحد مع الأزرار: لا يأخذ كتلة كبيرة -->
+        <Border Grid.Row="0" CornerRadius="11" Padding="0" Margin="0,0,0,6" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#141C26" Offset="0"/>
+                    <GradientStop Color="#26323F" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <DockPanel LastChildFill="True" Margin="12,4">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
+                    <TextBlock Text="مركز الحسابات المالية" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                    <Button x:Name="btnBackHeader" Content="← التصنيفات" Padding="13,5" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Background="#2A3542" Foreground="{StaticResource AppAccentBrush}" BorderBrush="{StaticResource AppAccentBrush}"
+                            FontWeight="Bold" Click="BackToCategories_Click" Visibility="Collapsed"
+                            ToolTip="العودة إلى بطاقات التصنيفات العشر"/>
                 </StackPanel>
-                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Button x:Name="btnOpenAccount" Content="فتح كشف الحساب" Background="#DBEAFE" Foreground="#1D4ED8" Click="OpenSelected_Click" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
-                    <Button Content="＋ حساب جديد" Background="#F4B942" Foreground="#152238" Click="CreateAccount_Click"/>
-                    <Button Content="＋ تصنيف مخصص" Background="#DCEAFE" Foreground="#173B68" Click="CreateCustomCategory_Click"/>
+                <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Button Content="＋ حساب جديد" Padding="14,6" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateAccount_Click"/>
+                    <Button x:Name="btnOpenAccount" Content="فتح الكشف" Click="OpenSelected_Click" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
+                    <Button Content="＋ تصنيف مخصص" Click="CreateCustomCategory_Click"/>
                 </WrapPanel>
-            </Grid>
+            </DockPanel>
         </Border>
 
-        <!-- Overview metrics -->
-        <UniformGrid x:Name="overviewCards" Grid.Row="1" Rows="1" Columns="4" Margin="0,0,0,10">
-            <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="الحسابات النشطة" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtAccountsCount" Text="0" Foreground="#153A66" FontSize="22" FontWeight="Bold"/></StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="إجمالي الأرصدة (له)" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtDebitTotal" Text="0.00" Foreground="#B45309" FontSize="18" FontWeight="Bold"/></StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="إجمالي الأرصدة (عليه)" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtCreditTotal" Text="0.00" Foreground="#047857" FontSize="18" FontWeight="Bold"/></StackPanel>
-            </Border>
-            <Border Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="13" Padding="12" Margin="4">
-                <StackPanel><TextBlock Text="فرق ميزان الحسابات" Foreground="#64748B" FontSize="11"/><TextBlock x:Name="txtTrialDifference" Text="0.00" Foreground="#153A66" FontSize="18" FontWeight="Bold"/></StackPanel>
-            </Border>
-        </UniformGrid>
-
-        <!-- Category cards -->
-        <Border x:Name="categorySection" Grid.Row="2" Background="#EAF0F7" BorderBrush="#E1E8F0" BorderThickness="1" CornerRadius="15" Padding="10" Margin="0,0,0,10">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="250" CanContentScroll="True">
-                <StackPanel>
-                <DockPanel Margin="2,0,2,7">
-                    <TextBlock Text="التصنيفات الرئيسية" FontSize="15" FontWeight="Bold" Foreground="#203A5C"/>
-                    <TextBlock DockPanel.Dock="Left" Text="اختر بطاقة لعرض حساباتها" FontSize="11" Foreground="#64748B"/>
-                </DockPanel>
-                <WrapPanel x:Name="categoryCards" ItemWidth="205" />
-                <WrapPanel x:Name="customCategoriesPanel" Margin="0,4,0,0"/>
-                <TextBlock x:Name="txtArchivedCustomCategoriesTitle" Text="تصنيفات مخصصة مؤرشفة" FontSize="10" FontWeight="SemiBold" Foreground="#7C3AED" Margin="5,8,0,2" Visibility="Collapsed"/>
-                <WrapPanel x:Name="archivedCustomCategoriesPanel" Margin="0,2,0,0" Visibility="Collapsed"/>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
-
-        <!-- Quick daily-expense shortcuts; only visible in the daily-expense category with permission. -->
-        <Border x:Name="dailyExpenseQuickPanel" Grid.Row="3" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
-            <StackPanel>
-                <TextBlock Text="صرف يومي سريع" FontSize="13" FontWeight="Bold" Foreground="#9A3412" Margin="4,0,0,4"/>
-                <WrapPanel>
-                    <Button Content="ضيافة" Tag="ضيافة" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                    <Button Content="مواصلات" Tag="مواصلات" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                    <Button Content="نظافة" Tag="نظافة" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                    <Button Content="قرطاسية" Tag="قرطاسية" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                    <Button Content="كهرباء" Tag="كهرباء" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                    <Button Content="أخرى" Tag="أخرى" Click="QuickExpense_Click" Background="#FFEDD5" Foreground="#9A3412"/>
-                </WrapPanel>
-            </StackPanel>
-        </Border>
-
-        <Border x:Name="operatingExpenseBreakdownPanel" Grid.Row="3" Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,8" Visibility="Collapsed">
-            <StackPanel>
-                <TextBlock Text="توزيع المصروفات التشغيلية خلال الشهر الحالي" FontSize="13" FontWeight="Bold" Foreground="#991B1B" Margin="4,0,0,5"/>
-                <WrapPanel x:Name="expenseBreakdownRows"/>
-                <TextBlock x:Name="txtExpenseBreakdownEmpty" Text="لا توجد مصروفات تشغيلية مسجلة هذا الشهر." FontSize="11" Foreground="#7F1D1D" Margin="4,2,0,0"/>
-            </StackPanel>
-        </Border>
-
-        <!-- Search and balances filters -->
-        <Border Grid.Row="4" Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="12" Padding="9" Margin="0,0,0,9">
+        <!-- 1) شريط التصفية: سطر واحد نحيف وفيه كل أدوات الفلترة -->
+        <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="7,4" Margin="0,0,0,6">
             <DockPanel LastChildFill="True">
-                <TextBlock x:Name="txtSelectedCategory" DockPanel.Dock="Right" Text="جميع الحسابات" FontSize="15" FontWeight="Bold" Foreground="#163B67" VerticalAlignment="Center" Margin="6,0,12,0"/>
-                <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <Button x:Name="btnBackToCategories" Content="← التصنيفات" Click="BackToCategories_Click" Background="#DBEAFE" Foreground="#1D4ED8" Visibility="Collapsed" ToolTip="العودة إلى بطاقات التصنيفات"/>
-                    <TextBlock Text="ترتيب:" VerticalAlignment="Center" Foreground="#64748B" Margin="5,0,2,0"/>
-                    <ComboBox x:Name="cmbSortAccounts" Width="165" Margin="3" SelectedIndex="0" SelectionChanged="SortAccounts_SelectionChanged" ToolTip="ترتيب الحسابات">
+                <Button x:Name="btnBackToCategories" DockPanel.Dock="Right" Content="← التصنيفات" Padding="12,5" Click="BackToCategories_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentBrush}" FontWeight="Bold" Visibility="Collapsed" ToolTip="العودة إلى بطاقات التصنيفات"/>
+                <Border DockPanel.Dock="Right" Style="{StaticResource AppBadgeStyle}" Margin="5,0,9,0">
+                    <TextBlock x:Name="txtSelectedCategory" Text="جميع الحسابات" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}"/>
+                </Border>
+                <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Button x:Name="btnFilterAll" Content="الكل" Tag="all" Click="BalanceFilter_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" MinWidth="48"/>
+                    <Button x:Name="btnFilterAlayh" Content="عليه" Tag="alayh" Click="BalanceFilter_Click" MinWidth="48"/>
+                    <Button x:Name="btnFilterLahu" Content="له" Tag="lahu" Click="BalanceFilter_Click" MinWidth="48"/>
+                    <Button x:Name="btnFilterZero" Content="رصيد صفري" Tag="zero" Click="BalanceFilter_Click" MinWidth="60"/>
+                    <Button Content="المؤرشفة" Tag="archived" Click="CategoryFilter_Click" Background="#F3EDFB" Foreground="#6B21A8" BorderBrush="#E2D4F5" MinWidth="60"/>
+                    <Button x:Name="btnRestoreSelected" Content="استعادة" Click="RestoreSelected_Click" Background="#E6F5EE" Foreground="#0E6446" IsEnabled="False" MinWidth="54"/>
+                    <TextBlock Text="ترتيب:" FontSize="11.5" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="8,0,2,0"/>
+                    <ComboBox x:Name="cmbSortAccounts" Width="140" Height="30" FontSize="11.5" Margin="1" SelectedIndex="0" SelectionChanged="SortAccounts_SelectionChanged" ToolTip="ترتيب الحسابات">
                         <ComboBoxItem Content="الترتيب الافتراضي" Tag="default"/>
                         <ComboBoxItem Content="الاسم أبجدياً" Tag="name"/>
                         <ComboBoxItem Content="الأعلى رصيدًا مستحقًا" Tag="debt_desc"/>
                         <ComboBoxItem Content="الأكثر حركة" Tag="transactions_desc"/>
                         <ComboBoxItem Content="الأحدث نشاطاً" Tag="recent"/>
                     </ComboBox>
-                    <Button Content="الكل" Tag="all" Click="BalanceFilter_Click" Background="#DBEAFE" Foreground="#1D4ED8"/>
-                    <Button Content="عليه" Tag="alayh" Click="BalanceFilter_Click"/>
-                    <Button Content="له" Tag="lahu" Click="BalanceFilter_Click"/>
-                    <Button Content="رصيد صفري" Tag="zero" Click="BalanceFilter_Click"/>
-                    <Button Content="الحسابات المؤرشفة" Tag="archived" Click="CategoryFilter_Click" Background="#F1EAFE" Foreground="#6B21A8"/>
-                    <Button x:Name="btnRestoreSelected" Content="استعادة المحدد" Click="RestoreSelected_Click" Background="#DCFCE7" Foreground="#166534" IsEnabled="False"/>
-                    <TextBlock Text="بحث:" VerticalAlignment="Center" Foreground="#64748B" Margin="8,0,2,0"/>
-                    <TextBox x:Name="txtAccountSearch" Width="190" Height="32" VerticalContentAlignment="Center" ToolTip="بحث بالاسم أو الهاتف أو الكود أو الملاحظات" TextChanged="AccountSearch_TextChanged"/>
+                    <TextBox x:Name="txtAccountSearch" Width="190" Height="30" FontSize="12" Padding="8,3" Margin="4,0,0,0" VerticalContentAlignment="Center" ToolTip="بحث بالاسم أو الهاتف أو الكود أو الملاحظات" TextChanged="AccountSearch_TextChanged"/>
                 </WrapPanel>
             </DockPanel>
         </Border>
 
-        <!-- Accounts table -->
-        <Border Grid.Row="5" Background="White" BorderBrush="#DFE7F1" BorderThickness="1" CornerRadius="14" Padding="9">
+        <!-- 3) سجل الحسابات: منفصل، بعرض كامل، ويملك كل الارتفاع المتبقي -->
+        <Border Grid.Row="4" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="5">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <DockPanel Grid.Row="0" Margin="3,0,3,6">
-                    <TextBlock Text="سجل الحسابات" FontWeight="Bold" Foreground="#203A5C"/>
-                    <TextBlock x:Name="txtListHint" DockPanel.Dock="Left" Text="انقر على الحساب لفتح كشفه • زر الفأرة الأيمن للإجراءات" FontSize="10" Foreground="#64748B"/>
-                </DockPanel>
-                <DataGrid x:Name="gridRecords" Grid.Row="1" SelectionMode="Single" SelectionUnit="FullRow"
+                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <DataGrid x:Name="gridRecords" Grid.Row="0" SelectionMode="Single" SelectionUnit="FullRow"
                           GridLinesVisibility="All" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          ScrollViewer.IsDeferredScrollingEnabled="False"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                          ScrollViewer.CanContentScroll="True"
                           SelectionChanged="GridRecords_SelectionChanged" PreviewMouseLeftButtonUp="GridRecords_PreviewMouseLeftButtonUp" PreviewMouseRightButtonDown="GridRecords_PreviewMouseRightButtonDown" PreviewKeyDown="GridRecords_PreviewKeyDown">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="فتح" Width="66">
+                        <DataGridTemplateColumn Header="فتح" Width="54">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Content="فتح" Tag="{Binding Id}" Padding="8,4" Margin="2" Background="#DBEAFE" Foreground="#1D4ED8" Click="OpenRow_Click" ToolTip="فتح كشف الحساب"/>
+                                    <Button Content="فتح" Tag="{Binding Id}" Padding="6,1" Margin="1" MinHeight="20" Height="20" FontSize="11" Background="{StaticResource AppAccentSoftBrush}" Foreground="#7A5A05" BorderBrush="{StaticResource AppAccentBrush}" Click="OpenRow_Click" ToolTip="فتح كشف الحساب"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="اسم الحساب" Binding="{Binding Name}" Width="2.1*"/>
+                        <DataGridTextColumn Header="اسم الحساب" Binding="{Binding Name}" Width="2.2*"/>
                         <DataGridTextColumn Header="التصنيف" Binding="{Binding Type}" Width="1.15*"/>
                         <DataGridTextColumn Header="الهاتف" Binding="{Binding Phone}" Width="1.1*"/>
-                        <DataGridTextColumn Header="الرصيد" Binding="{Binding Total}" Width="1.35*"/>
-                        <DataGridTextColumn Header="عدد الحركات" Binding="{Binding Quantity}" Width=".8*"/>
+                        <DataGridTextColumn Header="الرصيد" Binding="{Binding Total}" Width="1.3*"/>
+                        <DataGridTextColumn Header="الحركات" Binding="{Binding Quantity}" Width=".75*"/>
                         <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width=".8*"/>
                         <DataGridTextColumn Header="رقم الحساب" Binding="{Binding Reference}" Width="1*"/>
                     </DataGrid.Columns>
                 </DataGrid>
-                <DockPanel Grid.Row="2" Margin="4,7,4,0">
-                    <TextBlock x:Name="txtTableSummary" Text="0 حساب" Foreground="#475569" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="txtArchiveHint" DockPanel.Dock="Left" Text="" Foreground="#7C3AED" FontSize="11"/>
+                <DockPanel Grid.Row="1" Margin="4,4,4,0">
+                    <TextBlock x:Name="txtListHint" Text="انقر الحساب لفتح كشفه • زر الفأرة الأيمن للإجراءات" FontSize="10" Foreground="{StaticResource AppMutedBrush}"/>
+                    <TextBlock x:Name="txtArchiveHint" DockPanel.Dock="Left" Text="" Foreground="#6B21A8" FontSize="10.5"/>
+                    <TextBlock x:Name="txtTableSummary" DockPanel.Dock="Left" Text="0 حساب" Foreground="{StaticResource AppMutedBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,10,0"/>
                 </DockPanel>
             </Grid>
+        </Border>
+
+        <!-- 1) قسم المؤشرات: أربع بطاقات منفصلة بعرض كامل، مرتّبة وواضحة -->
+        <UniformGrid x:Name="overviewCards" Grid.Row="2" Rows="1" Columns="4" Margin="0,0,0,6">
+            <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
+                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource AppAccentSoftBrush}" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
+                        <TextBlock Text="🏦" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="الحسابات النشطة" Foreground="{StaticResource AppMutedBrush}" FontSize="11"/>
+                        <TextBlock x:Name="txtAccountsCount" Text="0" Foreground="{StaticResource AppPrimaryBrush}" FontSize="18" FontWeight="Bold" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
+                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#FBF0D6" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
+                        <TextBlock Text="↑" FontSize="16" FontWeight="Bold" Foreground="#9C6F06" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="إجمالي الأرصدة (له)" Foreground="{StaticResource AppMutedBrush}" FontSize="11"/>
+                        <TextBlock x:Name="txtDebitTotal" Text="0.00" Foreground="#9C6F06" FontSize="18" FontWeight="Bold" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
+                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#E6F5EE" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
+                        <TextBlock Text="↓" FontSize="16" FontWeight="Bold" Foreground="#0F7A54" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="إجمالي الأرصدة (عليه)" Foreground="{StaticResource AppMutedBrush}" FontSize="11"/>
+                        <TextBlock x:Name="txtCreditTotal" Text="0.00" Foreground="#0F7A54" FontSize="18" FontWeight="Bold" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
+                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#F2EDE1" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
+                        <TextBlock Text="⚖" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="فرق ميزان الحسابات" Foreground="{StaticResource AppMutedBrush}" FontSize="11"/>
+                        <TextBlock x:Name="txtTrialDifference" Text="0.00" Foreground="{StaticResource AppPrimaryBrush}" FontSize="18" FontWeight="Bold" Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- 2) قسم التصنيفات: منفصل وخاص به، بعرض كامل وارتفاع ثابت لا يزاحم السجل -->
+        <Border x:Name="categorySection" Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="13" Padding="11,9" Margin="0,0,0,8">
+            <DockPanel LastChildFill="True">
+                <DockPanel DockPanel.Dock="Top" Margin="2,0,2,7">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,8,1"/>
+                        <TextBlock Text="التصنيفات الرئيسية" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}"/>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Left" VerticalAlignment="Center" Background="{StaticResource AppSurfaceBrush}" CornerRadius="6" Padding="8,2" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1">
+                        <TextBlock Text="اضغط أي بطاقة لفتح حساباتها في شاشة مستقلة" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
+                    </Border>
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="250" CanContentScroll="False" ScrollViewer.IsDeferredScrollingEnabled="False">
+                    <StackPanel>
+                        <WrapPanel x:Name="categoryCards" ItemWidth="205"/>
+                        <WrapPanel x:Name="customCategoriesPanel"/>
+                        <TextBlock x:Name="txtArchivedCustomCategoriesTitle" Text="تصنيفات مخصصة مؤرشفة" FontSize="10" FontWeight="SemiBold" Foreground="#6B21A8" Margin="5,6,0,2" Visibility="Collapsed"/>
+                        <WrapPanel x:Name="archivedCustomCategoriesPanel" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- 5) لوحات مؤقتة تظهر في تصنيفات محددة فقط -->
+        <Border x:Name="dailyExpenseQuickPanel" Grid.Row="5" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="8" Padding="7,5" Margin="0,4,0,0" Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" Text="صرف يومي سريع" FontSize="12" FontWeight="Bold" Foreground="#4A3708" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                <WrapPanel>
+                    <Button Content="ضيافة" Tag="ضيافة" Click="QuickExpense_Click"/>
+                    <Button Content="مواصلات" Tag="مواصلات" Click="QuickExpense_Click"/>
+                    <Button Content="نظافة" Tag="نظافة" Click="QuickExpense_Click"/>
+                    <Button Content="قرطاسية" Tag="قرطاسية" Click="QuickExpense_Click"/>
+                    <Button Content="كهرباء" Tag="كهرباء" Click="QuickExpense_Click"/>
+                    <Button Content="أخرى" Tag="أخرى" Click="QuickExpense_Click"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="operatingExpenseBreakdownPanel" Grid.Row="5" Background="#FDF3F2" BorderBrush="#F3CDCB" BorderThickness="1" CornerRadius="8" Padding="7,5" Margin="0,4,0,0" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="توزيع المصروفات التشغيلية خلال الشهر الحالي" FontSize="12" FontWeight="Bold" Foreground="#8E1B16" Margin="4,0,0,3"/>
+                <WrapPanel x:Name="expenseBreakdownRows"/>
+                <TextBlock x:Name="txtExpenseBreakdownEmpty" Text="لا توجد مصروفات تشغيلية مسجلة هذا الشهر." FontSize="11" Foreground="#8E1B16" Margin="4,2,0,0"/>
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>
