@@ -712,6 +712,7 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 notes.AppendLine("3) لم يقبل الهاتف تعطيل رمز القفل.");
                 notes.AppendLine("السبب الأكثر شيوعاً: جهاز إدارة أو حساب Google (FRP) يفرض الرمز، أو إصدار Android أقدم من 7، أو رفض الهاتف الأمر بسبب تصريح USB ناقص.");
+                notes.AppendLine("الهاتف يتطلب Root أو نسخة أندرويد قديمة غير مشفرة (إن رفض الهاتف الأمر — عادة بسبب صلاحية مفقودة أو إصدار قديم).");
                 notes.AppendLine("الخطوة التالية المقترحة: أعد المحاولة واضغط «موافق» على الهاتف عند ظهور نافذة تصحيح USB، ثم جرّب فورمات Fastboot من تبويب Fastboot إذا بقي الرمز.");
                 return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذر تعطيل رمز القفل عبر ADB." };
             }
