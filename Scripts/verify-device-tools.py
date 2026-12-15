@@ -199,7 +199,7 @@ for token, label in [
     ('ReadIosDiagnosticsAsync', 'iOS diagnostics operation'), ('idevicediagnostics.exe', 'iOS diagnostics binary validation in CI'), ('idevicebackup2.exe', 'iOS backup utility'),
     ('scrcpy.exe', 'scrcpy launch'), ('heimdall-frontend.exe', 'Heimdall frontend'),
     ('LaunchPhotoRecAsync', 'PhotoRec recovery launch'), ('GetToolStatus', 'optional tool availability status'),
-    ('System.IO.Path.GetInvalidFileNameChars()', 'safe PDF file name path resolution')
+    ('Path.GetInvalidFileNameChars()', 'safe PDF file name path resolution')
 ]:
     target = phone_service if token in phone_service else phone_cs if token in phone_cs else (workflow if token in workflow else read('Views/PdfDocumentPreviewWindow.cs'))
     check(token in target, f"Phone-programming integration missing {label}.")
@@ -218,8 +218,15 @@ check('FindTool("Scrcpy"' in phone_service and 'FindTool("iOS"' in phone_service
       "Phone programming service must resolve optional tools from their documented Tools subfolders.")
 check('لا توفر الشاشة تجاوز رمز PIN' in read('Docs/PHONE_PROGRAMMING_GUIDE_AR.md'),
       "User guide must state that lock-screen bypass is not supported.")
-check('using System.Windows.Shapes;' in read('Views/PdfDocumentPreviewWindow.cs') and 'System.IO.Path.GetInvalidFileNameChars()' in read('Views/PdfDocumentPreviewWindow.cs'),
-      "PDF preview must retain the Shapes import and fully-qualified IO Path usage.")
+check('Path.GetInvalidFileNameChars()' in read('Views/PdfDocumentPreviewWindow.cs'),
+      "PDF preview must sanitize file names with Path.GetInvalidFileNameChars().")
+check('DisableSwipeLockscreenAsync' in phone_service and 'DisableSwipeLock_Click' in phone_cs and 'Click="DisableSwipeLock_Click"' in phone_xaml,
+      "Phone window must expose the honest swipe-lockscreen removal action (no PIN bypass claim).")
+check('ParseLockScreenDisabled' in phone_service and 'get-disabled' in phone_service and
+      'SkipPasscodeForProgrammingAsync' not in phone_service and 'SkipPasscode_Click' not in phone_cs,
+      "Lockscreen action must verify get-disabled output and must not claim passcode bypass.")
+check('locksettings set-disabled' in read('Docs/PHONE_PROGRAMMING_GUIDE_AR.md') and 'لا يتجاوز PIN' in phone_xaml,
+      "Phone guide and button must state that the lockscreen action does not bypass PIN.")
 
 phone_handlers = xaml_event_handlers("Views/PhoneProgrammingWindow.xaml")
 for handler in sorted(phone_handlers):

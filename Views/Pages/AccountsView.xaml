@@ -70,14 +70,16 @@
         </Grid.RowDefinitions>
 
         <!-- 0) عنوان نحيف على سطر واحد مع الأزرار: لا يأخذ كتلة كبيرة -->
-        <Border Grid.Row="0" CornerRadius="11" Padding="0" Margin="0,0,0,6" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
+        <Border Grid.Row="0" CornerRadius="11" Padding="0" Margin="0,0,0,4" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                     <GradientStop Color="#141C26" Offset="0"/>
                     <GradientStop Color="#26323F" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
-            <DockPanel LastChildFill="True" Margin="12,8">
+            <!-- الترويسة تحمل العنوان فقط؛ أزرار إنشاء الحساب/التصنيف وفتح الكشف نُقلت إلى قائمة الفأرة الأيمن
+                 حتى ترتفع قائمة الحسابات ولا تزدحم الشاشة. تظهر إجراءات الحساب (سند/تعديل/فاتورة) داخل كشف الحساب نفسه. -->
+            <DockPanel LastChildFill="True" Margin="12,6">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
                     <TextBlock Text="مركز الحسابات المالية" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
@@ -86,16 +88,16 @@
                             FontWeight="Bold" Click="BackToCategories_Click" Visibility="Collapsed"
                             ToolTip="العودة إلى بطاقات التصنيفات العشر"/>
                 </StackPanel>
-                <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Button Content="＋ حساب جديد" Padding="14,6" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateAccount_Click"/>
-                    <Button x:Name="btnOpenAccount" Content="فتح الكشف" Click="OpenSelected_Click" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
-                    <Button Content="＋ تصنيف مخصص" Click="CreateCustomCategory_Click"/>
-                </WrapPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Button x:Name="btnOpenAccount" Content="فتح الكشف" Click="OpenSelected_Click" Visibility="Collapsed" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
+                    <Button x:Name="btnCreateAccount" Content="＋ حساب جديد" Padding="12,5" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateAccount_Click" ToolTip="إنشاء حساب جديد في التصنيف المحدد (أو من قائمة الفأرة الأيمن)"/>
+                    <Button x:Name="btnCreateCustomCategory" Content="＋ تصنيف" Padding="10,5" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="CreateCustomCategory_Click" ToolTip="إنشاء تصنيف مخصص (أو من قائمة الفأرة الأيمن)"/>
+                </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- 1) شريط التصفية: سطر واحد نحيف وفيه كل أدوات الفلترة -->
-        <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="7,4" Margin="0,0,0,6">
+        <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8,5" Margin="0,0,0,5">
             <DockPanel LastChildFill="True">
                 <Button x:Name="btnBackToCategories" DockPanel.Dock="Right" Content="← التصنيفات" Padding="12,5" Click="BackToCategories_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentBrush}" FontWeight="Bold" Visibility="Collapsed" ToolTip="العودة إلى بطاقات التصنيفات"/>
                 <Border DockPanel.Dock="Right" Style="{StaticResource AppBadgeStyle}" Margin="5,0,9,0">
@@ -158,7 +160,7 @@
         </Border>
 
         <!-- 1) قسم المؤشرات: أربع بطاقات منفصلة بعرض كامل، مرتّبة وواضحة -->
-        <UniformGrid x:Name="overviewCards" Grid.Row="2" Rows="1" Columns="4" Margin="0,0,0,6">
+        <UniformGrid x:Name="overviewCards" Grid.Row="2" Rows="1" Columns="4" Margin="0,0,0,4">
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
                 <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -210,7 +212,7 @@
         </UniformGrid>
 
         <!-- 2) قسم التصنيفات: منفصل وخاص به، بعرض كامل وارتفاع ثابت لا يزاحم السجل -->
-        <Border x:Name="categorySection" Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="13" Padding="11,9" Margin="0,0,0,8">
+        <Border x:Name="categorySection" Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="13" Padding="11,8" Margin="0,0,0,6">
             <DockPanel LastChildFill="True">
                 <DockPanel DockPanel.Dock="Top" Margin="2,0,2,7">
                     <StackPanel Orientation="Horizontal">

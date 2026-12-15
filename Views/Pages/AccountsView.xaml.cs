@@ -274,6 +274,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             AddMenu(menu, "أرشفة الحساب", "archive");
             AddMenu(menu, "استعادة الحساب", "restore");
             AddMenu(menu, "حذف الحساب المنطقي", "delete");
+            menu.Items.Add(new Separator());
+            var newAccount = new MenuItem { Header = "＋ حساب جديد" };
+            newAccount.Click += (s, e) => CreateAccountRequested?.Invoke(this, EventArgs.Empty);
+            var newCategory = new MenuItem { Header = "＋ تصنيف مخصص" };
+            newCategory.Click += (s, e) => CreateCustomCategoryRequested?.Invoke(this, EventArgs.Empty);
+            menu.Items.Add(newAccount); menu.Items.Add(newCategory);
             gridRecords.ContextMenu = menu;
         }
 
