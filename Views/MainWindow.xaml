@@ -209,10 +209,9 @@
                             <TextBlock x:Name="txtSectionTotals" DockPanel.Dock="Left" Text="لا توجد سجلات" Foreground="{StaticResource AppPrimaryBrush}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="7,0" />
                             <WrapPanel VerticalAlignment="Center">
                                 <TextBlock Text="من" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="4,0" />
-                                <TextBox x:Name="txtDateFrom" Width="104" Height="27" FontSize="12" Padding="7,3" ToolTip="تاريخ البداية YYYY-MM-DD" TextChanged="Filter_TextChanged" />
-                                <TextBlock Text="إلى" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="4,0" />
-                                <TextBox x:Name="txtDateTo" Width="104" Height="27" FontSize="12" Padding="7,3" ToolTip="تاريخ النهاية YYYY-MM-DD" TextChanged="Filter_TextChanged" />
-                                <TextBlock Text="تصفية الحسابات من بطاقات التصنيف داخل الصفحة" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="7,0" />
+                                <DatePicker x:Name="dpDateFrom" Width="122" Height="29" FontSize="12" Margin="2,0" FlowDirection="RightToLeft" ToolTip="تاريخ البداية من التقويم" SelectedDateChanged="Filter_DateChanged" />
+                                <TextBlock Text="إلى" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="7,0,4,0" />
+                                <DatePicker x:Name="dpDateTo" Width="122" Height="29" FontSize="12" Margin="2,0" FlowDirection="RightToLeft" ToolTip="تاريخ النهاية من التقويم" SelectedDateChanged="Filter_DateChanged" />
                             </WrapPanel>
                         </DockPanel>
                     </Border>

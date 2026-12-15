@@ -135,7 +135,7 @@
                             <GroupBox Header="فحص الجهاز والشبكة">
                                 <WrapPanel>
                                     <Button Content="قراءة معلومات الجوال" Click="ReadAndroid_Click" Background="{StaticResource AppAccentBrush}" Foreground="{StaticResource AppPrimaryBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
-                                    <Button Content="تخطي رمز الجوال للبرمجة" Click="SkipPasscode_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
+                                    <Button Content="إزالة شاشة السحب (لا يتجاوز PIN)" Click="DisableSwipeLock_Click" Background="#E9F3EC" Foreground="{StaticResource AppSuccessBrush}" BorderBrush="#BFD9C7"/>
                                     <Button Content="فحص الشبكة ونوع 4G" Click="ReadNetwork_Click"/>
                                     <Button Content="فتح إعدادات APN" Click="OpenApn_Click"/>
                                     <DockPanel LastChildFill="True" Margin="4">

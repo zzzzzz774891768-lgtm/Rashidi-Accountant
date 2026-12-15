@@ -682,17 +682,18 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         /// <summary>
-        /// «تخطي رمز الجوال للبرمجة»: يوقف شاشة القفل مؤقتاً أثناء البرمجة دون الحاجة إلى
-        /// إدخال الرمز على الهاتف. يستخدم أوامر Android الرسمية عبر ADB:
-        ///   input keyevent KEYCODE_WAKEUP / wm dismiss-keyguard / locksettings set-disabled true
-        /// ثم يتحقق من النتيجة بـ locksettings get-disabled. إذا كان الهاتف يطلب «السماح
-        /// بتصحيح USB» ينتظر البرنامج حتى يضغط العميل «موافق» على الهاتف (عدة محاولات).
+        /// «إزالة شاشة السحب (لا يتجاوز PIN)»: يعطّل شاشة القفل غير المحمية (Swipe) فقط عبر
+        /// أمر Android الرسمي locksettings set-disabled true، ثم يقرأ الحالة الفعلية بـ
+        /// locksettings get-disabled ولا يعلن النجاح إلا إذا أعاد الهاتف true.
+        /// قاعدة Android (AOSP): عند وجود قفل آمن (PIN/نمط/كلمة مرور) لا يكون للأمر أثر فوري،
+        /// وتبقى get-disabled = false، لذا يعرض البرنامج رفضاً صريحاً ولا يدّعي التجاوز.
+        /// إن كان الهاتف يطلب «السماح بتصحيح USB» ينتظر البرنامج موافقة العميل (عدة محاولات).
         /// لا بد من تفعيل USB debugging مسبقاً على الهاتف (إعدادات المطور).
         /// </summary>
-        public async Task<PhoneToolResult> SkipPasscodeForProgrammingAsync(CancellationToken token, Action<string> output)
+        public async Task<PhoneToolResult> DisableSwipeLockscreenAsync(CancellationToken token, Action<string> output)
         {
             var notes = new StringBuilder();
-            notes.AppendLine("=== تخطي رمز الجوال للبرمجة ===");
+            notes.AppendLine("=== إزالة شاشة السحب (لا يتجاوز قفل PIN أو النمط أو كلمة المرور) ===");
             var adb = FindTool("PlatformTools", "adb.exe");
             if (adb == null) return PhoneToolResult.Failed("ADB غير مرفق في Tools\\PlatformTools.");
             var ready = await WaitForAdbDeviceAsync(token, output, 45).ConfigureAwait(false);
@@ -705,22 +706,93 @@ namespace Rashidi.Accountant.Windows.Services
             if (!wake.Success) return wake;
             notes.AppendLine("1) إيقاظ الشاشة: تم");
             await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, output).ConfigureAwait(false);
-            notes.AppendLine("2) محاولة إزاحة قفل الشاشة: تمت");
-            await RunAdbAsync("shell input keyevent KEYCODE_MENU", 8000, token, output).ConfigureAwait(false);
-            var disable = await RunAdbAsync("shell locksettings set-disabled true", 15000, token, output).ConfigureAwait(false);
-            if (!disable.Success)
+            notes.AppendLine("2) محاولة إزاحة شاشة القفل: تمت");
+
+            var before = await RunAdbAsync("shell locksettings get-disabled", 10000, token, output).ConfigureAwait(false);
+            if (before.WasCancelled || before.TimedOut) return before;
+            var beforeText = SafeOutput(before);
+            if (!before.Success || IsLockSettingsRejected(beforeText))
             {
-                notes.AppendLine("3) لم يقبل الهاتف تعطيل رمز القفل.");
-                notes.AppendLine("السبب الأكثر شيوعاً: جهاز إدارة أو حساب Google (FRP) يفرض الرمز، أو إصدار Android أقدم من 7، أو رفض الهاتف الأمر بسبب تصريح USB ناقص.");
-                notes.AppendLine("الهاتف يتطلب Root أو نسخة أندرويد قديمة غير مشفرة (إن رفض الهاتف الأمر — عادة بسبب صلاحية مفقودة أو إصدار قديم).");
-                notes.AppendLine("الخطوة التالية المقترحة: أعد المحاولة واضغط «موافق» على الهاتف عند ظهور نافذة تصحيح USB، ثم جرّب فورمات Fastboot من تبويب Fastboot إذا بقي الرمز.");
-                return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذر تعطيل رمز القفل عبر ADB." };
+                notes.AppendLine("3) تعذّر تنفيذ أمر locksettings على هذا الهاتف.");
+                notes.AppendLine(DescribeLockSettingsRejection(beforeText));
+                notes.AppendLine("الخطوة التالية: إن كان الهاتف محمياً بقفل آمن فقدّم للعميل خيار إعادة ضبط المصنع (Fastboot) مع تنبيه أن كل البيانات ستُمسح.");
+                return new PhoneToolResult { Success = false, ExitCode = before.ExitCode, Output = notes.ToString(), ErrorMessage = "أمر locksettings غير متاح على هذا الهاتف." };
             }
-            notes.AppendLine("3) إرسال أمر تعطيل رمز القفل: تم");
+            var beforeState = ParseLockScreenDisabled(before);
+            if (beforeState == true)
+            {
+                notes.AppendLine("3) شاشة القفل معطّلة بالفعل على الهاتف (لا يوجد قفل آمن). لم يُرسل أي تغيير.");
+                return PhoneToolResult.SuccessResult(notes.ToString());
+            }
+
+            var disable = await RunAdbAsync("shell locksettings set-disabled true", 15000, token, output).ConfigureAwait(false);
+            if (disable.WasCancelled || disable.TimedOut) return disable;
+            var disableText = SafeOutput(disable);
+            if (!disable.Success || IsLockSettingsRejected(disableText))
+            {
+                notes.AppendLine("3) لم يقبل الهاتف أمر إزالة شاشة السحب.");
+                notes.AppendLine(DescribeLockSettingsRejection(disableText));
+                notes.AppendLine("لجهاز العميل الذي نسي رمزه: الحل الرسمي هو إدخال الرمز الصحيح أو استرداد الحساب الرسمي للشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح كل البيانات وتزيل الرمز وحساب Google بموافقة المالك.");
+                return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذّر تعطيل شاشة السحب على هذا الهاتف." };
+            }
+            notes.AppendLine("3) إرسال أمر تعطيل شاشة السحب: تم");
+
             var verify = await RunAdbAsync("shell locksettings get-disabled", 10000, token, output).ConfigureAwait(false);
-            if (verify.Success) notes.AppendLine("4) التحقق من الحالة: " + (SafeOutput(verify).IndexOf("true", StringComparison.OrdinalIgnoreCase) >= 0 ? "رمز القفل معطّل الآن (يمكن استخدام الهاتف بدون رمز)" : SafeOutput(verify)));
-            notes.AppendLine("تم تخطي رمز القفل للبرمجة. بعد انتهاء العمل أعد تفعيل القفل من: الإعدادات ← الأمان ← قفل الشاشة.");
-            return PhoneToolResult.SuccessResult(notes.ToString());
+            if (verify.WasCancelled || verify.TimedOut) return verify;
+            var verifyState = ParseLockScreenDisabled(verify);
+            if (verifyState == true)
+            {
+                await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, null).ConfigureAwait(false);
+                notes.AppendLine("4) التحقق: الهاتف أعاد get-disabled = true. شاشة السحب معطّلة الآن ويمكن استخدام الهاتف دون سحب.");
+                notes.AppendLine("ملاحظة: هذا الإجراء يعمل فقط عندما لا يوجد على الهاتف قفل آمن (PIN أو نمط أو كلمة مرور). أعد شاشة القفل لاحقاً من: الإعدادات ← الأمان ← قفل الشاشة.");
+                return PhoneToolResult.SuccessResult(notes.ToString());
+            }
+            if (verifyState == false)
+            {
+                notes.AppendLine("4) التحقق: الهاتف أعاد get-disabled = false — شاشة القفل ما زالت مفعّلة.");
+                notes.AppendLine("السبب: الهاتف محمي بقفل آمن (PIN أو نمط أو كلمة مرور). أمر Android الرسمي locksettings set-disabled لا يزيل القفل الآمن ولا يتجاوزه؛ هذه قاعدة في نظام أندرويد نفسه وليست نقصاً في البرنامج.");
+                notes.AppendLine("الخيارات المتاحة أمام العميل الذي نسي رمزه:");
+                notes.AppendLine("• إدخال الرمز الصحيح إن أمكن تذكّره، أو استخدام استرداد الحساب الرسمي للشركة المصنّعة.");
+                notes.AppendLine("• إعادة ضبط المصنع من تبويب Fastboot (تُزيل الرمز وحساب Google وتمسح كل البيانات نهائياً) بموافقة المالك.");
+                notes.AppendLine("• لا توجد طريقة عامة على أجهزة Android الحديثة لإزالة قفل آمن أو استخراج رمزه عبر USB دون Root أو استغلال ثغرة، والبرنامج لا يدّعي غير ذلك.");
+                return new PhoneToolResult { Success = false, ExitCode = verify.ExitCode, Output = notes.ToString(), ErrorMessage = "الهاتف محمي بقفل آمن ولا يمكن تعطيله عبر ADB." };
+            }
+            notes.AppendLine("4) تعذّر قراءة حالة شاشة القفل من مخرجات الهاتف: " + SafeOutput(verify));
+            notes.AppendLine("لم يتم التحقق من نجاح العملية؛ راجع الهاتف يدوياً أو أعد المحاولة.");
+            return new PhoneToolResult { Success = false, ExitCode = verify.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذّر التحقق من حالة شاشة القفل." };
+        }
+
+        // يقرأ مخرجات locksettings get-disabled: يعيد true/false عند قراءة قيمة واضحة، أو null عند غير ذلك.
+        private static bool? ParseLockScreenDisabled(PhoneToolResult result)
+        {
+            if (result == null || !result.Success) return null;
+            var match = Regex.Match(SafeOutput(result), @"(?im)^\s*(?<value>true|false)\s*$");
+            if (!match.Success) return null;
+            return String.Equals(match.Groups["value"].Value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsLockSettingsRejected(string text)
+        {
+            if (String.IsNullOrWhiteSpace(text)) return false;
+            var lower = text.ToLowerInvariant();
+            return lower.Contains("permission denial") || lower.Contains("securityexception") ||
+                   lower.Contains("unknown command") || lower.Contains("error while executing") ||
+                   lower.Contains("old credential") || lower.Contains("lock credential") ||
+                   (lower.Contains("not found") && lower.Contains("locksettings")) ||
+                   (lower.Contains("does not exist") && lower.Contains("locksettings")) ||
+                   (lower.Contains("no such file") && lower.Contains("locksettings"));
+        }
+
+        private static string DescribeLockSettingsRejection(string text)
+        {
+            var lower = (text ?? String.Empty).ToLowerInvariant();
+            if (lower.Contains("old credential") || lower.Contains("lock credential") || lower.Contains("didn't match"))
+                return "السبب: الهاتف محمي بقفل آمن (PIN أو نمط أو كلمة مرور)، وأمر Android الرسمي لا يزيل القفل الآمن ولا يتجاوزه.";
+            if (lower.Contains("permission denial") || lower.Contains("securityexception"))
+                return "السبب: الهاتف رفض الأمر بسبب الصلاحيات؛ قفل الشاشة لا يمكن تغييره من ADB العادي على هذا الجهاز.";
+            if (lower.Contains("not found") || lower.Contains("unknown command") || lower.Contains("does not exist"))
+                return "السبب: إصدار أندرويد على هذا الهاتف لا يدعم أمر locksettings (يتوفر عادة من Android 7).";
+            return "مخرجات الهاتف: " + text;
         }
 
         // ينتظر ظهور جهاز ADB بحالة device حتى يضغط العميل «موافق» على نافذة التصريح في الهاتف.

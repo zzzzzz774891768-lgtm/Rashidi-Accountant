@@ -373,19 +373,6 @@ namespace Rashidi.Accountant.Windows.Views
             gridLedger.ContextMenu = menu;
         }
 
-        /// <summary>
-        /// كثافة العرض: مضغوطة لعرض أكبر عدد من الحركات، أو مريحة للقراءة الطويلة.
-        /// </summary>
-        private bool _comfortableRows;
-
-        private void ToggleDensity_Click(object sender, RoutedEventArgs e)
-        {
-            _comfortableRows = !_comfortableRows;
-            gridLedger.RowHeight = _comfortableRows ? 32d : 24d;
-            gridLedger.FontSize = _comfortableRows ? 13d : 12d;
-            if (btnDensity != null) btnDensity.Content = _comfortableRows ? "⤢ كثافة: مضغوطة" : "⤢ كثافة: مريحة";
-        }
-
         private void GridLedger_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
             var row = FindVisualParent<DataGridRow>(e.OriginalSource as DependencyObject);
@@ -478,15 +465,6 @@ namespace Rashidi.Accountant.Windows.Views
         {
             try { LoadStatement(); }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تحقق من نطاق التاريخ", ex, "تعذّرت العملية: تحقق من نطاق التاريخ. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
-        }
-
-        private void ClearFilters_Click(object sender, RoutedEventArgs e)
-        {
-            if (dpFromDate != null) dpFromDate.SelectedDate = null;
-            if (dpToDate != null) dpToDate.SelectedDate = null;
-            txtLedgerSearch.Text = String.Empty;
-            cmbLedgerType.SelectedIndex = 0;
-            LoadStatement();
         }
 
         private void ArchiveAccount_Click(object sender, RoutedEventArgs e)

@@ -171,11 +171,11 @@ namespace Rashidi.Accountant.Windows.Views
             return lines.Length > 0 ? lines[0].Trim() : String.Empty;
         }
 
-        private async void SkipPasscode_Click(object sender, RoutedEventArgs e)
+        private async void DisableSwipeLock_Click(object sender, RoutedEventArgs e)
         {
-            await RunConfirmedAsync("تخطي رمز الجوال للبرمجة",
-                "سيتصل البرنامج بالهاتف عبر ADB وينتظر حتى يضغط العميل «موافق» على نافذة «السماح بتصحيح USB» إن ظهرت، ثم يوقظ الشاشة ويعطّل رمز القفل مؤقتاً بأمر Android الرسمي (locksettings set-disabled true) دون الحاجة لكتابة الرمز، ثم يتحقق من النتيجة. تنبيه مهم: إن كان الهاتف مقفلاً برمز ولا يوجد أي تصريح USB سابق لهذا الكمبيوتر فإن ADB لا يستطيع الاتصال بالهاتف أصلاً — في هذه الحالة استخدم «إعادة ضبط المصنع (Fastboot)» من تبويب Fastboot. بعد البرمجة أعد تفعيل القفل من إعدادات أمان الهاتف.",
-                token => _service.SkipPasscodeForProgrammingAsync(token, AppendOutput));
+            await RunConfirmedAsync("إزالة شاشة السحب (لا يتجاوز PIN)",
+                "سيتصل البرنامج بالهاتف عبر ADB وينتظر حتى يظهر كجهاز مصرّح (اضغط «موافق» على نافذة «السماح بتصحيح USB» إن ظهرت)، ثم يوقظ الشاشة ويحاول إزاحة شاشة القفل وينفّذ أمر Android الرسمي (locksettings set-disabled true)، ثم يتحقق من الحالة الفعلية بأمر locksettings get-disabled ولا يعتبر العملية ناجحة إلا إذا أعاد الهاتف true. تنبيه صريح: هذا الأمر لا يزيل القفل الآمن (PIN أو النمط أو كلمة المرور) ولا يتجاوزه — إن كان الهاتف محمياً بقفل آمن فسينتهي التقرير برفض واضح. للعميل الذي نسي رمزه: الحلول الرسمية هي إدخال الرمز أو استرداد الحساب من الشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح كل البيانات وتزيل الرمز وحساب Google.",
+                token => _service.DisableSwipeLockscreenAsync(token, AppendOutput));
         }
 
         private async void ReadNetwork_Click(object sender, RoutedEventArgs e)
