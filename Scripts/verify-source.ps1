@@ -90,7 +90,11 @@ foreach ($name in @('ACC-REV-SALES','ACC-REV-RET','ACC-LIAB-TAX','ACC-COST-COGS'
 $localStore = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
 foreach ($name in @('room_wipe_epoch','roomWipeEpoch','RoomWipeEpoch','ApplyBatch','sync_outbox')) { if ($localStore -notmatch [regex]::Escape($name)) { throw "Local persistence/outbox invariant missing: $name" } }
 $sync = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
-if ($sync.IndexOf('CheckRemoteRevocationAsync(session, token)') -gt $sync.IndexOf('PushPendingAsync(session, token)')) { throw 'Revocation check must precede outbox upload.' }
+$syncNow = [regex]::Match($sync, '(?s)public async Task SyncNowAsync\(FirebaseSession session\).*?\n        private async Task PushPendingAsync')
+if (-not $syncNow.Success) { throw 'SyncNowAsync implementation could not be isolated for revocation-order verification.' }
+$revocationIndex = $syncNow.Value.IndexOf('CheckRemoteRevocationAsync(session, token)')
+$pushIndex = $syncNow.Value.IndexOf('PushPendingAsync(session, token, currentWipeEpoch, localKnownEpoch)')
+if ($revocationIndex -lt 0 -or $pushIndex -lt 0 -or $revocationIndex -gt $pushIndex) { throw 'Remote revocation check must precede pending outbox upload in SyncNowAsync.' }
 $workflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
 foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
 if ($workflow.Contains('continue-on-error: true') -or $workflow.Contains('Auto Unzip Phone Update') -or $workflow.Contains("Get-ChildItem -Filter '*.zip'")) { throw 'Required CI checks cannot be ignored and CI must not select/delete arbitrary ZIP files.' }
