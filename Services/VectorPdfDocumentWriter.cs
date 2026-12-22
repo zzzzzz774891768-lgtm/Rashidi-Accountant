@@ -466,7 +466,7 @@ namespace Rashidi.Accountant.Windows.Services
                 if (group.ClipGeometry != null)
                 {
                     WriteGeometryPath(group.ClipGeometry, output);
-                    output.Append(group.ClipGeometry.FillRule == FillRule.EvenOdd ? "W* n\n" : "W n\n");
+                    output.Append(IsEvenOdd(group.ClipGeometry) ? "W* n\n" : "W n\n");
                 }
                 foreach (var child in group.Children) WriteDrawing(child, output, images, logoCache);
                 output.Append("Q\n");
@@ -477,7 +477,6 @@ namespace Rashidi.Accountant.Windows.Services
             if (geometryDrawing != null)
             {
                 output.Append("q\n");
-                WriteTransform(geometryDrawing.Transform, output);
                 WriteGeometryPath(geometryDrawing.Geometry, output);
                 var hasFill = geometryDrawing.Brush != null;
                 var hasStroke = geometryDrawing.Pen != null;
@@ -489,7 +488,7 @@ namespace Rashidi.Accountant.Windows.Services
                     output.Append(geometryDrawing.Pen.StartLineCap == PenLineCap.Round ? "1 J\n" : geometryDrawing.Pen.StartLineCap == PenLineCap.Square ? "2 J\n" : "0 J\n");
                     output.Append(geometryDrawing.Pen.LineJoin == PenLineJoin.Round ? "1 j\n" : geometryDrawing.Pen.LineJoin == PenLineJoin.Bevel ? "2 j\n" : "0 j\n");
                 }
-                if (hasFill && hasStroke) output.Append(geometryDrawing.Geometry != null && geometryDrawing.Geometry.FillRule == FillRule.EvenOdd ? "B*\n" : "B\n");
+                if (hasFill && hasStroke) output.Append(IsEvenOdd(geometryDrawing.Geometry) ? "B*\n" : "B\n");
                 else if (hasFill) output.Append(geometryDrawing.Geometry != null && geometryDrawing.Geometry.FillRule == FillRule.EvenOdd ? "f*\n" : "f\n");
                 else if (hasStroke) output.Append("S\n");
                 output.Append("Q\n");
@@ -510,7 +509,6 @@ namespace Rashidi.Accountant.Windows.Services
                 }
                 images.Add(asset);
                 output.Append("q\n");
-                WriteTransform(imageDrawing.Transform, output);
                 var rect = imageDrawing.Rect;
                 output.Append(PdfNumber(rect.Width)).Append(" 0 0 -").Append(PdfNumber(rect.Height)).Append(' ')
                     .Append(PdfNumber(rect.X)).Append(' ').Append(PdfNumber(rect.Y + rect.Height)).Append(" cm\n/")
@@ -525,6 +523,14 @@ namespace Rashidi.Accountant.Windows.Services
             output.Append(PdfNumber(matrix.M11)).Append(' ').Append(PdfNumber(matrix.M12)).Append(' ')
                 .Append(PdfNumber(matrix.M21)).Append(' ').Append(PdfNumber(matrix.M22)).Append(' ')
                 .Append(PdfNumber(matrix.OffsetX)).Append(' ').Append(PdfNumber(matrix.OffsetY)).Append(" cm\n");
+        }
+
+        private static bool IsEvenOdd(Geometry geometry)
+        {
+            if (geometry == null) return false;
+            var flattened = geometry.GetFlattenedPathGeometry(0.45, ToleranceType.Absolute);
+            var path = flattened as PathGeometry;
+            return path != null && path.FillRule == FillRule.EvenOdd;
         }
 
         private static void WriteGeometryPath(Geometry geometry, StringBuilder output)
