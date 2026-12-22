@@ -55,5 +55,7 @@ for name, content in targets.items():
 
 check("fastboot -w" in phone and "إعادة ضبط المصنع" in phone_window,
       "factory reset functionality remains present; only its safety disclosure changed")
+check(not (ROOT / "Configuration/source-google-services.json").exists(),
+      "Windows source excludes the unused Android google-services configuration")
 print("RESULT: WINDOWS FRP AND STATISTICS DATE-SYNC REGRESSION CHECKS PASSED.")
 print("LIMITATION: static source checks; Windows compilation and live-device behavior are validated separately by CI/manual testing.")
