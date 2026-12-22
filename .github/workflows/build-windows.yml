@@ -111,31 +111,25 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           python ./Scripts/verify-device-tools.py
 
-      - name: Run every source verifier and byte-compile the verifier suite
+      - name: Verify stage 18 settings and permissions navigation
+        shell: pwsh
+        run: python ./Scripts/verify-stage18-settings-permissions-navigation.py
+
+      - name: Verify stage 19 searchable PDF and six-column statements
+        shell: pwsh
+        run: python ./Scripts/verify-stage19-text-pdf.py
+
+      - name: Run required Windows source and regression checks
         shell: pwsh
         run: |
-          # Keep native non-zero exit codes available for explicit aggregation.
-          $PSNativeCommandUseErrorActionPreference = $false
           $ErrorActionPreference = 'Stop'
           python -m compileall -q ./Scripts
           if ($LASTEXITCODE -ne 0) { throw "Python verifier byte-compilation failed with exit code $LASTEXITCODE" }
-          $scripts = @(Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | Sort-Object Name)
-          if ($scripts.Count -eq 0) { throw 'No source verifier scripts were found.' }
-          $failed = @()
-          foreach ($script in $scripts) {
-            Write-Host ("Running required source verifier: " + $script.Name)
-            python $script.FullName
-            $code = $LASTEXITCODE
-            if ($code -ne 0) {
-              $failed += ($script.Name + " (exit " + $code + ")")
-              Write-Host ("::error::Verifier failed: " + $script.Name + " (exit " + $code + ")")
-            }
-          }
-          if ($failed.Count -gt 0) {
-            throw ("Source verification failed: " + ($failed -join '; '))
-          }
-          Write-Host ("All " + $scripts.Count + " source verifiers passed.")
- 
+          python ./Scripts/verify-source.py
+          if ($LASTEXITCODE -ne 0) { throw "Windows source verification failed with exit code $LASTEXITCODE" }
+          python ./Scripts/verify-windows-frp-statistics-fixes.py
+          if ($LASTEXITCODE -ne 0) { throw "Windows FRP/statistics regression verification failed with exit code $LASTEXITCODE" }
+
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
