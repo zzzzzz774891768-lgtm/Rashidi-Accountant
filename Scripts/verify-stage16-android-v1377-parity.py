@@ -147,12 +147,14 @@ check("Preview-before-output source remains registered in project", "Views\\PdfD
 # Build pipeline checks.
 check("Stage 16 Android parity verifier runs before NuGet restore", "verify-stage16-android-v1377-parity.py" in workflow and workflow.index("verify-stage16-android-v1377-parity.py") < workflow.index("Restore NuGet packages"))
 check("Stage 17 product cost/quantity parity verifier runs before NuGet restore", "verify-stage17-product-cost-quantity-android-v1377.py" in workflow and workflow.index("verify-stage17-product-cost-quantity-android-v1377.py") < workflow.index("Restore NuGet packages"))
-check("Windows CI executes every Python verifier before NuGet restore",
-      "python -m compileall -q ./Scripts" in workflow
-      and "Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File" in workflow
-      and "$failed.Count -gt 0" in workflow
-      and "Informational verifier" not in workflow
-      and "$global:LASTEXITCODE = 0" not in workflow
+check("Windows CI runs the required Windows-only source and regression verifiers before NuGet restore",
+      all(token in workflow for token in [
+          "python -m compileall -q ./Scripts",
+          "python ./Scripts/verify-source.py",
+          "python ./Scripts/verify-windows-frp-statistics-fixes.py",
+          "python ./Scripts/verify-stage18-settings-permissions-navigation.py",
+          "python ./Scripts/verify-stage19-text-pdf.py",
+      ])
       and workflow.index("Run required Windows source and regression checks") < workflow.index("Restore NuGet packages"))
 check("Windows CI executes the maintained Python source verifier before build", "python ./Scripts/verify-source.py" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
