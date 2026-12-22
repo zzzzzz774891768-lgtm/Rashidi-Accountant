@@ -284,7 +284,7 @@
                         </GroupBox>
                         <GroupBox Header="إعادة ضبط المصنع (تمسح كل شيء وتزيل الرمز)">
                             <StackPanel>
-                                <TextBlock Text="إعادة ضبط المصنع تعيد الهاتف إلى حالة الوكالة: تمسح جميع البيانات والصور والتطبيقات والرمز/النمط/كلمة المرور وحساب Google. استخدمها عندما يكون العميل ناسياً رمزه ولا يمكن فتح الهاتف. تتطلب موافقة مالك الجهاز وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل حتى لو كان الهاتف مقفلاً برمز لكنه يقبل وضع Bootloader؛ الطريقة الثانية عبر ADB وتعمل إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
+                                <TextBlock Text="إعادة ضبط المصنع تمسح بيانات المستخدم وإعدادات قفل الشاشة المحلية. لا تضمن إزالة حماية FRP، وقد يطلب Android حساب Google السابق بعد إعادة الضبط. استخدمها فقط بموافقة مالك الجهاز وبعد توضيح فقدان البيانات وتأكيدين منفصلين. الطريقة الأولى عبر Fastboot وتعمل إذا كان الهاتف يقبل وضع Bootloader؛ والطريقة الثانية عبر ADB إذا كان تصحيح USB مصرّحاً." TextWrapping="Wrap" Foreground="{StaticResource AppDangerBrush}" Margin="5"/>
                                 <WrapPanel HorizontalAlignment="Right">
                                     <Button Content="إعادة ضبط المصنع (Fastboot)" Click="FactoryResetFastboot_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
                                     <Button Content="إعادة ضبط المصنع (ADB)" Click="FactoryResetAdb_Click" Background="#FBEAE8" Foreground="{StaticResource AppDangerBrush}" BorderBrush="#EBC4BF"/>
