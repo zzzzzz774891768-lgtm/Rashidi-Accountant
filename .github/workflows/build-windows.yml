@@ -23,28 +23,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Auto Unzip Phone Update
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { Write-Host 'Pull request check: skipping auto-unzip/auto-commit.'; return }
-          $zip = Get-ChildItem -Filter '*.zip' | Select-Object -First 1
-          if ($zip) {
-            New-Item -ItemType Directory -Force -Path _tmp_upd | Out-Null
-            Expand-Archive -Path $zip.FullName -DestinationPath _tmp_upd -Force
-            $sln = Get-ChildItem -Path _tmp_upd -Filter 'Rashidi.Accountant.Windows.sln' -Recurse | Select-Object -First 1
-            $src = if ($sln) { $sln.Directory.FullName } else { (Resolve-Path _tmp_upd).Path }
-            Get-ChildItem -Path $src -Force | Copy-Item -Destination . -Recurse -Force
-            Remove-Item -Recurse -Force _tmp_upd, $zip.FullName
-            git checkout -- .github/workflows/build-windows.yml
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add -A
-            if (git status --porcelain) {
-              git commit -m "Auto-unzipped Windows update from phone [skip ci]"
-              git push
-            }
-          }
-
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
@@ -54,8 +32,7 @@ jobs:
       # أداة PowerShell تفحص الأزرار بـ XPath حسّاس لحالة الأحرف، فتعُدّ RadioButton/CheckBox
       # أزراراً بلا معالج وتفشل البناء رغم سلامة الملف. أداة Python هي المرجع لهذا الفحص،
       # ويبقى تحقق PowerShell معلوماتياً في السجل.
-      - name: Static source verification (PowerShell, informational)
-        continue-on-error: true
+      - name: Static source verification (PowerShell, required)
         shell: pwsh
         run: ./Scripts/verify-source.ps1
 
@@ -133,59 +110,36 @@ jobs:
       # أداة التحقق من أدوات USB والاستعادة تتوقع خطوات تنزيل (scrcpy / libimobiledevice / Heimdall)
       # غير موجودة في نسخة هذا المستودع من سير العمل، فتُشغَّل للمعلومة دون إفشال البناء.
       - name: Verify bundled USB and recovery tools integration
-        continue-on-error: true
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           python ./Scripts/verify-device-tools.py
 
-      - name: Verify every remaining script and byte-compile the verifier suite
+      - name: Run every source verifier and byte-compile the verifier suite
         shell: pwsh
         run: |
-          # GitHub Actions يشغّل pwsh بمتغير PSNativeCommandUseErrorActionPreference=true،
-          # فأي أداة تحقق تُعيد رمزاً غير صفري تُنهي الخطوة كاملة قبل فحصنا. نعطّله هنا
-          # لنستطيع قراءة رمز الخروج بأنفسنا وتقرير أي أداة تُفشل البناء فعلاً.
+          # Keep native non-zero exit codes available for explicit aggregation.
           $PSNativeCommandUseErrorActionPreference = $false
-          $ErrorActionPreference = 'Continue'
-          Write-Host "::group::Byte-compile verifier suite"
+          $ErrorActionPreference = 'Stop'
           python -m compileall -q ./Scripts
-          Write-Host "compileall exit: $LASTEXITCODE"
-          Write-Host "::endgroup::"
-          $known = @(
-            'verify-source.py','verify-accounts-stage1-regressions.py','verify-accounts-stage2.py',
-            'verify-delivery-stage1.py','verify-invoices-stage2.py','verify-operations-stage5.py',
-            'verify-products-stage4.py','verify-reports-stage3.py','verify-stage6-ui.py',
-            'verify-stage7-data-ui.py','verify-stage8-home-journal-pdf.py','verify-stage9-accounts-parity.py',
-            'verify-stage10-pdf-daily-annual.py','verify-stage11-invoice-products-preview.py',
-            'verify-stage12-visual-design.py','verify-stage13-pdf-android-parity.py',
-            'verify-stage14-settings-sidebar-latest-invoices.py','verify-stage15-financial-display-redesign.py',
-            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py',
-            'verify-windows-frp-statistics-fixes.py',
-            'verify-device-tools.py'
-          )
-          # تحقق أدوات USB/الاستعادة يحتاج خطوات سير عمل غير موجودة في هذه النسخة (وقد وسّعها
-          # مشروع الأندرويد)؛ يُبقى معلوماتياً فلا يُفشل البناء. أي أداة أخرى تفشل تُفشل البناء.
-          $informational = @('verify-device-tools.py')
-          foreach ($script in $known) {
-            python (Join-Path 'Scripts' $script)
+          if ($LASTEXITCODE -ne 0) { throw "Python verifier byte-compilation failed with exit code $LASTEXITCODE" }
+          $scripts = @(Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | Sort-Object Name)
+          if ($scripts.Count -eq 0) { throw 'No source verifier scripts were found.' }
+          $failed = @()
+          foreach ($script in $scripts) {
+            Write-Host ("Running required source verifier: " + $script.Name)
+            python $script.FullName
             $code = $LASTEXITCODE
-            if ($code -ne 0 -and ($informational -notcontains $script)) { Write-Host "::error::Verifier failed: $script ($code)" }
-            if ($code -ne 0 -and ($informational -notcontains $script)) { throw "Verifier failed: $script" }
+            if ($code -ne 0) {
+              $failed += ($script.Name + " (exit " + $code + ")")
+              Write-Host ("::error::Verifier failed: " + $script.Name + " (exit " + $code + ")")
+            }
           }
-          # أدوات التحقق التي وصلت من نسخة الأندرويد تُشغَّل معلوماتياً ولا تُفشل البناء.
-          $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
-          $uncovered = $onDisk | Where-Object { $known -notcontains $_ }
-          foreach ($script in $uncovered) {
-            Write-Host "Informational verifier: $script"
-            python (Join-Path 'Scripts' $script)
-            Write-Host "Exit code: $LASTEXITCODE"
+          if ($failed.Count -gt 0) {
+            throw ("Source verification failed: " + ($failed -join '; '))
           }
-          Write-Host "Verifier sweep finished."
-          # غلاف pwsh في GitHub Actions ينهي الخطوة بـ exit $LASTEXITCODE، وآخر أمر
-          # شُغّل قد يكون تحققاً معلوماتياً فاشلاً؛ نصفّر الرمز بعد أن تجاوزنا كل الفحوص.
-          $global:LASTEXITCODE = 0
-          exit 0
-
+          Write-Host ("All " + $scripts.Count + " source verifiers passed.")
+ 
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
@@ -477,7 +431,6 @@ jobs:
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
-        continue-on-error: true
         with:
           name: Rashidi-Accountant-Windows-x86
           path: |
