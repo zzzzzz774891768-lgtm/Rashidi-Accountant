@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -37,102 +37,56 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Verify cross-platform project structure and stage 6 regressions
-        shell: pwsh
-        run: python ./Scripts/verify-source.py
-
-      - name: Verify account chart and ledger regressions
-        shell: pwsh
-        run: python ./Scripts/verify-accounts-stage1-regressions.py
-
-      - name: Verify stage 6 account navigation and product lifecycle
-        shell: pwsh
-        run: python ./Scripts/verify-stage6-ui.py
-
-      - name: Verify daily journal, transactions and daily closing
-        shell: pwsh
-        run: python ./Scripts/verify-operations-stage5.py
-
-      - name: Verify account navigation, invoice visibility, product deletion and SQLite sync locking
-        shell: pwsh
-        run: python ./Scripts/verify-stage7-data-ui.py
-
-      - name: Verify stage 8 home, journal and account PDF regressions
-        shell: pwsh
-        run: python ./Scripts/verify-stage8-home-journal-pdf.py
-
-      # كل أدوات التحقق تُشغَّل صراحةً قبل استعادة الحزم والبناء. كانت سبع أدوات
-      # تُترك خارج CI فتفشل بصمت عند أي تعديل تصميمي أو وظيفي لاحق.
-      - name: Verify stage 9 accounts parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage9-accounts-parity.py
-
-      - name: Verify stage 10 PDF, daily and annual closing
-        shell: pwsh
-        run: python ./Scripts/verify-stage10-pdf-daily-annual.py
-
-      - name: Verify stage 11 invoice, products and preview
-        shell: pwsh
-        run: python ./Scripts/verify-stage11-invoice-products-preview.py
-
-      - name: Verify stage 12 visual design system
-        shell: pwsh
-        run: python ./Scripts/verify-stage12-visual-design.py
-
-      - name: Verify stage 13 PDF and Android parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage13-pdf-android-parity.py
-
-      - name: Verify stage 14 settings and sidebar
-        shell: pwsh
-        run: python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py
-
-      - name: Verify stage 15 financial display redesign
-        shell: pwsh
-        run: python ./Scripts/verify-stage15-financial-display-redesign.py
-
-      - name: Verify stage 16 Android V1.3.77 parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage16-android-v1377-parity.py
-
-      - name: Verify stage 17 product cost and quantity parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py
-
-      - name: Verify Windows FRP reset disclosures and statistics date synchronization
-        shell: pwsh
-        run: python ./Scripts/verify-windows-frp-statistics-fixes.py
-
-      # أداة التحقق من أدوات USB والاستعادة تتوقع خطوات تنزيل (scrcpy / libimobiledevice / Heimdall)
-      # غير موجودة في نسخة هذا المستودع من سير العمل، فتُشغَّل للمعلومة دون إفشال البناء.
-      - name: Verify bundled USB and recovery tools integration
-        shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          python ./Scripts/verify-device-tools.py
-
-      - name: Verify stage 18 settings and permissions navigation
-        shell: pwsh
-        run: python ./Scripts/verify-stage18-settings-permissions-navigation.py
-
-      - name: Verify stage 19 searchable PDF and six-column statements
-        shell: pwsh
-        run: python ./Scripts/verify-stage19-text-pdf.py
-
-      - name: Run required Windows source and regression checks
+      - name: Compile every Python verifier
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m compileall -q ./Scripts
-          if ($LASTEXITCODE -ne 0) { throw "Python verifier byte-compilation failed with exit code $LASTEXITCODE" }
-          python ./Scripts/verify-source.py
-          if ($LASTEXITCODE -ne 0) { throw "Windows source verification failed with exit code $LASTEXITCODE" }
-          python ./Scripts/verify-windows-frp-statistics-fixes.py
-          if ($LASTEXITCODE -ne 0) { throw "Windows FRP/statistics regression verification failed with exit code $LASTEXITCODE" }
+          $PSNativeCommandUseErrorActionPreference = $false
+          $pythonFiles = @(Get-ChildItem -Path ./Scripts -Filter '*.py' -File | Sort-Object FullName | ForEach-Object { $_.FullName })
+          if ($pythonFiles.Count -eq 0) { throw 'No Python source files were found under Scripts.' }
+          & python -m py_compile @pythonFiles
+          if ($LASTEXITCODE -ne 0) { throw "Python byte-compilation failed with exit code $LASTEXITCODE" }
+
+      - name: Run every verify script exactly once
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $verifiers = @(Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | Sort-Object Name)
+          if ($verifiers.Count -eq 0) { throw 'No Scripts/verify-*.py files were found.' }
+          $failures = @()
+          foreach ($script in $verifiers) {
+            Write-Host "::group::$($script.Name)"
+            & python $script.FullName
+            $exitCode = $LASTEXITCODE
+            Write-Host ("Verifier exit code: " + $exitCode)
+            Write-Host "::endgroup::"
+            if ($exitCode -ne 0) { $failures += ($script.Name + " (exit " + $exitCode + ")") }
+          }
+          if ($failures.Count -gt 0) {
+            $failures | ForEach-Object { Write-Host ("::error::" + $_) }
+            throw ("Verifier suite failed: " + ($failures -join ', '))
+          }
+          Write-Host ("PASS: all " + $verifiers.Count + " verifier scripts passed exactly once.")
 
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
+
+      - name: Prepare Firebase local configuration for Release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          RASHIDI_FIREBASE_API_KEY: ${{ secrets.RASHIDI_FIREBASE_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:RASHIDI_FIREBASE_API_KEY)) {
+            throw 'Missing required repository secret RASHIDI_FIREBASE_API_KEY for non-PR Release builds.'
+          }
+          $configuration = @{ apiKey = $env:RASHIDI_FIREBASE_API_KEY } | ConvertTo-Json -Compress
+          $path = Join-Path (Get-Location) 'Configuration\firebase.local.json'
+          [System.IO.File]::WriteAllText($path, $configuration, (New-Object System.Text.UTF8Encoding($false)))
+          if (!(Test-Path $path)) { throw 'Could not create Configuration/firebase.local.json.' }
 
       - name: Build Release x86
         shell: pwsh
@@ -161,6 +115,32 @@ jobs:
             exit $code
           }
 
+      - name: Set and verify LARGEADDRESSAWARE on the x86 executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = '.\bin\Release\x86\Rashidi.Accountant.Windows.exe'
+          if (!(Test-Path $exe)) { throw "Missing executable for LARGEADDRESSAWARE: $exe" }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw 'vswhere.exe was not found; cannot locate editbin.exe.' }
+          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($vsPath)) { throw 'Visual C++ build tools are not installed; editbin.exe is required.' }
+          $editbin = Get-ChildItem -Path (Join-Path $vsPath 'VC\Tools\MSVC') -Filter 'editbin.exe' -File -Recurse |
+            Where-Object { $_.FullName -match '\\Hostx64\\x86\\editbin\.exe$' } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$editbin) { throw 'x86-targeting editbin.exe was not found.' }
+          & $editbin.FullName /LARGEADDRESSAWARE $exe
+          if ($LASTEXITCODE -ne 0) { throw "editbin.exe failed with exit code $LASTEXITCODE" }
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          if ($bytes.Length -lt 0x40) { throw 'Executable is too short to contain a valid DOS header.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ($peOffset -lt 0x40 -or $peOffset -gt ($bytes.Length - 24)) { throw 'Executable PE header offset is out of bounds.' }
+          if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw 'Executable PE signature is invalid.' }
+          $characteristicsOffset = $peOffset + 4 + 18
+          $characteristics = [BitConverter]::ToUInt16($bytes, $characteristicsOffset)
+          if (($characteristics -band 0x0020) -eq 0) { throw 'IMAGE_FILE_LARGE_ADDRESS_AWARE (0x0020) is not set.' }
+          Write-Host ('PASS: LARGEADDRESSAWARE verified; Characteristics=0x{0:X4}' -f $characteristics)
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -178,6 +158,8 @@ jobs:
           if (!(Test-Path $exe)) { throw "Missing application executable: $exe" }
           if (!(Test-Path $sqlite)) { throw "Missing x86 SQLite native provider: $sqlite" }
           if (!(Test-Path $cfg)) { throw "Missing Firebase configuration: $cfg" }
+          $localCfg = '.\bin\Release\x86\Configuration\firebase.local.json'
+          if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and !(Test-Path $localCfg)) { throw "Missing Release Firebase local configuration: $localCfg" }
 
       - name: Download and stage Windows 7 x86-compatible ADB/Fastboot and PhotoRec
         shell: pwsh
@@ -212,6 +194,7 @@ jobs:
               if ($reader.ReadUInt16() -ne 0x5A4D) { throw "Invalid PE/DOS header: $path" }
               $stream.Position = 0x3C
               $peOffset = $reader.ReadInt32()
+              if ($peOffset -lt 0x40 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE offset: $path" }
               $stream.Position = $peOffset
               if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $path" }
               return $reader.ReadUInt16()
@@ -285,6 +268,8 @@ jobs:
           $sourceArchive = Join-Path $downloadRoot 'testdisk-7.2-source.tar.bz2'
           Invoke-WebRequest -Uri 'https://www.cgsecurity.org/testdisk-7.2.tar.bz2' -OutFile $sourceArchive -UseBasicParsing
           if (!(Test-Path $sourceArchive) -or (Get-Item $sourceArchive).Length -lt 100000) { throw 'The official TestDisk 7.2 corresponding source archive is missing or unexpectedly small.' }
+          $sourceSha256 = (Get-FileHash -LiteralPath $sourceArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sourceSha256 -ne 'f8343be20cb4001c5d91a2e3bcd918398f00ae6d8310894a5a9f2feb813c283f') { throw ('TestDisk 7.2 source SHA-256 mismatch: ' + $sourceSha256) }
           Copy-Item -LiteralPath $sourceArchive -Destination (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2') -Force
           if (!(Test-Path (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2'))) { throw 'Could not stage the PhotoRec/TestDisk GPL source archive.' }
           Write-Host ('Bundled Android Platform-Tools 33.0.3 x86 with app-local UCRT: ' + (Join-Path $platformTarget 'adb.exe'))
@@ -318,14 +303,17 @@ jobs:
           # if its old Windows asset is unavailable, the build continues without it.
           try {
             $zip = Join-Path $optionalRoot 'scrcpy-win32-v1.17.zip'
-            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/scrcpy-win32-v1.17.zip' -OutFile $zip -UseBasicParsing
-            $extract = Join-Path $optionalRoot 'scrcpy'
+            $checksumFile = Join-Path $optionalRoot 'scrcpy-v1.17-SHA256SUMS.txt'
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/SHA256SUMS.txt' -OutFile $checksumFile -UseBasicParsing
+            $checksumLine = Get-Content -LiteralPath $checksumFile | Where-Object { $_ -match 'scrcpy-win32-v1\.17\.zip' } | Select-Object -First 1
+            if (!$checksumLine -or $checksumLine -notmatch '^\s*([0-9a-fA-F]{64})\s+\*?scrcpy-win32-v1\.17\.zip\s*
             Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
             $exe = Get-ChildItem -Path $extract -Filter 'scrcpy.exe' -File -Recurse | Select-Object -First 1
             if (!$exe -or (Get-PeMachine $exe.FullName) -ne 0x014c) { throw 'scrcpy executable is missing or not x86.' }
             Get-ChildItem -Path $exe.Directory.FullName -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force
             Write-Host 'Optional scrcpy x86 staged.'
           } catch {
+            if ($_.Exception.Message -match 'SHA-256|checksum') { throw }
             Write-Warning ('Optional scrcpy was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
             Remove-Item -LiteralPath (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Scrcpy') | Out-Null
@@ -335,14 +323,14 @@ jobs:
           # an archive which actually contains all requested executables as PE x86.
           try {
             $headers = @{ 'User-Agent' = 'RashidiAccountant-Windows-Build' }
-            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' -Headers $headers -TimeoutSec 30
+            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/tags/v20261213-74585f8' -Headers $headers -TimeoutSec 30
+            if ($release.tag_name -ne 'v20261213-74585f8') { throw 'libimobiledevice release tag did not match the pinned version.' }
             $iosStaged = $false
             foreach ($asset in @($release.assets | Where-Object { $_.name -match '\.zip$' })) {
               $zip = Join-Path $optionalRoot ([IO.Path]::GetFileName($asset.name))
               $extract = Join-Path $optionalRoot ('ios-' + [Guid]::NewGuid().ToString('N'))
               try {
-                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 90
-                Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+                if ($asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})
                 $required = @('ideviceinfo.exe', 'idevicediagnostics.exe', 'idevicebackup2.exe')
                 $found = @{}
                 foreach ($name in $required) {
@@ -363,6 +351,7 @@ jobs:
                 }
                 throw 'iOS tools were not copied completely.'
               } catch {
+                if ($_.Exception.Message -match 'SHA-256|digest|checksum') { throw }
                 Write-Warning ('Skipping libimobiledevice archive ' + $asset.name + ': ' + $_.Exception.Message)
                 Remove-Item -LiteralPath (Join-Path $toolsRoot 'iOS') -Recurse -Force -ErrorAction SilentlyContinue
                 New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'iOS') | Out-Null
@@ -370,6 +359,7 @@ jobs:
             }
             if (!$iosStaged) { Write-Warning 'No official libimobiledevice x86 package containing the requested tools was available; continuing.' }
           } catch {
+            if ($_.Exception.Message -match 'SHA-256|digest|checksum') { throw }
             Write-Warning ('Optional libimobiledevice lookup/download failed; UI will show it as unavailable: ' + $_.Exception.Message)
           }
 
@@ -378,6 +368,8 @@ jobs:
           try {
             $zip = Join-Path $optionalRoot 'heimdall-suite-1.4.0-win32.zip'
             Invoke-WebRequest -Uri 'https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
+            $heimdallSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($heimdallSha256 -ne '__PIN_HEIMDALL_SHA256__') { throw ('Heimdall 1.4.0 SHA-256 mismatch; pin the verified upstream archive digest: ' + $heimdallSha256) }
             $extract = Join-Path $optionalRoot 'heimdall'
             Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
             $cli = Get-ChildItem -Path $extract -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1
@@ -389,6 +381,7 @@ jobs:
             if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall frontend was not copied into Tools.' }
             Write-Host 'Optional Heimdall x86 suite staged with adjacent runtime and driver files.'
           } catch {
+            if ($_.Exception.Message -match 'SHA-256|checksum') { throw }
             Write-Warning ('Optional Heimdall was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
             Remove-Item -LiteralPath (Join-Path $toolsRoot 'Heimdall') -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Heimdall') | Out-Null
@@ -398,7 +391,7 @@ jobs:
 
       - name: Install Inno Setup
         shell: pwsh
-        run: choco install innosetup -y --no-progress
+        run: choco install innosetup --version=6.7.1 -y --no-progress
 
       - name: Build installer
         shell: pwsh
@@ -429,12 +422,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Publish GitHub Release on every successful build
-        if: success() && github.event_name != 'pull_request'
+  publish-release:
+    if: success() && github.event_name != 'pull_request'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Rashidi-Accountant-Windows-x86
+          path: artifacts
+
+      - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_REF -like 'refs/tags/*') {
             $releaseTag = $env:GITHUB_REF_NAME
           } else {
