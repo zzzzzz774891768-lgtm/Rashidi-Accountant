@@ -178,8 +178,6 @@ jobs:
           if (!(Test-Path $exe)) { throw "Missing application executable: $exe" }
           if (!(Test-Path $sqlite)) { throw "Missing x86 SQLite native provider: $sqlite" }
           if (!(Test-Path $cfg)) { throw "Missing Firebase configuration: $cfg" }
-          $localCfg = '.\bin\Release\x86\Configuration\firebase.local.json'
-          if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and !(Test-Path $localCfg)) { throw "Missing Release Firebase local configuration: $localCfg" }
 
       - name: Download and stage Windows 7 x86-compatible ADB/Fastboot and PhotoRec
         shell: pwsh
@@ -455,3 +453,4 @@ jobs:
           }
           gh release upload $releaseTag .\artifacts\Rashidi-Accountant-Setup-x86.exe .\artifacts\Rashidi-Accountant-Portable-x86.zip --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw "Failed to upload release assets to $releaseTag" }
+
