@@ -853,8 +853,7 @@ namespace Rashidi.Accountant.Windows.Services
             var wake = await RunAdbAsync("shell input keyevent KEYCODE_WAKEUP", 10000, token, output).ConfigureAwait(false);
             if (!wake.Success) return wake;
             notes.AppendLine("1) إيقاظ الشاشة: تم");
-            await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, output).ConfigureAwait(false);
-            notes.AppendLine("2) محاولة إزاحة شاشة القفل: تمت");
+            notes.AppendLine("2) لم تُرسل أوامر لتجاوز شاشة القفل؛ انتقل البرنامج إلى قراءة حالة القفل المسموح بها.");
 
             var before = await RunAdbAsync("shell locksettings get-disabled", 10000, token, output).ConfigureAwait(false);
             if (before.WasCancelled || before.TimedOut) return before;
@@ -880,7 +879,7 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 notes.AppendLine("3) لم يقبل الهاتف أمر إزالة شاشة السحب.");
                 notes.AppendLine(DescribeLockSettingsRejection(disableText));
-                notes.AppendLine("لجهاز العميل الذي نسي رمزه: الحل الرسمي هو إدخال الرمز الصحيح أو استرداد الحساب الرسمي للشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح كل البيانات وتزيل الرمز وحساب Google بموافقة المالك.");
+                notes.AppendLine("لجهاز العميل الذي نسي رمزه: الحل الرسمي هو إدخال الرمز الصحيح أو استرداد الحساب الرسمي للشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح بيانات الهاتف وقد تزيل قفل الشاشة المحلي، لكنها لا تضمن إزالة حماية FRP وقد يطلب Android حساب Google السابق بعد إعادة الضبط.");
                 return new PhoneToolResult { Success = false, ExitCode = disable.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذّر تعطيل شاشة السحب على هذا الهاتف." };
             }
             notes.AppendLine("3) إرسال أمر تعطيل شاشة السحب: تم");
@@ -890,8 +889,7 @@ namespace Rashidi.Accountant.Windows.Services
             var verifyState = ParseLockScreenDisabled(verify);
             if (verifyState == true)
             {
-                await RunAdbAsync("shell wm dismiss-keyguard", 10000, token, null).ConfigureAwait(false);
-                notes.AppendLine("4) التحقق: الهاتف أعاد get-disabled = true. شاشة السحب معطّلة الآن ويمكن استخدام الهاتف دون سحب.");
+                notes.AppendLine("4) التحقق: الهاتف أعاد get-disabled = true. أفاد Android بأن شاشة القفل معطّلة؛ لم ينفّذ البرنامج أي تجاوز لشاشة القفل.");
                 notes.AppendLine("ملاحظة: هذا الإجراء يعمل فقط عندما لا يوجد على الهاتف قفل آمن (PIN أو نمط أو كلمة مرور). أعد شاشة القفل لاحقاً من: الإعدادات ← الأمان ← قفل الشاشة.");
                 return PhoneToolResult.SuccessResult(notes.ToString());
             }
@@ -901,7 +899,7 @@ namespace Rashidi.Accountant.Windows.Services
                 notes.AppendLine("السبب: الهاتف محمي بقفل آمن (PIN أو نمط أو كلمة مرور). أمر Android الرسمي locksettings set-disabled لا يزيل القفل الآمن ولا يتجاوزه؛ هذه قاعدة في نظام أندرويد نفسه وليست نقصاً في البرنامج.");
                 notes.AppendLine("الخيارات المتاحة أمام العميل الذي نسي رمزه:");
                 notes.AppendLine("• إدخال الرمز الصحيح إن أمكن تذكّره، أو استخدام استرداد الحساب الرسمي للشركة المصنّعة.");
-                notes.AppendLine("• إعادة ضبط المصنع من تبويب Fastboot (تُزيل الرمز وحساب Google وتمسح كل البيانات نهائياً) بموافقة المالك.");
+                notes.AppendLine("• إعادة ضبط المصنع من تبويب Fastboot تمسح بيانات الهاتف وقد تزيل قفل الشاشة المحلي، لكنها لا تضمن إزالة حماية FRP وقد يطلب Android حساب Google السابق بعد إعادة الضبط؛ لا تبدأها إلا بموافقة المالك وبعد توضيح فقدان البيانات.");
                 notes.AppendLine("• لا توجد طريقة عامة على أجهزة Android الحديثة لإزالة قفل آمن أو استخراج رمزه عبر USB دون Root أو استغلال ثغرة، والبرنامج لا يدّعي غير ذلك.");
                 return new PhoneToolResult { Success = false, ExitCode = verify.ExitCode, Output = notes.ToString(), ErrorMessage = "الهاتف محمي بقفل آمن ولا يمكن تعطيله عبر ADB." };
             }
