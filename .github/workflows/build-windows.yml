@@ -32,11 +32,7 @@ jobs:
       # أداة PowerShell تفحص الأزرار بـ XPath حسّاس لحالة الأحرف، فتعُدّ RadioButton/CheckBox
       # أزراراً بلا معالج وتفشل البناء رغم سلامة الملف. أداة Python هي المرجع لهذا الفحص،
       # ويبقى تحقق PowerShell معلوماتياً في السجل.
-      - name: Static source verification (PowerShell, required)
-        shell: pwsh
-        run: ./Scripts/verify-source.ps1
-
-      - name: Setup Python for operations regression checks
+      - name: Setup Python for source verification and regression checks
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
