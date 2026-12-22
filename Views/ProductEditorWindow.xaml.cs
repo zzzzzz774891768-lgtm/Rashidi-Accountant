@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Collections.Generic;
@@ -133,6 +133,20 @@ namespace Rashidi.Accountant.Windows.Views
             if (!enabled) txtQuantity.Text = "0";
         }
 
+        /// <summary>Prefills and locks the opening quantity when creating a product from quick sale.</summary>
+        public void SetQuickSaleDefaults(double quantity, string preferredWarehouseId = null)
+        {
+            if (IsEditing) return;
+            if (Double.IsNaN(quantity) || Double.IsInfinity(quantity) || quantity <= 0d)
+                throw new ArgumentOutOfRangeException("quantity", "كمية البيع السريع يجب أن تكون أكبر من صفر.");
+            txtQuantity.Text = quantity.ToString(CultureInfo.InvariantCulture);
+            txtQuantity.IsEnabled = false;
+            chkOpeningStockJournal.IsChecked = false;
+            chkOpeningStockJournal.Visibility = Visibility.Collapsed;
+            if (!String.IsNullOrWhiteSpace(preferredWarehouseId))
+                SelectWarehouse(preferredWarehouseId);
+        }
+
         private void SelectWarehouse(string id)
         {
             var match = cmbWarehouse.Items.OfType<WarehouseChoice>().FirstOrDefault(x => String.Equals(x.Id, id, StringComparison.Ordinal));
@@ -152,9 +166,9 @@ namespace Rashidi.Accountant.Windows.Views
             var choice = cmbWarehouse.SelectedItem as WarehouseChoice;
             var warehouseId = choice == null ? "WH-MAIN" : choice.Id;
             var map = _existingProduct["warehouseQty"] as JObject;
-            return map == null || map[warehouseId] == null
-                ? (warehouseId == "WH-MAIN" ? N(_existingProduct, "currentQty") : 0d)
-                : MoneyMath.Safe(map[warehouseId]);
+            var hasMap = map != null && map.Properties().Any(x => x.Value != null && x.Value.Type != JTokenType.Null);
+            if (hasMap) return map[warehouseId] == null ? 0d : MoneyMath.Safe(map[warehouseId]);
+            return warehouseId == "WH-MAIN" ? N(_existingProduct, "currentQty") : 0d;
         }
 
         private void GenerateCode_Click(object sender, RoutedEventArgs e)

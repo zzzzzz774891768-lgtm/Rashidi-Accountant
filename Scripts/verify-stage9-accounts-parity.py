@@ -32,6 +32,7 @@ main_cs = read("Views/MainWindow.xaml.cs")
 ledger_xaml = read("Views/AccountDetailWindow.xaml")
 ledger_cs = read("Views/AccountDetailWindow.xaml.cs")
 pdf_cs = read("Services/PdfExportService.cs")
+pdf_writer = read("Services/VectorPdfDocumentWriter.cs")
 workflow = read(".github/workflows/build-windows.yml")
 project = read("Rashidi.Accountant.Windows.csproj")
 backup_cs = read("Services/CloudSyncService.cs")
@@ -52,7 +53,7 @@ check("Account PDF export enforces export_share_pdf permission", 'if (!_session.
 check("Account PDF exports the currently filtered workspace rows", 'var sourceRows = _rows.ToList();' in main_cs and 'sourceRows.Select((row, index)' in main_cs)
 check("Account PDF includes account name/category/phone/number/balance/status", all(x in main_cs for x in ["Name = row.Name", "Category = row.Type", "Phone =", "AccountNumber =", "Balance = row.Total", "Status = row.Status"]))
 check("Account PDF opens shared preview before save", 'PdfDocumentPreviewWindow.ShowPreview' in main_cs and 'ExportAccountDirectory' in main_cs)
-check("Account PDF validates output length and PDF signature", 'info.Length < 1024' in main_cs and '!= "%PDF-1.4"' in main_cs)
+check("Account PDF validates output length and PDF signature", 'info.Length < 1024' in main_cs and '!= "%PDF-1.5"' in main_cs)
 check("Non-account section export no longer offers JSON", 'ExportGenericSectionPdf();' in main_cs and 'Filter = "JSON (*.json)|*.json"' not in main_cs)
 check("Independent JSON backup/restore remains separate from report exports", 'ExportBackupAsync(_session, dlg.FileName)' in backup_cs or 'ExportBackupAsync(_session, dlg.FileName)' in main_cs)
 
@@ -60,10 +61,10 @@ check("Independent JSON backup/restore remains separate from report exports", 'E
 check("PDF service exposes directory-row data structure", 'class AccountDirectoryRow' in pdf_cs)
 check("PDF service exports account directory through paginated shared renderer and preserves filtered count", 'ExportAccountDirectory' in pdf_cs and 'safeRows.Count.ToString("N0"' in pdf_cs and 'ExportGridReport(filePath' in pdf_cs and 'Math.Ceiling(Math.Max(1, safeRows.Count)' in pdf_cs)
 check("Directory PDF repeats the Android-style full table header on every page", 'DrawFullGridTable(dc, headers, rows, widths' in pdf_cs and 'DrawReportHeader(dc, storeName' in pdf_cs)
-check("Directory PDF draws full black cell borders and alternating rows", 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf_cs and 'zebraFill' in pdf_cs and 'outerPen' in pdf_cs)
-check("Directory PDF uses Arabic RTL Tahoma shaping", 'FlowDirection.RightToLeft' in pdf_cs and 'new FontFamily("Tahoma")' in pdf_cs)
-check("Directory PDF uses same PDF 1.4 writer/xref path", 'WritePdf(filePath, pageCount' in pdf_cs and 'startxref' in pdf_cs and 'xref\\n0 ' in pdf_cs)
-check("Directory PDF carries page number and total account count", 'عدد الحسابات:' in pdf_cs and 'DrawFooter(dc, userName, pageNumber, pageCount, totalRows)' in pdf_cs)
+check("Directory PDF draws full black cell borders and alternating rows", ('var borderPen = FrozenPen(Color.FromRgb(0, 0, 0), 1.60)' in pdf_cs or 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf_cs) and 'zebraFill' in pdf_cs and 'outerPen' in pdf_cs)
+check("Directory PDF uses Arabic RTL Tahoma shaping", 'FlowDirection.RightToLeft' in pdf_cs and 'new FontFamily("Tahoma' in pdf_cs)
+check("Directory PDF uses the shared text/vector PDF 1.5 writer and xref path", 'VectorPdfDocumentWriter.Write(filePath, pageCount' in pdf_cs and 'startxref' in pdf_writer and 'xref\\n0 ' in pdf_writer and '/ToUnicode' in pdf_writer)
+check("Directory PDF carries page number and total account count in the text index and footer", 'عدد الحسابات:' in pdf_cs and 'عدد البنود:' in pdf_cs and 'DrawFooter(dc, userName, pageNumber, pageCount, totalRows, generatedAt)' in pdf_cs)
 
 # Scrollable account categories and large account lists.
 check("Account category collection has its own vertical scroll area",

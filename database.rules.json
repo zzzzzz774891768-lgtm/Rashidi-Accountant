@@ -1,0 +1,699 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rashidi_user_directory": {
+      "$sanitizedEmail": {
+        ".read": "auth!=null&&(data.child('firebaseUid').val()===auth.uid||data.child('ownerUid').val()===auth.uid||(auth.token.email!=null&&((!data.exists()&&auth.token.email.toLowerCase().replace('.','_').replace('#','_').replace('$','_').replace('[','_').replace(']','_').replace('/','_')===$sanitizedEmail)||(auth.token.email_verified===true&&data.child('email').isString()&&data.child('email').val().toLowerCase()===auth.token.email.toLowerCase()))))",
+        ".write": "auth!=null&&((!data.exists()&&newData.exists()&&newData.child('ownerUid').val()==auth.uid&&((auth.token.email!=null&&newData.child('email').isString()&&newData.child('email').val().toLowerCase()==auth.token.email.toLowerCase()&&newData.child('firebaseUid').val()==auth.uid&&newData.child('ownerRoomKey').val()==('room_'+auth.uid)&&newData.child('isOwner').val()==true)||(newData.child('isSubUser').val()==true&&newData.child('isOwner').val()!=true&&root.child('rashidi_cloud_'+newData.child('ownerRoomKey').val()+'/store/ownerUid').val()==auth.uid)))||(data.exists()&&(data.child('ownerUid').val()==auth.uid||(!newData.exists()&&data.child('isOwner').val()==true&&(data.child('firebaseUid').val()==auth.uid||(auth.token.email!=null&&auth.token.email_verified==true&&data.child('email').isString()&&data.child('email').val().toLowerCase()==auth.token.email.toLowerCase()))))))",
+        ".validate": "!newData.exists()||(newData.child('email').isString()&&newData.child('email').val().toLowerCase().replace('.','_').replace('#','_').replace('$','_').replace('[','_').replace(']','_').replace('/','_')===$sanitizedEmail&&(!data.exists()||(newData.child('email').val()===data.child('email').val()&&newData.child('ownerUid').val()===data.child('ownerUid').val()&&newData.child('ownerRoomKey').val()===data.child('ownerRoomKey').val())))",
+        "firebaseUid": {
+          ".write": "auth!=null&&data.parent().exists()&&data.parent().child('isSubUser').val()===true&&auth.token.email!=null&&auth.token.email_verified===true&&data.parent().child('email').isString()&&data.parent().child('email').val().toLowerCase()===auth.token.email.toLowerCase()&&(!data.exists()||data.val()===''||data.val()===auth.uid)&&newData.val()===auth.uid",
+          ".validate": "!newData.exists()||newData.val()===''||newData.val()===auth.uid||(data.exists()&&newData.val()===data.val())||data.parent().child('ownerUid').val()===auth.uid"
+        },
+        "permissions": {
+          ".write": "auth!=null&&((!data.parent().exists()&&newData.parent().child('ownerUid').val()===auth.uid)||(data.parent().exists()&&data.parent().child('ownerUid').val()===auth.uid))",
+          ".validate": "auth!=null&&((!data.parent().exists()&&newData.parent().child('ownerUid').val()===auth.uid)||(data.parent().exists()&&data.parent().child('ownerUid').val()===auth.uid))"
+        }
+      }
+    },
+    "$roomPath": {
+      ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((data.child('store/ownerUid').exists()&&data.child('store/ownerUid').val()===auth.uid)||(!data.exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+      "store": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&newData.exists()&&newData.child('ownerUid').val()===auth.uid&&root.child('rashidi_deleted_rooms_guard/room_'+auth.uid+'/deleted').val()!==true&&((!data.child('ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid))||data.child('ownerUid').val()===auth.uid)&&(!data.child('cloudRoomId').exists()||!newData.child('cloudRoomId').exists()||newData.child('cloudRoomId').val()===data.child('cloudRoomId').val())",
+        ".validate": "newData.exists()&&((!data.exists()&&newData.child('ownerUid').val()===auth.uid)||(data.exists()&&(!data.child('ownerUid').exists()||newData.child('ownerUid').val()===data.child('ownerUid').val())&&(!data.child('cloudRoomId').exists()||newData.child('cloudRoomId').val()===data.child('cloudRoomId').val())))",
+        "closedUpToDate": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true))",
+          ".validate": "!newData.exists()||newData.isString()"
+        },
+        "annualClosings": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true))",
+          ".validate": "!newData.exists()||newData.isString()||newData.hasChildren()"
+        }
+      },
+      "meta": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "roomWipeEpochV15": {
+          ".validate": "newData.isNumber()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))&&(!data.exists()||newData.val()>=data.val())"
+        }
+      },
+      "tombstone": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))"
+      },
+      "users": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$userId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||($userId===auth.uid&&data.child('firebaseUid').val()===auth.uid&&data.child('isSubUser').val()===true&&data.child('isOwner').val()!==true))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))&&(!newData.exists()||(($userId===auth.uid&&newData.child('isOwner').val()===true)||($userId!==auth.uid&&newData.child('isOwner').val()!==true&&newData.child('isSubUser').val()===true&&(!data.exists()||data.child('isOwner').val()!==true))))",
+          ".validate": "!newData.exists()||($userId===auth.uid&&newData.child('isOwner').val()===true)||($userId!==auth.uid&&newData.child('isOwner').val()!==true&&newData.child('isSubUser').val()===true&&(!data.exists()||data.child('isOwner').val()!==true)&&(!newData.child('canAccess').exists()||newData.child('canAccess').val()===false||(newData.child('canAccess').val()===true&&newData.child('firebaseUid').val()===$userId&&newData.child('isDeleted').val()!==true&&newData.child('isSuspended').val()!==true&&newData.child('active').val()!==false&&newData.child('forceLogout').val()!==true)))"
+        }
+      },
+      "kicked_devices": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$deviceId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(!data.exists()||root.child($roomPath+'/devices/'+$deviceId+'/firebaseUid').val()===auth.uid||data.child('firebaseUid').val()===auth.uid||data.child('targetUid').val()===auth.uid)))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&newData.child('firebaseUid').val()===auth.uid&&newData.child('kickedByUid').val()===auth.uid&&newData.child('deviceId').val()===$deviceId))",
+          ".validate": "!newData.exists()||(newData.hasChildren()&&(!newData.child('kickedAt').exists()||newData.child('kickedAt').isNumber())&&(!newData.child('kickedByUid').exists()||newData.child('kickedByUid').val()===auth.uid))"
+        }
+      },
+      "devices": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$deviceId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(!data.exists()||data.child('firebaseUid').val()===auth.uid)))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(!data.exists()||(data.child('firebaseUid').val()===auth.uid&&data.child('isOwner').val()!==true&&data.child('forceLogout').val()!==true))&&(!root.child($roomPath+'/kicked_devices/'+$deviceId).exists()||(root.child($roomPath+'/kicked_devices/'+$deviceId+'/firebaseUid').exists()&&root.child($roomPath+'/kicked_devices/'+$deviceId+'/firebaseUid').val()!==auth.uid))&&(!newData.exists()||(newData.child('firebaseUid').val()===auth.uid&&newData.child('isSubUser').val()===true&&newData.child('isOwner').val()!==true&&newData.child('forceLogout').val()!==true))))",
+          "online": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&newData.val()===false&&data.parent().exists()&&data.parent().child('firebaseUid').val()===auth.uid",
+            ".validate": "newData.isBoolean()"
+          },
+          ".validate": "!newData.exists()||((!newData.child('deviceId').exists()||newData.child('deviceId').val()===$deviceId)&&(newData.child('firebaseUid').val()===auth.uid||root.child($roomPath+'/store/ownerUid').val()===auth.uid))"
+        }
+      },
+      "user_devices": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true))",
+        "$uid": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||($uid===auth.uid&&root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||($uid===auth.uid&&root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true))",
+          "$deviceId": {
+            ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||($uid===auth.uid&&root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true))",
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||($uid===auth.uid&&root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true))",
+            ".validate": "!newData.exists()||((!newData.child('deviceId').exists()||newData.child('deviceId').val()===$deviceId)&&newData.child('firebaseUid').val()===auth.uid&&(newData.child('isSubUser').val()===true||newData.child('isOwner').val()===true)&&newData.child('forceLogout').val()!==true)"
+          }
+        }
+      },
+      "fcmTokens": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$deviceId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(data.exists()&&data.child('firebaseUid').val()===auth.uid))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(!newData.exists()&&data.exists()&&data.child('firebaseUid').val()===auth.uid)||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&(!root.child($roomPath+'/kicked_devices/'+$deviceId).exists()||(root.child($roomPath+'/kicked_devices/'+$deviceId+'/firebaseUid').exists()&&root.child($roomPath+'/kicked_devices/'+$deviceId+'/firebaseUid').val()!==auth.uid))&&newData.child('firebaseUid').val()===auth.uid&&newData.child('deviceId').val()===$deviceId&&(!data.exists()||data.child('firebaseUid').val()===auth.uid)))"
+        }
+      },
+      "notificationsReadState": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        "$stateKey": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&($stateKey===auth.uid||$stateKey==='shared')))",
+          ".validate": "!newData.exists()||newData.isNumber()||newData.isBoolean()||(newData.hasChildren()&&(!newData.child('updatedAt').exists()||newData.child('updatedAt').isNumber()))"
+        }
+      },
+      "notifications_outbox": {
+        ".indexOn": [
+          "createdAt",
+          "type"
+        ],
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$notifId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&((!newData.exists()&&data.exists()&&$notifId.beginsWith('NOTIF_DJ_')&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true)||(!data.exists()&&newData.exists()&&newData.child('createdByUid').val()===auth.uid&&newData.child('isAdminBroadcast').val()!==true&&newData.child('type').isString()&&newData.child('type').val().toLowerCase().matches(/^(debt_limit_exceeded|debt_limit|journal_overdue|low_stock)$/)))))",
+          ".validate": "!newData.exists()||(newData.hasChildren()&&newData.child('type').isString()&&newData.child('createdAt').isNumber()&&newData.child('createdByUid').isString()&&(!newData.child('title').exists()||(newData.child('title').isString()&&newData.child('title').val().length<=120))&&(!newData.child('body').exists()||(newData.child('body').isString()&&newData.child('body').val().length<=500))&&(!newData.child('source').exists()||newData.child('source').val()!=='system_scheduler'))"
+        }
+      },
+      "loginEvents": {
+        ".indexOn": [
+          "timestamp",
+          "createdAt",
+          "firebaseUid"
+        ],
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$eventId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&data.child('firebaseUid').val()===auth.uid))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&!data.exists()&&newData.exists()&&(!newData.child('firebaseUid').exists()||newData.child('firebaseUid').val()===auth.uid)))",
+          ".validate": "!newData.exists()||(newData.hasChildren()&&(!newData.child('firebaseUid').exists()||newData.child('firebaseUid').isString())&&(!newData.child('timestamp').exists()||newData.child('timestamp').isNumber())&&(!newData.child('createdAt').exists()||newData.child('createdAt').isNumber()))"
+        }
+      },
+      "deleted_items": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "accounts": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_accounts').val()===true||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_cashboxes').val()===true&&root.child($roomPath+'/accounts/'+$itemId+'/category').isString()&&root.child($roomPath+'/accounts/'+$itemId+'/category').val().matches(/^(cashbox|bank|wallet)$/)))))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "products": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "invoices": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&($itemId.beginsWith('INV-PRG-DAILY-')?root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()==true:((root.child($roomPath+'/invoices/'+$itemId+'/kind').isString()&&root.child($roomPath+'/invoices/'+$itemId+'/kind').val().matches(/^purchase/))&&root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()==true||!(root.child($roomPath+'/invoices/'+$itemId+'/kind').isString()&&root.child($roomPath+'/invoices/'+$itemId+'/kind').val().matches(/^purchase/))&&root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()==true))))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "transactions": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()==true&&(!root.child($roomPath+'/transactions/'+$itemId+'/type').isString()||!root.child($roomPath+'/transactions/'+$itemId+'/type').val().matches(/^(capital|opening|owner_drawing)/))&&(($itemId.matches(/^TX-(PRG|DC)-/)&&root.child($roomPath+'/users/'+auth.uid+'/permissions/'+($itemId.beginsWith('TX-PRG-')?'manage_service_orders':'manage_cashboxes')).val()==true)||(!$itemId.matches(/^TX-(PRG|DC)-/)&&newData.exists()&&($itemId.matches(/^TX-(DJ|ADJ|EXP)-/)?root.child($roomPath+'/users/'+auth.uid+'/permissions/'+($itemId.beginsWith('TX-DJ-')?'manage_daily_journal':$itemId.beginsWith('TX-ADJ-')?'stock_adjustment':'manage_expenses')).val()==true:true)))))",
+            ".validate": "newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||$itemId.matches(/^TX-(PRG|DC|DJ|ADJ|EXP)-/)||root.child($roomPath+'/users/'+auth.uid+'/permissions/'+(root.child($roomPath+'/transactions/'+$itemId+'/type').isString()?root.child($roomPath+'/transactions/'+$itemId+'/type').val().matches(/^(sa|pu)/)?'edit_delete_'+(root.child($roomPath+'/transactions/'+$itemId+'/type').val().matches(/^s/)?'sales':'purchases'):root.child($roomPath+'/transactions/'+$itemId+'/type').val().matches(/ex/)?'manage_expenses':root.child($roomPath+'/transactions/'+$itemId+'/type').val().matches(/^(tr|ca|da)/)?'manage_cashboxes':'manage_accounts':$itemId.matches(/^TX-(INV|RET)-/)?'edit_delete_'+(root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()==true?'sales':'purchases'):'manage_accounts')).val()==true)"
+          }
+        },
+        "dailyJournalEntries": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "dailyClosings": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_cashboxes').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_closing').val()===true)))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "serviceOrders": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "stockAdjustments": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "warehouses": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "printingCopyRecordsV31": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true)))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "quotations": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "stockMovements": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true)))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "dailyRepaymentSchedules": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "users": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        },
+        "devices": {
+          "$itemId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+            ".validate": "!newData.exists()||(newData.isNumber()&&newData.val()>0&&newData.val()<=now+300000)"
+          }
+        }
+      },
+      "accounts": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_accounts').val()===true||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_cashboxes').val()===true&&(!data.exists()||(data.child('category').isString()&&data.child('category').val().matches(/^(cashbox|bank|wallet)$/)))&&(!newData.exists()||(newData.child('category').isString()&&newData.child('category').val().matches(/^(cashbox|bank|wallet)$/)))))))",
+          "openingBalance": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          },
+          "updatedAt": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          }
+        }
+      },
+      "products": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||(newData.exists()&&data.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true)))))",
+          ".validate": "(!newData.hasChild('currentQty')||(newData.child('currentQty').isNumber()&&(newData.child('currentQty').val()>=0||root.child($roomPath+'/store/allowNegativeStock').val()==true)))&&(!data.exists()||root.child($roomPath+'/store/ownerUid').val()==auth.uid||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()==true||(newData.hasChildren(['id','name','salePrice','purchasePrice','lastPurchasePrice','avgCost','minStock','openingQty','category','unit','isArchived','isDeleted'])&&(!data.hasChild('code')||newData.hasChild('code'))&&(!data.hasChild('barcode')||newData.hasChild('barcode'))&&(!data.hasChild('supplierId')||newData.hasChild('supplierId'))&&(!data.hasChild('addedDate')||newData.hasChild('addedDate'))&&(!data.hasChild('description')||newData.hasChild('description'))))",
+          "id": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "code": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "barcode": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "name": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "category": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "unit": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "salePrice": {
+            ".validate": "newData.isNumber()&&newData.val()>=0&&(!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true))"
+          },
+          "minStock": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "openingQty": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "supplierId": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "addedDate": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "description": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "isArchived": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "isDeleted": {
+            ".validate": "!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)"
+          },
+          "purchasePrice": {
+            ".validate": "newData.isNumber()&&newData.val()>=0&&(!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true)))"
+          },
+          "lastPurchasePrice": {
+            ".validate": "newData.isNumber()&&newData.val()>=0&&(!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true)))"
+          },
+          "avgCost": {
+            ".validate": "newData.isNumber()&&newData.val()>=0&&(!data.parent().exists()||!newData.parent().exists()||newData.val()===data.val()||((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true)))"
+          }
+        }
+      },
+      "invoices": {
+        ".indexOn": [
+          "date",
+          "createdAt",
+          "type",
+          "kind",
+          "accountId"
+        ],
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&$itemId.beginsWith('INV-PRG-DAILY-')&&root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()==true&&($itemId.beginsWith('INV-PRG-DAILY-')?root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()==true:((!data.exists()&&newData.child('kind').isString()&&newData.child('kind').val().matches(/^(sale|purchase)$/)&&root.child($roomPath+'/users/'+auth.uid+'/permissions/create_'+newData.child('kind').val()+'s').val()==true)||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_'+((data.exists()?data.child('kind'):newData.child('kind')).isString()&&(data.exists()?data.child('kind'):newData.child('kind')).val().matches(/^p/)?'purchases':'sales')).val()==true)))||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true&&newData.exists()&&newData.child('kind').isString()&&(newData.child('kind').val().matches(/^(sale_return|purchase_return)$/)||((newData.child('status').val()==='partially_returned'||newData.child('status').val()==='returned')&&data.exists())))||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true&&newData.exists()&&newData.child('kind').val()==='sale'&&newData.child('isWholesaleSaleV31').val()===true))",
+          ".validate": "newData.hasChild('total')&&newData.child('kind').isString()&&newData.child('kind').val().matches(/^(sale|sale_return|purchase|purchase_return)$/)&&(!data.exists()||((data.child('kind').isString()&&data.child('kind').val().matches(/^purchase/))==(newData.child('kind').isString()&&newData.child('kind').val().matches(/^purchase/))))&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||($itemId.beginsWith('INV-PRG-DAILY-')&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()==true)||!(newData.child('kind').isString()&&newData.child('kind').val().matches(/^purchase/))||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()==true||(!data.exists()&&newData.child('kind').val()=='purchase'&&root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()==true)||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true&&newData.child('kind').isString()&&(newData.child('kind').val().matches(/^(sale_return|purchase_return)$/)||((newData.child('status').val()==='partially_returned'||newData.child('status').val()==='returned')&&data.exists())))||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true&&newData.child('kind').val()==='sale'&&newData.child('isWholesaleSaleV31').val()===true))",
+          "total": {
+            ".validate": "newData.isNumber()&&newData.val()>=0"
+          },
+          "id": {
+            ".validate": "newData.isString()"
+          },
+          "date": {
+            ".validate": "newData.isString()"
+          },
+          "annualClosingId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isString()"
+          },
+          "closedFiscalYear": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          },
+          "updatedAt": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          }
+        }
+      },
+      "transactions": {
+        ".indexOn": [
+          "date",
+          "createdAt",
+          "type",
+          "accountId"
+        ],
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()==true&&(!data.exists()||root.child($roomPath+'/users/'+auth.uid+'/permissions/'+(data.child('type').isString()?(data.child('type').val().matches(/^(cap|op|owner_drawing)/)?'_':($itemId.matches(/^TX-EXP-/)||data.child('type').val().matches(/ex/))?'manage_expenses':$itemId.matches(/^TX-DJ-/)?'manage_daily_journal':$itemId.matches(/^TX-PRG-/)?'manage_service_orders':($itemId.matches(/^TX-DC-/)||data.child('type').val().matches(/^(t|ca|da)/))?'manage_cashboxes':$itemId.matches(/^TX-ADJ-/)?'stock_adjustment':data.child('type').val().matches(/^sa/)?'edit_delete_sales':data.child('type').val().matches(/^pu/)?'edit_delete_purchases':$itemId.matches(/^TX-(INV|RET)-/)?'_':'manage_accounts'):'_')).val()==true))||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true&&$itemId.beginsWith('TX-RET-')&&newData.exists())||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true&&newData.exists()&&$itemId.beginsWith('TX-INV-')&&newData.child('type').isString()&&newData.child('type').val().matches(/^sale/))||( root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_closing').val()===true&&$itemId.beginsWith('TX-DC-')&&newData.exists()))",
+          ".validate": "newData.child('type').isString()&&newData.child('amount').isNumber()&&newData.child('amount').val()>=0&&($itemId.beginsWith('TX-ADJ-')==(newData.child('type').val()=='stock_adjustment'))&&($itemId.beginsWith('TX-DJ-')==(newData.child('type').val()=='daily_journal'))&&(root.child($roomPath+'/store/ownerUid').val()==auth.uid||(!newData.child('type').val().matches(/^(capital|opening|owner_drawing)/)&&(!data.exists()||(newData.child('type').val()==data.child('type').val()&&(!data.hasChild('accountId')||newData.hasChild('accountId'))&&(!data.hasChild('partyId')||newData.hasChild('partyId'))&&(!data.hasChild('lines')||newData.hasChild('lines'))&&(!data.hasChild('isDeleted')||newData.hasChild('isDeleted'))))&&((!newData.child('type').val().matches(/^daily_c/)&&!$itemId.beginsWith('TX-DC-'))||(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_cashboxes').val()==true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_closing').val()==true))))",
+          "$field": {
+            ".validate": "(data.parent().exists()||root.child($roomPath+'/store/ownerUid').val()==auth.uid||root.child($roomPath+'/users/'+auth.uid+'/permissions/'+($itemId.matches(/^TX-DJ-/)?'manage_daily_journal':$itemId.matches(/^TX-PRG-/)?'manage_service_orders':$itemId.matches(/^TX-ADJ-/)?'stock_adjustment':newData.parent().child('type').isString()?(newData.parent().child('type').val().matches(/ex/)?'manage_expenses':newData.parent().child('type').val().matches(/^(t|ca|da)/)?'manage_cashboxes':newData.parent().child('type').val().matches(/^(sa|pu)/)?(($itemId.matches(/^TX-RET-/)?'edit_delete_':'create_')+(newData.parent().child('type').val().matches(/^s/)?'sales':'purchases')):newData.parent().child('type').val().matches(/^(p|cu|su|rec|v|add_)/)?'add_payments':'manage_accounts'):'_')).val()==true)||((root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true&&$itemId.beginsWith('TX-RET-'))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true&&newData.parent().child('invoiceId').isString()&&root.child($roomPath+'/invoices/'+newData.parent().child('invoiceId').val()+'/isWholesaleSaleV31').val()===true)||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_closing').val()===true&&$itemId.beginsWith('TX-DC-')))"
+          },
+          "type": {
+            ".validate": "newData.isString()&&newData.val().matches(/^((sale|purchase)(_invoice|_return)?|payment(_in|_out)?|customer_(payment|payout)|supplier_(payment|credit_lahu)|receipt|voucher(_(payment|receipt))?|add_debt|transfer|cash_(transfer|in|out)|(daily_)?expense(_refund)?|daily_journal|stock_adjustment|daily_closing(_settlement)?|capital(_(add|injection|withdraw(al)?))?|owner_drawing|opening(_balance)?|service_order|printing_daily|manual|journal|debit|credit|income|revenue|reversal)$/)&&(!$itemId.matches(/^TX-PRG-/)||newData.val().matches(/^(sale_invoice|service_order|printing_daily)$/))&&(!$itemId.matches(/^TX-DC-/)||newData.val().matches(/^daily_closing/))&&(!$itemId.matches(/^TX-EXP-/)||newData.val().matches(/^(daily_)?expense/))&&(!newData.val().matches(/_return$/)||$itemId.matches(/^TX-RET-/))&&(!newData.val().matches(/^(service_order|printing_daily)$/)||$itemId.matches(/^TX-PRG-/))"
+          },
+          "annualClosingId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isString()"
+          },
+          "closedFiscalYear": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          },
+          "updatedAt": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          }
+        }
+      },
+      "stockMovements": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&((root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_purchases').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_returns').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_wholesale_sales').val()===true)||(!data.exists()&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_purchases').val()===true)))))"
+        }
+      },
+      "stockAdjustments": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/view_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/view_reports').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/view_annual_closing').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/view_annual_archive').val()===true)))",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/stock_adjustment').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true)))"
+        }
+      },
+      "warehouses": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_products').val()===true))"
+        }
+      },
+      "dailyJournalEntries": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true))"
+        }
+      },
+      "dailyRepaymentSchedules": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/view_daily_journal').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true)))",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_journal').val()===true))"
+        }
+      },
+      "serviceOrders": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true||(!root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/view_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true)))))",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true||(!root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').exists()&&((!data.exists()&&newData.exists()&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true))||((data.exists()||!newData.exists())&&root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true))))))"
+        }
+      },
+      "quotations": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/view_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true)))",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true||(!data.exists()&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true))))"
+        }
+      },
+      "auditLogs": {
+        ".indexOn": [
+          "timestamp",
+          "createdAt",
+          "action"
+        ],
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/view_reports').val()===true))",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&!data.exists()&&newData.exists()))",
+          ".validate": "!newData.exists()||(newData.hasChildren()&&(!newData.child('timestamp').exists()||newData.child('timestamp').isNumber())&&(!newData.child('createdAt').exists()||newData.child('createdAt').isNumber())&&(!newData.child('actorUid').exists()||newData.child('actorUid').val()===auth.uid||root.child($roomPath+'/store/ownerUid').val()===auth.uid))"
+        }
+      },
+      "roomWipeMeta": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        ".validate": "newData.hasChildren(['wipeEpoch','wipedByUid'])&&newData.child('wipeEpoch').isNumber()&&(!newData.child('wipedAt').exists()||newData.child('wipedAt').isNumber())&&newData.child('wipedByUid').val()===auth.uid&&(!data.child('wipeEpoch').exists()||newData.child('wipeEpoch').val()>=data.child('wipeEpoch').val())"
+      },
+      "admin_commands": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))",
+        "$cmdId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&root.child($roomPath+'/store/ownerUid').val()===auth.uid&&(!newData.exists()||(newData.child('requestedByUid').val()===auth.uid&&(newData.child('action').val()==='delete_owner_account'||newData.child('targetUid').val()!==auth.uid)))",
+          ".validate": "!newData.exists()||(newData.child('requestedByUid').val()===auth.uid&&(newData.child('action').val()==='delete_owner_account'||newData.child('targetUid').val()!==auth.uid))"
+        }
+      },
+      "dailyClosings": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&(root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_cashboxes').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_daily_closing').val()===true)))",
+          "annualClosingId": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isString()"
+          },
+          "closedFiscalYear": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          },
+          "updatedAt": {
+            ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/perform_annual_closing').val()===true&&data.parent().exists()))",
+            ".validate": "!newData.exists()||newData.isNumber()"
+          }
+        }
+      },
+      "printingCopyRecordsV31": {
+        ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true)",
+        ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&!newData.exists()&&(root.child($roomPath+'/store/ownerUid').val()===auth.uid||$roomPath===('rashidi_cloud_room_'+auth.uid))",
+        "$itemId": {
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&((root.child($roomPath+'/users/'+auth.uid+'/permissions/manage_service_orders').val()===true||root.child($roomPath+'/users/'+auth.uid+'/permissions/edit_delete_sales').val()===true)||(!data.exists()&&newData.exists()&&root.child($roomPath+'/users/'+auth.uid+'/permissions/create_sales').val()===true))))"
+        }
+      },
+      "ai_user_data": {
+        "$uid": {
+          ".read": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&$uid===auth.uid&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/use_ai_assistant').val()===true))",
+          ".write": "auth!=null&&$roomPath.beginsWith('rashidi_cloud_')&&$uid===auth.uid&&((root.child($roomPath+'/store/ownerUid').val()===auth.uid||(!root.child($roomPath+'/store/ownerUid').exists()&&$roomPath===('rashidi_cloud_room_'+auth.uid)))||(root.child($roomPath+'/users/'+auth.uid+'/canAccess').val()===true&&root.child($roomPath+'/users/'+auth.uid+'/permissions/use_ai_assistant').val()===true))"
+        }
+      }
+    },
+    "chat_users": {
+      ".read": false,
+      "$chatId": {
+        ".read": "auth!=null&&data.child('uid').val()===auth.uid",
+        ".write": "auth!=null&&$chatId.matches(/^[A-Za-z0-9-]{4,32}$/)&&newData.exists()&&(!root.child('chat_user_index/'+auth.uid).exists()||root.child('chat_user_index/'+auth.uid).val()===$chatId)&&((!data.exists()&&newData.child('uid').val()===auth.uid&&newData.child('chatId').val()===$chatId)||(data.exists()&&data.child('deleted').val()!==true&&data.child('uid').val()===auth.uid&&newData.child('uid').val()===auth.uid&&newData.child('chatId').val()===$chatId&&(!newData.child('deleted').exists()||newData.child('deleted').isBoolean())))",
+        ".validate": "newData.exists()&&(!data.exists()||(data.child('deleted').val()!==true&&newData.child('uid').val()===data.child('uid').val()))",
+        "chatId": {
+          ".read": "auth!=null"
+        },
+        "name": {
+          ".read": "auth!=null"
+        },
+        "displayName": {
+          ".read": "auth!=null"
+        },
+        "avatar": {
+          ".read": "auth!=null"
+        },
+        "deleted": {
+          ".read": "auth!=null"
+        },
+        "fcmTokens": {
+          ".read": "auth!=null&&data.parent().child('uid').val()===auth.uid"
+        }
+      }
+    },
+    "direct_messages": {
+      "$pairKey": {
+        ".indexOn": [
+          "timestamp",
+          "createdAt"
+        ],
+        ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($pairKey.beginsWith(root.child('chat_user_index/'+auth.uid).val()+'_')||$pairKey.endsWith('_'+root.child('chat_user_index/'+auth.uid).val()))",
+        "$msgId": {
+          ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($pairKey.beginsWith(root.child('chat_user_index/'+auth.uid).val()+'_')||$pairKey.endsWith('_'+root.child('chat_user_index/'+auth.uid).val()))",
+          ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($pairKey.beginsWith(root.child('chat_user_index/'+auth.uid).val()+'_')||$pairKey.endsWith('_'+root.child('chat_user_index/'+auth.uid).val()))&&((!data.exists()&&newData.exists()&&newData.child('senderUid').val()===auth.uid&&newData.child('senderId').val()===root.child('chat_user_index/'+auth.uid).val())||(data.exists()&&!newData.exists()&&data.child('senderUid').val()===auth.uid))",
+          ".validate": "newData.hasChildren()&&newData.child('recipientId').isString()&&newData.child('recipientId').val()!==newData.child('senderId').val()&&newData.child('recipientId').val().matches(/^[A-Za-z0-9-]{4,32}$/)&&($pairKey===(newData.child('senderId').val()+'_'+newData.child('recipientId').val())||$pairKey===(newData.child('recipientId').val()+'_'+newData.child('senderId').val()))&&(data.exists()||(!root.child('chat_blocks/'+newData.child('recipientId').val()+'/'+newData.child('senderId').val()).exists()&&!root.child('chat_blocks/'+newData.child('senderId').val()+'/'+newData.child('recipientId').val()).exists()))&&(!newData.child('text').exists()||(newData.child('text').isString()&&newData.child('text').val().length<=4000))&&(!newData.child('timestamp').exists()||newData.child('timestamp').isNumber())",
+          "hiddenFor": {
+            "$uid": {
+              ".write": "auth!=null&&auth.uid===$uid&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($pairKey.beginsWith(root.child('chat_user_index/'+auth.uid).val()+'_')||$pairKey.endsWith('_'+root.child('chat_user_index/'+auth.uid).val()))&&newData.val()===true"
+            }
+          }
+        }
+      }
+    },
+    "chat_groups": {
+      "$groupId": {
+        ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($groupId==='RASHIDI-GENERAL'||!data.exists()||root.child('chat_groups/'+$groupId+'/members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true||data.child('createdByUid').val()===auth.uid)",
+        ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&$groupId!=='RASHIDI-GENERAL'&&!data.exists()&&newData.exists()&&newData.child('createdByUid').val()===auth.uid&&newData.child('members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true&&!newData.hasChild('messages')",
+        "members": {
+          ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&data.parent().exists()&&data.parent().child('createdByUid').val()===auth.uid",
+          "$memberChatId": {
+            ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&$memberChatId===root.child('chat_user_index/'+auth.uid).val()&&(!newData.exists()||($groupId==='RASHIDI-GENERAL'&&newData.val()===true))"
+          }
+        },
+        "messages": {
+          ".indexOn": [
+            "timestamp",
+            "createdAt"
+          ],
+          ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($groupId==='RASHIDI-GENERAL'||root.child('chat_groups/'+$groupId+'/members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true)",
+          "$msgId": {
+            ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($groupId==='RASHIDI-GENERAL'||root.child('chat_groups/'+$groupId+'/members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true)",
+            ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($groupId==='RASHIDI-GENERAL'||root.child('chat_groups/'+$groupId+'/members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true)&&((!data.exists()&&newData.exists()&&newData.child('senderUid').val()===auth.uid&&newData.child('senderId').val()===root.child('chat_user_index/'+auth.uid).val())||(data.exists()&&!newData.exists()&&(data.child('senderUid').val()===auth.uid||root.child('chat_groups/'+$groupId+'/createdByUid').val()===auth.uid)))",
+            ".validate": "!newData.exists()||(newData.hasChildren()&&(!data.exists()&&newData.child('senderUid').val()===auth.uid&&newData.child('senderId').val()===root.child('chat_user_index/'+auth.uid).val()||data.exists())&&(!newData.child('text').exists()||(newData.child('text').isString()&&newData.child('text').val().length<=4000)))",
+            "senderUid": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "senderId": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "text": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "timestamp": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "senderName": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "attachmentTitle": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "attachmentSummary": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "attachmentType": {
+              ".validate": "!data.exists()||!newData.exists()||newData.val()===data.val()"
+            },
+            "hiddenFor": {
+              "$uid": {
+                ".write": "auth!=null&&auth.uid===$uid&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&($groupId==='RASHIDI-GENERAL'||root.child('chat_groups/'+$groupId+'/members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true)&&newData.val()===true"
+              }
+            }
+          }
+        },
+        "$metaKey": {
+          ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&$groupId!=='RASHIDI-GENERAL'&&((!data.parent().exists()&&newData.parent().child('createdByUid').val()===auth.uid&&newData.parent().child('members/'+root.child('chat_user_index/'+auth.uid).val()).val()===true)||(data.parent().exists()&&data.parent().child('createdByUid').val()===auth.uid&&($metaKey!=='createdByUid'||newData.val()===data.val())))"
+        }
+      }
+    },
+    "rashidi_deleted_rooms_guard": {
+      "$roomKey": {
+        ".read": "auth!=null&&($roomKey===('room_'+auth.uid)||root.child('rashidi_cloud_'+$roomKey+'/users/'+auth.uid+'/firebaseUid').val()===auth.uid||(auth.token.email!=null&&root.child('rashidi_user_directory/'+auth.token.email.toLowerCase().replace('.','_').replace('#','_').replace('$','_').replace('[','_').replace(']','_').replace('/','_')+'/ownerRoomKey').val()===$roomKey))",
+        ".write": "auth!=null&&!data.exists()&&newData.exists()&&newData.child('deleted').val()===true&&($roomKey===('room_'+auth.uid)||root.child('rashidi_cloud_'+$roomKey+'/store/ownerUid').val()===auth.uid)",
+        ".validate": "newData.exists()&&newData.child('deleted').val()===true"
+      }
+    },
+    "chat_user_index": {
+      "$uid": {
+        ".read": "auth!=null&&auth.uid===$uid",
+        ".write": "auth!=null&&auth.uid===$uid&&(!data.exists()||newData.val()===data.val())&&newData.exists()&&newData.isString()&&newData.val().matches(/^[A-Za-z0-9-]{4,32}$/)&&root.child('chat_users/'+newData.val()+'/deleted').val()!==true&&root.child('chat_users/'+newData.val()+'/uid').val()===auth.uid"
+      }
+    },
+    "chat_blocks": {
+      "$myChatId": {
+        ".read": "auth!=null&&root.child('chat_user_index/'+auth.uid).val()===$myChatId",
+        "$otherChatId": {
+          ".read": "auth!=null&&(root.child('chat_user_index/'+auth.uid).val()===$myChatId||root.child('chat_user_index/'+auth.uid).val()===$otherChatId)",
+          ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&root.child('chat_user_index/'+auth.uid).val()===$myChatId&&root.child('chat_users/'+$myChatId+'/uid').val()===auth.uid"
+        }
+      }
+    },
+    "chat_notifications_outbox": {
+      "$notifId": {
+        ".read": "auth!=null&&data.child('senderUid').val()===auth.uid",
+        ".write": "auth!=null&&(root.child('chat_user_index/'+auth.uid).exists()&&root.child('chat_users/'+root.child('chat_user_index/'+auth.uid).val()+'/deleted').val()!==true)&&!data.exists()&&newData.exists()&&newData.child('senderUid').val()===auth.uid&&root.child('chat_user_index/'+auth.uid).val()===newData.child('senderChatId').val()",
+        ".validate": "newData.hasChildren()&&newData.child('senderUid').val()==auth.uid&&((newData.child('convType').val()=='group'&&newData.child('groupId').isString()&&newData.child('groupId').val().length>0&&(newData.child('groupId').val()=='RASHIDI-GENERAL'||root.child('chat_groups/'+newData.child('groupId').val()+'/members/'+newData.child('senderChatId').val()).val()==true))||((!newData.hasChild('convType')||newData.child('convType').val()=='dm')&&!newData.hasChild('groupId')&&newData.child('recipientChatId').isString()&&newData.child('recipientChatId').val().length>0&&newData.child('recipientChatId').val()!=newData.child('senderChatId').val()&&!root.child('chat_blocks/'+newData.child('recipientChatId').val()+'/'+newData.child('senderChatId').val()).exists()&&!root.child('chat_blocks/'+newData.child('senderChatId').val()+'/'+newData.child('recipientChatId').val()).exists()))",
+        "recipientChatId": {
+          ".validate": "newData.isString()&&newData.val().matches(/^[A-Za-z0-9-]{4,32}$/)"
+        },
+        "body": {
+          ".validate": "newData.isString()&&newData.val().length<=500"
+        },
+        "title": {
+          ".validate": "newData.isString()&&newData.val().length<=120"
+        }
+      }
+    },
+    "rashidi_device_switch_sessions": {
+      ".read": false,
+      ".write": false
+    },
+    "rashidi_ext_google_auth": {
+      ".indexOn": [
+        "createdAt"
+      ],
+      "$sessionId": {
+        ".read": "auth!=null&&$sessionId.beginsWith('EXTAUTH-')&&$sessionId.length>=36&&data.child('ownerUid').val()===auth.uid",
+        ".write": "auth!=null&&$sessionId.beginsWith('EXTAUTH-')&&$sessionId.length>=36&&((!data.exists()&&newData.exists()&&newData.child('idToken').isString()&&newData.child('idToken').val().length<=4096&&newData.child('ownerUid').val()===auth.uid&&newData.child('codeChallenge').isString()&&newData.child('codeChallenge').val().length>=43&&newData.child('codeChallenge').val().length<=128&&newData.child('createdAt').isNumber()&&newData.child('createdAt').val()<=now+60000)||(data.exists()&&!newData.exists()&&data.child('ownerUid').val()===auth.uid))"
+      }
+    },
+    "chat_user_fcm_tokens": {
+      "$uid": {
+        ".read": "auth!=null&&auth.uid===$uid",
+        ".write": "auth!=null&&auth.uid===$uid",
+        ".validate": "!newData.exists()||newData.hasChildren()"
+      }
+    },
+    "rashidi_notif_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_chat_notif_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_chat_general_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_ai_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_ext_auth_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_ext_auth_sid_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "rashidi_switch_rate_limits": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "updatedAt"
+      ]
+    },
+    "chat_notified_msgs": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "notifiedAt"
+      ]
+    },
+    "rashidi_shared_pdfs": {
+      "$docId": {
+        ".read": "auth!=null&&(data.child('ownerUid').val()===auth.uid||data.child('sharedWithUid').val()===auth.uid)",
+        ".write": "auth!=null&&((!data.exists()&&newData.exists()&&newData.child('ownerUid').val()===auth.uid)||(data.exists()&&data.child('ownerUid').val()===auth.uid))",
+        ".validate": "newData.hasChildren(['ownerUid','createdAt'])&&newData.child('ownerUid').isString()&&newData.child('createdAt').isNumber()"
+      }
+    },
+    "invitation_codes": {
+      "$code": {
+        ".read": "auth!=null&&data.exists()&&((data.child('is_used').isBoolean()&&data.child('is_used').val()===false)||(data.child('is_used').isBoolean()&&data.child('is_used').val()===true&&data.child('used_by_uid').val()===auth.uid))",
+        ".write": "auth!=null&&data.exists()&&newData.exists()&&data.child('is_used').isBoolean()&&data.child('is_used').val()===false&&newData.child('is_used').isBoolean()&&newData.child('is_used').val()===true&&newData.child('used_by_uid').val()===auth.uid",
+        ".validate": "newData.hasChildren(['is_used'])&&newData.child('is_used').isBoolean()&&(!newData.child('used_by_uid').exists()||newData.child('used_by_uid').isString())"
+      }
+    }
+  }
+}

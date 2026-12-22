@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Domain;
 
 namespace Rashidi.Accountant.Windows.Views
 {
@@ -188,7 +189,7 @@ namespace Rashidi.Accountant.Windows.Views
                         var effect = Convert.ToString(row["effect"], CultureInfo.InvariantCulture).Trim();
                         var target = Convert.ToString(row["linkedTargetType"], CultureInfo.InvariantCulture).Trim();
                         var mode = Convert.ToString(row["linkedTxMode"], CultureInfo.InvariantCulture).Trim();
-                        double amount; if (!Double.TryParse(Convert.ToString(row["defaultAmount"], CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out amount) || amount < 0d) throw new InvalidOperationException("المبلغ الافتراضي يجب أن يكون رقماً موجباً أو صفراً.");
+                        double amount; if (!MoneyMath.TryParseDoubleInput(Convert.ToString(row["defaultAmount"], CultureInfo.InvariantCulture), out amount) || Double.IsNaN(amount) || Double.IsInfinity(amount) || amount < 0d || amount > 1000000000000d) throw new InvalidOperationException("المبلغ الافتراضي يجب أن يكون رقماً صالحاً بين صفر و1,000,000,000,000.");
                         if (effect != "add" && effect != "subtract") throw new InvalidOperationException("قيمة التأثير يجب أن تكون add أو subtract.");
                         if (target != "none" && target != "category" && target != "account") throw new InvalidOperationException("نوع الربط يجب أن يكون none أو category أو account.");
                         if (mode != "alayh" && mode != "lahu" && mode != "both") throw new InvalidOperationException("نوع الحركة يجب أن يكون alayh أو lahu أو both.");
@@ -198,7 +199,7 @@ namespace Rashidi.Accountant.Windows.Views
                     }
                     else
                     {
-                        double price; if (!Double.TryParse(Convert.ToString(row["defaultPrice"], CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out price) || price < 0d) throw new InvalidOperationException("السعر الافتراضي يجب أن يكون رقماً موجباً أو صفراً.");
+                        double price; if (!MoneyMath.TryParseDoubleInput(Convert.ToString(row["defaultPrice"], CultureInfo.InvariantCulture), out price) || Double.IsNaN(price) || Double.IsInfinity(price) || price < 0d || price > 1000000000000d) throw new InvalidOperationException("السعر الافتراضي يجب أن يكون رقماً صالحاً بين صفر و1,000,000,000,000.");
                         obj["defaultPrice"] = price;
                     }
                     result.Add(obj);

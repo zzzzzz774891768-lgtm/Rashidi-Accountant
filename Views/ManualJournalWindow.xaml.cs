@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -26,6 +26,7 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly AccountingWorkspaceService _workspace;
         private readonly FirebaseSession _session;
         private readonly JObject _existing;
+        private bool _closed;
 
         public ManualJournalWindow(AccountingWorkspaceService workspace, FirebaseSession session, JObject existing = null)
         {
@@ -33,16 +34,27 @@ namespace Rashidi.Accountant.Windows.Views
             _session = session ?? throw new ArgumentNullException("session");
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             InitializeComponent();
-            var accounts = _workspace.ReadCollection("accounts")
-                .Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived") && (a["active"] == null || MoneyMath.B(a, "active")))
-                .OrderBy(a => a["name"] == null ? "" : a["name"].ToString())
-                .Select(a => new AccountChoice { Id = (string)a["id"], Name = (string)a["name"] + " • " + (string)a["category"] })
-                .ToList();
-            cmbDebit.ItemsSource = accounts;
-            cmbCredit.ItemsSource = accounts;
-            if (accounts.Count > 0) { cmbDebit.SelectedIndex = 0; cmbCredit.SelectedIndex = accounts.Count > 1 ? 1 : 0; }
+            Closing += (sender, args) => { if (_saving) args.Cancel = true; };
+            Closed += (sender, args) => { _closed = true; };
             dpDate.SelectedDate = DateTime.Today;
-            if (_existing != null) LoadExisting();
+            btnSave.IsEnabled = false;
+            Loaded += async (sender, args) =>
+            {
+                try
+                {
+                    var accounts = await System.Threading.Tasks.Task.Run(() => _workspace.ReadCollection("accounts")
+                        .Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived") && (a["active"] == null || MoneyMath.B(a, "active")))
+                        .OrderBy(a => a["name"] == null ? "" : a["name"].ToString())
+                        .Select(a => new AccountChoice { Id = (string)a["id"], Name = (string)a["name"] + " • " + (string)a["category"] }).ToList());
+                    if (_closed || !IsLoaded) return;
+                    cmbDebit.ItemsSource = accounts; cmbCredit.ItemsSource = accounts;
+                    if (accounts.Count > 0) { cmbDebit.SelectedIndex = 0; cmbCredit.SelectedIndex = accounts.Count > 1 ? 1 : 0; }
+                    if (accounts.Count < 2) MessageBox.Show("يلزم وجود حسابين نشطين مختلفين على الأقل لإنشاء قيد مزدوج.", "الحسابات", MessageBoxButton.OK, MessageBoxImage.Information);
+                    if (_existing != null) LoadExisting();
+                    btnSave.IsEnabled = accounts.Count > 1;
+                }
+                catch (Exception ex) { if (btnSave != null) btnSave.IsEnabled = false; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تحميل حسابات القيد", ex, "تعذر تحميل الحسابات. لم يتم حفظ أي قيد."); }
+            };
         }
 
         private void LoadExisting()
@@ -63,8 +75,13 @@ namespace Rashidi.Accountant.Windows.Views
             Title = "تعديل قيد مزدوج";
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private bool _saving;
+        private async void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (_saving || _closed || !IsLoaded) return;
+            if (!btnSave.IsEnabled) return;
+            _saving = true;
+            btnSave.IsEnabled = false;
             try
             {
                 var debit = cmbDebit.SelectedValue == null ? "" : cmbDebit.SelectedValue.ToString();
@@ -83,10 +100,11 @@ namespace Rashidi.Accountant.Windows.Views
                 if (description.Length == 0) throw new InvalidOperationException("بيان القيد مطلوب.");
                 var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 var suffix = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+                var roundedAmount = (double)MoneyMath.Round(amount);
                 var lines = new JArray
                 {
-                    new JObject { ["accountId"] = debit, ["debit"] = amount, ["credit"] = 0d, ["memo"] = description },
-                    new JObject { ["accountId"] = credit, ["debit"] = 0d, ["credit"] = amount, ["memo"] = description }
+                    new JObject { ["accountId"] = debit, ["debit"] = roundedAmount, ["credit"] = 0d, ["memo"] = description },
+                    new JObject { ["accountId"] = credit, ["debit"] = 0d, ["credit"] = roundedAmount, ["memo"] = description }
                 };
                 if (!DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines))
                     throw new InvalidOperationException("القيد غير متوازن؛ تم إلغاء الحفظ.");
@@ -114,20 +132,23 @@ namespace Rashidi.Accountant.Windows.Views
                 tx["toAccountId"] = credit;
                 tx["partyId"] = JValue.CreateNull();
                 tx["counterAccountId"] = credit;
-                tx["amount"] = MoneyMath.Round((decimal)amount);
+                tx["amount"] = roundedAmount;
                 tx["description"] = description;
                 tx["lahuAlayhMode"] = JValue.CreateNull();
                 tx["supplierCashLahuAlayhV39"] = false;
                 tx["syncStatus"] = "pending";
                 tx["lines"] = lines;
                 tx["updatedAt"] = now;
-                _workspace.SaveTransaction(tx);
-                DialogResult = true;
+                await _workspace.SaveTransactionAsync(tx);
+                if (_closed || !IsLoaded) return;
+                _saving = false;
+                if (!_closed && IsLoaded && System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ القيد", ex, "تعذر حفظ القيد. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            finally { _saving = false; if (btnSave != null) btnSave.IsEnabled = true; }
         }
 
-        private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
+        private void Cancel_Click(object sender, RoutedEventArgs e) { if (_saving) return; DialogResult = false; }
 
         private sealed class AccountChoice
         {

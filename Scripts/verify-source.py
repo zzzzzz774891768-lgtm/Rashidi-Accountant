@@ -168,20 +168,22 @@ for source_file in ROOT.rglob("*.cs"):
     if linq_methods.search(source) and "using System.Linq;" not in source and "System.Linq." not in source:
         fail(f"LINQ extension usage without System.Linq import: {source_file.relative_to(ROOT)}")
 
-# Check that the copied Firebase config is byte-for-byte equivalent on the key fields.
+# Verify Firebase project coordinates while keeping the client key outside source control.
 try:
     firebase = json.loads((ROOT / "Configuration/firebase.json").read_text(encoding="utf-8-sig"))
-    android = json.loads((ROOT / "Configuration/source-google-services.json").read_text(encoding="utf-8-sig"))
-    project_info = android["project_info"]
-    android_api = android["client"][0]["api_key"][0]["current_key"]
 except Exception as exc:
-    fail(f"invalid Firebase config/reference JSON: {exc}")
-if firebase.get("projectId") != project_info.get("project_id"):
-    fail("Firebase Project ID does not match google-services.json")
-if firebase.get("databaseUrl", "").rstrip("/") != project_info.get("firebase_url", "").rstrip("/"):
-    fail("Firebase databaseUrl does not match google-services.json")
-if firebase.get("apiKey") != android_api:
-    fail("Firebase apiKey does not match google-services.json")
+    fail(f"invalid Firebase project config JSON: {exc}")
+if firebase.get("projectId") != "accountant-al-rashidi":
+    fail("Firebase Project ID does not match the inspected Android project")
+if firebase.get("databaseUrl", "").rstrip("/") != "https://accountant-al-rashidi-default-rtdb.firebaseio.com":
+    fail("Firebase databaseUrl does not match the inspected Android project")
+if "apiKey" in firebase:
+    fail("Firebase API key must not be embedded in the Windows source config")
+if (ROOT / "Configuration/source-google-services.json").exists():
+    fail("unused Android google-services reference must not be shipped in Windows source")
+firebase_config_cs = (ROOT / "Infrastructure/FirebaseConfig.cs").read_text(encoding="utf-8-sig")
+if "RASHIDI_FIREBASE_API_KEY" not in firebase_config_cs or "firebase.local.json" not in firebase_config_cs:
+    fail("Firebase API key must be injected through deployment configuration")
 
 paths = (ROOT / "Infrastructure/FirebasePaths.cs").read_text(encoding="utf-8-sig")
 for token in [
@@ -195,9 +197,9 @@ for token in [
         fail(f"Firebase path missing: {token}")
 
 app_cs = (ROOT / "App.xaml.cs").read_text(encoding="utf-8-sig")
-tls = app_cs.find("SecurityProtocol =")
+tls = app_cs.find("SecurityProtocol |=")
 startup = app_cs.find("base.OnStartup")
-if tls < 0 or startup < 0 or tls > startup or "Tls12" not in app_cs or "Tls11" not in app_cs or "SecurityProtocolType.Tls" not in app_cs:
+if tls < 0 or startup < 0 or tls > startup or "SecurityProtocolType.Tls12" not in app_cs or "Tls11" in app_cs:
     fail("TLS must be enabled before base.OnStartup")
 
 session_cs = (ROOT / "Services/SessionService.cs").read_text(encoding="utf-8-sig")
@@ -206,9 +208,22 @@ for token in ["invitationCodeUsed", "used_by_uid", "is_used", "GetWithEtagAsync"
         fail(f"owner invitation invariant missing: {token}")
 
 workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
-for token in ["main", "master", "workflow_dispatch", "contents: write", "continue-on-error: true", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
+if "continue-on-error: true" in workflow or "Auto Unzip Phone Update" in workflow or "Get-ChildItem -Filter '*.zip'" in workflow:
+    fail("CI must not suppress required verifier failures or import/delete arbitrary ZIP archives")
+for token in ["Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File", "$failed.Count -gt 0", 'throw ("Source verification failed: '] :
+    if token not in workflow:
+        fail(f"CI must dynamically run every verifier and block on failure: {token}")
+if "Informational verifier" in workflow or "$global:LASTEXITCODE = 0" in workflow:
+    fail("CI must not classify uncovered verifiers as informational or erase failure exit codes")
+for token in ["main", "master", "workflow_dispatch", "contents: write", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
     if token not in workflow:
         fail(f"workflow requirement missing: {token}")
+assembly_info = (ROOT / "Properties/AssemblyInfo.cs").read_text(encoding="utf-8-sig")
+installer_iss = (ROOT / "Installer/Rashidi-Accountant.iss").read_text(encoding="utf-8-sig")
+if 'AssemblyVersion("1.3.80.0")' not in assembly_info or 'AssemblyFileVersion("1.3.80.0")' not in assembly_info:
+    fail("Assembly version metadata must be 1.3.80.0")
+if '#define AppVersion "1.3.80"' not in installer_iss:
+    fail("Installer version metadata must be 1.3.80")
 
 # Regression checks for the exact failures previously reported.
 csproj_text = (ROOT / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig")
@@ -253,8 +268,9 @@ auth_cs = (ROOT / "Views/AuthWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["LocalMode_Click", "GmailSuffix_Click"]:
     if token not in auth_xaml or token not in auth_cs:
         fail(f"AuthWindow missing {token}")
-if "SaveProtectedSession(null)" not in auth_cs:
-    fail("Local trial must clear a cached cloud session to permit explicit cloud-account switching")
+local_mode = re.search(r"private\s+void\s+LocalMode_Click\s*\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\Z)", auth_cs, re.S)
+if not local_mode or "SaveProtectedSession(null)" in local_mode.group(1) or local_mode.group(1).find("PinLockWindow") < 0 or local_mode.group(1).find("new MainWindow") < local_mode.group(1).find("PinLockWindow"):
+    fail("Local trial must keep cloud credentials, initialize local data, and pass the PIN gate before opening the local window")
 main_xaml = (ROOT / "Views/MainWindow.xaml").read_text(encoding="utf-8-sig")
 main_cs = (ROOT / "Views/MainWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ['WindowState="Maximized"', 'MinWidth="1024"', 'MinHeight="680"', 'x:Name="syncErrorBanner"', 'x:Name="txtSyncError"', 'x:Name="btnSyncNow"']:
@@ -274,13 +290,15 @@ invoice_editor = (ROOT / "Views/InvoiceEditorWindow.xaml.cs").read_text(encoding
 if "!IsLoaded" not in invoice_editor or "_initializing" not in invoice_editor or "ACC-CASH-MAIN" not in invoice_editor or "ACC-CUST-CASH" not in invoice_editor or "WH-MAIN" not in invoice_editor:
     fail("Invoice editor must guard early SelectionChanged and provide safe picker defaults")
 workspace = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding="utf-8-sig")
+if "ReadWorkspaceSnapshot" not in workspace or 'ReadWorkspaceSnapshot("accounts", "products", "warehouses", "invoices", "stockMovements", "stockAdjustments", "transactions", "dailyClosings")' not in workspace or "workspaceSnapshot.Store" not in workspace:
+    fail("Invoice posting must use one SQLite snapshot including store configuration")
 for token in ["EnsureDefaultStructures", "ACC-CASH-MAIN", "ACC-CUST-CASH", "WH-MAIN"]:
     if token not in workspace:
         fail(f"new-room structural defaults missing {token}")
 for token in ["btnTabDashboard", "btnTabAccounts", "btnTabInvoices", "btnTabStatistics", "btnTabOperations", "drawerLayer", "SyncRetry_Click", "invoiceSubTabs"]:
     if token not in main_xaml:
         fail(f"desktop navigation/sync shell missing {token}")
-for token in ["notificationsV16", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"]:
+for token in ["notifications_outbox", "notificationsReadState", "auditLogs", "dailyRepaymentSchedules", "printingCopyRecordsV31", "serviceOrders"]:
     if token not in sync_cs:
         fail(f"optional sync collection must be best-effort: {token}")
 for token in ["store", "accounts", "products", "warehouses", "invoices", "transactions", "stockMovements", "quotations", "dailyJournalEntries", "dailyClosings"]:
@@ -338,7 +356,7 @@ for _path in list(ROOT.glob("Views/*.xaml")) + list(ROOT.glob("Views/Pages/*.xam
 if _xaml_prop_failures:
     fail("XAML properties that do not exist on their element (build-breaking): " + "; ".join(_xaml_prop_failures[:6]))
 
-for token in ["🏠 الرئيسية", "🏦 الحسابات", "🧾 الفواتير", "📈 الإحصائيات", "📒 اليومية"]:
+for token in ["الرئيسية", "الحسابات", "الفواتير", "الإحصائيات", "اليومية"]:
     if token not in main_xaml:
         fail(f"Android five-tab top navigation item missing: {token}")
 workspace_text = workspace
@@ -408,7 +426,7 @@ if "السيولة:" in (ROOT / "Views/Pages/DashboardView.xaml").read_text(enco
     fail("Dashboard must not display liquidity or financial KPI")
 if 'Columns="4"' not in (ROOT / "Views/Pages/DashboardView.xaml").read_text(encoding="utf-8-sig"):
     fail("Dashboard must use a four-card first row")
-for token in ["LoadExisting", "_workspace.SaveAccount(Account)", "SaveAccountWithOpeningTransaction", "PartyTransactionEngine.Build"]:
+for token in ["LoadExisting", "_workspace.SaveAccountAsync(Account)", "SaveAccountWithOpeningTransactionAsync", "PartyTransactionEngine.Build"]:
     if token not in account_editor_cs:
         fail(f"Structured account create/edit workflow missing {token}")
 workspace_text = workspace
@@ -441,11 +459,11 @@ if len(re.findall(r'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|
 setting_tags = re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings)
 expected_setting_tags = [
     "account_profile", "personal", "language", "categories_and_services", "daily_closing_settings",
-    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "archive",
+    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "devices", "archive",
     "system", "smart_recap", "developer"
 ]
 if setting_tags != expected_setting_tags:
-    fail("SettingsView must preserve the exact 15 Android V1.3.77 settings categories and order")
+    fail("SettingsView must preserve the exact 16 Android V1.3.77 settings categories and order")
 pin_xaml = (ROOT / "Views/PinLockWindow.xaml").read_text(encoding="utf-8-sig")
 pin_cs = (ROOT / "Views/PinLockWindow.xaml.cs").read_text(encoding="utf-8-sig")
 for token in ["SHA256.Create()", "security.pin.failed", "security.pin.locked_until", "failed >= 5", "TimeSpan.FromSeconds(1)", "changePin"]:
@@ -454,7 +472,7 @@ for token in ["SHA256.Create()", "security.pin.failed", "security.pin.locked_unt
 for token in ["txtCurrentPin", "txtConfirmPin", "PreviewKeyDown=\"Window_PreviewKeyDown\""]:
     if token not in pin_xaml:
         fail(f"PIN window control/event missing {token}")
-if "PinLockWindow.IsPinEnabled" not in auth_cs or "new PinLockWindow(roomLocal)" not in auth_cs or "new PinLockWindow(localStore)" not in auth_cs:
+if "PinLockWindow.IsPinEnabled" not in auth_cs or "new PinLockWindow(roomLocal" not in auth_cs or "new PinLockWindow(localStore" not in auth_cs:
     fail("AuthWindow must enforce configured PIN before opening both local and cloud workspaces")
 if "SetMeta(\"ui.darkTheme\"" not in main_cs or "GetMeta(\"ui.darkTheme\"" not in main_cs:
     fail("Theme preference must persist locally and restore on startup")
@@ -514,7 +532,7 @@ for token in ["btnArchiveSelected", "Click=\"Archive_Click\""]:
 for token in ["ArchiveProductRequested", "RestoreProductRequested"]:
     if token not in products_cs:
         fail(f"Product lifecycle action is missing {token}")
-for token in ["ArchiveSelectedProduct(", "_workspace.ArchiveProduct(row.Id)", "_workspace.RestoreProduct(row.Id)"]:
+for token in ["ArchiveSelectedProductAsync(", "_workspace.ArchiveProductAsync(row.Id)", "_workspace.RestoreProductAsync(row.Id)"]:
     if token not in main_cs:
         fail(f"Product delete/archive/restore route is missing {token}")
 for token in ['product["isDeleted"] = true', 'product["isArchived"] = false', 'LocalMutation.Upsert("products"']:
@@ -573,7 +591,10 @@ for _relative in sorted(actual_cs):
     _text = _source.read_text(encoding="utf-8-sig", errors="replace")
     _text = _re.sub(r"//[^\n]*", "", _text)
     _text = _re.sub(r"/\*.*?\*/", "", _text, flags=_re.S)
-    _text = _re.sub(r"\"(?:[^\"\\]|\\.)*\"", '""', _text)
+    # Strip C# verbatim/interpolated strings before ordinary strings; verbatim
+    # regex literals may contain doubled quotes and otherwise leak fake fields.
+    _text = _re.sub(r'(?:(?:@\$|\$@|@)"(?:""|[^"])*")', '""', _text)
+    _text = _re.sub(r'\$?"(?:\\.|[^"\\])*"', '""', _text)
     _text = _re.sub(r"'(?:[^'\\]|\\.)*'", "''", _text)
     _declared = set(_re.findall(r"(?:private|public|internal|protected|readonly|static|const)[\w\s<>,.\[\]?]*?\s(_[a-z]\w*)\s*(?:[=;{])", _text))
     # الحقول المتعددة في تعريف واحد: private readonly TextBox _a, _b, _c;

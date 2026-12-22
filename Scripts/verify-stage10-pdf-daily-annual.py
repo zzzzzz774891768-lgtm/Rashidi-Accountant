@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 10 checks: PDF-only user exports, Android-compatible close semantics and annual archive reporting.
 Static source/XML verification only; this script does not compile WPF or run accounting transactions.
 """
@@ -27,6 +27,7 @@ main_xaml = read("Views/MainWindow.xaml")
 reports_xaml = read("Views/Pages/ReportsView.xaml")
 reports_cs = read("Views/Pages/ReportsView.xaml.cs")
 pdf = read("Services/PdfExportService.cs")
+pdf_writer = read("Services/VectorPdfDocumentWriter.cs")
 workspace = read("Services/AccountingWorkspaceService.cs")
 annual = read("Domain/AnnualClosingEngine.cs")
 daily_ui = read("Views/DailyCashClosingWindow.cs")
@@ -50,26 +51,26 @@ check("Reports page exposes PDF rather than CSV", ('Content="تصدير PDF"' in
 check("Reports export uses filtered visible rows", 'view.GetVisibleRows()' in main and 'ExportActiveReportPdf' in main and 'report.ExportRequested' in main)
 check("All former report CSV user-export entry points are gone", 'ExportActiveReportCsv' not in main and 'ExportActiveReportCsv' not in reports_cs and 'تصدير CSV' not in reports_xaml)
 check("No generic JSON export action remains in workspace UI", 'ExportGenericSectionJson' not in main and 'تصدير JSON' not in main)
-check("JSON backup and restore workflows remain intact", '_sync.ExportBackupAsync(_session, dlg.FileName)' in main and '_sync.ImportBackup(_session, dlg.FileName)' in main and 'Rashidi JSON backup (*.json)' in main)
+check("JSON backup and restore workflows remain intact with background streamed restore", '_sync.ExportBackupAsync(_session, dlg.FileName)' in main and '_sync.ImportBackup(restoreSession, backupPath)' in main and 'Task.Run(() => _sync.ImportBackup(restoreSession, backupPath))' in main and 'Rashidi JSON backup (*.json)' in main)
 check("Toolbar and Reports page both gate export with export_share_pdf", '_session.Can("export_share_pdf")' in main and 'ExportActiveReportPdf' in main and 'view.GetVisibleRows()' in main)
 
 # Common PDF layout reproduces the visible Android-style ruled table and supports pagination.
 check("Shared PDF engine has reusable RTL Arabic grid-report export", 'ExportGridReport' in pdf and 'FlowDirection.RightToLeft' in pdf and 'FormattedText' in pdf)
-check("PDF grid draws Android-style horizontal and vertical black cell rules", 'DrawFullGridTable' in pdf and 'dc.DrawLine(borderPen' in pdf and 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf and 'var outerPen' in pdf)
+check("PDF grid draws Android-style horizontal and vertical black cell rules", 'DrawFullGridTable' in pdf and 'dc.DrawLine(borderPen' in pdf and ('var borderPen = FrozenPen(Color.FromRgb(0, 0, 0), 1.60)' in pdf or 'var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60)' in pdf) and 'var outerPen' in pdf)
 check("PDF grid repeats headers on every paginated page and shows page counters", 'DrawFullGridTable(dc, headers, rows, widths' in pdf and 'Math.Ceiling(Math.Max(1, safeRows.Count)' in pdf and 'صفحة ' in pdf)
-check("PDF writer streams crisp A4 portrait page images one at a time and writes valid PDF 1.4", 'Render one page at a time' in pdf and '/MediaBox [0 0 595 842]' in pdf and 'WriteAscii(file, "%PDF-1.4' in pdf and 'startxref' in pdf)
+check("PDF writer streams A4 vector pages one at a time and writes valid PDF 1.5 with Unicode text", 'var page = renderPage(pageIndex)' in pdf_writer and 'A4Width = 595.0' in pdf_writer and 'A4Height = 842.0' in pdf_writer and 'WriteAscii("%PDF-1.5' in pdf_writer and 'startxref' in pdf_writer and '/ToUnicode' in pdf_writer and 'WriteSearchableText' in pdf_writer)
 
 # Daily cash close safeguards and honest interop semantics.
 preview = workspace[workspace.find('public JObject PreviewDailyCashClosing'):workspace.find('public JObject CloseDailyCashbox')]
 close = workspace[workspace.find('public JObject CloseDailyCashbox'):workspace.find('public void ArchiveDailyClosing')]
-check("Daily preview uses active cashbox, journal balances and date-specific receipts/payments", 'ComputeAccountBalances(accounts, transactions)' in preview and 'openingTransactions' in preview and 'totalReceipts' in preview and 'totalPayments' in preview)
-check("Daily close blocks duplicate day/cashbox closing and validates count/difference", 'alreadyClosed' in close and 'allowDailyClosingDifference' in close and 'actualBalance < 0d' in close)
-check("Daily settlement journal is balanced and saved with the closing atomically", 'ValidateJournalLinesBalanced(lines)' in close and '_sync.CommitBatch(mutations)' in close)
-check("New Windows close stores book/actual balances without overwriting Android net metrics", '["bookBalance"] = expected' in close and '["systemCashBalance"] = expected' in close and '["actualCashCounted"]' in close and '["expectedCashInDrawer"] = expected' not in close and '"alreadyInMainCashbox"' not in close and '"netAmount"' not in close and '"settlementDelta"' not in close)
+check("Daily preview uses active cashbox, invoice-aware balances and date-specific receipts/payments", 'ComputeAccountBalances(accounts, transactions, false,' in preview and 'snapshot["invoices"]' in preview and 'openingTransactions' in preview and 'totalReceipts' in preview and 'totalPayments' in preview)
+check("Daily close blocks duplicate day/cashbox closing and validates finite physical count and extra-balance grant", 'alreadyClosed' in close and 'actualBalance < 0d' in close and 'Double.IsNaN(actualBalance)' in close and 'canManageAdditionalBalance' in close)
+check("Daily V28 settlement and optional transfer journals are balanced and saved atomically with the closing", 'ValidateJournalLinesBalanced(settlementLines)' in close and 'ValidateJournalLinesBalanced(transferLines)' in close and '_sync.CommitBatch(mutations)' in close and 'settlementDelta' in close)
+check("Windows close persists V28 additions, deductions, net and settlement while keeping physical count as audit data", '["actualCashCounted"]' in close and '["netAmount"]' in close and '["totalAdditions"]' in close and '["totalDeductions"]' in close and '["alreadyInMainCashbox"]' in close and '["settlementDelta"]' in close and 'actualBalance - MoneyMath.D(preview, \"bookBalance\")' in close)
 check("Daily detail distinguishes Android net movement from Windows ending book balance", 'ليس رصيداً ختامياً' in main and 'expectedCashInDrawer' in main and 'hasWindowsBookBalance' in main)
 check("Daily history does not double-count service sales or subtract customer receipts", 'cashSalesTotal") + MoneyMath.D(o, "servicesDailyTotal")' not in main and 'MoneyMath.D(o, "customerPaymentsIn") + MoneyMath.D(o, "cashReturnsTotal")' not in main)
-check("Android daily expected movement is not treated as a physical closing balance", 'صافي نقد اليوم' in main and 'else if (hasWindowsBookBalance)' in main)
-check("Daily close screen scrolls and explains how book/cash count are reconciled", 'new ScrollViewer' in daily_ui and 'صافي حركة الصندوق اليوم' in daily_ui and 'الرصيد الدفتري' in daily_ui)
+check("Android daily expected movement is not treated as a physical closing balance", 'صافي نقد اليوم' in main and 'hasWindowsBookBalance ? actualCash - expectedCash : 0d' in main)
+check("Daily close screen scrolls and explains the formula settlement versus audit-only physical count", 'new ScrollViewer' in daily_ui and 'صافي قيد التسوية بعد الحركات المسجلة' in daily_ui and 'الجرد الفعلي يُحفظ في المحضر ولا يُرحّل مرة ثانية' in daily_ui)
 check("Daily close detail and report export are separate PDF actions", 'BuildDailyClosingReportRows' in main and 'ExportDailyClosingPdf' in main and 'محضر الإغلاق اليومي' in main)
 check("Daily and annual detail PDF buttons enforce export permission", main.count('if (!_session.Can("export_share_pdf"))') >= 5 and 'IsEnabled = _session.Can("export_share_pdf")' in main)
 

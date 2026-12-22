@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 08 static acceptance checks: home layout, journal separation and account PDF export.
 This is source/XAML verification only. It does not compile C#, run WPF or execute SQLite/Firebase.
 """
@@ -36,6 +36,8 @@ closing_cs = read("Views/Pages/DailyClosingsView.xaml.cs")
 account_xaml = read("Views/AccountDetailWindow.xaml")
 account_cs = read("Views/AccountDetailWindow.xaml.cs")
 pdf_cs = read("Services/PdfExportService.cs")
+pdf_writer = read("Services/VectorPdfDocumentWriter.cs")
+preview_cs = read("Views/PdfDocumentPreviewWindow.cs")
 project = read("Rashidi.Accountant.Windows.csproj")
 workflow = read(".github/workflows/build-windows.yml")
 installer = read("Installer/Rashidi-Accountant.iss")
@@ -84,14 +86,16 @@ check("Account statement has a dedicated PDF export button", 'x:Name="btnExportP
 check("PDF export enforces the export permission", 'Can("export_share_pdf")' in account_cs and 'btnExportPdf.IsEnabled = _session.Can("export_share_pdf")' in account_cs)
 check("PDF export opens the shared preview before any save dialog", "ShowLedgerDocumentPreview" in account_cs and "PdfDocumentPreviewWindow.ShowPreview" in account_cs)
 check("PDF export calls the dedicated PDF service with filtered ledger rows", "PdfExportService.ExportAccountStatement" in account_cs and "_rows.Select" in account_cs and "periodLabel" in account_cs)
-check("PDF output is checked for a valid PDF 1.4 signature in the shared preview", "%PDF-1.4" in (ROOT / "Views/PdfDocumentPreviewWindow.cs").read_text(encoding="utf-8-sig"))
-check("PDF service uses WPF text shaping and RTL Tahoma rendering", "FormattedText" in pdf_cs and "FlowDirection.RightToLeft" in pdf_cs and "new FontFamily(\"Tahoma\")" in pdf_cs)
+check("PDF output is checked for a valid PDF 1.5 signature in the shared preview", "%PDF-1.5" in (ROOT / "Views/PdfDocumentPreviewWindow.cs").read_text(encoding="utf-8-sig"))
+check("PDF service uses WPF text shaping and RTL Tahoma rendering", "FormattedText" in pdf_cs and "FlowDirection.RightToLeft" in pdf_cs and "new FontFamily(\"Tahoma" in pdf_cs)
 check("PDF statement uses the shared Android-style full-grid table with alternating rows and a repeated header", "DrawFullGridTable(dc, headers, rows, widths" in pdf_cs and "DrawReportHeader(dc, storeName" in pdf_cs and "DrawLine(borderPen" in pdf_cs and "zebraFill" in pdf_cs)
-check("PDF service generates paginated A4 portrait pages with page footer", "/MediaBox [0 0 595 842]" in pdf_cs and "صفحة " in pdf_cs and "pageCount" in pdf_cs)
-check("PDF service writes a valid PDF xref/trailer and embeds JPEG image streams", ' /Filter /DCTDecode ' in pdf_cs and 'WriteAscii(file, "xref\\n0 "' in pdf_cs and "startxref" in pdf_cs)
+check("PDF service generates paginated A4 portrait pages with page footer", "A4Width = 595.0" in pdf_writer and "A4Height = 842.0" in pdf_writer and "صفحة " in pdf_cs and "pageCount" in pdf_cs and "generatedAt" in pdf_cs)
+check("PDF service writes a valid PDF xref/trailer and embeds JPEG only for the optional shop logo", ' /Filter /DCTDecode' in pdf_writer and 'WriteAscii("xref\\n0 ' in pdf_writer and "startxref" in pdf_writer and "CreateLogoImage" in pdf_writer and
+      pdf_cs.count("new RenderTargetBitmap(") == 1 and "private static BitmapSource CreateFallbackLogo()" in pdf_cs and
+      pdf_writer.count("new RenderTargetBitmap(") == 1 and "WriteDrawing(page.Drawing" in pdf_writer and "WriteSearchableText(page.TextFragments" in pdf_writer)
 check("PDF table columns use smart weighted RTL widths across the full printable page", "ComputeSmartColumnWidths(headers, PageWidth - Margin * 2)" in pdf_cs and "var right = tableRight" in pdf_cs and "widths[i]" in pdf_cs)
-check("PDF pages are rendered and written one at a time to limit x86 memory usage", "Render one page at a time" in pdf_cs and "Func<int, byte[]> renderPage" in pdf_cs and "var image = renderPage(i)" in pdf_cs)
-check("PDF service and new pages are explicitly included in the legacy csproj", all(token in project for token in ["Services\\PdfExportService.cs", "Views\\Pages\\DailyTransactionsView.xaml", "Views\\Pages\\DailyClosingsView.xaml"]))
+check("PDF pages are rendered and written one at a time as vectors, not page-sized images", "Func<int, Page> renderPage" in pdf_writer and "var page = renderPage(pageIndex)" in pdf_writer and "WriteDrawing(page.Drawing" in pdf_writer and "WriteSearchableText(page.TextFragments" in pdf_writer)
+check("PDF service and vector writer are explicitly included in the legacy csproj", all(token in project for token in ["Services\\PdfExportService.cs", "Services\\VectorPdfDocumentWriter.cs", "Views\\Pages\\DailyTransactionsView.xaml", "Views\\Pages\\DailyClosingsView.xaml"]))
 check("GitHub workflow runs the Stage 8 verifier before NuGet restore/build", "verify-stage8-home-journal-pdf.py" in workflow and workflow.index("verify-stage8-home-journal-pdf.py") < workflow.index("Restore NuGet packages"))
 check("GitHub and Inno Setup output paths consistently use Release x86", ".\\bin\\Release\\x86\\" in workflow and "..\\bin\\Release\\x86\\" in installer and "bin\\Release\\" not in workflow.replace("bin\\Release\\x86", ""))
 

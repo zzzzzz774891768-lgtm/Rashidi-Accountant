@@ -26,8 +26,8 @@ foreach ($path in $compiled) { if (!(Test-Path (Join-Path $root $path))) { throw
 foreach ($path in $pages) { if (!(Test-Path (Join-Path $root $path))) { throw "Page Include references missing XAML: $path" } }
 foreach ($path in $appDefs) { if (!(Test-Path (Join-Path $root $path))) { throw "ApplicationDefinition references missing XAML: $path" } }
 
-$allCs = Get-ChildItem -Path $root -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '\\(bin|obj|packages|artifacts|\.git)\\' }
-$allXaml = Get-ChildItem -Path $root -Recurse -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '\\(bin|obj|packages|artifacts|\.git)\\' }
+$allCs = Get-ChildItem -Path $root -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
+$allXaml = Get-ChildItem -Path $root -Recurse -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
 foreach ($file in $allCs) {
     $rel = Normalize-ProjectPath ($file.FullName.Substring($root.Length + 1))
     if ($compiled -notcontains $rel) { throw "C# source is not registered in .csproj Compile: $rel" }
@@ -67,17 +67,14 @@ foreach ($relative in $xmlFiles) {
     if ($relative -notlike '*.iss') { try { [xml](Get-Content -Raw $path) | Out-Null } catch { throw "Invalid XML in $relative : $_" } }
 }
 
-# Verify the Android project's Firebase configuration copied to the Windows app.
+# Verify public Firebase project coordinates without embedding a client API key in source.
 $firebasePath = Join-Path $root 'Configuration/firebase.json'
 try { $firebase = Get-Content -Raw $firebasePath | ConvertFrom-Json } catch { throw "Invalid Firebase JSON: $_" }
-if ([string]::IsNullOrWhiteSpace($firebase.apiKey) -or [string]::IsNullOrWhiteSpace($firebase.databaseUrl) -or $firebase.projectId -ne 'accountant-al-rashidi') { throw 'Firebase configuration does not match the inspected Android project.' }
-$sourceGoogle = Join-Path $root 'Configuration/source-google-services.json'
-if (!(Test-Path $sourceGoogle)) { throw 'Retained Android google-services reference file is missing.' }
-$androidConfig = Get-Content -Raw $sourceGoogle | ConvertFrom-Json
-$androidProject = $androidConfig.project_info.project_id
-$androidDb = $androidConfig.project_info.firebase_url
-$androidApi = $androidConfig.client[0].api_key[0].current_key
-if ($firebase.projectId -ne $androidProject -or $firebase.databaseUrl.TrimEnd('/') -ne $androidDb.TrimEnd('/') -or $firebase.apiKey -ne $androidApi) { throw 'Windows Firebase settings differ from Android google-services.json.' }
+if ([string]::IsNullOrWhiteSpace($firebase.databaseUrl) -or $firebase.projectId -ne 'accountant-al-rashidi') { throw 'Firebase project coordinates do not match the inspected Android project.' }
+if ($firebase.PSObject.Properties.Name -contains 'apiKey') { throw 'Firebase API key must not be committed in Configuration/firebase.json.' }
+if (Test-Path (Join-Path $root 'Configuration/source-google-services.json')) { throw 'Unused Android google-services reference must not be included in the Windows source package.' }
+$firebaseConfig = Get-Content (Join-Path $root 'Infrastructure/FirebaseConfig.cs') -Raw
+if ($firebaseConfig -notmatch 'RASHIDI_FIREBASE_API_KEY' -or $firebaseConfig -notmatch 'firebase\.local\.json') { throw 'Firebase key must come from deployment environment or a per-machine local override.' }
 
 $paths = Get-Content (Join-Path $root 'Infrastructure/FirebasePaths.cs') -Raw
 foreach ($name in @('rashidi_cloud_','rashidi_user_directory','invitation_codes','rashidi_deleted_rooms_guard','deleted_items','kicked_devices','accounts','products','warehouses','invoices','transactions','stockMovements','stockAdjustments','dailyJournalEntries','dailyRepaymentSchedules','dailyClosings','serviceOrders','printingCopyRecordsV31','quotations','auditLogs','users','devices')) {
@@ -86,7 +83,8 @@ foreach ($name in @('rashidi_cloud_','rashidi_user_directory','invitation_codes'
 $session = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
 foreach ($name in @('invitationCodeUsed','used_by_uid','is_used','GetWithEtagAsync','PutIfMatchAsync','ReleaseInvitationClaimAsync','DeleteCurrentUserAsync')) { if ($session -notmatch [regex]::Escape($name)) { throw "Invitation registration invariant missing: $name" } }
 $app = Get-Content (Join-Path $root 'App.xaml.cs') -Raw
-if ($app.IndexOf('SecurityProtocol =') -lt 0 -or $app.IndexOf('SecurityProtocol =') -gt $app.IndexOf('base.OnStartup')) { throw 'TLS 1.2/1.1/1.0 must be enabled before base.OnStartup and Firebase initialization.' }
+$securityProtocolMatch = [regex]::Match($app, 'SecurityProtocol\s*\|?=')
+if (-not $securityProtocolMatch.Success -or $securityProtocolMatch.Index -gt $app.IndexOf('base.OnStartup')) { throw 'TLS 1.2/1.1/1.0 must be enabled before base.OnStartup and Firebase initialization.' }
 $invoice = Get-Content (Join-Path $root 'Domain/InvoicePostingEngine.cs') -Raw
 foreach ($name in @('ACC-REV-SALES','ACC-REV-RET','ACC-LIAB-TAX','ACC-COST-COGS','ACC-ASSET-INV','stockMovements','sale_return','purchase','MOV-RET-','MOV-INV-','EnsureNoLaterActivity')) { if ($invoice -notmatch [regex]::Escape($name)) { throw "Invoice posting parity token missing: $name" } }
 $localStore = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
@@ -94,7 +92,10 @@ foreach ($name in @('room_wipe_epoch','roomWipeEpoch','RoomWipeEpoch','ApplyBatc
 $sync = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
 if ($sync.IndexOf('CheckRemoteRevocationAsync(session, token)') -gt $sync.IndexOf('PushPendingAsync(session, token)')) { throw 'Revocation check must precede outbox upload.' }
 $workflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
-foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','continue-on-error: true','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
+foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
+if ($workflow.Contains('continue-on-error: true') -or $workflow.Contains('Auto Unzip Phone Update') -or $workflow.Contains("Get-ChildItem -Filter '*.zip'")) { throw 'Required CI checks cannot be ignored and CI must not select/delete arbitrary ZIP files.' }
+if (-not $workflow.Contains("Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File") -or -not $workflow.Contains('$failed.Count -gt 0') -or -not $workflow.Contains('throw ("Source verification failed: ') -or $workflow.Contains('Informational verifier') -or $workflow.Contains('$global:LASTEXITCODE = 0')) { throw 'Every source verifier must run as a required CI check; CI must not mask non-zero exits.' }
+if ((Get-Content (Join-Path $root 'Properties/AssemblyInfo.cs') -Raw) -notmatch 'AssemblyVersion\(\"1\.3\.80\.0\"\)' -or (Get-Content (Join-Path $root 'Installer/Rashidi-Accountant.iss') -Raw) -notmatch '#define AppVersion \"1\.3\.80\"') { throw 'Windows Assembly and installer versions must both be 1.3.80.' }
 
 # Regression checks for the exact SQLite, namespace, numeric, connectivity and local-mode fixes.
 $projectText = Get-Content (Join-Path $root 'Rashidi.Accountant.Windows.csproj') -Raw
@@ -172,7 +173,7 @@ $manualJournalXaml = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xam
 $manualJournalCode = Get-Content (Join-Path $root 'Views/ManualJournalWindow.xaml.cs') -Raw
 foreach ($token in @('ValidateJournalLinesBalanced','SaveTransaction','manual_journal')) { if ($manualJournalCode -notmatch [regex]::Escape($token)) { throw "Manual journal validation/persistence missing: $token" } }
 $accountDetailXaml = Get-Content (Join-Path $root 'Views/AccountDetailWindow.xaml') -Raw
-if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or $accountDetailXaml -match 'ManualJournal_Click|btnManualJournal') { throw 'Manual journal remains available in its dedicated editor and is not duplicated in the crowded account-detail toolbar.' }
+if ($manualJournalXaml -notmatch 'Click="Save_Click"' -or ($accountDetailXaml -match 'btnManualJournal' -and $accountDetailXaml -notmatch 'x:Name="btnManualJournal"[^>]*Visibility="Collapsed"')) { throw 'Manual journal remains available in its dedicated editor and is collapsed in the crowded account-detail toolbar.' }
 if ($accountDetailXaml -notmatch 'x:Name="dpFromDate"' -or $accountDetailXaml -notmatch 'x:Name="dpToDate"' -or $accountDetailXaml -notmatch 'SelectedDateChanged="DateFilter_Changed"') { throw 'Account statement must use immediate DatePicker filtering rather than manual date textboxes.' }
 $sessionCode = Get-Content (Join-Path $root 'Services/SessionService.cs') -Raw
 $localStoreCode = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
@@ -180,7 +181,7 @@ if ($sessionCode -notmatch 'GetSavedAccounts' -or $sessionCode -notmatch 'Restor
 if ($sessionCode -notmatch 'ForLocalStore' -or $localStoreCode -notmatch 'session-' -or $localStoreCode -notmatch 'saved-accounts.dpapi') { throw 'Each user/room must have an isolated protected session file and a shared encrypted saved-account index.' }
 if ($mainCode -notmatch 'SwitchToSavedAccount_Click' -or $mainCode -notmatch [regex]::Escape('new LocalStore("room-"')) { throw 'MainWindow must switch to a saved account using its separate room/user database scope.' } 
 $accountEditorCode = Get-Content (Join-Path $root 'Views/AccountEditorWindow.xaml.cs') -Raw
-foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccount(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
+foreach ($token in @('LoadExisting','PartyTransactionEngine.Build','SaveAccountWithOpeningTransaction','_workspace.SaveAccountAsync(Account)')) { if ($accountEditorCode -notmatch [regex]::Escape($token)) { throw "Structured account create/edit workflow missing: $token" } }
 $accountsXamlPath = Join-Path $root 'Views/Pages/AccountsView.xaml'
 $accountsCodePath = Join-Path $root 'Views/Pages/AccountsView.xaml.cs'
 if (!(Test-Path $accountsXamlPath) -or !(Test-Path $accountsCodePath)) { throw 'AccountsView XAML and code-behind must both exist.' }
@@ -208,7 +209,7 @@ if ($accountsXaml -notmatch 'Click="OpenRow_Click"' -or $accountsXaml -notmatch 
 if ($mainCode -notmatch '_section == "accounts"' -or $mainCode -notmatch 'DataGrid_DoubleClick') { throw 'Double-click on an account row must route to AccountDetailWindow rather than the generic editor.' }
 $productViewXamlText = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml') -Raw
 $productViewCodeText = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml.cs') -Raw
-if ($productViewXamlText -notmatch 'btnArchiveSelected' -or $productViewXamlText -notmatch 'Click="Archive_Click"' -or $productViewCodeText -notmatch 'ArchiveProductRequested' -or $mainCode -notmatch 'ArchiveSelectedProduct\(' -or $workspaceText -notmatch 'LocalMutation.Upsert\("products"') { throw 'Product deletion/archive must be wired from the UI through the synchronized workspace tombstone path.' }
+if ($productViewXamlText -notmatch 'btnArchiveSelected' -or $productViewXamlText -notmatch 'Click="Archive_Click"' -or $productViewCodeText -notmatch 'ArchiveProductRequested' -or $mainCode -notmatch 'ArchiveSelectedProduct(?:Async)?\(' -or $workspaceText -notmatch 'LocalMutation.Upsert\("products"') { throw 'Product deletion/archive must be wired from the UI through the synchronized workspace tombstone path.' }
 if ($workspaceText -notmatch 'product\["isDeleted"\] = true' -or $workspaceText -notmatch 'product\["isArchived"\] = false' -or $workspaceText -notmatch 'product.Remove\("deletedAt"\)') { throw 'Product delete/archive/restore flags must be mutually exclusive and timestamps reset on restore.' }
 
 # Independent page-host architecture: MainWindow has no shared named DataGrid.
@@ -222,7 +223,7 @@ foreach ($page in @('DashboardView','AccountsView','InvoicesView','ProductsView'
 $reportsPage = Get-Content (Join-Path $root 'Views/Pages/ReportsView.xaml') -Raw
 $settingsPage = Get-Content (Join-Path $root 'Views/Pages/SettingsView.xaml') -Raw
 if (([regex]::Matches($reportsPage,'Tag="(?:capital_net_rep|profit_loss|sales_rep|purchases_rep|customers|suppliers|warehouse_statement_rep|products_perf|sales_by_product_rep|purchases_by_product_rep|low_stock|cashboxes_banks_rep|expenses_rep|daily_journal_rep|cashflow_rep|debt_aging|daily_summary_rep|balance_sheet)"')).Count -ne 18) { throw 'ReportsView must expose all 18 report keys.' }
-if (([regex]::Matches($settingsPage,'Tag="(?:account_profile|personal|language|categories_and_services|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|archive|system|smart_recap|developer)"')).Count -ne 15) { throw 'SettingsView must expose all 15 settings sections.' }
+if (([regex]::Matches($settingsPage,'Tag="(?:account_profile|personal|language|categories_and_services|daily_closing_settings|printing|notifications|whatsapp|ai_assistant|security|users|devices|archive|system|smart_recap|developer)"')).Count -ne 16) { throw 'SettingsView must expose all 16 settings sections.' }
 $authCodeText = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
 foreach ($token in @('PinLockWindow.IsPinEnabled','new PinLockWindow(roomLocal)','new PinLockWindow(localStore)')) { if ($authCodeText -notmatch [regex]::Escape($token)) { throw "PIN must be checked on cloud/local startup: $token" } }
 if ($mainCode -notmatch 'ChangePin_Click' -or $mainCode -notmatch 'ui.darkTheme') { throw 'Theme persistence and PIN change handlers are required.' }
@@ -251,5 +252,8 @@ foreach ($token in @('scrcpy-win32-v1.17.zip','api.github.com/repos/jrjr/libimob
 }
 if ($phoneWorkflow -notmatch [regex]::Escape('Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot ''Heimdall'') -Recurse -Force')) { throw 'Heimdall package must stage all adjacent runtime and driver files.' }
 
-Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase reference and workflow checked." -ForegroundColor Green
+Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase configuration and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow
+
+$workspaceSnapshotText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
+if ($workspaceSnapshotText -notmatch 'ReadWorkspaceSnapshot' -or $workspaceSnapshotText -notmatch 'ReadWorkspaceSnapshot\(\"accounts\", \"products\", \"warehouses\", \"invoices\", \"stockMovements\"\)') { throw 'Invoice posting must load Store and related collections from one local snapshot.' }

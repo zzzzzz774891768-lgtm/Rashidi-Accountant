@@ -14,12 +14,29 @@ namespace Rashidi.Accountant.Windows.Services
         public static DateTime? Parse(string storedValue)
         {
             if (String.IsNullOrWhiteSpace(storedValue)) return null;
-            var text = storedValue.Trim();
+            var text = NormalizeDateText(storedValue);
+            if (text.Length == 0) return null;
+            var datePart = text.Split(new[] { ' ', 'T' }, StringSplitOptions.RemoveEmptyEntries)[0];
             DateTime parsed;
-            if (DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)) return parsed;
+            var formats = new[] { "yyyy-MM-dd", "yyyy-M-d", "yyyy/MM/dd", "yyyy/M/d", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy" };
+            if (DateTime.TryParseExact(datePart, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)) return parsed;
             if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed)) return parsed;
             if (DateTime.TryParse(text, CultureInfo.GetCultureInfo("ar-YE"), DateTimeStyles.None, out parsed)) return parsed;
             return null;
+        }
+
+        private static string NormalizeDateText(string value)
+        {
+            var text = (value ?? String.Empty).Trim();
+            var builder = new System.Text.StringBuilder(text.Length);
+            foreach (var ch in text)
+            {
+                if (ch >= '\u0660' && ch <= '\u0669') builder.Append((char)('0' + ch - '\u0660'));
+                else if (ch >= '\u06F0' && ch <= '\u06F9') builder.Append((char)('0' + ch - '\u06F0'));
+                else if (ch == '/') builder.Append('-');
+                else builder.Append(ch);
+            }
+            return builder.ToString();
         }
 
         /// <summary>النص المخزَّن للتاريخ المختار، أو فراغ عند عدم الاختيار.</summary>

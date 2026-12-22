@@ -72,17 +72,21 @@ namespace Rashidi.Accountant.Windows.Services
             if (connected.Count > 1)
                 throw new InvalidOperationException("تم العثور على أكثر من جهاز ADB. افصل الأجهزة الإضافية واترك هاتفاً واحداً فقط.");
 
-            var serial = connected[0][0];
-            var serialResult = await RunProcessAsync(AdbPath, "get-serialno", DefaultTimeoutMilliseconds).ConfigureAwait(false);
-            var returnedSerial = serialResult.StandardOutput == null ? String.Empty : serialResult.StandardOutput.Trim();
-            if (serialResult.Success && !String.IsNullOrWhiteSpace(returnedSerial) &&
-                !String.Equals(returnedSerial, "unknown", StringComparison.OrdinalIgnoreCase))
-                serial = returnedSerial;
-            var propertiesResult = await RunProcessAsync(AdbPath, "-s " + QuoteArgument(serial) + " shell getprop", DefaultTimeoutMilliseconds).ConfigureAwait(false);
+            // Keep the transport serial returned by `adb devices`; get-serialno can return
+            // a different logical value and must never redirect subsequent commands.
+            var transportSerial = connected[0][0];
+            var serialQuery = await RunProcessAsync(AdbPath, "-s " + QuoteArgument(transportSerial) + " get-serialno", 10000).ConfigureAwait(false);
+            var returnedSerial = serialQuery.Success ? (serialQuery.StandardOutput ?? String.Empty).Trim() : String.Empty;
+            var hasDeviceSerial = !String.IsNullOrWhiteSpace(returnedSerial) &&
+                !String.Equals(returnedSerial, "unknown", StringComparison.OrdinalIgnoreCase);
+            if (!hasDeviceSerial) returnedSerial = transportSerial;
+            // A valid device serial is display metadata. Follow-up adb commands always use transportSerial.
+            var serial = returnedSerial;
+            var propertiesResult = await RunProcessAsync(AdbPath, "-s " + QuoteArgument(transportSerial) + " shell getprop", DefaultTimeoutMilliseconds).ConfigureAwait(false);
             if (!propertiesResult.Success)
                 throw new InvalidOperationException(DescribeFailure("تعذر قراءة خصائص الهاتف", propertiesResult));
 
-            var batteryResult = await RunProcessAsync(AdbPath, "-s " + QuoteArgument(serial) + " shell dumpsys battery", 12000).ConfigureAwait(false);
+            var batteryResult = await RunProcessAsync(AdbPath, "-s " + QuoteArgument(transportSerial) + " shell dumpsys battery", 12000).ConfigureAwait(false);
             var props = ParseProperties(propertiesResult.StandardOutput);
             var board = GetProperty(props, "ro.board.platform");
             var hardware = GetProperty(props, "ro.hardware");
@@ -171,7 +175,7 @@ namespace Rashidi.Accountant.Windows.Services
 
             var reboot = await RunProcessAsync(FastbootPath, "-s " + QuoteArgument(expectedDeviceSerial) + " reboot", 45000).ConfigureAwait(false);
             if (!reboot.Success)
-                return DeviceCommandResult.Failed("اكتمل أمر المسح، لكن تعذر تنفيذ fastboot reboot. أعد تشغيل الهاتف يدوياً. " + reboot.Output, reboot.ExitCode, reboot.TimedOut);
+                return DeviceCommandResult.Failed("اكتمل أمر المسح، لكن تعذر تنفيذ fastboot reboot. أعد تشغيل الهاتف يدوياً. " + wipe.Output + Environment.NewLine + reboot.Output, reboot.ExitCode, reboot.TimedOut);
             return DeviceCommandResult.Completed("اكتمل fastboot -w ثم fastboot reboot على الجهاز " + expectedDeviceSerial + ".", wipe.Output + Environment.NewLine + reboot.Output);
         }
 
@@ -207,7 +211,7 @@ namespace Rashidi.Accountant.Windows.Services
                     executable = Directory.GetFiles(RecoveryDirectory, "qphotorec_win.exe", SearchOption.AllDirectories).FirstOrDefault()
                         ?? Directory.GetFiles(RecoveryDirectory, "photorec_win.exe", SearchOption.AllDirectories).FirstOrDefault();
                 }
-                catch (IOException) { }
+                catch (IOException scanError) { System.Diagnostics.Trace.TraceWarning("Optional recovery-tool directory scan failed: " + scanError.Message); }
             }
 
             if (String.IsNullOrEmpty(executable) || !File.Exists(executable))
@@ -223,7 +227,10 @@ namespace Rashidi.Accountant.Windows.Services
                     Verb = IsCurrentUserAdministrator() ? String.Empty : "runas",
                     WindowStyle = ProcessWindowStyle.Normal
                 };
-                Process.Start(start);
+                using (var launched = Process.Start(start))
+                {
+                    if (launched == null) return RecoveryLaunchResult.Failed("تعذر بدء أداة الاستعادة.");
+                }
                 return RecoveryLaunchResult.Started(executable, "تم فتح أداة استعادة الملفات. اختر قرص الذاكرة/الفلاش الصحيح واحفظ الملفات المستعادة على قرص آخر.");
             }
             catch (Exception ex)
@@ -244,7 +251,8 @@ namespace Rashidi.Accountant.Windows.Services
                 return DeviceCommandResult.Failed(connected.Count == 0
                     ? "لم يتم العثور على جهاز ADB مصرح. تأكد من تفعيل USB debugging والموافقة على رسالة الهاتف."
                     : "يوجد أكثر من جهاز ADB متصل. اترك جهازاً واحداً فقط.");
-            return await RunProcessAsync(AdbPath, commandArguments, timeoutMilliseconds).ConfigureAwait(false);
+            var serial = connected[0][0];
+            return await RunProcessAsync(AdbPath, "-s " + QuoteArgument(serial) + " " + commandArguments, timeoutMilliseconds).ConfigureAwait(false);
         }
 
         private static Dictionary<string, string> ParseProperties(string output)
@@ -289,8 +297,7 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static bool HasFastbootProduct(string output)
         {
-            return Regex.IsMatch(output ?? String.Empty, @"(?:^|\s)product\s*:\s*\S+", RegexOptions.IgnoreCase | RegexOptions.Multiline)
-                && (output ?? String.Empty).IndexOf("unknown variable", StringComparison.OrdinalIgnoreCase) < 0;
+            return PhoneProgrammingService.HasFastbootProduct(output);
         }
 
         private static bool ContainsActivityError(string output)
@@ -309,7 +316,29 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static string QuoteArgument(string value)
         {
-            return "\"" + (value ?? String.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+            value = value ?? String.Empty;
+            var builder = new StringBuilder();
+            builder.Append('"');
+            var backslashes = 0;
+            foreach (var character in value)
+            {
+                if (character == '\\') backslashes++;
+                else if (character == '"')
+                {
+                    builder.Append('\\', backslashes * 2 + 1);
+                    builder.Append('"');
+                    backslashes = 0;
+                }
+                else
+                {
+                    if (backslashes > 0) builder.Append('\\', backslashes);
+                    builder.Append(character);
+                    backslashes = 0;
+                }
+            }
+            if (backslashes > 0) builder.Append('\\', backslashes * 2);
+            builder.Append('"');
+            return builder.ToString();
         }
 
         private static void EnsureTool(string path, string message)
@@ -353,11 +382,25 @@ namespace Rashidi.Accountant.Windows.Services
                         var stderrTask = process.StandardError.ReadToEndAsync();
                         if (!process.WaitForExit(Math.Max(1000, timeoutMilliseconds)))
                         {
-                            try { process.Kill(); } catch (InvalidOperationException) { }
-                            try { process.WaitForExit(3000); } catch (InvalidOperationException) { }
+                            try { process.Kill(); } catch (InvalidOperationException processError) { System.Diagnostics.Trace.TraceInformation("Process state changed during cleanup: " + processError.Message); }
+                            try { process.WaitForExit(3000); } catch (InvalidOperationException processError) { System.Diagnostics.Trace.TraceInformation("Process state changed during cleanup: " + processError.Message); }
                             return DeviceCommandResult.TimedOutResult("انتهت المهلة بعد " + timeoutMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms.");
                         }
                         process.WaitForExit();
+                        var outputTasks = Task.WhenAll(stdoutTask, stderrTask);
+                        if (!outputTasks.Wait(1500))
+                        {
+                            // A child process may have inherited the redirected pipe handles. Do not
+                            // block indefinitely on Result after the original process has exited.
+                            try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException processError) { System.Diagnostics.Trace.TraceInformation("Process state changed during cleanup: " + processError.Message); }
+                            try { process.WaitForExit(3000); } catch (InvalidOperationException processError) { System.Diagnostics.Trace.TraceInformation("Process state changed during cleanup: " + processError.Message); }
+                            try { process.StandardOutput.Close(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+                            try { process.StandardError.Close(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+                            var partialOut = stdoutTask.Status == TaskStatus.RanToCompletion ? stdoutTask.Result : String.Empty;
+                            var partialErr = stderrTask.Status == TaskStatus.RanToCompletion ? stderrTask.Result : String.Empty;
+                            var partial = String.Join(Environment.NewLine, new[] { partialOut, partialErr }.Where(value => !String.IsNullOrWhiteSpace(value)));
+                            return DeviceCommandResult.Failed("انتهت العملية لكن بقيت قناة إخراج مفتوحة من عملية فرعية؛ أوقفنا الانتظار لحماية استجابة البرنامج. " + partial);
+                        }
                         var stdout = stdoutTask.Result;
                         var stderr = stderrTask.Result;
                         var combined = String.Join(Environment.NewLine, new[] { stdout, stderr }.Where(value => !String.IsNullOrWhiteSpace(value)));

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -21,6 +21,8 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly TextBox _mmsc = new TextBox();
         private readonly TextBox _mmsProxy = new TextBox();
         private readonly TextBox _mmsPort = new TextBox();
+        private readonly TextBox _mcc = new TextBox();
+        private readonly TextBox _mnc = new TextBox();
 
         /// <summary>النقطة المُدخلة (تُنسخ من النموذج المعدّل عند الحفظ مع الحفاظ على المعرّف).</summary>
         public PhoneApnEntry Entry { get; private set; }
@@ -71,7 +73,9 @@ namespace Rashidi.Accountant.Windows.Views
                 new { Label = "النوع (type)", Box = _type, Hint = "default / default,supl ..." },
                 new { Label = "رابط MMS", Box = _mmsc, Hint = "اختياري" },
                 new { Label = "بروكسي MMS", Box = _mmsProxy, Hint = "اختياري" },
-                new { Label = "منفذ MMS", Box = _mmsPort, Hint = "اختياري" }
+                new { Label = "منفذ MMS", Box = _mmsPort, Hint = "اختياري" },
+                new { Label = "MCC للشريحة", Box = _mcc, Hint = "3 أرقام. مطلوب عند وجود شريحتين برمزي مشغّل مختلفين" },
+                new { Label = "MNC للشريحة", Box = _mnc, Hint = "رقمان أو ثلاثة. مطلوب عند وجود شريحتين برمزي مشغّل مختلفين" }
             };
             for (var i = 0; i < rows.Length; i++)
             {
@@ -105,6 +109,8 @@ namespace Rashidi.Accountant.Windows.Views
                 _mmsc.Text = existing.Mmsc ?? String.Empty;
                 _mmsProxy.Text = existing.MmsProxy ?? String.Empty;
                 _mmsPort.Text = existing.MmsPort ?? String.Empty;
+                _mcc.Text = existing.Mcc ?? String.Empty;
+                _mnc.Text = existing.Mnc ?? String.Empty;
             }
             else
             {
@@ -150,6 +156,15 @@ namespace Rashidi.Accountant.Windows.Views
                 MessageBox.Show(this, "أدخل اسم الشبكة وAPN على الأقل.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            var mcc = (_mcc.Text ?? String.Empty).Trim();
+            var mnc = (_mnc.Text ?? String.Empty).Trim();
+            if ((!String.IsNullOrWhiteSpace(mcc) && !System.Text.RegularExpressions.Regex.IsMatch(mcc, @"^\d{3}$")) ||
+                (!String.IsNullOrWhiteSpace(mnc) && !System.Text.RegularExpressions.Regex.IsMatch(mnc, @"^\d{2,3}$")) ||
+                (String.IsNullOrWhiteSpace(mcc) != String.IsNullOrWhiteSpace(mnc)))
+            {
+                MessageBox.Show(this, "MCC يجب أن يكون 3 أرقام وMNC رقمين أو ثلاثة، ويجب إدخالهما معاً.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             Entry = new PhoneApnEntry
             {
                 Id = existing == null ? 0 : existing.Id,
@@ -163,8 +178,8 @@ namespace Rashidi.Accountant.Windows.Views
                 MmsProxy = (_mmsProxy.Text ?? String.Empty).Trim(),
                 MmsPort = (_mmsPort.Text ?? String.Empty).Trim(),
                 Numeric = existing == null ? String.Empty : existing.Numeric,
-                Mcc = existing == null ? String.Empty : existing.Mcc,
-                Mnc = existing == null ? String.Empty : existing.Mnc
+                Mcc = mcc.Length > 0 ? mcc : (existing == null ? String.Empty : existing.Mcc),
+                Mnc = mnc.Length > 0 ? mnc : (existing == null ? String.Empty : existing.Mnc)
             };
             DialogResult = true;
         }

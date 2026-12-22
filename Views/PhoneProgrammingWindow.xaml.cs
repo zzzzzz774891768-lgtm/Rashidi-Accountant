@@ -1,6 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Concurrent;
+using System.Text;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +21,9 @@ namespace Rashidi.Accountant.Windows.Views
         private CancellationTokenSource _operationCts;
         private AndroidDeviceInfo _lastDevice;
         private bool _closeAfterOperation;
+        private readonly ConcurrentQueue<string> _pendingOutput = new ConcurrentQueue<string>();
+        private int _outputDispatchPending;
+        private int _pendingOutputLineCount;
 
         public event Action<AndroidDeviceInfo, string> DeviceServiceOrderRequested;
 
@@ -34,6 +39,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 var status = await Task.Run(() => _service.GetToolStatus());
                 if (IsLoaded) txtToolStatus.Text = status;
+                await RefreshAdbDeviceListAsync();
             }
             catch (Exception ex)
             {
@@ -45,17 +51,53 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void AppendOutput(string line)
         {
-            if (!Dispatcher.CheckAccess())
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished || !IsLoaded) return;
+            if (Interlocked.Increment(ref _pendingOutputLineCount) > 6000)
             {
-                Dispatcher.BeginInvoke(new Action<string>(AppendOutput), line);
-                return;
+                Interlocked.Decrement(ref _pendingOutputLineCount);
+                return; // Do not allow the UI-only queue to grow without bound on old PCs.
             }
-            var text = PhoneOutputTranslator.TranslateBlock(line ?? String.Empty);
-            if (text.Length == 0) return;
-            if (txtOutput.Text.Length > 60000) txtOutput.Text = txtOutput.Text.Substring(txtOutput.Text.Length - 30000);
-            txtOutput.AppendText(text + Environment.NewLine);
-            txtOutput.ScrollToEnd();
-            _streamedLines++;
+            _pendingOutput.Enqueue(line ?? String.Empty);
+            if (Interlocked.Exchange(ref _outputDispatchPending, 1) != 0) return;
+            try { Dispatcher.BeginInvoke(new Action(DrainPendingOutput), System.Windows.Threading.DispatcherPriority.Background); }
+            catch (InvalidOperationException) { Interlocked.Exchange(ref _outputDispatchPending, 0); }
+        }
+
+        private void DrainPendingOutput()
+        {
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished || !IsLoaded)
+            { Interlocked.Exchange(ref _outputDispatchPending, 0); return; }
+            try
+            {
+                var batch = new StringBuilder();
+                string line;
+                var count = 0;
+                while (count < 120 && _pendingOutput.TryDequeue(out line))
+                {
+                    Interlocked.Decrement(ref _pendingOutputLineCount);
+                    var translated = PhoneOutputTranslator.TranslateBlock(line ?? String.Empty);
+                    if (translated.Length > 0) batch.AppendLine(translated);
+                    count++;
+                }
+                if (batch.Length > 0)
+                {
+                    if (txtOutput.Text.Length + batch.Length > 60000)
+                        txtOutput.Text = txtOutput.Text.Substring(Math.Max(0, txtOutput.Text.Length - 30000));
+                    txtOutput.AppendText(batch.ToString());
+                    txtOutput.ScrollToEnd();
+                    _streamedLines += count;
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _outputDispatchPending, 0);
+                if (!_pendingOutput.IsEmpty && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished &&
+                    Interlocked.Exchange(ref _outputDispatchPending, 1) == 0)
+                {
+                    try { Dispatcher.BeginInvoke(new Action(DrainPendingOutput), System.Windows.Threading.DispatcherPriority.Background); }
+                    catch (InvalidOperationException) { Interlocked.Exchange(ref _outputDispatchPending, 0); }
+                }
+            }
         }
 
         private async Task RunConfirmedAsync(string title, string detailedWarning, Func<CancellationToken, Task<PhoneToolResult>> action)
@@ -73,7 +115,7 @@ namespace Rashidi.Accountant.Windows.Views
             prgOperation.Visibility = Visibility.Visible;
             _streamedLines = 0;
             txtOperationStatus.Text = "جارٍ التنفيذ: " + title;
-            AppendOutput(Environment.NewLine + "=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " ===");
+            AppendOutput(Environment.NewLine + "=== " + title + " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " ===");
             try
             {
                 var result = await action(_operationCts.Token);
@@ -112,6 +154,53 @@ namespace Rashidi.Accountant.Windows.Views
                     Dispatcher.BeginInvoke(new Action(Close));
                 }
             }
+        }
+
+        private void AdbDevice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var item = cmbAdbDevice == null ? null : cmbAdbDevice.SelectedItem as ComboBoxItem;
+            if (item == null || item.Tag == null) return;
+            _service.SelectAdbDevice(Convert.ToString(item.Tag, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        private async void RefreshAdbDevices_Click(object sender, RoutedEventArgs e)
+        {
+            await RefreshAdbDeviceListAsync();
+        }
+
+        private async Task RefreshAdbDeviceListAsync()
+        {
+            if (!IsLoaded || cmbAdbDevice == null) return;
+            var prior = _service.SelectedAdbSerial;
+            IList<string> serials;
+            try { serials = await _service.GetConnectedAdbDevicesAsync(CancellationToken.None); }
+            catch (Exception ex)
+            {
+                if (IsLoaded) txtOperationStatus.Text = "تعذر تحديث أجهزة ADB: " + ex.Message;
+                return;
+            }
+            if (!IsLoaded) return;
+            cmbAdbDevice.SelectionChanged -= AdbDevice_SelectionChanged;
+            try
+            {
+                cmbAdbDevice.Items.Clear();
+                foreach (var serial in serials)
+                    cmbAdbDevice.Items.Add(new ComboBoxItem { Content = serial, Tag = serial });
+                var wanted = serials.FirstOrDefault(value => String.Equals(value, prior, StringComparison.OrdinalIgnoreCase));
+                if (wanted == null && serials.Count == 1) wanted = serials[0];
+                var selected = cmbAdbDevice.Items.Cast<ComboBoxItem>().FirstOrDefault(item =>
+                    String.Equals(Convert.ToString(item.Tag), wanted, StringComparison.OrdinalIgnoreCase));
+                cmbAdbDevice.SelectedItem = selected;
+                if (selected != null) _service.SelectAdbDevice(Convert.ToString(selected.Tag));
+                else
+                {
+                    _service.ClearAdbDeviceSelection();
+                    txtOperationStatus.Text = serials.Count == 0
+                        ? "لا يوجد هاتف ADB مصرح حالياً."
+                        : "اختر الهاتف المطلوب من قائمة الأجهزة المتصلة.";
+                }
+            }
+            finally { cmbAdbDevice.SelectionChanged += AdbDevice_SelectionChanged; }
         }
 
         private async void RefreshTools_Click(object sender, RoutedEventArgs e)
@@ -599,7 +688,8 @@ namespace Rashidi.Accountant.Windows.Views
                     if (rows == null || rows.Count == 0) return PhoneToolResult.Failed("لا توجد نقاط وصول لعرضها.");
                     var display = rows.Select(FormatApnRow).ToList();
                     var picker = new AppPickerWindow(display, String.Empty,
-                        "تفعيل نقطة وصول (APN)", "اختر النقطة التي تريد جعلها افتراضية ثم اضغط «اختيار».",
+                        "تفعيل نقطة وصول (APN)", "نقاط الوصول المتاحة",
+                        "اختر النقطة التي تريد جعلها افتراضية ثم اضغط «اختيار».",
                         "تفعيل النقطة", "عدد نقاط الوصول: ", "لا توجد نقاط وصول للعرض.",
                         "اختر نقطة وصول من القائمة أولاً.") { Owner = this };
                     if (picker.ShowDialog() != true) return PhoneToolResult.Cancelled("أُلغي اختيار نقطة الوصول.");
@@ -714,7 +804,7 @@ namespace Rashidi.Accountant.Windows.Views
             var rows = _service.LastApnRows;
             if (rows == null || rows.Count == 0) return 0;
             var picker = new AppPickerWindow(rows.Select(FormatApnRow).ToList(), String.Empty,
-                title, hint, "اختيار النقطة", "عدد نقاط الوصول: ", "لا توجد نقاط وصول للعرض.",
+                title, "نقاط الوصول المتاحة", hint, "اختيار النقطة", "عدد نقاط الوصول: ", "لا توجد نقاط وصول للعرض.",
                 "اختر نقطة وصول من القائمة أولاً.") { Owner = this };
             if (picker.ShowDialog() != true) return -1;
             return ParseApnId(picker.SelectedPackage);

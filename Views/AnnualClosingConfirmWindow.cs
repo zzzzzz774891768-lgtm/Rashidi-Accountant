@@ -25,7 +25,7 @@ namespace Rashidi.Accountant.Windows.Views
             var footer = new StackPanel { Orientation = Orientation.Vertical, Margin = new Thickness(0, 12, 0, 0) };
             _error = new TextBlock { Foreground = Brushes.DarkRed, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 4, 2, 6) }; footer.Children.Add(_error);
             footer.Children.Add(new TextBlock { Text = "لتأكيد الترحيل اكتب السنة نفسها مرة أخرى:", FontWeight = FontWeights.SemiBold });
-            _typedYear = new TextBox { Text = estimate.Year.ToString(CultureInfo.InvariantCulture), FontSize = 18, Padding = new Thickness(8), Margin = new Thickness(0, 6, 0, 8), MaxLength = 4 }; footer.Children.Add(_typedYear);
+            _typedYear = new TextBox { Text = String.Empty, FontSize = 18, Padding = new Thickness(8), Margin = new Thickness(0, 6, 0, 8), MaxLength = 4 }; footer.Children.Add(_typedYear);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             var confirm = new Button { Content = "اعتماد الإغلاق وترحيل الأرصدة", Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(3), Background = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
             confirm.Click += (s, e) => { if (String.Equals(_typedYear.Text.Trim(), estimate.Year.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)) DialogResult = true; else _error.Text = "رقم السنة غير مطابق؛ لم يتم تنفيذ أي ترحيل."; };

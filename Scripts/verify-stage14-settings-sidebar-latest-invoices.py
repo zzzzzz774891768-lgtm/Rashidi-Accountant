@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 14 static acceptance checks: settings, side navigation, invoice chronology and Stage 13 repairs.
 This verifier checks source and XAML structure only. Windows MSBuild/runtime tests remain mandatory.
 """
@@ -83,28 +83,28 @@ project = read("Rashidi.Accountant.Windows.csproj")
 check("PowerShell dashboard locator matches the self-closing Grid declaration", "$dashboardStart = $mainXamlText.IndexOf('<Grid x:Name=\"DashboardPanel\"')" in verify_ps and "IndexOf('<Grid x:Name=\"DashboardPanel\">')" not in verify_ps)
 check("Invoices view imports CloudRow model namespace", "using Rashidi.Accountant.Windows.Models;" in invoices_cs)
 check("WPF preview constructs TableRowGroup without unsupported IsHeader property", "var headerGroup = new TableRowGroup();" in preview_cs and "IsHeader = true" not in preview_cs)
-check("Preview header group receives the golden header row", "headerGroup.Rows.Add(CreateRow(safeHeaders, safeHeaders, true" in preview_cs)
+check("Preview header group receives the golden header row", "headerGroup.Rows.Add(CreateRow(headers, headers, true" in preview_cs)
 
 # Settings catalog and navigation are complete, scrollable and event-wired.
 settings_tags = set(re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml))
 expected_tags = {
     "account_profile", "personal", "language", "categories_and_services", "daily_closing_settings",
-    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "archive",
+    "printing", "notifications", "whatsapp", "ai_assistant", "security", "users", "devices", "archive",
     "system", "smart_recap", "developer"
 }
-check("All 15 settings categories exactly match Android V1.3.77", settings_tags == expected_tags)
+check("All 16 settings categories exactly match Android V1.3.77", settings_tags == expected_tags)
 check("Settings sections cover Android business identity, preferences, language and categories",
       all(name in settings_tags for name in ["account_profile", "personal", "language", "categories_and_services"]))
 check("Settings sections cover Android closing, printing, notifications, WhatsApp and AI",
       all(name in settings_tags for name in ["daily_closing_settings", "printing", "notifications", "whatsapp", "ai_assistant"]))
 check("Settings sections cover Android security, users, archive, system, recap and developer",
-      all(name in settings_tags for name in ["security", "users", "archive", "system", "smart_recap", "developer"]))
+      all(name in settings_tags for name in ["security", "users", "devices", "archive", "system", "smart_recap", "developer"]))
 check("Settings navigation and content have independent scroll surfaces", settings_xaml.count("<ScrollViewer") >= 2)
 check("Settings page search filters items and group headings", "SearchSettings_TextChanged" in settings_xaml and "hasVisibleItem" in settings_cs)
 check("Settings supports real active-section visual state", "UpdateNavigationSelection();" in settings_cs and "button.BorderBrush = active" in settings_cs)
 check("Settings surfaces update correctly in dark and light modes", "ApplySectionTheme()" in settings_cs and "settingsContentBorder.Background" in settings_cs and "settingsFooterBorder.Background" in settings_cs)
 check("Settings selector values display Arabic labels but retain stable stored IDs", "DisplayOption(spec.Key, option)" in settings_cs and "Tag = option" in settings_cs)
-check("Default cashbox and warehouse selectors are populated from active workspace data", "SetLookupOptions(cashboxLookups, warehouseLookups)" in main and "cashbox_lookup" in settings_cs and "warehouse_lookup" in settings_cs)
+check("Default cashbox and warehouse selectors are populated from active workspace data", "settings.SetLookupOptions(snapshot.Cashboxes, snapshot.Warehouses)" in main and "cashbox_lookup" in settings_cs and "warehouse_lookup" in settings_cs)
 check("Personal preferences are persisted locally and applied to the workspace", all(token in main for token in ["settings.uiDensity", "settings.smallScreenMode", "_uiDensityPreference = setting.Value", "_smallScreenMode = setting.Value == \"1\""]))
 check("Local settings cache is updated after save to prevent stale values on section changes", "view.SetLocalValue(setting.Key, setting.Value);" in main)
 check("Local-only settings do not create empty cloud store patches", "if (patch.HasValues) patch[\"storeUpdatedAt\"]" in settings_cs and "if (patch.HasValues) _sync.QueueStorePatch(patch);" in main and "على هذا الجهاز." in main)
@@ -115,7 +115,7 @@ check("Settings action buttons are wired to actual application operations", all(
 # Sidebar routes, search and permission visibility.
 drawer_markup = main_xaml.split('<StackPanel x:Name="drawerNavigation"', 1)[1].split('</StackPanel>', 1)[0]
 drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9_]+)"[^>]*Click="Navigate_Click"', drawer_markup))
-expected_drawer = {"signIn", "aiAssistant", "chat", "syncNow", "settings", "infoCenter"}
+expected_drawer = {"signIn", "notifications", "aiAssistant", "teamChat", "archiveManager", "syncNow", "settings", "infoCenter"}
 check("Sidebar holds every secondary destination exactly once", drawer_tags == expected_drawer)
 # منع التكرار: أي قسم موجود في شريط التنقل أو القائمة المنسدلة لا يتكرر في القائمة الجانبية.
 primary_destinations = {"dashboard", "accounts", "invoices", "sales", "statistics", "dailyTransactions", "serviceOrders", "printingCopyRecordsV31", "products", "reports", "dailyClosings"}
@@ -128,11 +128,13 @@ check("Navigation rejects unauthorized sections before page construction", "if (
 check("Products workspace remains accessible to users granted stock-adjustment permission", 'case "products": return HasAnyPermission("view_products", "manage_products", "stock_adjustment")' in main)
 
 # Invoice and quotation rows are chronologically newest first regardless of record type.
-check("Invoice and quotation collections are explicitly ordered newest first", 'if (_collection == "invoices" || _collection == "quotations")' in main and ".OrderByDescending(InvoiceActivityTimestamp)" in main)
+check("Invoice and quotation collections are explicitly ordered newest first", 'if (request.Collection == "invoices" || request.Collection == "quotations")' in main and ".OrderByDescending(InvoiceActivityTimestamp)" in main)
 check("Invoice ordering uses business date and time with deterministic tie breakers", all(token in main for token in ["invoice[\"date\"]", "invoice[\"time\"]", ".ThenByDescending(r => r.Time", ".ThenByDescending(r => r.Reference"]))
 check("Invoice date parsing supports ISO dates, compact yyyyMMdd and epoch seconds/milliseconds", "DateTimeOffset.TryParse(combined" in main and 'DateTime.TryParseExact(numericDate.ToString(CultureInfo.InvariantCulture), "yyyyMMdd"' in main and "numericDate < 100000000000L ? numericDate * 1000L : numericDate" in main)
 check("Migrated invoice rows fall back to timestamp/createdAt/updatedAt/issuedAt", all('"' + key + '"' in main for key in ["timestamp", "createdAt", "updatedAt", "issuedAt"]))
-check("Invoice sort runs after active tab and search/date filters", main.find("if (_collection == \"invoices\" || _collection == \"quotations\")") > main.find("_rows.Add(row);", main.find("private void LoadRows()")))
+sort_marker = main.find('if (request.Collection == "invoices" || request.Collection == "quotations")')
+filter_marker = main.find('PassDateRange(row.Date, fromDate, toDate)')
+check("Invoice sort runs after active tab and search/date filters", sort_marker > filter_marker >= 0 and 'builtRows = builtRows.OrderByDescending(InvoiceActivityTimestamp)' in main)
 
 # Build wiring and static structural checks.
 check("Stage 14 verifier runs before package restore and Release x86 build", "verify-stage14-settings-sidebar-latest-invoices.py" in workflow and workflow.index("verify-stage14-settings-sidebar-latest-invoices.py") < workflow.index("Restore NuGet packages"))

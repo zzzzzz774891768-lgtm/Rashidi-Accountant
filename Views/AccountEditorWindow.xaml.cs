@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +14,10 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private readonly AccountingWorkspaceService _workspace;
         private readonly JObject _existing;
+        private JObject _storeSnapshot = new JObject();
+        private List<JObject> _accountsCache = new List<JObject>();
+        private bool _saveRunning;
+        private bool _closed;
         public JObject Account { get; private set; }
 
         public AccountEditorWindow(AccountingWorkspaceService workspace, JObject existing = null, string initialCategory = null)
@@ -21,13 +25,29 @@ namespace Rashidi.Accountant.Windows.Views
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             InitializeComponent();
-            var customCategories = _workspace.ReadStore()["customAccountCategories"] as JArray ?? new JArray();
+            Closing += (sender, args) => { if (_saveRunning) args.Cancel = true; };
+            Closed += (sender, args) => { _closed = true; };
+            _storeSnapshot = _workspace.ReadStore();
+            var customCategories = _storeSnapshot["customAccountCategories"] as JArray ?? new JArray();
             foreach (var categoryNode in customCategories.OfType<JObject>().Where(x => !Flag(x, "isArchived") && !Flag(x, "isDeleted")))
             {
                 var categoryId = S(categoryNode, "id");
                 if (String.IsNullOrWhiteSpace(categoryId)) continue;
                 cmbCategory.Items.Add(new ComboBoxItem { Content = (S(categoryNode, "emoji").Length > 0 ? S(categoryNode, "emoji") + " " : "⭐ ") + S(categoryNode, "name"), Tag = categoryId });
             }
+            if (btnSave != null) btnSave.IsEnabled = false;
+            Loaded += async (sender, args) =>
+            {
+                try
+                {
+                    var loadedAccounts = await System.Threading.Tasks.Task.Run(() => _workspace.ReadCollection("accounts").ToList());
+                    if (_closed || !IsLoaded) return;
+                    _accountsCache = loadedAccounts;
+                    PopulateCounterAccounts();
+                    if (btnSave != null) btnSave.IsEnabled = true;
+                }
+                catch (Exception ex) { if (IsLoaded && btnSave != null) btnSave.IsEnabled = _existing != null; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تحميل الحسابات المقابلة", ex, "تعذر تحميل الحسابات. يمكنك إغلاق النافذة وإعادة فتحها بعد التحقق من قاعدة البيانات."); }
+            };
             if (_existing != null) LoadExisting();
             else
             {
@@ -66,10 +86,16 @@ namespace Rashidi.Accountant.Windows.Views
             PopulateCounterAccounts();
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private async void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (_saveRunning) return;
+            _saveRunning = true;
+            var saveButton = sender as System.Windows.Controls.Button;
+            if (saveButton != null) saveButton.IsEnabled = false;
             try
             {
+                var validationSnapshot = await System.Threading.Tasks.Task.Run(() => new { Accounts = _workspace.ReadCollection("accounts"), Store = _workspace.ReadStore() });
+                if (_closed || !IsLoaded) return;
                 var name = txtName.Text.Trim();
                 if (name.Length == 0) throw new InvalidOperationException("اسم الحساب مطلوب.");
                 var category = _existing == null
@@ -80,9 +106,9 @@ namespace Rashidi.Accountant.Windows.Views
                 int dueDays;
                 if (!MoneyMath.TryParseIntInput(txtDueDays.Text, out dueDays) || dueDays < 0 || dueDays > 3650)
                     throw new InvalidOperationException("مدة الاستحقاق يجب أن تكون بين صفر و3650 يوماً.");
-                if (creditLimit < 0 || opening < 0 || opening > 1000000000000d)
+                if (creditLimit < 0 || creditLimit > 1000000000000d || opening < 0 || opening > 1000000000000d)
                     throw new InvalidOperationException("سقف الدين والرصيد الافتتاحي يجب ألا يكونا سالبين، وتحقق من الحد الأعلى.");
-                var all = _workspace.ReadCollection("accounts");
+                var all = validationSnapshot.Accounts;
                 var currentId = _existing == null ? "" : S(_existing, "id");
                 if (all.Any(a => S(a, "id") != currentId && String.Equals(S(a, "name"), name, StringComparison.OrdinalIgnoreCase) && !Flag(a, "isDeleted")))
                     throw new InvalidOperationException("يوجد حساب بالاسم نفسه.");
@@ -103,13 +129,16 @@ namespace Rashidi.Accountant.Windows.Views
                 Account["code"] = code;
                 Account["name"] = name;
                 Account["category"] = category;
-                var customCategory = (_workspace.ReadStore()["customAccountCategories"] as JArray ?? new JArray()).OfType<JObject>().FirstOrDefault(x => S(x, "id") == category && !Flag(x, "isArchived"));
+                var customCategory = (validationSnapshot.Store["customAccountCategories"] as JArray ?? new JArray()).OfType<JObject>().FirstOrDefault(x => S(x, "id") == category && !Flag(x, "isArchived"));
                 // Editing descriptive fields must never silently change an existing ledger's normal balance.
                 // For new built-in accounts, use the chart's natural debit/credit side.
-                if (_existing != null) Account["nature"] = String.IsNullOrWhiteSpace(S(_existing, "nature")) ? "debit" : S(_existing, "nature");
-                else Account["nature"] = customCategory == null
-                    ? (category == "supplier" || category == "capital" || category == "revenue" || category == "liability" ? "credit" : "debit")
-                    : S(customCategory, "nature");
+                var defaultNature = (category == "supplier" || category == "suppliers" || category == "capital" || category == "revenue" || category == "liability") ? "credit" : "debit";
+                if (_existing != null) Account["nature"] = String.IsNullOrWhiteSpace(S(_existing, "nature")) ? defaultNature : S(_existing, "nature");
+                else
+                {
+                    var customNature = customCategory == null ? "" : S(customCategory, "nature");
+                    Account["nature"] = String.IsNullOrWhiteSpace(customNature) ? defaultNature : customNature;
+                }
                 Account["phone"] = txtPhone.Text.Trim();
                 Account["whatsapp"] = txtPhone.Text.Trim();
                 Account["email"] = txtEmail.Text.Trim();
@@ -125,7 +154,8 @@ namespace Rashidi.Accountant.Windows.Views
 
                 if (_existing != null)
                 {
-                    _workspace.SaveAccount(Account);
+                    await _workspace.SaveAccountAsync(Account);
+                    if (_closed || !IsLoaded) return;
                 }
                 else
                 {
@@ -144,11 +174,14 @@ namespace Rashidi.Accountant.Windows.Views
                             counterId, DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "رصيد افتتاحي للحساب " + name,
                             "Windows", "", true);
                     }
-                    _workspace.SaveAccountWithOpeningTransaction(Account, openingTransaction);
+                    await _workspace.SaveAccountWithOpeningTransactionAsync(Account, openingTransaction);
+                    if (_closed || !IsLoaded) return;
                 }
-                DialogResult = true;
+                _saveRunning = false;
+                if (!_closed && IsLoaded && System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ الحساب", ex, "تعذر حفظ الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            finally { _saveRunning = false; if (saveButton != null) saveButton.IsEnabled = true; }
         }
 
         private void Category_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -182,7 +215,7 @@ namespace Rashidi.Accountant.Windows.Views
         private void PopulateCounterAccounts()
         {
             if (cmbOpeningCounter == null) return;
-            var all = _workspace.ReadCollection("accounts").Where(a => !Flag(a, "isDeleted") && !Flag(a, "isArchived") && (a["active"] == null || Flag(a, "active"))).ToList();
+            var all = _accountsCache.Where(a => !Flag(a, "isDeleted") && !Flag(a, "isArchived") && (a["active"] == null || Flag(a, "active"))).ToList();
             // All newly entered opening balances are offset against retained earnings (3104).
             // This keeps the opening journal balanced and follows the explicit Windows-stage rule.
             var retained = all.FirstOrDefault(a => String.Equals(S(a, "id"), "ACC-CAP-RETAINED", StringComparison.Ordinal));
@@ -191,8 +224,7 @@ namespace Rashidi.Accountant.Windows.Views
             cmbOpeningCounter.IsEnabled = choices.Count > 1;
             foreach (var account in choices)
                 cmbOpeningCounter.Items.Add(new ComboBoxItem { Content = S(account, "name") + " • " + S(account, "code"), Tag = S(account, "id") });
-            var store = _workspace.ReadStore();
-            var preferred = S(store, "defaultCashboxId");
+            var preferred = S(_storeSnapshot, "defaultCashboxId");
             var preferredAccount = choices.FirstOrDefault(a => S(a, "id") == preferred) ?? choices.FirstOrDefault();
             if (preferredAccount != null)
             {
@@ -210,7 +242,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private static string GenerateSequentialCode(string category, System.Collections.Generic.IList<JObject> accounts)
         {
-            var prefix = category == "cashbox" ? "11" : category == "customer" ? "12" : category == "bank" ? "14" : category == "wallet" ? "15" : category == "supplier" ? "21" : category == "capital" || category == "drawings" ? "31" : category == "revenue" ? "41" : category == "expense" || category == "daily_expense" ? "52" : "90";
+            var prefix = category == "cashbox" ? "11" : (category == "customer" || category == "customers") ? "12" : category == "bank" ? "14" : category == "wallet" ? "15" : (category == "supplier" || category == "suppliers") ? "21" : category == "capital" || category == "drawings" ? "31" : category == "revenue" ? "41" : category == "expense" || category == "daily_expense" ? "52" : "90";
             var used = new System.Collections.Generic.HashSet<string>((accounts ?? new System.Collections.Generic.List<JObject>()).Select(a => S(a, "code")).Where(x => x.Length > 0), StringComparer.OrdinalIgnoreCase);
             var max = 0;
             foreach (var code in used)
@@ -223,12 +255,16 @@ namespace Rashidi.Accountant.Windows.Views
             return next.ToString(CultureInfo.InvariantCulture);
         }
 
-        private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
+        private void Cancel_Click(object sender, RoutedEventArgs e) { if (_saveRunning || _closed) return; DialogResult = false; }
         private static double Parse(string s)
         {
             double n;
             if (MoneyMath.TryParseDoubleInput(s, out n))
-                return Double.IsNaN(n) || Double.IsInfinity(n) ? 0d : n;
+            {
+                if (Double.IsNaN(n) || Double.IsInfinity(n) || n < 0d || n > 1000000000000d)
+                    throw new InvalidOperationException("المبلغ خارج النطاق المسموح. الحد الأعلى تريليون ريال.");
+                return n;
+            }
             if (String.IsNullOrWhiteSpace(s)) return 0d;
             throw new InvalidOperationException("أدخل مبلغاً رقمياً صحيحاً.");
         }

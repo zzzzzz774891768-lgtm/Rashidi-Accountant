@@ -111,7 +111,8 @@ namespace Rashidi.Accountant.Windows.Services
             if (prop.Success)
             {
                 string label;
-                if (!PropertyLabels.TryGetValue(prop.Groups["k"].Value.Trim(), out label)) return null;
+                if (!PropertyLabels.TryGetValue(prop.Groups["k"].Value.Trim(), out label))
+                    return line; // Unknown getprop keys may carry model-specific diagnostics; never silently drop them.
                 var value = prop.Groups["v"].Value.Trim();
                 if (label.IndexOf("شبكة", StringComparison.Ordinal) >= 0 || label.IndexOf("المشغّل", StringComparison.Ordinal) >= 0 || label.IndexOf("الشريحة", StringComparison.Ordinal) >= 0)
                     value = NetworkValue(value);
@@ -155,7 +156,7 @@ namespace Rashidi.Accountant.Windows.Services
                 return "• " + label + ": " + mem.Groups["v"].Value.Trim();
             }
             if (Regex.IsMatch(line, @"^\d+\s+processes|^\s*$|^-----", RegexOptions.IgnoreCase)) return null;
-            if (lower.StartsWith("appl") || lower.StartsWith("meminfo") || lower.StartsWith("total:")) return null;
+            if (lower.StartsWith("applications memory usage") || lower.StartsWith("meminfo")) return null;
 
             // مخرجات df
             var dfHead = Regex.Match(line, @"^Filesystem\s+1K-blocks", RegexOptions.IgnoreCase);

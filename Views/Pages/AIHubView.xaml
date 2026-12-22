@@ -12,16 +12,16 @@
   <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
           BorderThickness="1" CornerRadius="11" Padding="12,8" Margin="0,0,0,7">
     <DockPanel LastChildFill="True">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
         <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1"/>
         <TextBlock x:Name="txtHubTitle" Text="المساعد الذكي" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
         <Border Style="{StaticResource AppBadgeStyle}" Margin="8,0,0,0">
           <TextBlock x:Name="txtHubBadge" Text="تحليل محلي" FontSize="10.5" FontWeight="Bold" Foreground="#7A5A05"/>
         </Border>
       </StackPanel>
-      <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Center">
+      <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Center">
         <Button x:Name="btnModeAssistant" Content="🤖 المساعد" Padding="14,6" Click="ModeAssistant_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
-        <Button x:Name="btnModeChat" Content="💬 الدردشة" Padding="14,6" Click="ModeChat_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
+        <Button x:Name="btnModeChat" Content="💬 محادثة المساعد" Padding="14,6" Click="ModeChat_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
         <Button x:Name="btnModeInfo" Content="ℹ️ مركز المعلومات" Padding="14,6" Click="ModeInfo_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
       </WrapPanel>
     </DockPanel>
@@ -38,7 +38,7 @@
       </ScrollViewer>
     </Border>
     <DockPanel Grid.Row="1" Margin="0,8,0,0">
-      <Button DockPanel.Dock="Left" Content="إرسال" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" Click="Send_Click"/>
+      <Button DockPanel.Dock="Right" Content="إرسال" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" x:Name="btnSend" Click="Send_Click"/>
       <TextBox x:Name="txtPrompt" Height="42" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Center" ToolTip="اكتب سؤالك أو ملاحظتك ثم اضغط إرسال"/>
     </DockPanel>
   </Grid>

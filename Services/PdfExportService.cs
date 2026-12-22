@@ -13,36 +13,44 @@ namespace Rashidi.Accountant.Windows.Services
 {
     /// <summary>
     /// Shared Arabic RTL A4 PDF renderer for .NET Framework 4.8 / x86.
-    /// Uses the same portrait page proportions, golden table header, bold full grid,
-    /// alternating rows, wrapped cell text and repeated page headers as the Android PDF engine.
-    /// WPF performs Arabic shaping before the rendered page is embedded in PDF 1.4.
+    /// WPF shapes Arabic text and turns glyphs into vector outlines. The PDF writer adds
+    /// a Unicode ToUnicode text layer, so exported reports are searchable and copyable.
+    /// Only the optional shop logo remains a small embedded image; pages are never rasterized.
     /// </summary>
     public static class PdfExportService
     {
-        // A4 portrait in WPF DIPs (96 DPI); rendered at 144 DPI to a crisp 1191 x 1684 px page.
+        // A4 portrait in WPF DIPs (96 DPI); vector output is scaled to the PDF A4 page.
         private const double PageWidth = 793.70;
         private const double PageHeight = 1122.52;
-        private const double RenderDpi = 144.0;
-        private const double Margin = 27.0;
-        private const double HeaderTop = 20.0;
-        private const double HeaderCardHeight = 146.0;
-        private const double TableTop = 182.0;
-        private const double HeaderStripHeight = 22.0;
-        private const double TableHeaderHeight = 32.0;
-        private const double TableBottomLimit = 870.0;
-        private const double SummaryTop = 888.0;
-        private const double SummaryHeight = 76.0;
-        private const double SignatureTop = 978.0;
+        // Proportions are scaled from Android's 1190 x 1684 A4 canvas (0.667 DIP per px).
+        private const double Margin = 26.67;
+        private const double HeaderTop = 24.0;
+        private const double HeaderCardHeight = 129.33;
+        private const double TableTop = 165.33;
+        private const double TableHeaderHeight = 30.67;
         private const double FooterLineY = 1080.0;
-        private const double FooterY = 1087.0;
+        private const double FooterY = 1084.0;
+        private const double AndroidRowHeight = 29.33;
         private const int MaxRowsPerPage = 24;
+        private const int MaxReportRowsX86 = 12000;
+        private const int MaxReportPagesX86 = 500;
 
-        private static readonly CultureInfo ArabicCulture = CultureInfo.GetCultureInfo("ar-YE");
-        private static readonly Typeface RegularTypeface = new Typeface(new FontFamily("Tahoma"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        private static readonly Typeface BoldTypeface = new Typeface(new FontFamily("Tahoma"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        private static CultureInfo ResolveArabicCulture()
+        {
+            foreach (var name in new[] { "ar-YE", "ar-SA", "ar" })
+                try { return CultureInfo.GetCultureInfo(name); } catch (CultureNotFoundException cultureError) { System.Diagnostics.Trace.TraceInformation("Unsupported culture ignored while resolving PDF culture: " + cultureError.Message); }
+            return CultureInfo.InvariantCulture;
+        }
+        private static readonly CultureInfo ArabicCulture = ResolveArabicCulture();
+        private static readonly FontFamily ArabicFontFamily = new FontFamily("Tahoma, Arial, Segoe UI, Microsoft Sans Serif");
+        private static readonly Typeface RegularTypeface = new Typeface(ArabicFontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        private static readonly Typeface BoldTypeface = new Typeface(ArabicFontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        [ThreadStatic]
+        private static List<VectorPdfDocumentWriter.TextFragment> _activeTextFragments;
 
         public sealed class StatementRow
         {
+            public string Number { get; set; }
             public string Date { get; set; }
             public string Reference { get; set; }
             public string Type { get; set; }
@@ -52,6 +60,7 @@ namespace Rashidi.Accountant.Windows.Services
             public string Lahu { get; set; }
             public string Alayh { get; set; }
             public string Balance { get; set; }
+            public string BalanceStatus { get; set; }
         }
 
         public sealed class AccountDirectoryRow
@@ -87,26 +96,30 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         public static void ExportAccountStatement(string filePath, string storeName, string storeAddress, string storePhone,
-            string accountName, string accountMeta, string periodSummary, string previousBalance, string currentBalance,
+            string accountName, string accountCategory, string accountMeta, string periodSummary, string previousBalance, string currentBalance,
             string balanceStatus, string currency, string userName, IList<StatementRow> rows, JObject storeSettings = null)
         {
             var safeRows = rows ?? new List<StatementRow>();
+            var isBankWalletStatement = String.Equals(accountCategory, "bank", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(accountCategory, "wallet", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(accountCategory, "expense", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(accountCategory, "daily_expense", StringComparison.OrdinalIgnoreCase);
+            // Same six-column account-statement layout as Android: number, date, details,
+            // money in, money out and running balance. Extra internal reference/user fields
+            // remain available in the live Windows ledger but do not squeeze the A4 PDF.
             var headers = new List<string>
             {
-                "التاريخ والوقت", "رقم المرجع", "نوع الحركة", "البيان والتفاصيل", "الحساب المقابل",
-                "المستخدم", "له", "عليه", "الرصيد التراكمي"
+                "م", "التاريخ", "البيان / التفاصيل", isBankWalletStatement ? "لـه (-)" : "لـه (+)",
+                isBankWalletStatement ? "عليـه (+)" : "عليـه (-)", "الرصيد"
             };
-            var gridRows = safeRows.Select(row => (IList<string>)new List<string>
+            var gridRows = safeRows.Select((row, index) => (IList<string>)new List<string>
             {
+                row == null || String.IsNullOrWhiteSpace(row.Number) ? (index + 1).ToString(CultureInfo.InvariantCulture) : row.Number,
                 row == null ? "-" : row.Date ?? "-",
-                row == null ? "-" : row.Reference ?? "-",
-                row == null ? "-" : row.Type ?? "-",
                 row == null ? "-" : row.Description ?? "-",
-                row == null ? "-" : row.Counterpart ?? "-",
-                row == null ? "-" : row.UserName ?? "-",
                 row == null ? "-" : row.Lahu ?? "-",
                 row == null ? "-" : row.Alayh ?? "-",
-                row == null ? "-" : row.Balance ?? "-"
+                row == null ? "-" : ((row.Balance ?? "-") + (String.IsNullOrWhiteSpace(row.BalanceStatus) ? String.Empty : " (" + row.BalanceStatus + ")"))
             }).ToList();
             var showBalance = ReadStoreBool(storeSettings, "showRemainingBalanceOnPrint", true);
             var summaryParts = new List<string>();
@@ -135,132 +148,177 @@ namespace Rashidi.Accountant.Windows.Services
                 ? new List<IList<string>>()
                 : rows.Where(row => row != null).Select(row => (IList<string>)row.ToList()).ToList();
 
-            var rowHeight = safeHeaders.Count >= 13 ? 29.0 : safeHeaders.Count >= 9 ? 30.0 : 31.0;
-            var headerHeight = safeHeaders.Count >= 13 ? 34.0 : TableHeaderHeight;
-            var availableTableHeight = TableBottomLimit - TableTop - headerHeight;
-            var rowsPerPage = Math.Max(1, Math.Min(MaxRowsPerPage, (int)Math.Floor(availableTableHeight / rowHeight)));
-            var pageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(1, safeRows.Count) / (double)rowsPerPage));
-            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString());
+            if (safeRows.Count > MaxReportRowsX86) throw new InvalidOperationException("عدد صفوف التقرير يتجاوز الحد الآمن لتصدير PDF على نظام 32-bit (12,000 صف).");
+            var rowHeight = AndroidRowHeight;
+            var headerHeight = TableHeaderHeight;
+            var rowsPerPage = MaxRowsPerPage;
+            var dataPageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(1, safeRows.Count) / (double)rowsPerPage));
+            if (dataPageCount > MaxReportPagesX86) throw new InvalidOperationException("عدد صفحات التقرير يتجاوز الحد الآمن على نظام 32-bit.");
+            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString()) ?? CreateFallbackLogo();
             var footerNote = storeSettings == null ? String.Empty : (storeSettings["invoiceFooterNote"]?.ToString() ?? String.Empty).Trim();
             var showSignatures = ReadStoreBool(storeSettings, "showPdfSignatures", true);
+            var finalSummary = String.IsNullOrWhiteSpace(footerNote) ? (summary ?? String.Empty) :
+                ((summary ?? String.Empty).Trim() + (String.IsNullOrWhiteSpace(summary) ? String.Empty : "    •    ") + "ملاحظة: " + footerNote);
+            var lastRowCount = safeRows.Count == 0 ? 0 : safeRows.Count - ((dataPageCount - 1) * rowsPerPage);
+            var estimatedTableBottom = TableTop + headerHeight + (lastRowCount == 0 ? 42.0 : lastRowCount * rowHeight);
+            var summaryHeight = EstimateSummaryHeight(finalSummary, PageWidth - Margin * 2 - 24.0);
+            var summaryY = estimatedTableBottom + 16.0;
+            var signatureBottom = summaryY + summaryHeight + (showSignatures ? 57.0 : 0.0);
+            var summaryOnExtraPage = signatureBottom > FooterLineY - 8.0;
+            var pageCount = dataPageCount + (summaryOnExtraPage ? 1 : 0);
+            var generatedAt = DateTime.Now;
+            var safeTitle = String.IsNullOrWhiteSpace(title) ? "التقرير" : title;
+            var safeSubtitle = String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle;
+            var safeStoreName = String.IsNullOrWhiteSpace(storeName) ? "مكتبة واتصالات الراشدي" : storeName;
+            var safeAddress = String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress;
+            var safePhone = String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone;
+            var safeUser = String.IsNullOrWhiteSpace(userName) ? "غير محدد" : userName;
+            var allText = BuildTextIndex(safeHeaders, safeRows, safeTitle, safeSubtitle, finalSummary,
+                safeStoreName, safeAddress, safePhone, safeUser, generatedAt, pageCount, safeRows.Count, logo == null);
 
-            WritePdf(filePath, pageCount, pageIndex =>
+            VectorPdfDocumentWriter.Write(filePath, pageCount, pageIndex =>
             {
-                var pageRows = safeRows.Skip(pageIndex * rowsPerPage).Take(rowsPerPage).ToList();
-                return RenderGridReportPage(storeName, storeAddress, storePhone, title, subtitle, summary,
-                    userName, safeHeaders, pageRows, safeRows.Count, pageIndex + 1, pageCount,
-                    rowHeight, headerHeight, pageRows.Count == 0 && safeRows.Count == 0, logo, footerNote, showSignatures);
-            });
+                var summaryOnlyPage = summaryOnExtraPage && pageIndex == dataPageCount;
+                var pageRows = summaryOnlyPage ? new List<IList<string>>() : safeRows.Skip(pageIndex * rowsPerPage).Take(rowsPerPage).ToList();
+                var showSummary = summaryOnlyPage || (!summaryOnExtraPage && pageIndex == dataPageCount - 1);
+                return RenderGridReportPage(safeStoreName, safeAddress, safePhone, safeTitle, safeSubtitle, finalSummary,
+                    safeUser, safeHeaders, pageRows, safeRows.Count, pageIndex + 1, pageCount,
+                    rowHeight, headerHeight, pageRows.Count == 0 && safeRows.Count == 0,
+                    logo, String.Empty, showSignatures && showSummary, showSummary, summaryOnlyPage,
+                    summaryOnlyPage ? 260.0 : summaryY, summaryHeight, generatedAt);
+            }, allText, safeTitle);
         }
 
-        private static byte[] RenderGridReportPage(string storeName, string storeAddress, string storePhone,
+        private static IList<string> BuildTextIndex(IList<string> headers, IList<IList<string>> rows,
+            string title, string subtitle, string summary, string storeName, string storeAddress, string storePhone,
+            string userName, DateTime generatedAt, int pageCount, int totalRows, bool logoMissing)
+        {
+            var values = new List<string>();
+            if (headers != null) values.AddRange(headers);
+            if (rows != null) values.AddRange(rows.Where(row => row != null).SelectMany(row => row));
+            values.AddRange(new[]
+            {
+                title, subtitle, summary, storeName, storeAddress, storePhone, userName,
+                "العنوان: " + storeAddress, "الهاتف: " + storePhone,
+                "تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                "صفحة المعاينة", "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
+                "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
+                "لا توجد بيانات مسجلة في هذه الفترة", "اكتمل عرض جميع السجلات.",
+                "المحاسب", "المستلم", "الاعتماد", "تم إنشاء المستند من محاسب الراشدي",
+                "الراشدي", "ملاحظة: " + summary
+            });
+            if (logoMissing) values.Add("الراشدي");
+            for (var page = 1; page <= pageCount; page++)
+            {
+                values.Add("صفحة " + page.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture));
+                values.Add("صفحة " + page.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
+                    "    •    عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture) +
+                    "    •    المستخدم: " + userName + "    •    تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
+            }
+            return values;
+        }
+
+        private static VectorPdfDocumentWriter.Page RenderGridReportPage(string storeName, string storeAddress, string storePhone,
             string title, string subtitle, string summary, string userName, IList<string> headers,
             IList<IList<string>> rows, int totalRows, int pageNumber, int pageCount,
-            double rowHeight, double headerHeight, bool showEmptyMessage, BitmapSource logo, string footerNote, bool showSignatures)
+            double rowHeight, double headerHeight, bool showEmptyMessage, BitmapSource logo, string footerNote,
+            bool showSignatures, bool showSummary, bool summaryOnlyPage, double summaryY, double summaryHeight, DateTime generatedAt)
         {
-            var visual = new DrawingVisual();
-            using (var dc = visual.RenderOpen())
+            var drawing = new DrawingGroup();
+            var textFragments = new List<VectorPdfDocumentWriter.TextFragment>();
+            _activeTextFragments = textFragments;
+            try
             {
-                dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
-                DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows, logo);
-
-                var widths = ComputeSmartColumnWidths(headers, PageWidth - Margin * 2);
-                var tableBottom = DrawFullGridTable(dc, headers, rows, widths, rowHeight, headerHeight, showEmptyMessage);
-
-                if (pageNumber == pageCount)
+                using (var dc = drawing.Open())
                 {
-                    var summaryY = Math.Max(SummaryTop, tableBottom + 16.0);
-                    if (summaryY + SummaryHeight > SignatureTop - 8) summaryY = SummaryTop;
-                    var finalSummary = String.IsNullOrWhiteSpace(footerNote) ? (summary ?? String.Empty) :
-                        ((summary ?? String.Empty).Trim() + (String.IsNullOrWhiteSpace(summary) ? String.Empty : "    •    ") + "ملاحظة: " + footerNote);
-                    DrawSummaryPanel(dc, finalSummary, summaryY, SummaryHeight);
-                    if (showSignatures) DrawSignaturePanel(dc, SignatureTop);
+                    dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
+                    DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows, logo, generatedAt);
+
+                    if (!summaryOnlyPage)
+                    {
+                        var widths = ComputeSmartColumnWidths(headers, PageWidth - Margin * 2);
+                        DrawFullGridTable(dc, headers, rows, widths, rowHeight, headerHeight, showEmptyMessage);
+                    }
+
+                    if (showSummary)
+                    {
+                        DrawSummaryPanel(dc, summary, summaryY, summaryHeight);
+                        if (showSignatures) DrawSignaturePanel(dc, summaryY + summaryHeight + 5.0);
+                    }
+
+                    DrawFooter(dc, userName, pageNumber, pageCount, totalRows, generatedAt);
                 }
-
-                DrawFooter(dc, userName, pageNumber, pageCount, totalRows);
             }
-
-            var pixelWidth = (int)Math.Ceiling(PageWidth * RenderDpi / 96d);
-            var pixelHeight = (int)Math.Ceiling(PageHeight * RenderDpi / 96d);
-            var bitmap = new RenderTargetBitmap(pixelWidth, pixelHeight, RenderDpi, RenderDpi, PixelFormats.Pbgra32);
-            bitmap.Render(visual);
-            var encoder = new JpegBitmapEncoder { QualityLevel = 94 };
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using (var stream = new MemoryStream())
-            {
-                encoder.Save(stream);
-                return stream.ToArray();
-            }
+            finally { _activeTextFragments = null; }
+            return new VectorPdfDocumentWriter.Page(drawing, textFragments);
         }
 
         private static void DrawReportHeader(DrawingContext dc, string storeName, string storeAddress,
-            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows, BitmapSource logo)
+            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows, BitmapSource logo, DateTime generatedAt)
         {
+            // Three balanced lanes mirror Android: report data on the left, a protected
+            // 208 px logo lane in the centre, and store metadata on the right.
             var headerRect = new Rect(Margin, HeaderTop, PageWidth - Margin * 2, HeaderCardHeight);
-            dc.DrawRoundedRectangle(Brushes.White, new Pen(Brush(Color.FromRgb(15, 23, 42)), 1.15), headerRect, 7, 7);
-            dc.DrawRoundedRectangle(Brush(Color.FromRgb(253, 230, 138)), null,
-                new Rect(headerRect.X, headerRect.Y, headerRect.Width, 5), 3, 3);
+            dc.DrawRectangle(Brushes.White, FrozenPen(Colors.Black, 1.15), headerRect);
+            var centerX = PageWidth / 2.0;
+            var logoLane = 138.67;
+            var leftRect = new Rect(headerRect.X + 8, headerRect.Y + 9, centerX - logoLane / 2.0 - headerRect.X - 14, headerRect.Height - 18);
+            var rightRect = new Rect(centerX + logoLane / 2.0 + 6, headerRect.Y + 9,
+                headerRect.Right - (centerX + logoLane / 2.0 + 6) - 8, headerRect.Height - 18);
 
-            var innerLeft = headerRect.X + 8;
-            var innerRight = headerRect.Right - 8;
-            var innerTop = headerRect.Y + 11;
+            DrawText(dc, String.IsNullOrWhiteSpace(title) ? "التقرير" : title,
+                new Rect(leftRect.X, leftRect.Y, leftRect.Width, 23), 12.3, true,
+                Color.FromRgb(17, 24, 39), TextAlignment.Center, 1);
+            var sectionUnderline = FrozenPen(Color.FromRgb(32, 32, 32), 1.15);
+            sectionUnderline.Freeze();
+            dc.DrawLine(sectionUnderline, new Point(leftRect.X, leftRect.Y + 23.5), new Point(leftRect.Right, leftRect.Y + 23.5));
+            DrawText(dc, String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle,
+                new Rect(leftRect.X, leftRect.Y + 26, leftRect.Width, 25), 9.2, false,
+                Color.FromRgb(51, 65, 85), TextAlignment.Center, 2);
+            DrawText(dc, "تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                new Rect(leftRect.X, leftRect.Bottom - 36, leftRect.Width, 15), 8.7, false,
+                Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
+            DrawText(dc, "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
+                new Rect(leftRect.X, leftRect.Bottom - 18, leftRect.Width, 15), 8.7, true,
+                Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
 
-            // ═══ الشعار فوق في منتصف الترويسة، ثم قسمان: المحل يميناً والعميل/التقرير يساراً ═══
+            var name = String.IsNullOrWhiteSpace(storeName) ? "مكتبة واتصالات الراشدي" : storeName;
+            DrawText(dc, name, new Rect(rightRect.X, rightRect.Y, rightRect.Width, 23), 12.0, true,
+                Color.FromRgb(17, 24, 39), TextAlignment.Right, 1);
+            dc.DrawLine(sectionUnderline, new Point(rightRect.X, rightRect.Y + 23.5), new Point(rightRect.Right, rightRect.Y + 23.5));
+            DrawText(dc, "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress),
+                new Rect(rightRect.X, rightRect.Y + 26, rightRect.Width, 22), 9.1, false,
+                Color.FromRgb(51, 65, 85), TextAlignment.Right, 2);
+            DrawText(dc, "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone),
+                new Rect(rightRect.X, rightRect.Y + 52, rightRect.Width, 18), 9.1, false,
+                Color.FromRgb(51, 65, 85), TextAlignment.Right, 1);
+            DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
+                new Rect(rightRect.X, rightRect.Bottom - 18, rightRect.Width, 15), 8.7, true,
+                Color.FromRgb(71, 85, 105), TextAlignment.Right, 1);
+
             if (logo != null)
             {
-                var boxSize = 52.0;
+                var boxSize = 125.33;
                 var sourceWidth = Math.Max(1.0, logo.Width);
                 var sourceHeight = Math.Max(1.0, logo.Height);
                 var scale = Math.Min(boxSize / sourceWidth, boxSize / sourceHeight);
                 var drawWidth = sourceWidth * scale;
                 var drawHeight = sourceHeight * scale;
-                dc.DrawImage(logo, new Rect(innerLeft + (innerRight - innerLeft - drawWidth) / 2.0,
-                    innerTop + (boxSize - drawHeight) / 2.0, drawWidth, drawHeight));
+                dc.DrawImage(logo, new Rect(centerX - drawWidth / 2.0,
+                    headerRect.Y + (headerRect.Height - drawHeight) / 2.0, drawWidth, drawHeight));
             }
-
-            var stripTop = innerTop + (logo != null ? 54.0 : 2.0);
-            var stripRect = new Rect(innerLeft, stripTop, innerRight - innerLeft, HeaderStripHeight);
-            dc.DrawRoundedRectangle(Brush(Color.FromRgb(15, 23, 42)), null, stripRect, 4, 4);
-            DrawText(dc, String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
-                new Rect(stripRect.X + 10, stripRect.Y + 2, stripRect.Width - 20, stripRect.Height - 4), 12.5, true,
-                Colors.White, TextAlignment.Center, 1);
-
-            var columnsTop = stripTop + HeaderStripHeight + 5;
-            var columnsHeight = headerRect.Bottom - columnsTop - 5;
-            var gap = 12.0;
-            var columnWidth = (innerRight - innerLeft - gap) / 2.0;
-
-            // يمين الصفحة: بيانات المحل
-            var rightRect = new Rect(innerRight - columnWidth, columnsTop, columnWidth, columnsHeight);
-            DrawColumnBlock(dc, "بيانات المحل", rightRect,
-                new[]
-                {
-                    String.IsNullOrWhiteSpace(storeName) ? "محاسب الراشدي" : storeName,
-                    "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress),
-                    "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone)
-                });
-
-            // يسار الصفحة: العميل/الطرف + عنوان التقرير والفترة
-            var leftRect = new Rect(innerLeft, columnsTop, columnWidth, columnsHeight);
-            var partyLines = SplitPartyMeta(subtitle);
-            var lines = new List<string>();
-            lines.AddRange(partyLines);
-            lines.Add("المستند: " + (String.IsNullOrWhiteSpace(title) ? "تقرير" : title));
-            var summaryText = summary ?? String.Empty;
-            if (String.IsNullOrWhiteSpace(summaryText)) summaryText = "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture);
-            lines.Add(summaryText);
-            DrawColumnBlock(dc, "بيانات الحساب / المستند", leftRect, lines.ToArray());
-
-            DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
-                new Rect(innerLeft, headerRect.Bottom - 13, innerRight - innerLeft, 11), 7.6, false,
-                Color.FromRgb(100, 116, 139), TextAlignment.Center, 1);
+            else
+            {
+                DrawText(dc, "الراشدي", new Rect(centerX - 58, headerRect.Y + 48, 116, 24), 12.0, true,
+                    Color.FromRgb(156, 111, 6), TextAlignment.Center, 1);
+            }
         }
 
         /// <summary>لوحة بيانات صغيرة داخل الترويسة: عنوان ذهبي وسطور مقروءة.</summary>
         private static void DrawColumnBlock(DrawingContext dc, string label, Rect bounds, string[] lines)
         {
             dc.DrawRoundedRectangle(Brush(Color.FromRgb(252, 249, 243)),
-                new Pen(Brush(Color.FromRgb(214, 162, 42)), 0.9), bounds, 5, 5);
+                FrozenPen(Color.FromRgb(214, 162, 42), 0.9), bounds, 5, 5);
             DrawText(dc, label, new Rect(bounds.X + 7, bounds.Y + 3, bounds.Width - 14, 14), 8.6, true,
                 Color.FromRgb(156, 111, 6), TextAlignment.Right, 1);
             var y = bounds.Y + 18.0;
@@ -309,8 +367,13 @@ namespace Rashidi.Accountant.Windows.Services
             var whiteFill = Brushes.White;
             var totalFill = Brush(Color.FromRgb(243, 244, 246));
             var highlightFill = Brush(Color.FromRgb(254, 243, 199));
-            var borderPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.60);
-            var outerPen = new Pen(Brush(Color.FromRgb(0, 0, 0)), 2.20);
+            // Full black rules are deliberate: every cell is separated horizontally and vertically,
+            // including empty cells, to keep the Android-style printed ledger readable.
+            // Android uses 2.4 px inner rules and 3.3 px outer rules on a 1190 px A4 page.
+            // The WPF renderer uses 793.7 DIP, so scale those exact stroke widths by 793.7 / 1190.
+            var borderPen = FrozenPen(Color.FromRgb(0, 0, 0), 1.60);
+            var outerPen = FrozenPen(Color.FromRgb(0, 0, 0), 2.20);
+            borderPen.Freeze(); outerPen.Freeze();
 
             dc.DrawRectangle(headerFill, null, new Rect(tableLeft, tableTop, tableRight - tableLeft, headerHeight));
             for (var i = 0; i < headers.Count; i++)
@@ -356,7 +419,7 @@ namespace Rashidi.Accountant.Windows.Services
 
             var tableBottom = bodyY;
             // Draw all grid rules after the row fills so backgrounds never erase a line.
-            for (var rowLine = 0; rowLine <= rows.Count + (showEmptyMessage ? 0 : 0); rowLine++)
+            for (var rowLine = 0; rowLine <= rows.Count; rowLine++)
             {
                 var y = tableTop + headerHeight + rowLine * rowHeight;
                 if (y > tableBottom + 0.1) break;
@@ -377,14 +440,26 @@ namespace Rashidi.Accountant.Windows.Services
             return tableBottom;
         }
 
+        private static double EstimateSummaryHeight(string summary, double width)
+        {
+            var text = String.IsNullOrWhiteSpace(summary) ? "اكتمل عرض جميع السجلات." : summary;
+            var formatted = new FormattedText(text, ArabicCulture, FlowDirection.RightToLeft,
+                BoldTypeface, 10.0, Brushes.Black);
+            formatted.MaxTextWidth = Math.Max(100.0, width);
+            formatted.MaxTextHeight = PageHeight;
+            formatted.MaxLineCount = 18;
+            formatted.Trimming = TextTrimming.CharacterEllipsis;
+            return Math.Max(64.0, formatted.Height + 20.0);
+        }
+
         private static void DrawSummaryPanel(DrawingContext dc, string summary, double y, double height)
         {
             var rect = new Rect(Margin, y, PageWidth - Margin * 2, height);
             dc.DrawRoundedRectangle(Brush(Color.FromRgb(254, 243, 199)),
-                new Pen(Brush(Color.FromRgb(0, 0, 0)), 1.25), rect, 6, 6);
+                FrozenPen(Color.FromRgb(0, 0, 0), 1.25), rect, 6, 6);
             DrawText(dc, String.IsNullOrWhiteSpace(summary) ? "اكتمل عرض جميع السجلات." : summary,
                 new Rect(rect.X + 12, rect.Y + 8, rect.Width - 24, rect.Height - 16), 10.0, true,
-                Color.FromRgb(17, 24, 39), TextAlignment.Right, 4);
+                Color.FromRgb(17, 24, 39), TextAlignment.Right, 18);
         }
 
         private static void DrawSignaturePanel(DrawingContext dc, double y)
@@ -395,20 +470,20 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 var x = Margin + i * width;
                 var lineY = y + 31;
-                dc.DrawLine(new Pen(Brush(Color.FromRgb(15, 23, 42)), 0.9), new Point(x + 18, lineY), new Point(x + width - 18, lineY));
+                dc.DrawLine(FrozenPen(Color.FromRgb(15, 23, 42), 0.9), new Point(x + 18, lineY), new Point(x + width - 18, lineY));
                 DrawText(dc, labels[i], new Rect(x + 10, y + 38, width - 20, 15), 8.5, true,
                     Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
             }
         }
 
-        private static void DrawFooter(DrawingContext dc, string userName, int pageNumber, int pageCount, int totalRows)
+        private static void DrawFooter(DrawingContext dc, string userName, int pageNumber, int pageCount, int totalRows, DateTime generatedAt)
         {
-            dc.DrawLine(new Pen(Brush(Color.FromRgb(0, 0, 0)), 0.9),
+            dc.DrawLine(FrozenPen(Color.FromRgb(0, 0, 0), 0.9),
                 new Point(Margin, FooterLineY), new Point(PageWidth - Margin, FooterLineY));
             var footer = "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture) +
                 "    •    عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture) +
                 "    •    المستخدم: " + (String.IsNullOrWhiteSpace(userName) ? "غير محدد" : userName) +
-                "    •    تاريخ الإصدار: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                "    •    تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
             DrawText(dc, footer, new Rect(Margin, FooterY, PageWidth - Margin * 2, 16), 8.0, false,
                 Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
             DrawText(dc, "تم إنشاء المستند من محاسب الراشدي", new Rect(Margin, FooterY + 16, PageWidth - Margin * 2, 13), 7.5, false,
@@ -422,10 +497,10 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 var header = (headers[i] ?? String.Empty).Trim();
                 double weight;
-                if (header == "م" || header == "#" || header == "رقم تسلسلي") weight = 0.58;
-                else if (ContainsAny(header, "البيان", "التفاصيل", "الوصف", "الصنف", "الحساب", "الاسم", "الطرف", "البند", "العميل", "المورد", "الملاحظات", "المنتج")) weight = 2.35;
+                if (header == "م" || header == "#" || header == "رقم تسلسلي") weight = 0.55;
+                else if (ContainsAny(header, "البيان", "التفاصيل", "الوصف", "الصنف", "الحساب", "الاسم", "الطرف", "البند", "العميل", "المورد", "الملاحظات", "المنتج")) weight = 2.45;
                 else if (ContainsAny(header, "التاريخ", "الوقت", "المرجع", "الرقم", "الكمية", "الهاتف")) weight = 1.05;
-                else if (headers.Count <= 3 && i == 0) weight = 2.0;
+                else if (headers.Count <= 3 && i == 0) weight = 2.2;
                 else weight = 1.30;
                 weights.Add(weight);
             }
@@ -444,7 +519,7 @@ namespace Rashidi.Accountant.Windows.Services
         private static bool IsCenterAlignedCell(string header, string value)
         {
             var h = (header ?? String.Empty).Trim();
-            if (h == "م" || h == "#" || ContainsAny(h, "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "عليه", "القيمة", "العدد", "الهاتف", "الحالة"))
+            if (h == "م" || h == "#" || ContainsAny(h, "التاريخ", "الوقت", "الكمية", "السعر", "الإجمالي", "التكلفة", "الرصيد", "له", "لـه", "عليه", "عليـه", "القيمة", "العدد", "الهاتف", "الحالة"))
                 return true;
             var text = (value ?? String.Empty).Trim();
             return text == "-" || text == "★" || text == "=" || (text.Length > 0 && text.All(ch => Char.IsDigit(ch) || ".,-+/() %:".IndexOf(ch) >= 0));
@@ -452,29 +527,36 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static double HeaderFontSize(int count)
         {
-            return count >= 13 ? 10.0 : count >= 9 ? 11.0 : 11.6;
+            return count >= 13 ? 10.2 : count >= 9 ? 11.0 : 12.0;
         }
 
         private static double BodyFontSize(int count)
         {
-            return count >= 13 ? 9.4 : count >= 9 ? 10.4 : 11.2;
+            return count >= 13 ? 9.8 : count >= 9 ? 10.7 : 11.6;
         }
 
         private static void DrawCellText(DrawingContext dc, string value, Rect bounds, double size,
             bool bold, Color color, TextAlignment alignment, int maxLines)
         {
             if (String.IsNullOrWhiteSpace(value)) return;
+            var brush = Brush(color);
             var formatted = new FormattedText(value, ArabicCulture, FlowDirection.RightToLeft,
-                bold ? BoldTypeface : RegularTypeface, size, new SolidColorBrush(color));
+                bold ? BoldTypeface : RegularTypeface, size, brush);
             formatted.MaxTextWidth = Math.Max(8, bounds.Width);
             formatted.MaxTextHeight = Math.Max(6, bounds.Height);
             formatted.MaxLineCount = Math.Max(1, maxLines);
             formatted.TextAlignment = alignment;
-            formatted.Trimming = TextTrimming.None; // العربية تُلتف على سطرين بدل قطع النص بنقاط
-            dc.PushClip(new RectangleGeometry(bounds));
+            // Android's table cells keep at most two visual lines and end the second line
+            // with an ellipsis. CharacterEllipsis is important here: None silently clips
+            // long Arabic labels when a narrow column wraps beyond the allowed row height.
+            formatted.Trimming = maxLines > 1 ? TextTrimming.CharacterEllipsis : TextTrimming.None;
             var top = bounds.Y + Math.Max(0, (bounds.Height - formatted.Height) / 2d);
-            dc.DrawText(formatted, new Point(bounds.X, top));
+            var glyphGeometry = formatted.BuildGeometry(new Point(bounds.X, top));
+            dc.PushClip(new RectangleGeometry(bounds));
+            dc.DrawGeometry(brush, null, glyphGeometry);
             dc.Pop();
+            if (_activeTextFragments != null)
+                _activeTextFragments.Add(new VectorPdfDocumentWriter.TextFragment(value, bounds.X, top + formatted.Baseline, size));
         }
 
         private static void DrawText(DrawingContext dc, string value, Rect bounds, double size,
@@ -493,10 +575,18 @@ namespace Rashidi.Accountant.Windows.Services
         {
             if (String.IsNullOrWhiteSpace(dataUrl)) return null;
             var marker = dataUrl.IndexOf("base64,", StringComparison.OrdinalIgnoreCase);
-            if (marker < 0) return null;
+            if (marker < 0 || dataUrl.Length - marker - 7 > 4 * 1024 * 1024) return null;
             try
             {
                 var bytes = Convert.FromBase64String(dataUrl.Substring(marker + 7));
+                if (bytes.Length == 0 || bytes.Length > 3 * 1024 * 1024) return null;
+                using (var probe = new MemoryStream(bytes, false))
+                {
+                    var decoder = BitmapDecoder.Create(probe, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    if (decoder.Frames.Count == 0 || decoder.Frames[0].PixelWidth < 1 || decoder.Frames[0].PixelHeight < 1 ||
+                        decoder.Frames[0].PixelWidth > 5000 || decoder.Frames[0].PixelHeight > 5000 ||
+                        (long)decoder.Frames[0].PixelWidth * decoder.Frames[0].PixelHeight > 16000000L) return null;
+                }
                 var image = new BitmapImage();
                 using (var stream = new MemoryStream(bytes))
                 {
@@ -505,72 +595,53 @@ namespace Rashidi.Accountant.Windows.Services
                 }
                 return image;
             }
-            catch { return null; }
-        }
-
-        private static SolidColorBrush Brush(Color color) { return new SolidColorBrush(color); }
-
-        private static void WritePdf(string path, int pageCount, Func<int, byte[]> renderPage)
-        {
-            if (pageCount < 1 || renderPage == null) throw new InvalidOperationException("لا توجد صفحات لتصديرها.");
-            var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
-            var objectCount = 2 + pageCount * 3;
-            var offsets = new long[objectCount + 1];
-            var pixelWidth = (int)Math.Ceiling(PageWidth * RenderDpi / 96d);
-            var pixelHeight = (int)Math.Ceiling(PageHeight * RenderDpi / 96d);
-            using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            catch (Exception ex)
             {
-                WriteAscii(file, "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-                WriteObject(file, offsets, 1, "<< /Type /Catalog /Pages 2 0 R >>");
-                var kids = new StringBuilder();
-                for (var i = 0; i < pageCount; i++) kids.Append(3 + i * 3).Append(" 0 R ");
-                WriteObject(file, offsets, 2, "<< /Type /Pages /Kids [" + kids + "] /Count " + pageCount.ToString(CultureInfo.InvariantCulture) + " >>");
-
-                // Render one page at a time: memory remains bounded for the required x86 target.
-                for (var i = 0; i < pageCount; i++)
-                {
-                    var pageObject = 3 + i * 3;
-                    var imageObject = pageObject + 1;
-                    var contentObject = pageObject + 2;
-                    WriteObject(file, offsets, pageObject,
-                        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 " + imageObject.ToString(CultureInfo.InvariantCulture) + " 0 R >> >> /Contents " + contentObject.ToString(CultureInfo.InvariantCulture) + " 0 R >>");
-
-                    var image = renderPage(i);
-                    if (image == null || image.Length == 0) throw new InvalidDataException("تعذر رسم صفحة PDF رقم " + (i + 1).ToString(CultureInfo.InvariantCulture));
-                    offsets[imageObject] = file.Position;
-                    WriteAscii(file, imageObject.ToString(CultureInfo.InvariantCulture) + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " +
-                        pixelWidth.ToString(CultureInfo.InvariantCulture) + " /Height " + pixelHeight.ToString(CultureInfo.InvariantCulture) +
-                        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + image.Length.ToString(CultureInfo.InvariantCulture) + " >>\nstream\n");
-                    file.Write(image, 0, image.Length);
-                    WriteAscii(file, "\nendstream\nendobj\n");
-
-                    var content = Encoding.ASCII.GetBytes("q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n");
-                    offsets[contentObject] = file.Position;
-                    WriteAscii(file, contentObject.ToString(CultureInfo.InvariantCulture) + " 0 obj\n<< /Length " + content.Length.ToString(CultureInfo.InvariantCulture) + " >>\nstream\n");
-                    file.Write(content, 0, content.Length);
-                    WriteAscii(file, "endstream\nendobj\n");
-                }
-
-                var xrefOffset = file.Position;
-                WriteAscii(file, "xref\n0 " + (objectCount + 1).ToString(CultureInfo.InvariantCulture) + "\n");
-                WriteAscii(file, "0000000000 65535 f \n");
-                for (var i = 1; i <= objectCount; i++)
-                    WriteAscii(file, offsets[i].ToString("0000000000", CultureInfo.InvariantCulture) + " 00000 n \n");
-                WriteAscii(file, "trailer\n<< /Size " + (objectCount + 1).ToString(CultureInfo.InvariantCulture) + " /Root 1 0 R >>\nstartxref\n" + xrefOffset.ToString(CultureInfo.InvariantCulture) + "\n%%EOF\n");
+                System.Diagnostics.Debug.WriteLine("PDF logo decode warning: " + ex.GetType().Name + ": " + ex.Message);
+                return null;
             }
         }
 
-        private static void WriteObject(Stream stream, long[] offsets, int objectNumber, string body)
+        private static BitmapSource CreateFallbackLogo()
         {
-            offsets[objectNumber] = stream.Position;
-            WriteAscii(stream, objectNumber.ToString(CultureInfo.InvariantCulture) + " 0 obj\n" + body + "\nendobj\n");
+            const int width = 360;
+            const int height = 132;
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var gold = new SolidColorBrush(Color.FromRgb(190, 142, 29));
+                var dark = new SolidColorBrush(Color.FromRgb(30, 42, 56));
+                gold.Freeze(); dark.Freeze();
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(255, 250, 235)), null, new Rect(2, 2, width - 4, height - 4), 18, 18);
+                dc.DrawRoundedRectangle(null, new Pen(gold, 4), new Rect(4, 4, width - 8, height - 8), 16, 16);
+                dc.DrawEllipse(gold, null, new Point(66, 66), 37, 37);
+                dc.DrawEllipse(dark, null, new Point(66, 66), 25, 25);
+                dc.DrawText(new FormattedText("ر", CultureInfo.GetCultureInfo("ar"), FlowDirection.RightToLeft,
+                    new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 31, Brushes.White), new Point(53, 42));
+                dc.DrawText(new FormattedText("محاسب الراشدي", CultureInfo.GetCultureInfo("ar"), FlowDirection.RightToLeft,
+                    new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 29, dark), new Point(116, 42));
+                dc.DrawText(new FormattedText("نظام المحاسبة وإدارة المخزون", CultureInfo.GetCultureInfo("ar"), FlowDirection.RightToLeft,
+                    new Typeface(new FontFamily("Arial"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 15, gold), new Point(122, 82));
+            }
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+            return bitmap;
         }
 
-        private static void WriteAscii(Stream stream, string value)
+        private static SolidColorBrush Brush(Color color) { var b = new SolidColorBrush(color); b.Freeze(); return b; }
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Pen> PenCache =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, Pen>(StringComparer.Ordinal);
+        private static Pen FrozenPen(Color color, double thickness)
         {
-            var bytes = Encoding.ASCII.GetBytes(value);
-            stream.Write(bytes, 0, bytes.Length);
+            var key = color.ToString() + ":" + thickness.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            return PenCache.GetOrAdd(key, _ =>
+            {
+                var pen = new Pen(Brush(color), thickness);
+                pen.Freeze();
+                return pen;
+            });
         }
+
     }
 }

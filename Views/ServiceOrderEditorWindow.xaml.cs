@@ -83,7 +83,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
 
         private static string Money(JToken token) { return MoneyValue(token).ToString("0.##", CultureInfo.InvariantCulture); }
-        private static double MoneyValue(JToken token) { double value; return Double.TryParse(token == null ? "0" : token.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ? value : 0d; }
+        private static double MoneyValue(JToken token) { return MoneyMath.Safe(token); }
         private static void SelectComboByContent(ComboBox combo, string value)
         {
             foreach (ComboBoxItem item in combo.Items) if (String.Equals(item.Content == null ? "" : item.Content.ToString(), value ?? "", StringComparison.OrdinalIgnoreCase)) { combo.SelectedItem = item; return; }
@@ -104,7 +104,8 @@ namespace Rashidi.Accountant.Windows.Views
             if (txtPrice == null || txtQty == null || txtTotal == null) return;
             double price, qty;
             if (MoneyMath.TryParseDoubleInput(txtPrice.Text, out price) &&
-                MoneyMath.TryParseDoubleInput(txtQty.Text, out qty))
+                MoneyMath.TryParseDoubleInput(txtQty.Text, out qty) &&
+                !Double.IsNaN(price) && !Double.IsInfinity(price) && !Double.IsNaN(qty) && !Double.IsInfinity(qty) && !Double.IsInfinity(price * qty))
                 txtTotal.Text = Math.Round(price * qty, 2, MidpointRounding.AwayFromZero).ToString("N2", CultureInfo.InvariantCulture);
             else txtTotal.Text = "0.00";
         }
@@ -138,7 +139,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (button == null)
             {
                 var current = source as DependencyObject;
-                while (current != null && !(current is Button)) current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+                while (current != null && !(current is Button) && (current is System.Windows.Media.Visual || current is System.Windows.Media.Media3D.Visual3D)) current = System.Windows.Media.VisualTreeHelper.GetParent(current);
                 button = current as Button;
             }
             if (button == null) return;
@@ -154,8 +155,9 @@ namespace Rashidi.Accountant.Windows.Views
             try
             {
                 double price; int qty;
-                if (!MoneyMath.TryParseDoubleInput(txtPrice.Text, out price) || price < 0) throw new InvalidOperationException("أدخل سعراً صحيحاً غير سالب.");
+                if (!MoneyMath.TryParseDoubleInput(txtPrice.Text, out price) || Double.IsNaN(price) || Double.IsInfinity(price) || price < 0) throw new InvalidOperationException("أدخل سعراً صحيحاً غير سالب.");
                 if (!MoneyMath.TryParseIntInput(txtQty.Text, out qty) || qty < 1) throw new InvalidOperationException("الكمية يجب أن تكون واحداً أو أكثر.");
+                if (Double.IsNaN(price * qty) || Double.IsInfinity(price * qty)) throw new InvalidOperationException("إجمالي الطلب خارج النطاق الرقمي الصالح.");
                 if (String.IsNullOrWhiteSpace(txtCustomer.Text) || String.IsNullOrWhiteSpace(txtTitle.Text)) throw new InvalidOperationException("اسم العميل ووصف الخدمة مطلوبان.");
                 var lockType = rbPin.IsChecked == true ? "pin" : rbPattern.IsChecked == true ? "pattern" : "none";
                 if (lockType == "pin" && String.IsNullOrWhiteSpace(txtPin.Password)) throw new InvalidOperationException("أدخل رمز PIN أو اختر بدون قفل.");
@@ -171,7 +173,8 @@ namespace Rashidi.Accountant.Windows.Views
                 Order["price"] = price; Order["qty"] = qty; Order["total"] = Math.Round(price * qty, 2, MidpointRounding.AwayFromZero);
                 Order["lockType"] = lockType; Order["lockPattern"] = lockType == "pattern" ? new JArray(_pattern) : new JArray();
                 Order["lockPin"] = lockType == "pin" ? txtPin.Password : String.Empty; Order["status"] = status;
-                if (status == "delivered" && String.IsNullOrWhiteSpace((string)Order["deliveredDate"])) Order["deliveredDate"] = date;
+                if (status == "delivered" && String.IsNullOrWhiteSpace((string)Order["deliveredDate"]))
+                    Order["deliveredDate"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 Order["notes"] = txtNotes.Text.Trim(); Order["isArchived"] = false; Order["isDeleted"] = false; Order["updatedAt"] = now;
                 DialogResult = true;
             }

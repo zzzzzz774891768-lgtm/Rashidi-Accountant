@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Newtonsoft.Json.Linq;
@@ -111,7 +112,9 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private void RefreshList()
         {
-            var defaultId = (string)_workspace.ReadStore()["defaultWarehouseId"] ?? "WH-MAIN";
+            var store = _workspace.ReadStore();
+            var defaultId = (string)store["defaultWarehouseId"];
+            if (String.IsNullOrWhiteSpace(defaultId)) defaultId = "WH-MAIN";
             var items = _workspace.ReadCollection("warehouses").Where(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived"))
                 .Select(x => new WarehouseItem { Id = S(x, "id"), Name = S(x, "name", S(x, "id")), Location = S(x, "location"), IsDefault = S(x, "id") == defaultId })
                 .OrderByDescending(x => x.IsDefault).ThenBy(x => x.Name).ToList();
@@ -127,7 +130,22 @@ namespace Rashidi.Accountant.Windows.Views
             try
             {
                 var id = current == null ? "WH-" + Guid.NewGuid().ToString("N").Substring(0, 10).ToUpperInvariant() : current.Id;
-                _workspace.SaveWarehouse(new JObject { ["id"] = id, ["name"] = dialog.WarehouseName, ["location"] = dialog.Location, ["isDefault"] = current != null && current.IsDefault, ["isDeleted"] = false });
+                JObject warehouse;
+                if (current == null) warehouse = new JObject { ["id"] = id, ["createdAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ["isArchived"] = false, ["isDeleted"] = false };
+                else
+                {
+                    var existing = _workspace.ReadCollection("warehouses").FirstOrDefault(x => String.Equals(S(x, "id"), id, StringComparison.Ordinal));
+                    if (existing == null || MoneyMath.B(existing, "isDeleted") || MoneyMath.B(existing, "isArchived"))
+                        throw new InvalidOperationException("تغيرت حالة المخزن؛ حدّث القائمة ثم أعد المحاولة.");
+                    warehouse = (JObject)existing.DeepClone();
+                }
+                warehouse["id"] = id;
+                warehouse["name"] = dialog.WarehouseName;
+                warehouse["location"] = dialog.Location;
+                warehouse["isDefault"] = current != null && current.IsDefault;
+                warehouse["isDeleted"] = false;
+                warehouse["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                _workspace.SaveWarehouse(warehouse);
                 RefreshList(); SetStatus("تم حفظ المخزن.");
             }
             catch (Exception ex) { SetStatus(ex.Message); }
@@ -146,10 +164,20 @@ namespace Rashidi.Accountant.Windows.Views
             try { _workspace.DeleteWarehouse(Selected.Id); RefreshList(); SetStatus("تم حذف المخزن."); }
             catch (Exception ex) { SetStatus(ex.Message); }
         }
-        private void Transfer()
+        private bool _transferLoading;
+        private async void Transfer()
         {
-            var dialog = new WarehouseTransferWindow(_workspace, _userName) { Owner = this };
-            if (dialog.ShowDialog() == true) { RefreshList(); SetStatus("تم التحويل المخزني."); }
+            if (_transferLoading) return;
+            _transferLoading = true;
+            try
+            {
+                var data = await Task.Run(() => new { Products = _workspace.ReadCollection("products"), Warehouses = _workspace.ReadCollection("warehouses") });
+                if (!IsLoaded) return;
+                var dialog = new WarehouseTransferWindow(_workspace, _userName, data.Products, data.Warehouses) { Owner = this };
+                if (dialog.ShowDialog() == true) { RefreshList(); SetStatus("تم التحويل المخزني."); }
+            }
+            catch (Exception ex) { SetStatus("تعذر تجهيز بيانات التحويل: " + ex.Message); }
+            finally { _transferLoading = false; }
         }
         private void SetStatus(string text) { _status.Text = text; }
         private static string S(JObject x, string key, string fallback = "") { return x == null || x[key] == null ? fallback : x[key].ToString(); }
@@ -183,34 +211,54 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly AccountingWorkspaceService _workspace;
         private readonly string _userName;
         private readonly ComboBox _product; private readonly ComboBox _from; private readonly ComboBox _to; private readonly TextBox _quantity;
+        private readonly Button _saveButton;
+        private bool _saveRunning;
+        private bool _closed;
         public WarehouseTransferWindow(AccountingWorkspaceService workspace) : this(workspace, Environment.UserName) { }
         public WarehouseTransferWindow(AccountingWorkspaceService workspace, string userName)
+            : this(workspace, userName, workspace == null ? null : workspace.ReadCollection("products"), workspace == null ? null : workspace.ReadCollection("warehouses")) { }
+        public WarehouseTransferWindow(AccountingWorkspaceService workspace, string userName,
+            IEnumerable<JObject> productRows, IEnumerable<JObject> warehouseRows)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace"); _userName = userName ?? String.Empty;
+            Closed += (s, e) => { _closed = true; };
             Title = "تحويل مخزني بين مخزنين"; Width = 520; Height = 380; MinWidth = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner; FlowDirection = FlowDirection.RightToLeft;
             var root = new Grid { Margin = new Thickness(16) }; for (var i = 0; i < 6; i++) root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _product = AddCombo(root, 0, "الصنف"); _from = AddCombo(root, 1, "من مخزن"); _to = AddCombo(root, 2, "إلى مخزن"); _quantity = AddText(root, 3, "الكمية");
             var note = new TextBlock { Text = "التحويل لا يغيّر قيمة المخزون الإجمالية أو متوسط التكلفة؛ يسجل حركة إخراج وإدخال.", TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(3, 8, 3, 8) }; Grid.SetRow(note, 4); root.Children.Add(note);
             var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
-            var save = new Button { Content = "اعتماد التحويل", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(3) }; save.Click += Save;
-            var cancel = new Button { Content = "إلغاء", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(3) }; cancel.Click += delegate { DialogResult = false; };
-            panel.Children.Add(save); panel.Children.Add(cancel); Grid.SetRow(panel, 5); root.Children.Add(panel); Content = root;
-            var products = _workspace.ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived") && !MoneyMath.B(p, "isComposite"))
+            _saveButton = new Button { Content = "اعتماد التحويل", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(3) }; _saveButton.Click += Save;
+            var cancel = new Button { Content = "إلغاء", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(3) }; cancel.Click += delegate { if (_saveRunning) return; if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; Close(); };
+            panel.Children.Add(_saveButton); panel.Children.Add(cancel); Grid.SetRow(panel, 5); root.Children.Add(panel); Content = root;
+            var products = (productRows ?? Enumerable.Empty<JObject>()).Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived") && !MoneyMath.B(p, "isComposite"))
                 .Select(p => new Choice(S(p, "id"), S(p, "name") + " • " + S(p, "code"))).OrderBy(x => x.Name).ToList();
-            var warehouses = _workspace.ReadCollection("warehouses").Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"))
+            var warehouses = (warehouseRows ?? Enumerable.Empty<JObject>()).Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived"))
                 .Select(w => new Choice(S(w, "id"), S(w, "name", S(w, "id")))).ToList();
             _product.ItemsSource = products; _product.DisplayMemberPath = "Name"; _product.SelectedValuePath = "Id";
             _from.ItemsSource = warehouses; _from.DisplayMemberPath = "Name"; _from.SelectedValuePath = "Id";
             _to.ItemsSource = warehouses; _to.DisplayMemberPath = "Name"; _to.SelectedValuePath = "Id";
             if (warehouses.Count > 0) { _from.SelectedIndex = 0; _to.SelectedIndex = warehouses.Count > 1 ? 1 : 0; }
             if (products.Count > 0) _product.SelectedIndex = 0;
+            _saveButton.IsEnabled = products.Count > 0 && warehouses.Count > 1;
         }
-        private void Save(object sender, RoutedEventArgs e)
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (_saveRunning) { e.Cancel = true; return; } base.OnClosing(e); }
+        private async void Save(object sender, RoutedEventArgs e)
         {
-            double qty; if (!MoneyMath.TryParseDoubleInput(_quantity.Text, out qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
+            if (_saveRunning || _closed || !IsLoaded) return;
+            double qty; if (!MoneyMath.TryParseDoubleInput(_quantity.Text, out qty) || Double.IsNaN(qty) || Double.IsInfinity(qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
             if (_product.SelectedValue == null || _from.SelectedValue == null || _to.SelectedValue == null) { MessageBox.Show("اختر الصنف والمخزنين."); return; }
-            try { _workspace.TransferProductStock(_product.SelectedValue.ToString(), _from.SelectedValue.ToString(), _to.SelectedValue.ToString(), qty, _userName); DialogResult = true; }
+            if (String.Equals(_from.SelectedValue.ToString(), _to.SelectedValue.ToString(), StringComparison.Ordinal)) { MessageBox.Show("اختر مخزنين مختلفين."); return; }
+            _saveRunning = true; _saveButton.IsEnabled = false;
+            try
+            {
+                await _workspace.TransferProductStockAsync(_product.SelectedValue.ToString(), _from.SelectedValue.ToString(), _to.SelectedValue.ToString(), qty, _userName);
+                if (_closed || !IsLoaded) return;
+                _saveRunning = false;
+                if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
+                else Close();
+            }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر التحويل", ex, "تعذر التحويل. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            finally { _saveRunning = false; if (IsLoaded) _saveButton.IsEnabled = _product.Items.Count > 0 && _from.Items.Count > 1; }
         }
         private static ComboBox AddCombo(Grid grid, int row, string label)
         {

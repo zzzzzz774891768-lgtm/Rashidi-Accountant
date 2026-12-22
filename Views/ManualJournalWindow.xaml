@@ -20,7 +20,7 @@
         </Border>
         <DockPanel Grid.Row="2" Margin="0,14,0,0">
             <Button DockPanel.Dock="Left" Content="إلغاء" Click="Cancel_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Padding="16,7"/>
-            <Button Content="التحقق والحفظ" Click="Save_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}" Padding="18,7" FontWeight="Bold"/>
+            <Button x:Name="btnSave" Content="التحقق والحفظ" Click="Save_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}" Padding="18,7" FontWeight="Bold"/>
         </DockPanel>
     </Grid>
 </Window>

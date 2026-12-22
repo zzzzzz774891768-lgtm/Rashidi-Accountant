@@ -70,7 +70,7 @@ require("Return engine checks remaining returnable quantities", "maxReturnable" 
 require("Return engine updates returnedQuantities and return state", "returnedQuantities" in returns and "partially_returned" in returns and "returned" in returns)
 require("Return engine validates stock, journal balance and daily-service protection", "رصيد المخزون الحالي غير كافٍ" in returns and "ValidateJournalLinesBalanced" in returns and "فاتورة خدمات اليوم" in returns)
 require("Return posting uses device local date while updatedAt remains UTC", 'DateTime.Today.ToString("yyyy-MM-dd"' in returns and 'DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()' in returns)
-require("Service re-reads the live invoice before processing a return", "currentInvoice = ReadCollection(\"invoices\")" in service and "InvoiceReturnEngine.Build(currentInvoice" in service)
+require("Service re-reads the live invoice in a coherent snapshot before processing a return", 'ReadWorkspaceSnapshot("invoices", "accounts", "products", "stockMovements", "transactions", "dailyClosings")' in service and 'snapshot["invoices"].FirstOrDefault' in service and "InvoiceReturnEngine.Build(currentInvoice" in service)
 require("Invoice edit rejects a missing/deleted original invoice", "الفاتورة المطلوب تعديلها غير موجودة أو محذوفة" in engine)
 require("Invoice edit rejects already-returned invoices and later inventory activity", "لا يمكن تعديل فاتورة لها مرتجعات مسجلة" in engine and "EnsureNoLaterActivity(oldInvoice" in engine)
 
@@ -91,7 +91,7 @@ require("Invoice list has date, payment and unpaid/paid filters", "dpFrom" in vi
 require("Invoice list has all required financial columns", all(k in view for k in ["Reference", "Date", "Time", "PaymentMethod", "ItemCount", "Subtotal", "Discount", "Tax", "Total", "PaidAmount", "RemainingAmount", "Status"]))
 require("Invoice list footer summary is bound", "SetSummary" in view_cs and "txtSummary" in view)
 require("Quotation mode hides payment-specific filters and columns", "SetQuotationMode" in view_cs and "colPaymentMethod.Visibility" in view_cs and "colPaid.Visibility" in view_cs)
-require("List filtering supports item-name search through stored invoice JSON", "kv.Value" in main and "_invoiceStatusFilter == \"unpaid\"" in main)
+require("Background invoice filtering still searches item names in stored JSON and applies unpaid status", "ContainsIgnoreCase(kv.Value, query)" in main and 'request.InvoiceStatusFilter == "unpaid"' in main)
 require("Edit/delete permissions derive from selected invoice kind and protection flags", "CanEditInvoiceRecord" in main and "CanDeleteInvoiceRecord" in main and "InvoiceHasReturns" in main)
 require("Daily service invoice is protected in UI and engine", "isProgrammingAndPrintingDailyInvoiceV31" in main and "فاتورة البرمجة والطباعة اليومية محمية" in engine)
 

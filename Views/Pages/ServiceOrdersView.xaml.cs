@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace Rashidi.Accountant.Windows.Views.Pages
 {
@@ -14,9 +15,15 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler DailyInvoiceRequested;
         public event Action<string> StatusRequested;
         public event Action<string, string> FilterRequested;
+        private readonly DispatcherTimer _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         public event EventHandler PhoneProgrammingRequested;
 
-        public ServiceOrdersView() { InitializeComponent(); }
+        public ServiceOrdersView()
+        {
+            InitializeComponent();
+            _searchDebounce.Tick += (s, e) => { _searchDebounce.Stop(); FilterRequested?.Invoke("search", txtSearch == null ? String.Empty : txtSearch.Text); };
+            Unloaded += (s, e) => _searchDebounce.Stop();
+        }
 
         public void SetSummary(int count, double total)
         {
@@ -40,7 +47,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         }
         private void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
-            FilterRequested?.Invoke("search", txtSearch == null ? String.Empty : txtSearch.Text);
+            _searchDebounce.Stop();
+            _searchDebounce.Start();
         }
     }
 }

@@ -29,25 +29,33 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         {
             return date.HasValue ? date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : String.Empty;
         }
+        private bool _accessAllowed = true;
         private void DateRange_Changed(object sender, SelectionChangedEventArgs e)
         {
-            if (_settingDates) return;
+            if (_settingDates || !_accessAllowed) return;
             var handler = DateRangeChanged;
             if (handler != null) handler(FromDate, ToDate);
         }
         private void QuickDate_Click(object sender, RoutedEventArgs e)
         {
+            if (!_accessAllowed) return;
             var button = sender as Button;
             var tag = button == null || button.Tag == null ? "today" : button.Tag.ToString();
             var today = DateTime.Today;
-            DateTime from = today;
-            if (tag == "week")
+            DateTime? from = today;
+            DateTime? to = today;
+            if (tag == "yesterday") { from = today.AddDays(-1); to = today.AddDays(-1); }
+            else if (tag == "week") { from = today.AddDays(-6); }
+            else if (tag == "month") { from = new DateTime(today.Year, today.Month, 1); }
+            else if (tag == "last_month")
             {
-                var offset = ((int)today.DayOfWeek + 6) % 7;
-                from = today.AddDays(-offset);
+                var firstThis = new DateTime(today.Year, today.Month, 1);
+                from = firstThis.AddMonths(-1);
+                to = firstThis.AddDays(-1);
             }
-            else if (tag == "month") from = new DateTime(today.Year, today.Month, 1);
-            SetDateRange(from, today);
+            else if (tag == "year") { from = new DateTime(today.Year, 1, 1); }
+            else if (tag == "all") { from = null; to = null; }
+            SetDateRange(from, to);
             var handler = DateRangeChanged;
             if (handler != null) handler(FromDate, ToDate);
         }
@@ -56,6 +64,19 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var handler = OpenReportsRequested;
             if (handler != null) handler(this, EventArgs.Empty);
         }
+        public void SetAccessAllowed(bool allowed)
+        {
+            _accessAllowed = allowed;
+            dpFrom.IsEnabled = allowed;
+            dpTo.IsEnabled = allowed;
+            gridRecords.IsEnabled = allowed;
+            if (!allowed)
+            {
+                gridRecords.ItemsSource = null;
+                SetMetrics("—", "—", "—", "—", "—", "—", "تم سحب صلاحية عرض الإحصائيات.");
+            }
+        }
+
         public void SetMetrics(string sales, string profit, string purchases, string expenses, string liquidity, string inventory, string summary)
         {
             txtSalesMetric.Text = sales ?? "—";

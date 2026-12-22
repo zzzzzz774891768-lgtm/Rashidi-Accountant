@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -58,12 +58,13 @@ namespace Rashidi.Accountant.Windows.Domain
             {
                 var report = Build("customers", "2000-01-01", toText, accountList, transactionList, invoiceList, productList, movementList, serviceList, printingList, store, dailyClosings);
                 var rows = report.Rows ?? new List<CloudRow>();
-                var debtors = rows.Where(x => Parse(x.Total) > 0.005d).OrderByDescending(x => Parse(x.Total)).Take(8).ToList();
-                var creditors = rows.Where(x => Parse(x.Total) < -0.005d).OrderBy(x => Parse(x.Total)).Take(8).ToList();
+                rows = rows.Where(x => x != null && !String.Equals(x.Status, "deleted", StringComparison.OrdinalIgnoreCase)).ToList();
+                var debtors = rows.Where(x => Parse(x.Total) < -0.005d).OrderBy(x => Parse(x.Total)).Take(8).ToList();
+                var creditors = rows.Where(x => Parse(x.Total) > 0.005d).OrderByDescending(x => Parse(x.Total)).Take(8).ToList();
                 return "أرصدة حسابات العملاء حتى " + toText + ":\n" +
                     "عدد حسابات العملاء: " + rows.Count.ToString(CultureInfo.InvariantCulture) + "\n" +
-                    "مبالغ مستحقة لنا لدى العملاء: " + F(rows.Where(x => Parse(x.Total) > 0).Sum(x => Parse(x.Total))) + Currency(store) + "\n" +
-                    "مبالغ مستحقة علينا: " + F(Math.Abs(rows.Where(x => Parse(x.Total) < 0).Sum(x => Parse(x.Total)))) + Currency(store) + "\n" +
+                    "مبالغ مستحقة لنا لدى العملاء: " + F(rows.Where(x => Parse(x.Total) < -0.005d).Sum(x => Math.Abs(Parse(x.Total)))) + Currency(store) + "\n" +
+                    "مبالغ مستحقة علينا: " + F(rows.Where(x => Parse(x.Total) > 0.005d).Sum(x => Parse(x.Total))) + Currency(store) + "\n" +
                     "أكبر المبالغ المستحقة لنا لدى العملاء:\n" + FormatRows(debtors) + "\n" +
                     (creditors.Count > 0 ? "أكبر المبالغ المستحقة للعملاء لدينا:\n" + FormatRows(creditors) : String.Empty) +
                     "\nالأرصدة معروضة بصيغة ما لنا وما علينا؛ راجع كشف الحساب قبل التسوية.";
@@ -93,11 +94,11 @@ namespace Rashidi.Accountant.Windows.Domain
             }
             if (HasAny(question, "برمجه", "برمجة", "صيانه", "صيانة", "طباعه", "طباعة", "تصوير"))
             {
-                var delivered = serviceList.Where(x => Active(x) && S(x, "status") == "delivered" && InRange(S(x, "deliveredDate", S(x, "date")), fromText, toText)).ToList();
+                var delivered = serviceList.Where(x => { var dd = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(x, "deliveredDate")); if (dd.Length != 10) dd = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(x, "date")); return Active(x) && S(x, "status") == "delivered" && dd.Length == 10 && InRange(dd, fromText, toText); }).ToList();
                 var printRows = printingList.Where(x => Active(x) && InRange(S(x, "date"), fromText, toText)).ToList();
                 return "خدمات البرمجة والطباعة للفترة " + periodLabel + ":\n" +
                     "طلبات تمت تسليمها: " + delivered.Count.ToString(CultureInfo.InvariantCulture) + "\n" +
-                    "إجمالي طلبات التسليم المسجلة: " + F(delivered.Sum(x => D(x, "total"))) + Currency(store) + "\n" +
+                    "إجمالي طلبات التسليم المسجلة: " + F(delivered.Sum(x => D(x, "price") * Math.Max(1d, Math.Min(1000000000d, Math.Round(D(x, "qty")))))) + Currency(store) + "\n" +
                     "عمليات الطباعة والتصوير: " + printRows.Count.ToString(CultureInfo.InvariantCulture) + "\n" +
                     "دخل الطباعة المسجل: " + F(printRows.Sum(x => D(x, "price"))) + Currency(store) + "\n" +
                     "ملاحظة: قيمة الأوراق للتوثيق فقط؛ دخل العملية يُقرأ من price ولا يُضرب في paperCount.";
@@ -128,12 +129,16 @@ namespace Rashidi.Accountant.Windows.Domain
             if (rows == null || rows.Count == 0) return "لا توجد سجلات في النطاق المحدد.";
             return String.Join("\n", rows.Select((x, i) => (i + 1).ToString(CultureInfo.InvariantCulture) + ". " + x.Name + " — " + x.Total + " " + (x.Quantity ?? String.Empty)));
         }
-        private static bool Active(JObject o) { return o != null && !MoneyMath.B(o, "isDeleted") && !MoneyMath.B(o, "isArchived"); }
+        private static bool Active(JObject o)
+        {
+            return o != null && !MoneyMath.B(o, "isDeleted") && !MoneyMath.B(o, "isArchived") &&
+                !String.Equals(S(o, "status"), "deleted", StringComparison.OrdinalIgnoreCase);
+        }
         private static bool InRange(string date, string from, string to) { var d = ServiceDailyInvoiceEngine.NormalizeDate(date); return String.CompareOrdinal(d, from) >= 0 && String.CompareOrdinal(d, to) <= 0; }
         private static string S(JObject o, string key, string fallback = "") { return o == null || o[key] == null || o[key].Type == JTokenType.Null ? fallback : o[key].ToString(); }
         private static double D(JObject o, string key) { return MoneyMath.D(o, key); }
-        private static double Parse(string s) { double value; return Double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out value) ? value : 0d; }
-        private static string F(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }
+        private static double Parse(string s) { double value; return MoneyMath.TryParseDoubleInput(s, out value) ? value : 0d; }
+        private static string F(double value) { return (Double.IsNaN(value) || Double.IsInfinity(value) ? 0d : value).ToString("N2", CultureInfo.InvariantCulture); }
         private static string Currency(JObject store) { return " " + S(store, "currency", "ر.ي"); }
         private static bool HasAny(string text, params string[] words) { return words.Any(x => text.Contains(Normalize(x))); }
         private static string Normalize(string value)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -139,7 +139,20 @@ namespace Rashidi.Accountant.Windows.Views
                 default: return "حركة مخزنية";
             }
         }
-        private static bool Flag(JObject o, string key) { return o[key] != null && (o[key].Type == JTokenType.Boolean ? (bool)o[key] : o[key].ToString() == "1"); }
+        private static bool Flag(JObject o, string key)
+        {
+            if (o == null || String.IsNullOrWhiteSpace(key) || o[key] == null || o[key].Type == JTokenType.Null) return false;
+            var token = o[key];
+            if (token.Type == JTokenType.Boolean) return token.Value<bool>();
+            if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float)
+            {
+                double numeric;
+                return Double.TryParse(token.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out numeric) &&
+                    !Double.IsNaN(numeric) && !Double.IsInfinity(numeric) && Math.Abs(numeric) > 0.0000001d;
+            }
+            var text = token.ToString().Trim();
+            return String.Equals(text, "true", StringComparison.OrdinalIgnoreCase) || text == "1";
+        }
         private static string S(JObject o, string key, string fallback = "") { return o == null || o[key] == null ? fallback : o[key].ToString(); }
         private static double Num(JObject o, string key) { double value; return o != null && Double.TryParse(S(o, key), NumberStyles.Any, CultureInfo.InvariantCulture, out value) ? value : 0d; }
         private static string F(double value) { return value.ToString("N2", CultureInfo.InvariantCulture); }

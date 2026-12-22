@@ -16,10 +16,34 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         {
             var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Configuration", "firebase.json");
             if (!File.Exists(path)) throw new FileNotFoundException("ملف إعداد Firebase غير موجود: " + path);
-            var cfg = JsonConvert.DeserializeObject<FirebaseConfig>(File.ReadAllText(path));
-            if (cfg == null || String.IsNullOrWhiteSpace(cfg.ApiKey) || String.IsNullOrWhiteSpace(cfg.DatabaseUrl))
-                throw new InvalidOperationException("إعدادات Firebase غير مكتملة.");
+            FirebaseConfig cfg;
+            try { cfg = JsonConvert.DeserializeObject<FirebaseConfig>(File.ReadAllText(path)); }
+            catch (Exception ex) when (ex is JsonException || ex is IOException || ex is UnauthorizedAccessException) { throw new InvalidOperationException("ملف Configuration/firebase.json غير صالح: " + ex.Message, ex); }
+            if (cfg == null) throw new InvalidOperationException("ملف إعداد Firebase غير صالح.");
+
+            // Firebase client API keys are deployment configuration, not source-controlled secrets.
+            // Environment variable takes precedence; an optional per-machine local file is never shipped.
+            var apiKey = Environment.GetEnvironmentVariable("RASHIDI_FIREBASE_API_KEY");
+            var localPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Configuration", "firebase.local.json");
+            if (String.IsNullOrWhiteSpace(apiKey) && File.Exists(localPath))
+            {
+                try
+                {
+                    var local = JsonConvert.DeserializeObject<FirebaseConfig>(File.ReadAllText(localPath));
+                    if (local != null) apiKey = local.ApiKey;
+                }
+                catch (Exception ex) when (ex is JsonException || ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    throw new InvalidOperationException("ملف Configuration/firebase.local.json غير صالح: " + ex.Message, ex);
+                }
+            }
+            cfg.ApiKey = String.IsNullOrWhiteSpace(apiKey) ? null : apiKey.Trim();
+            if (String.IsNullOrWhiteSpace(cfg.ApiKey) || String.IsNullOrWhiteSpace(cfg.DatabaseUrl))
+                throw new InvalidOperationException("إعداد Firebase غير مكتمل. اضبط RASHIDI_FIREBASE_API_KEY أو Configuration/firebase.local.json على جهاز التشغيل.");
             cfg.DatabaseUrl = cfg.DatabaseUrl.TrimEnd('/');
+            Uri dbUri;
+            if (!Uri.TryCreate(cfg.DatabaseUrl, UriKind.Absolute, out dbUri) || !String.Equals(dbUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("رابط قاعدة بيانات Firebase يجب أن يكون بصيغة HTTPS صالحة.");
             return cfg;
         }
     }

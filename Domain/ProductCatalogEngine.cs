@@ -12,17 +12,18 @@ namespace Rashidi.Accountant.Windows.Domain
     {
         public static string GenerateNextCode(IEnumerable<JObject> products)
         {
-            var max = 100;
+            long max = 100L;
             foreach (var product in products ?? Enumerable.Empty<JObject>())
             {
                 var code = S(product, "code").Trim();
                 if (code.StartsWith("P-", StringComparison.OrdinalIgnoreCase))
                 {
-                    int number;
-                    if (Int32.TryParse(code.Substring(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number > max) max = number;
+                    long number;
+                    if (Int64.TryParse(code.Substring(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out number) && number > max) max = number;
                 }
             }
-            return "P-" + (max + 1).ToString("D3", CultureInfo.InvariantCulture);
+            long next = max == Int64.MaxValue ? Int64.MaxValue : max + 1L;
+            return "P-" + next.ToString("D3", CultureInfo.InvariantCulture);
         }
 
         public static string GenerateNextBarcode(IEnumerable<JObject> products)
@@ -58,17 +59,26 @@ namespace Rashidi.Accountant.Windows.Domain
             var barcode = Normalize(S(product, "barcode"));
             if (id.Length == 0 || name.Length == 0) throw new InvalidOperationException("معرف الصنف واسمه مطلوبان.");
             if (code.Length == 0) throw new InvalidOperationException("كود الصنف مطلوب.");
-            foreach (var key in new[] { "purchasePrice", "salePrice", "wholesalePrice", "minStock" })
+            foreach (var key in new[] { "purchasePrice", "salePrice", "wholesalePrice", "minStock", "currentQty", "avgCost", "lastPurchasePrice" })
             {
-                var value = MoneyMath.D(product, key);
-                if (Double.IsNaN(value) || Double.IsInfinity(value) || value < 0d)
-                    throw new InvalidOperationException("السعر أو الحد الأدنى غير صالح في الحقل " + key + ".");
+                var token = product[key];
+                if (token != null && token.Type != JTokenType.Null)
+                {
+                    double raw;
+                    if (!Double.TryParse(token.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out raw) || Double.IsNaN(raw) || Double.IsInfinity(raw))
+                        throw new InvalidOperationException("القيمة الرقمية الخام غير صالحة في الحقل " + key + ".");
+                    if (Math.Abs(raw) > 1000000000000d)
+                        throw new InvalidOperationException("القيمة تتجاوز الحد الآمن للحقل " + key + ".");
+                    if ((key == "purchasePrice" || key == "salePrice" || key == "wholesalePrice" || key == "minStock" || key == "avgCost" || key == "lastPurchasePrice") && raw < 0d)
+                        throw new InvalidOperationException("لا يجوز أن تكون قيمة الحقل سالبة: " + key + ".");
+                }
             }
-            // Keep names/codes/barcodes unique across active, archived and deleted rows so a restore cannot collide.
+            // Android 1.3.80 permits shared barcodes and asks the operator to select the intended
+            // product when a scan resolves to more than one active row. Names and internal codes
+            // remain unique to prevent ambiguous catalogue editing and restoration.
             var products = (existingProducts ?? Enumerable.Empty<JObject>()).Where(x => x != null && !String.Equals(S(x, "id"), id, StringComparison.Ordinal)).ToList();
-            if (products.Any(x => Normalize(S(x, "name")) == name)) throw new InvalidOperationException("يوجد صنف نشط بالاسم نفسه. استخدم اسماً مميزاً لمنع تكرار الكتالوج.");
+            if (products.Any(x => Normalize(S(x, "name")) == name && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived"))) throw new InvalidOperationException("يوجد صنف نشط بالاسم نفسه. استخدم اسماً مميزاً لمنع تكرار الكتالوج.");
             if (products.Any(x => Normalize(S(x, "code")) == code)) throw new InvalidOperationException("كود الصنف مستخدم بالفعل.");
-            if (barcode.Length > 0 && products.Any(x => Normalize(S(x, "barcode")) == barcode)) throw new InvalidOperationException("الباركود مستخدم لصنف آخر.");
             if (MoneyMath.D(product, "minStock") < 0)
                 throw new InvalidOperationException("حد التنبيه لا يجوز أن يكون سالباً.");
         }
@@ -79,7 +89,7 @@ namespace Rashidi.Accountant.Windows.Domain
             if (String.IsNullOrWhiteSpace(productId)) throw new InvalidOperationException("حدد الصنف أولاً.");
             if (String.IsNullOrWhiteSpace(fromWarehouseId) || String.IsNullOrWhiteSpace(toWarehouseId) || fromWarehouseId == toWarehouseId)
                 throw new InvalidOperationException("اختر مخزنين مختلفين للتحويل.");
-            if (Double.IsNaN(quantity) || Double.IsInfinity(quantity) || quantity <= 0) throw new InvalidOperationException("كمية التحويل يجب أن تكون أكبر من صفر.");
+            if (Double.IsNaN(quantity) || Double.IsInfinity(quantity) || quantity <= 0.000001d || quantity > 1000000000d) throw new InvalidOperationException("كمية التحويل غير صالحة أو تتجاوز الحد المسموح.");
             var product = (products ?? new List<JObject>()).FirstOrDefault(x => S(x, "id") == productId && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived"));
             if (product == null) throw new InvalidOperationException("الصنف غير موجود أو مؤرشف.");
             if (MoneyMath.B(product, "isComposite")) throw new InvalidOperationException("لا يمكن تحويل مخزون صنف مركب مباشرة؛ يتم تحويل مكوناته الأساسية.");
@@ -87,24 +97,34 @@ namespace Rashidi.Accountant.Windows.Domain
             if (!whs.Any(x => S(x, "id") == fromWarehouseId) || !whs.Any(x => S(x, "id") == toWarehouseId))
                 throw new InvalidOperationException("أحد المخزنين غير موجود أو غير نشط.");
             var map = product["warehouseQty"] as JObject;
-            var nextMap = map == null ? new JObject() : (JObject)map.DeepClone();
-            if (nextMap.Properties().Count() == 0) nextMap["WH-MAIN"] = MoneyMath.D(product, "currentQty");
+            var nextMap = new JObject();
+            if (map != null)
+            {
+                foreach (var prop in map.Properties())
+                {
+                    if (prop.Value != null && prop.Value.Type != JTokenType.Null)
+                        nextMap[prop.Name] = MoneyMath.Safe(prop.Value);
+                }
+            }
+            if (nextMap.Properties().Count() == 0 && Math.Abs(MoneyMath.D(product, "currentQty")) > 0.000001d)
+                nextMap["WH-MAIN"] = MoneyMath.D(product, "currentQty");
             var available = MoneyMath.D(nextMap, fromWarehouseId);
-            if (quantity > available + 0.000001d)
+            if (available <= 0.000001d || quantity > available + 0.000001d)
                 throw new InvalidOperationException("الكمية المتاحة في المخزن المصدر أقل من كمية التحويل. السماح بالبيع بالسالب لا يطبق على التحويلات المخزنية.");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var id = "TRF-" + now.ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant();
-            nextMap[fromWarehouseId] = MoneyMath.Round((decimal)(available - quantity), 6);
-            nextMap[toWarehouseId] = MoneyMath.Round((decimal)(MoneyMath.D(nextMap, toWarehouseId) + quantity), 6);
+            nextMap[fromWarehouseId] = Math.Max(0m, MoneyMath.Round((available - quantity), 6));
+            nextMap[toWarehouseId] = MoneyMath.Round((MoneyMath.D(nextMap, toWarehouseId) + quantity), 6);
             var next = (JObject)product.DeepClone();
             next["warehouseQty"] = nextMap;
-            next["currentQty"] = MoneyMath.Round((decimal)nextMap.Properties().Sum(p => MoneyMath.Safe(p.Value)), 6);
+            next["currentQty"] = MoneyMath.Round(nextMap.Properties().Sum(p => MoneyMath.Safe(p.Value)), 6);
             next["updatedAt"] = now;
             var baseMovement = new JObject
             {
                 ["date"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 ["productId"] = productId, ["type"] = "transfer_out", ["qtyChange"] = -quantity,
+                ["unitCost"] = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store ?? new JObject(), 0d),
                 ["docRef"] = id, ["transferId"] = id, ["fromWarehouseId"] = fromWarehouseId,
                 ["toWarehouseId"] = toWarehouseId, ["notes"] = "تحويل مخزني إلى " + toWarehouseId,
                 ["user"] = userName ?? String.Empty, ["isDeleted"] = false, ["updatedAt"] = now

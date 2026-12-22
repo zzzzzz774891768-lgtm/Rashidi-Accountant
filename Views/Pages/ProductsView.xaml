@@ -29,14 +29,14 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="0,0,0,6">
     <DockPanel LastChildFill="True">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
         <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1" VerticalAlignment="Stretch"/>
         <StackPanel>
           <TextBlock Text="المنتجات والمخازن" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
           <TextBlock Text="الأصناف والفئات والمخازن والباركود والكميات والأسعار وحركة المخزون" Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,0"/>
         </StackPanel>
       </StackPanel>
-      <WrapPanel DockPanel.Dock="Left" HorizontalAlignment="Left">
+      <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Left">
         <Button x:Name="btnNewProduct" Content="＋ صنف جديد" Padding="14,6" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateProduct_Click"/>
         <Button x:Name="btnNewComposite" Content="＋ صنف مركّب" Click="CreateComposite_Click"/>
         <Button x:Name="btnEditProduct" Content="تعديل المحدد" Click="EditProduct_Click"/>
@@ -95,7 +95,7 @@
     <Border Grid.Row="3" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="9" Padding="11,6" Margin="0,6,0,0">
       <DockPanel>
         <TextBlock x:Name="txtProductSummary" Text="عدد الأصناف: 0" FontWeight="SemiBold" FontSize="12" Foreground="#4A3708"/>
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <TextBlock x:Name="txtProductValue" Text="قيمة المخزون بالتكلفة: —" Foreground="#4A3708" FontSize="11.5" Margin="8,0"/>
           <TextBlock x:Name="txtProductSaleValue" Text="قيمة المخزون بسعر البيع: —" Foreground="#4A3708" FontSize="11.5" Margin="8,0"/>
         </StackPanel>

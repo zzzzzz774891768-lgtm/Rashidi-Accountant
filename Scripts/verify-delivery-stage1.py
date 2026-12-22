@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Static acceptance checks for delivery stage 1; this is not a C# compiler."""
 from pathlib import Path
 import re
@@ -29,7 +29,9 @@ check(props.get('TargetFrameworkVersion') == 'v4.8', '.NET Framework 4.8 target'
 check(props.get('LangVersion') == '7.3', 'C# language version 7.3')
 check(props.get('PlatformTarget') == 'x86' and props.get('Prefer32Bit') == 'false', 'x86 target and Prefer32Bit=false')
 
-reports = sorted(set(re.findall(r'case\s+"([a-z0-9_]+)"\s*:', read('Domain/ReportsEngine.cs'))))
+# ReportsEngine also contains small nested switches (for example payment-method
+# labels); only the first 18 case labels belong to the main report dispatcher.
+reports = sorted(set(re.findall(r'case\s+"([a-z0-9_]+)"\s*:', read('Domain/ReportsEngine.cs'))[:18]))
 expected_reports = sorted([
     'capital_net_rep','profit_loss','sales_rep','purchases_rep','customers','suppliers',
     'warehouse_statement_rep','products_perf','sales_by_product_rep','purchases_by_product_rep',
@@ -42,13 +44,13 @@ section_block = settings_text.split('private readonly Dictionary<string, string>
 settings_keys = sorted(set(re.findall(r'\{"([a-z0-9_]+)"\s*,', section_block)))
 expected_settings = sorted([
     'account_profile','personal','language','categories_and_services','daily_closing_settings',
-    'printing','notifications','whatsapp','ai_assistant','security','users','archive','system',
+    'printing','notifications','whatsapp','ai_assistant','security','users','devices','archive','system',
     'smart_recap','developer'])
-check(settings_keys == expected_settings, 'The exact 15 Android V1.3.77 settings categories are defined in order')
+check(settings_keys == expected_settings, 'The exact 16 Android V1.3.77 settings categories are defined in order')
 
 permission_text = read('Models/GranularPermissionCatalog.cs')
 permissions = re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permission_text)
-check(len(permissions) == 40 and len(set(permissions)) == 40, '40 unique granular permission keys are defined')
+check(len(permissions) == 56 and len(set(permissions)) == 56, '56 unique granular permission keys are defined')
 
 workspace = read('Services/AccountingWorkspaceService.cs')
 main = read('Views/MainWindow.xaml.cs')

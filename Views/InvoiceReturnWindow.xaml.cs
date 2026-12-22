@@ -33,14 +33,14 @@ namespace Rashidi.Accountant.Windows.Views
                     OriginalQuantity = qty,
                     AlreadyReturned = done,
                     ReturnableQuantity = available,
-                    ReturnNow = available
+                    ReturnNow = 0d
                 });
             }
             var total = MoneyMath.D(_invoice, "total");
             var remaining = MoneyMath.D(_invoice, "remainingAmount");
             var paid = MoneyMath.D(_invoice, "paidAmount");
             txtInvoiceSummary.Text = (kind == "purchase" ? "فاتورة مشتريات" : "فاتورة مبيعات") + " رقم " + (_invoice["number"]?.ToString() ?? _invoice["id"]?.ToString()) +
-                "  •  " + (_invoice["date"]?.ToString() ?? "") + "  •  الإجمالي " + total.ToString("N2") + "  •  المدفوع " + paid.ToString("N2") + "  •  المتبقي " + remaining.ToString("N2");
+                "  •  " + (_invoice["date"]?.ToString() ?? "") + "  •  الإجمالي " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + "  •  المدفوع " + paid.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + "  •  المتبقي " + remaining.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
             gridLines.ItemsSource = _lines;
             gridLines.CellEditEnding += GridLines_CellEditEnding;
             UpdateTotals();
@@ -54,14 +54,36 @@ namespace Rashidi.Accountant.Windows.Views
         private void UpdateTotals()
         {
             var count = 0d;
-            foreach (var line in _lines) if (line.ReturnNow > 0) count += line.ReturnNow;
-            txtReturnTotals.Text = "إجمالي الكميات المختارة: " + count.ToString("N3");
+            var estimatedNet = 0d;
+            var items = (_invoice["items"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+            Func<JObject, double> getLineTotal = x =>
+            {
+                if (x["total"] != null && x["total"].Type != JTokenType.Null) return MoneyMath.D(x, "total");
+                return Math.Max(0d, MoneyMath.D(x, "qty") * MoneyMath.D(x, "price") - MoneyMath.D(x, "discount"));
+            };
+            var subtotal = items.Sum(getLineTotal);
+            var invTotal = MoneyMath.D(_invoice, "total");
+            var ratio = subtotal > 0.000001d ? invTotal / subtotal : 1d;
+            foreach (var line in _lines)
+            {
+                if (line.ReturnNow <= 0d) continue;
+                count += line.ReturnNow;
+                var lineGross = items.Where(x => String.Equals((string)x["productId"], line.ProductId, StringComparison.Ordinal)).Sum(getLineTotal);
+                var origQty = line.OriginalQuantity > 0.000001d ? line.OriginalQuantity : 1d;
+                estimatedNet += (lineGross / origQty) * line.ReturnNow * ratio;
+            }
+            estimatedNet = (double)MoneyMath.Round(estimatedNet);
+            txtReturnTotals.Text = "إجمالي الكميات المختارة: " + count.ToString("N3", System.Globalization.CultureInfo.InvariantCulture) +
+                "  •  صافي المبلغ المقدر للإرجاع: " + estimatedNet.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + " ر.ي";
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            gridLines.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true);
-            gridLines.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+            if (!gridLines.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true) || !gridLines.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true))
+            {
+                MessageBox.Show("يرجى تصحيح القيم غير الصالحة داخل جدول المرتجع قبل الحفظ.", "المرتجع", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             foreach (var line in _lines)
             {
                 if (Double.IsNaN(line.ReturnNow) || Double.IsInfinity(line.ReturnNow) || line.ReturnNow < 0 || line.ReturnNow > line.ReturnableQuantity + 0.000001d)

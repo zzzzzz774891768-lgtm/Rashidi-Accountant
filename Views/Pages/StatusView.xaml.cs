@@ -27,7 +27,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var path = Rashidi.Accountant.Windows.Services.ErrorReporter.LogPath;
                 var folder = System.IO.Path.GetDirectoryName(path);
                 if (!System.IO.Directory.Exists(folder)) System.IO.Directory.CreateDirectory(folder);
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"");
+                using (var launched = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true }))
+                {
+                    if (launched == null) throw new InvalidOperationException("تعذر فتح مجلد السجلات.");
+                }
                 RefreshErrorSummary();
             }
             catch (Exception ex)
@@ -49,7 +52,15 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     txtErrorSummary.Text = "لا توجد أخطاء مسجلة اليوم — كل شيء يعمل.";
                     return;
                 }
-                var lines = System.IO.File.ReadAllLines(path);
+                string tailText;
+                using (var fs = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite))
+                {
+                    const long MaxTailBytes = 65536;
+                    if (fs.Length > MaxTailBytes) fs.Seek(-MaxTailBytes, System.IO.SeekOrigin.End);
+                    using (var sr = new System.IO.StreamReader(fs, System.Text.Encoding.UTF8, true))
+                        tailText = sr.ReadToEnd();
+                }
+                var lines = tailText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                 var last = "لا توجد تفاصيل.";
                 for (var index = lines.Length - 1; index >= 0; index--)
                 {

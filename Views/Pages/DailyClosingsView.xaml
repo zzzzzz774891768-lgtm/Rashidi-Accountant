@@ -19,7 +19,7 @@
   <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
           BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,10">
    <DockPanel LastChildFill="True">
-    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
+    <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,11,1"/>
     <StackPanel VerticalAlignment="Center">
      <TextBlock Text="سجل الإغلاقات اليومية" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
      <TextBlock Text="مراجعة محاضر جرد الصندوق والفروق المرحلة. إنشاء الإغلاق اليومي يتم من الشاشة الرئيسية فقط."
@@ -45,7 +45,7 @@
   <Border Grid.Row="2" Margin="0,9,0,0" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}"
           BorderThickness="1" CornerRadius="9" Padding="12,8">
    <DockPanel LastChildFill="True">
-    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
+    <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
     <TextBlock x:Name="txtSummary" Text="لا توجد إغلاقات مسجلة" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}" VerticalAlignment="Center"/>
    </DockPanel>
   </Border>

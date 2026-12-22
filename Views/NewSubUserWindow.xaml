@@ -1,4 +1,4 @@
-﻿<Window x:Class="Rashidi.Accountant.Windows.Views.NewSubUserWindow"
+<Window x:Class="Rashidi.Accountant.Windows.Views.NewSubUserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="إضافة مستخدم فرعي" Width="520" Height="500" MinWidth="470" MinHeight="450"
@@ -16,7 +16,7 @@
                     <ComboBoxItem Content="كاشير"/><ComboBoxItem Content="محاسب"/><ComboBoxItem Content="فني صيانة"/><ComboBoxItem Content="مستخدم مخصص"/>
                 </ComboBox>
                 <Border Background="#EFF6FF" CornerRadius="8" Padding="10" Margin="0,5">
-                    <TextBlock x:Name="txtPresetInfo" Text="سيتم تطبيق صلاحيات الدور المحدد، ويمكن تعديل الصلاحيات الأربعين بعد الإنشاء." TextWrapping="Wrap" Foreground="#9C6F06"/>
+                    <TextBlock x:Name="txtPresetInfo" Text="سيتم تطبيق صلاحيات الدور المحدد، ويمكن تعديل الصلاحيات الـ56 بعد الإنشاء." TextWrapping="Wrap" Foreground="#9C6F06"/>
                 </Border>
                 <TextBlock x:Name="txtError" Foreground="#DC2626" TextWrapping="Wrap" Margin="0,8"/>
             </StackPanel>

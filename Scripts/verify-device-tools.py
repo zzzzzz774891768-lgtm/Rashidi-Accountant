@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Regression checks for bundled USB/Android/PhotoRec service integration."""
 from pathlib import Path
 import re
@@ -206,7 +206,7 @@ for token, label in [
 
 check('scrcpy-win32-v1.17.zip' in workflow and 'Try optional scrcpy, iOS and Heimdall x86 tools' in workflow,
       "CI must try the official scrcpy 1.17 x86 release as an optional tool.")
-check('api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' in workflow,
+check(('api.github.com/repos/jrjr/libimobiledevice-windows/releases/' in workflow and 'LIBIMOBILEDEVICE_WINDOWS_TAG' in workflow) or 'api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' in workflow,
       "CI must resolve libimobiledevice Windows binaries from its official release repository.")
 check('heimdall-suite-1.4.0-win32.zip' in workflow and 'bitbucket.org/benjamin_dobell/heimdall/downloads' in workflow,
       "CI must try the official Heimdall Suite Win32 package.")
@@ -232,10 +232,14 @@ phone_handlers = xaml_event_handlers("Views/PhoneProgrammingWindow.xaml")
 for handler in sorted(phone_handlers):
     check(re.search(r"\b" + re.escape(handler) + r"\s*\(", phone_cs) is not None,
           f"PhoneProgrammingWindow XAML event handler not found in code-behind: {handler}")
-    if handler not in ("Close_Click", "CancelOperation_Click"):
+    if handler not in ("Close_Click", "CancelOperation_Click", "RefreshAdbDevices_Click"):
         method = re.search(r"private\s+(?:async\s+)?void\s+" + re.escape(handler) + r"\s*\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\Z)", phone_cs, re.S)
         check(method is not None and "RunConfirmedAsync(" in method.group(1),
               f"Phone action {handler} must pass through both confirmation dialogs.")
+    elif handler == "RefreshAdbDevices_Click":
+        method = re.search(r"private\s+async\s+void\s+RefreshAdbDevices_Click\s*\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\Z)", phone_cs, re.S)
+        check(method is not None and "RefreshAdbDeviceListAsync" in method.group(1),
+              "Refreshing the ADB device picker is a read-only discovery action and must not run a phone command.")
 
 if failures:
     print("DEVICE TOOLS VERIFICATION FAILED")

@@ -80,7 +80,7 @@
             <!-- الترويسة تحمل العنوان فقط؛ أزرار إنشاء الحساب/التصنيف وفتح الكشف نُقلت إلى قائمة الفأرة الأيمن
                  حتى ترتفع قائمة الحسابات ولا تزدحم الشاشة. تظهر إجراءات الحساب (سند/تعديل/فاتورة) داخل كشف الحساب نفسه. -->
             <DockPanel LastChildFill="True" Margin="12,6">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,10,1"/>
                     <TextBlock Text="مركز الحسابات المالية" FontSize="18" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                     <Button x:Name="btnBackHeader" Content="← التصنيفات" Padding="13,5" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -88,7 +88,7 @@
                             FontWeight="Bold" Click="BackToCategories_Click" Visibility="Collapsed"
                             ToolTip="العودة إلى بطاقات التصنيفات العشر"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <Button x:Name="btnOpenAccount" Content="فتح الكشف" Click="OpenSelected_Click" Visibility="Collapsed" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
                     <Button x:Name="btnCreateAccount" Content="＋ حساب جديد" Padding="12,5" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateAccount_Click" ToolTip="إنشاء حساب جديد في التصنيف المحدد (أو من قائمة الفأرة الأيمن)"/>
                     <Button x:Name="btnCreateCustomCategory" Content="＋ تصنيف" Padding="10,5" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="CreateCustomCategory_Click" ToolTip="إنشاء تصنيف مخصص (أو من قائمة الفأرة الأيمن)"/>
@@ -99,8 +99,8 @@
         <!-- 1) شريط التصفية: سطر واحد نحيف وفيه كل أدوات الفلترة -->
         <Border Grid.Row="1" Background="{StaticResource AppSurfaceAltBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8,5" Margin="0,0,0,5">
             <DockPanel LastChildFill="True">
-                <Button x:Name="btnBackToCategories" DockPanel.Dock="Right" Content="← التصنيفات" Padding="12,5" Click="BackToCategories_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentBrush}" FontWeight="Bold" Visibility="Collapsed" ToolTip="العودة إلى بطاقات التصنيفات"/>
-                <Border DockPanel.Dock="Right" Style="{StaticResource AppBadgeStyle}" Margin="5,0,9,0">
+                <Button x:Name="btnBackToCategories" DockPanel.Dock="Left" Content="← التصنيفات" Padding="12,5" Click="BackToCategories_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentBrush}" FontWeight="Bold" Visibility="Collapsed" ToolTip="العودة إلى بطاقات التصنيفات"/>
+                <Border DockPanel.Dock="Left" Style="{StaticResource AppBadgeStyle}" Margin="5,0,9,0">
                     <TextBlock x:Name="txtSelectedCategory" Text="جميع الحسابات" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}"/>
                 </Border>
                 <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Right">
@@ -153,8 +153,8 @@
                 </DataGrid>
                 <DockPanel Grid.Row="1" Margin="4,4,4,0">
                     <TextBlock x:Name="txtListHint" Text="انقر الحساب لفتح كشفه • زر الفأرة الأيمن للإجراءات" FontSize="10" Foreground="{StaticResource AppMutedBrush}"/>
-                    <TextBlock x:Name="txtArchiveHint" DockPanel.Dock="Left" Text="" Foreground="#6B21A8" FontSize="10.5"/>
-                    <TextBlock x:Name="txtTableSummary" DockPanel.Dock="Left" Text="0 حساب" Foreground="{StaticResource AppMutedBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="txtArchiveHint" DockPanel.Dock="Right" Text="" Foreground="#6B21A8" FontSize="10.5"/>
+                    <TextBlock x:Name="txtTableSummary" DockPanel.Dock="Right" Text="0 حساب" Foreground="{StaticResource AppMutedBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,10,0"/>
                 </DockPanel>
             </Grid>
         </Border>
@@ -219,7 +219,7 @@
                         <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,8,1"/>
                         <TextBlock Text="التصنيفات الرئيسية" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AppAccentDeepBrush}"/>
                     </StackPanel>
-                    <Border DockPanel.Dock="Left" VerticalAlignment="Center" Background="{StaticResource AppSurfaceBrush}" CornerRadius="6" Padding="8,2" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1">
+                    <Border DockPanel.Dock="Right" VerticalAlignment="Center" Background="{StaticResource AppSurfaceBrush}" CornerRadius="6" Padding="8,2" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1">
                         <TextBlock Text="اضغط أي بطاقة لفتح حساباتها في شاشة مستقلة" FontSize="10.5" Foreground="{StaticResource AppMutedBrush}"/>
                     </Border>
                 </DockPanel>
@@ -237,7 +237,7 @@
         <!-- 5) لوحات مؤقتة تظهر في تصنيفات محددة فقط -->
         <Border x:Name="dailyExpenseQuickPanel" Grid.Row="5" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1" CornerRadius="8" Padding="7,5" Margin="0,4,0,0" Visibility="Collapsed">
             <DockPanel LastChildFill="True">
-                <TextBlock DockPanel.Dock="Right" Text="صرف يومي سريع" FontSize="12" FontWeight="Bold" Foreground="#4A3708" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                <TextBlock DockPanel.Dock="Left" Text="صرف يومي سريع" FontSize="12" FontWeight="Bold" Foreground="#4A3708" VerticalAlignment="Center" Margin="4,0,8,0"/>
                 <WrapPanel>
                     <Button Content="ضيافة" Tag="ضيافة" Click="QuickExpense_Click"/>
                     <Button Content="مواصلات" Tag="مواصلات" Click="QuickExpense_Click"/>

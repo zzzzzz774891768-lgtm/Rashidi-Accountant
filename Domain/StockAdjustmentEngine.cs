@@ -14,7 +14,7 @@ namespace Rashidi.Accountant.Windows.Domain
             IList<JObject> products, IList<JObject> warehouses, IList<JObject> accounts, JObject store, bool canManageAccounts, string userName)
         {
             if (String.IsNullOrWhiteSpace(productId)) throw new InvalidOperationException("حدد الصنف المراد جرده.");
-            if (Double.IsNaN(newQty) || Double.IsInfinity(newQty) || newQty < 0) throw new InvalidOperationException("كمية الجرد يجب أن تكون غير سالبة.");
+            if (Double.IsNaN(newQty) || Double.IsInfinity(newQty) || newQty < 0 || newQty > 1000000000000d) throw new InvalidOperationException("كمية الجرد يجب أن تكون غير سالبة وضمن الحد الآمن.");
             var product = (products ?? new List<JObject>()).FirstOrDefault(p => S(p, "id") == productId && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived"));
             if (product == null) throw new InvalidOperationException("الصنف غير موجود أو مؤرشف.");
             if (MoneyMath.B(product, "isComposite")) throw new InvalidOperationException("لا تجرد الصنف المركّب مباشرة؛ جرد مكوناته الأساسية.");
@@ -22,7 +22,15 @@ namespace Rashidi.Accountant.Windows.Domain
             var activeWarehouses = (warehouses ?? new List<JObject>()).Where(w => !MoneyMath.B(w, "isDeleted") && !MoneyMath.B(w, "isArchived")).ToList();
             if (activeWarehouses.Count > 0 && !activeWarehouses.Any(w => S(w, "id") == wh)) throw new InvalidOperationException("المخزن المحدد غير موجود أو محذوف.");
             var map = product["warehouseQty"] as JObject;
-            var qtyMap = map == null ? new JObject() : (JObject)map.DeepClone();
+            var qtyMap = new JObject();
+            if (map != null)
+            {
+                foreach (var prop in map.Properties())
+                {
+                    if (prop.Value != null && prop.Value.Type != JTokenType.Null)
+                        qtyMap[prop.Name] = MoneyMath.Safe(prop.Value);
+                }
+            }
             if (qtyMap.Properties().Count() == 0) qtyMap["WH-MAIN"] = MoneyMath.D(product, "currentQty");
             var oldQty = MoneyMath.D(qtyMap, wh);
             var totalQty = qtyMap.Properties().Sum(p => MoneyMath.Safe(p.Value));
@@ -30,19 +38,29 @@ namespace Rashidi.Accountant.Windows.Domain
             if (Math.Abs(diff) <= 0.000001) throw new InvalidOperationException("الرصيد مطابق للجرد ولا يحتاج إلى تسوية.");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var storeObj = store ?? new JObject();
-            var unitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, storeObj, 0d);
-            var valueDelta = diff * unitCost;
+            var resolvedUnitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, storeObj, 0d);
             var avgCost = MoneyMath.D(product, "avgCost");
             var allowNegative = MoneyMath.B(storeObj, "allowNegativeStock");
-            var wacUnitCost = diff > 0 ? unitCost : (avgCost > 0 ? avgCost : 0d);
-            var nextAvg = WeightedAverageInventoryEngine.RecalculateAverageCost(totalQty, avgCost, diff, diff * wacUnitCost, allowNegative);
+            // Match Android's configured product unit cost for a surplus. A shortage reduces
+            // on-hand stock at its current weighted average cost; keeping this same unit cost
+            // for the adjustment record, stock value delta, journal and WAC prevents a ledger
+            // amount that disagrees with the resulting inventory valuation.
+            var adjustmentUnitCost = diff > 0d
+                ? resolvedUnitCost
+                : (avgCost > 0d ? avgCost : resolvedUnitCost);
+            var valueDelta = diff * adjustmentUnitCost;
+            if (Double.IsNaN(valueDelta) || Double.IsInfinity(valueDelta) || Math.Abs(valueDelta) > 1000000000000d)
+                throw new InvalidOperationException("قيمة تسوية الجرد تتجاوز الحد المالي الآمن.");
+            var isUpwardRecoveryFromNegativeStock = !allowNegative && totalQty < -0.000001d && diff > 0d;
+            var nextAvg = WeightedAverageInventoryEngine.RecalculateAverageCost(totalQty, avgCost, diff, valueDelta,
+                allowNegative || isUpwardRecoveryFromNegativeStock);
             if (!nextAvg.HasValue) throw new InvalidOperationException("لا يمكن اعتماد التسوية لأن رصيد الصنف الإجمالي سيصبح سالباً أو غير صالح.");
 
             qtyMap[wh] = newQty;
             var nextTotalQty = qtyMap.Properties().Sum(p => MoneyMath.Safe(p.Value));
             var nextProduct = (JObject)product.DeepClone();
             nextProduct["warehouseQty"] = qtyMap;
-            nextProduct["currentQty"] = MoneyMath.Round((decimal)nextTotalQty, 6);
+            nextProduct["currentQty"] = MoneyMath.Round(nextTotalQty, 6);
             nextProduct["avgCost"] = nextAvg.Value;
             nextProduct["updatedAt"] = now;
 
@@ -52,7 +70,7 @@ namespace Rashidi.Accountant.Windows.Domain
             var time = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
             var cleanReason = String.IsNullOrWhiteSpace(reason) ? "تسوية جرد مخزني" : reason.Trim();
             var memo = (diff > 0 ? "زيادة" : "عجز") + " جرد للصنف " + S(product, "name") + " في المخزن " + wh;
-            var impact = Math.Abs(valueDelta);
+            var impact = Math.Abs(MoneyMath.RoundDouble(valueDelta, 2));
             var activeAccounts = (accounts ?? new List<JObject>()).Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
             var hasInventory = activeAccounts.Any(a => S(a, "id") == "ACC-ASSET-INV");
             var expenseAccount = activeAccounts.FirstOrDefault(a => S(a, "id") == "ACC-EXP-INVADJ");
@@ -94,14 +112,14 @@ namespace Rashidi.Accountant.Windows.Domain
             var adjustment = new JObject {
                 ["id"] = adjId, ["date"] = date, ["time"] = time, ["productId"] = productId,
                 ["productName"] = S(product, "name"), ["warehouseId"] = wh, ["oldQty"] = oldQty,
-                ["newQty"] = newQty, ["diffQty"] = diff, ["unitCost"] = unitCost,
-                ["totalImpact"] = valueDelta, ["reason"] = cleanReason, ["txId"] = txId,
+                ["newQty"] = newQty, ["diffQty"] = diff, ["unitCost"] = adjustmentUnitCost,
+                ["totalImpact"] = Math.Sign(valueDelta) * impact, ["reason"] = cleanReason, ["txId"] = txId,
                 ["isDeleted"] = false, ["updatedAt"] = now
             };
             var movement = new JObject {
                 ["id"] = "MOV-ADJ-" + adjId, ["date"] = date, ["time"] = time,
                 ["productId"] = productId, ["type"] = diff > 0 ? "adjustment_in" : "adjustment_out",
-                ["qtyChange"] = diff, ["balanceAfter"] = nextTotalQty, ["warehouseId"] = wh,
+                ["qtyChange"] = diff, ["balanceAfter"] = nextTotalQty, ["unitCost"] = adjustmentUnitCost, ["warehouseId"] = wh,
                 ["docRef"] = adjId, ["notes"] = cleanReason, ["isDeleted"] = false, ["updatedAt"] = now
             };
             mutations.Add(LocalMutation.Upsert("products", productId, nextProduct));

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,6 +14,8 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private readonly AccountingWorkspaceService _workspace;
         private readonly List<JObject> _products;
+        private readonly Dictionary<string, JObject> _productById;
+        private readonly JObject _storeSnapshot;
         private readonly JObject _existing;
         private readonly TextBox _name, _code, _barcode, _category, _sale, _wholesale, _unit, _componentQty;
         private readonly ComboBox _component;
@@ -23,16 +25,24 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly bool _canViewCost;
 
         public CompositeProductEditorWindow(AccountingWorkspaceService workspace, JObject existing)
-            : this(workspace, workspace == null ? null : workspace.ReadCollection("products"), existing, true) { }
+            : this(workspace, workspace == null ? null : workspace.ReadCollection("products"), workspace == null ? null : workspace.ReadStore(), existing, true) { }
 
         public CompositeProductEditorWindow(AccountingWorkspaceService workspace, IEnumerable<JObject> products, JObject existing)
-            : this(workspace, products, existing, true) { }
+            : this(workspace, products, workspace == null ? null : workspace.ReadStore(), existing, true) { }
 
         public CompositeProductEditorWindow(AccountingWorkspaceService workspace, IEnumerable<JObject> products, JObject existing, bool canViewCost)
+            : this(workspace, products, workspace == null ? null : workspace.ReadStore(), existing, canViewCost) { }
+
+        public CompositeProductEditorWindow(AccountingWorkspaceService workspace, IEnumerable<JObject> products, JObject storeSnapshot, JObject existing, bool canViewCost)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
             _canViewCost = canViewCost;
-            _products = (products ?? Enumerable.Empty<JObject>()).Where(x => x != null).Select(x => (JObject)x.DeepClone()).ToList();
+            // These source objects are immutable while the editor is open. Do not deep-clone the
+            // entire product catalogue on low-memory x86 systems.
+            _products = (products ?? Enumerable.Empty<JObject>()).Where(x => x != null).ToList();
+            _productById = _products.Where(x => !String.IsNullOrWhiteSpace((string)x["id"]))
+                .GroupBy(x => (string)x["id"], StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
+            _storeSnapshot = storeSnapshot == null ? new JObject() : (JObject)storeSnapshot.DeepClone();
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             Title = _existing == null ? "إنشاء صنف مركب" : "تعديل صنف مركب"; Width = 760; Height = 680; MinWidth = 650; MinHeight = 580;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FlowDirection = FlowDirection.RightToLeft;
@@ -64,9 +74,10 @@ namespace Rashidi.Accountant.Windows.Views
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
             var genBarcode = new Button { Content = "توليد باركود", Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3) };
             genBarcode.Click += delegate { try { _barcode.Text = ProductCatalogEngine.GenerateNextBarcode(_products); } catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("خطأ في العملية", ex, "تعذّر إكمال هذه الخطوة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); } };
-            var save = new Button { Content = "حفظ الصنف المركب", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; save.Click += Save;
-            var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; cancel.Click += delegate { DialogResult = false; };
+            var save = new Button { Content = "حفظ الصنف المركب", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; _saveButton = save; save.Click += Save;
+            var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(3) }; cancel.Click += delegate { if (_saving) return; DialogResult = false; };
             footer.Children.Add(genBarcode); footer.Children.Add(save); footer.Children.Add(cancel); Grid.SetRow(footer, 3); root.Children.Add(footer); Content = root;
+            Closed += (s, e) => { _closed = true; };
             Populate();
         }
 
@@ -89,6 +100,12 @@ namespace Rashidi.Accountant.Windows.Views
                 {
                     var id = (string)component["productId"] ?? ""; var choice = candidates.FirstOrDefault(x => x.Id == id);
                     if (choice != null) _lines.Add(new ComponentLine(choice.Id, choice.Display, MoneyMath.D(component, "quantity")));
+                    else if (!String.IsNullOrWhiteSpace(id))
+                    {
+                        var raw = _products.FirstOrDefault(p => (string)p["id"] == id);
+                        var label = raw != null ? (((string)raw["name"] ?? id) + " (مؤرشف/محذوف)") : (id + " (غير موجود)");
+                        _lines.Add(new ComponentLine(id, label, MoneyMath.D(component, "quantity")));
+                    }
                 }
             }
             RefreshComponents();
@@ -97,31 +114,42 @@ namespace Rashidi.Accountant.Windows.Views
         {
             var choice = _component.SelectedItem as ComponentChoice; double qty;
             if (choice == null) { MessageBox.Show("اختر مكوناً أساسياً."); return; }
-            if (!MoneyMath.TryParseDoubleInput(_componentQty.Text, out qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
+            if (!MoneyMath.TryParseDoubleInput(_componentQty.Text, out qty) || Double.IsNaN(qty) || Double.IsInfinity(qty) || qty <= 0) { MessageBox.Show("أدخل كمية أكبر من صفر."); return; }
             var existing = _lines.FirstOrDefault(x => x.ProductId == choice.Id);
             if (existing == null) _lines.Add(new ComponentLine(choice.Id, choice.Display, qty));
             else existing.Quantity += qty;
             RefreshComponents();
         }
         private void RemoveComponent(object sender, RoutedEventArgs e) { var line = _components.SelectedItem as ComponentLine; if (line != null) { _lines.Remove(line); RefreshComponents(); } }
+        protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Escape && _saving) { e.Handled = true; return; }
+            base.OnPreviewKeyDown(e);
+        }
         private void RefreshComponents()
         {
             _components.ItemsSource = null; _components.ItemsSource = _lines.ToList();
             var cost = 0d;
             foreach (var line in _lines)
             {
-                var product = _products.FirstOrDefault(x => (string)x["id"] == line.ProductId);
-                if (product != null) cost += line.Quantity * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, _workspace.ReadStore(), 0d);
+                JObject product;
+                if (_productById.TryGetValue(line.ProductId, out product))
+                    cost += line.Quantity * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, _storeSnapshot, 0d);
             }
             _cost.Text = _canViewCost ? "تكلفة الوحدة المركبة: " + cost.ToString("N2", CultureInfo.InvariantCulture) : "بيانات التكلفة مخفية حسب الصلاحية";
         }
-        private void Save(object sender, RoutedEventArgs e)
+        private bool _saving;
+        private bool _closed;
+        private Button _saveButton;
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (_saving) { e.Cancel = true; return; } base.OnClosing(e); }
+        private async void Save(object sender, RoutedEventArgs e)
         {
+            if (_saving || _closed || !IsLoaded) return;
             double sale, wholesale;
             if (String.IsNullOrWhiteSpace(_name.Text)) { MessageBox.Show("اسم الصنف المركب مطلوب."); return; }
-            if (!MoneyMath.TryParseDoubleInput(_sale.Text, out sale) || !MoneyMath.TryParseDoubleInput(_wholesale.Text, out wholesale) || sale < 0 || wholesale < 0)
+            if (!MoneyMath.TryParseDoubleInput(_sale.Text, out sale) || !MoneyMath.TryParseDoubleInput(_wholesale.Text, out wholesale) || Double.IsNaN(sale) || Double.IsInfinity(sale) || Double.IsNaN(wholesale) || Double.IsInfinity(wholesale) || sale < 0 || wholesale < 0)
             { MessageBox.Show("أسعار البيع غير صحيحة."); return; }
-            var id = _existing == null ? "PRD-MIX-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) : (string)_existing["id"];
+            var id = _existing == null ? "PRD-MIX-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) : (string)_existing["id"];
             var components = new JArray(_lines.Select(x => new JObject { ["productId"] = x.ProductId, ["quantity"] = x.Quantity }));
             var product = _existing == null ? new JObject() : (JObject)_existing.DeepClone();
             product["id"] = id; product["code"] = String.IsNullOrWhiteSpace(_code.Text) ? ProductCatalogEngine.GenerateNextCode(_products) : _code.Text.Trim();
@@ -133,8 +161,18 @@ namespace Rashidi.Accountant.Windows.Views
             product["isDeleted"] = false; product["isArchived"] = false; product["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var error = CompositeProductEngine.ValidateComponents(components, _products, _existing == null ? "" : id);
             if (!String.IsNullOrWhiteSpace(error)) { MessageBox.Show(error); return; }
-            try { _workspace.SaveCompositeProduct(product); DialogResult = true; }
+            _saving = true;
+            if (_saveButton != null) _saveButton.IsEnabled = false;
+            try
+            {
+                await _workspace.SaveCompositeProductAsync(product);
+                if (_closed || !IsLoaded) return;
+                _saving = false;
+                if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
+                else Close();
+            }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ الصنف المركب", ex, "تعذر حفظ الصنف المركب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            finally { _saving = false; if (_saveButton != null && IsLoaded) _saveButton.IsEnabled = true; }
         }
         private static TextBox AddText(Grid grid, int row, string label)
         {

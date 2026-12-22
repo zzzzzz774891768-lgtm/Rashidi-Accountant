@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static regression checks for Stage 07: account navigation, invoice rows and SQLite sync locking.
 This verifies source structure and XML only. It is not a C# compiler or a live WPF/Firebase test.
 """
@@ -70,7 +70,7 @@ check("Invoice navigation tab changes trigger section navigation and a fresh row
 products_xaml = read("Views/Pages/ProductsView.xaml")
 products_cs = read("Views/Pages/ProductsView.xaml.cs")
 check("Product delete and archive are separate visible buttons", 'x:Name="btnDeleteProduct"' in products_xaml and 'Content="حذف الصنف"' in products_xaml and 'x:Name="btnArchiveSelected"' in products_xaml and 'Content="أرشفة الصنف"' in products_xaml)
-check("Both product actions are separate events wired in MainWindow", "DeleteProductRequested" in products_cs and "ArchiveProductRequested" in products_cs and "DeleteSelectedProduct()" in main and "ArchiveSelectedProduct()" in main)
+check("Both product actions are separate events wired in MainWindow", "DeleteProductRequested" in products_cs and "ArchiveProductRequested" in products_cs and "DeleteSelectedProductAsync()" in main and "ArchiveSelectedProductAsync()" in main and 'RequireSensitiveActionPin("حذف الصنف")' in main and 'RequireSensitiveActionPin("أرشفة الصنف")' in main)
 check("Product deletion rejects non-zero warehouse stock", "hasStock" in workspace and "warehouseQty" in workspace and "currentQty" in workspace)
 check("Product deletion rejects invoice, movement and composite references", "referencedByInvoice" in workspace and "hasMovements" in workspace and "usedByComposite" in workspace)
 check("Product delete is a soft-delete with timestamp and synchronized local mutation", 'product["isDeleted"] = true' in workspace and 'product["deletedAt"] = now' in workspace and 'LocalMutation.Upsert("products"' in workspace)
@@ -88,10 +88,10 @@ check("Remote collection pull applies a whole batch in a single transaction", "p
 check("Remote pull skips nodes with local pending writes inside the same transaction", "SELECT COUNT(*) FROM sync_outbox WHERE collection=@c AND node_id=@i" in local_store and "if (Convert.ToInt32(pending.ExecuteScalar()) > 0) continue;" in local_store)
 check("Stale wipe cleanup removes pending operation and node atomically", "RemovePendingAndNodeIfNoNewer" in local_store and "RemovePendingAndNodeIfNoNewer(item.Seq" in sync)
 check("CloudSync QueueUpsert uses an atomic batch, not separate SaveNode/Enqueue", "CommitBatch(new List<LocalMutation> { LocalMutation.Upsert(collection, id, node) })" in sync and "_local.SaveNode(collection, id" not in sync and "_local.Enqueue(collection, id" not in sync)
-check("CloudSync store PATCH uses the LocalStore transactional merge", "LocalMutation.Patch(\"store\", \"__root__\", patch)" in sync and "_local.SaveNode(\"store\"" not in sync)
+check("CloudSync store PATCH uses the LocalStore transactional merge", "LocalMutation.Patch(\"store\", \"__root__\", cloned)" in sync and "_local.SaveNode(\"store\"" not in sync)
 check("CloudSync delete uses the transactional tombstone outbox operation", "LocalMutation.Delete(collection, id)" in sync)
 pull_method = sync.split("private async Task PullCollectionsAsync", 1)[1].split("private async Task CheckRemoteRevocationAsync", 1)[0]
-check("Firebase pull avoids per-record read/write round trips", "ApplyRemoteNodes(collection, remoteNodes)" in pull_method and "ApplyRemoteTombstones(deleted)" in pull_method and "_local.GetNode(collection, p.Name)" not in pull_method and "_local.SaveNode(collection, p.Name" not in pull_method)
+check("Firebase pull avoids per-record read/write round trips", "ApplyRemoteNodes(collection, remoteNodes, true)" in pull_method and "ApplyRemoteTombstones(deleted)" in pull_method and "_local.GetNode(collection, p.Name)" not in pull_method and "_local.SaveNode(collection, p.Name" not in pull_method)
 check("GitHub Actions invokes Stage 7 checks before NuGet restore/build", "verify-stage7-data-ui.py" in workflow and workflow.index("verify-stage7-data-ui.py") < workflow.index("Restore NuGet packages"))
 
 print("RESULT: %d passed, %d failed" % (PASS, FAIL))

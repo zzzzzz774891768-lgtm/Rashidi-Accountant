@@ -18,7 +18,7 @@
     <Grid Margin="9">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,5">
-            <Button DockPanel.Dock="Left" Content="فتح التقارير التفصيلية" Click="OpenReports_Click" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold"/>
+            <Button DockPanel.Dock="Right" Content="فتح التقارير التفصيلية" Click="OpenReports_Click" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold"/>
             <StackPanel>
                 <TextBlock Text="الإحصائيات" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
                 <TextBlock Text="مؤشرات الأداء وتحليل الفترة المالية، مع فصل الأرصدة الحالية عن حركة الفترة المحددة." Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,1,0,0" TextWrapping="Wrap"/>
@@ -28,8 +28,12 @@
             <WrapPanel VerticalAlignment="Center">
                 <TextBlock Text="الفترة" Foreground="{StaticResource AppPrimaryBrush}" FontWeight="Bold" VerticalAlignment="Center" Margin="5,0,8,0"/>
                 <Button Content="اليوم" Tag="today" Click="QuickDate_Click"/>
+                <Button Content="أمس" Tag="yesterday" Click="QuickDate_Click"/>
                 <Button Content="الأسبوع" Tag="week" Click="QuickDate_Click"/>
                 <Button Content="الشهر" Tag="month" Click="QuickDate_Click"/>
+                <Button Content="الشهر الماضي" Tag="last_month" Click="QuickDate_Click"/>
+                <Button Content="السنة" Tag="year" Click="QuickDate_Click"/>
+                <Button Content="الكل" Tag="all" Click="QuickDate_Click"/>
                 <TextBlock Text="من" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="8,0,2,0"/>
                 <DatePicker x:Name="dpFrom" Width="145" Margin="3,0" SelectedDateChanged="DateRange_Changed"/>
                 <TextBlock Text="إلى" VerticalAlignment="Center" Foreground="{StaticResource AppMutedBrush}" Margin="5,0,2,0"/>

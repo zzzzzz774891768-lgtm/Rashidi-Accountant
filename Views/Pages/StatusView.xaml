@@ -8,7 +8,7 @@
 <!-- رأس الصفحة: شريط ذهبي + عنوان متوسط + سطر توضيحي -->
 <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,0,0,8">
   <DockPanel LastChildFill="True">
-    <Border DockPanel.Dock="Right" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,2,9,2"/>
+    <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,2,9,2"/>
     <StackPanel VerticalAlignment="Center">
       <TextBlock Text="الحالة والمعلومات" FontSize="17" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
       <TextBlock Text="حالة الاتصال والجهاز والسجلات المحلية — والوصول السريع إلى سجل الأخطاء." Foreground="{StaticResource AppMutedBrush}" FontSize="11" Margin="0,2,0,0"/>

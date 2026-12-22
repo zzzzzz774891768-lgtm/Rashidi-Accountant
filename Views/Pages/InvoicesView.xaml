@@ -19,14 +19,14 @@
 <!-- سطر عنوان مُدمج: عنوان + عدّاد + شريط التصفية + التبويبات الفرعية في صف واحد -->
 <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,8" Margin="2,0,2,6">
 <DockPanel LastChildFill="True">
-  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+  <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
     <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1" VerticalAlignment="Stretch"/>
     <TextBlock Text="الفواتير" FontSize="18.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
     <Border Style="{StaticResource AppBadgeStyle}" Margin="8,0,0,0">
       <TextBlock x:Name="txtCountBadge" Text="0" FontSize="11.5" FontWeight="Bold" Foreground="#7A5A05"/>
     </Border>
   </StackPanel>
-  <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+  <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
     <Button x:Name="btnTabAll" Content="الكل" Tag="invoices" Click="Tab_Click" Padding="15,6" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" FontWeight="Bold" BorderBrush="{StaticResource AppAccentDeepBrush}"/>
     <Button x:Name="btnTabSales" Content="بيع" Padding="15,6" Tag="sales" Click="Tab_Click"/>
     <Button x:Name="btnTabWholesale" Content="جملة" Padding="15,6" Tag="wholesale" Click="Tab_Click"/>

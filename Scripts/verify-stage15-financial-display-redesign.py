@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,14 +57,16 @@ check('latest' in settings_test.lower(), 'Stage 14 regression verifier remains i
 ledger_cs = read('Views/AccountDetailWindow.xaml.cs')
 ledger_xaml = read('Views/AccountDetailWindow.xaml')
 pdf_service = read('Services/PdfExportService.cs')
-for token in ['Lahu = Format(Math.Max(0d, delta))', 'Alayh = Format(Math.Max(0d, -delta))', 'signedMovement < -0.005d', 'signedMovement > 0.005d', 'AccountBalanceStatus(_account, fullBalance)']:
+for token in ['Lahu = Format(Math.Max(0d, delta))', 'Alayh = Format(Math.Max(0d, -delta))', 'signedMovement < -0.005d', 'signedMovement > 0.005d']:
     check(token in ledger_cs, 'Account statement signed-balance behavior: ' + token)
+check('AccountBalanceStatus(accountSnapshot, fullBalance)' in ledger_cs or 'AccountBalanceStatus(_account, fullBalance)' in ledger_cs,
+      'Account statement balance status uses the immutable account snapshot in the worker')
 check('Lahu = "—", Alayh = "—"' in ledger_cs,
       'Opening and previous-balance rows have the new Lahu/Alayh bindings')
 check('Header="له"' in ledger_xaml and 'Header="عليه"' in ledger_xaml and '{Binding Lahu}' in ledger_xaml and '{Binding Alayh}' in ledger_xaml,
       'Account statement grid labels only له / عليه')
-check('"المستخدم", "له", "عليه", "الرصيد التراكمي"' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service,
-      'Statement PDF uses the same له / عليه columns and row fields')
+check('"م", "التاريخ", "البيان / التفاصيل"' in pdf_service and 'isBankWalletStatement ? "لـه"' in pdf_service and 'isBankWalletStatement ? "عليـه"' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service,
+      'Statement PDF follows Android six-column له / عليه layout for bank, wallet and other accounts')
 check('• له: ' in ledger_cs and '• عليه: ' in ledger_cs and 'إجمالي له:' in ledger_cs and 'إجمالي عليه:' in ledger_cs,
       'Statement summaries and WhatsApp message use له / عليه')
 
@@ -94,11 +96,11 @@ check('مبالغ لنا لدى العميل' in reports_engine and 'مبالغ 
 check('Tag="alayh"' in accounts_xaml and 'Tag="lahu"' in accounts_xaml,
       'Account directory balance filters use عليه / له tags')
 
-account_refresh = main_cs[main_cs.find('private void RefreshAccountsOverview'):main_cs.find('private static string SummarizeAccountBalances')]
+account_refresh = main_cs[main_cs.find('private AccountsOverviewResult BuildAccountsOverviewSnapshot'):main_cs.find('private void ApplyAccountsOverview')]
 check('trialDebit - trialCredit' in account_refresh and 'lahuTotal' in account_refresh and 'alayhTotal' in account_refresh,
-      'Account overview separates له / عليه balances from the trial-balance difference')
-check('SummarizeAccountBalances(categoryId, subset, activeBalances, trialDebit - trialCredit)' in account_refresh,
-      'Category overview uses the preserved trial-balance difference variable')
+      'Background account overview separates له / عليه balances from the trial-balance difference')
+check('SummarizeAccountBalances(categoryId, subset, activeBalances, result.TrialDifference)' in account_refresh,
+      'Background category overview uses the preserved trial-balance difference variable')
 
 check('MinWidth="900"' in ledger_xaml and 'ResizeMode="CanResize"' in ledger_xaml and 'Grid.Row="3"' in ledger_xaml,
       'Account statement window is resizable and gives the ledger the remaining screen area')

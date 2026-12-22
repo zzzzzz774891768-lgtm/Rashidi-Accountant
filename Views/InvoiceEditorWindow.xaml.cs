@@ -32,43 +32,65 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly AccountingWorkspaceService _workspace;
         private readonly string _editId;
         private readonly string _userName;
-        private readonly IList<JObject> _products;
-        private readonly IList<JObject> _accounts;
-        private readonly IList<JObject> _warehouses;
+        private IList<JObject> _products = new List<JObject>();
+        private IList<JObject> _accounts = new List<JObject>();
+        private IList<JObject> _warehouses = new List<JObject>();
+        private System.Threading.CancellationTokenSource _lookupCancellation;
+        private bool _lookupsLoaded;
+        private bool _windowClosed;
+        private bool _saveInProgress;
         private readonly List<JObject> _newProducts = new List<JObject>();
         private readonly ObservableCollection<InvoiceLineRow> _lines = new ObservableCollection<InvoiceLineRow>();
         private readonly JObject _existing;
         private string _newCategory;
         private bool _initializing;
         private bool _updatingTotals;
-        private readonly bool _wholesaleMode;
         private readonly string _initialPartyId;
         private readonly bool _canExportPdf;
+        private readonly bool _canSale;
+        private readonly bool _canPurchase;
+        private readonly bool _canReturn;
+        private readonly bool _canWholesale;
+        private readonly bool _canManageProducts;
+        private readonly bool _canViewProductCost;
         public ObservableCollection<InvoiceLineRow> Lines { get { return _lines; } }
 
-        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false, string initialPartyId = null, bool canExportPdf = true)
+        public InvoiceEditorWindow(AccountingWorkspaceService workspace, string kind, JObject existing, string userName, bool wholesaleMode = false, string initialPartyId = null, bool canExportPdf = true, bool canSale = true, bool canPurchase = true, bool canReturn = true, bool canWholesale = true, bool canManageProducts = true, bool canViewProductCost = true)
         {
             _workspace = workspace ?? throw new ArgumentNullException("workspace");
-            _wholesaleMode = wholesaleMode;
             _initialPartyId = initialPartyId ?? String.Empty;
             _canExportPdf = canExportPdf;
+            _canSale = canSale;
+            _canPurchase = canPurchase;
+            _canReturn = canReturn;
+            _canWholesale = canWholesale;
+            _canManageProducts = canManageProducts;
+            _canViewProductCost = canViewProductCost;
+            Closing += (s, e) => { if (_saveInProgress) e.Cancel = true; };
             _existing = existing == null ? null : (JObject)existing.DeepClone();
             _editId = existing == null ? null : (string)existing["id"];
             _userName = userName ?? "";
             _initializing = true;
-            // The main window seeds an empty room before invoice entry. This best-effort guard also
-            // supports direct window construction in local/offline sessions without null lookups.
-            try { workspace.EnsureDefaultStructures(); }
-            catch (Exception) { /* The picker fallbacks below keep the editor open; save validates the real account/warehouse records. */ }
-            _products = workspace.ReadCollection("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
-            _accounts = workspace.ReadCollection("accounts").Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
-            _warehouses = workspace.ReadCollection("warehouses").Where(w => !MoneyMath.B(w, "isDeleted")).ToList();
+            // لا نقرأ آلاف الأصناف أثناء إنشاء نافذة WPF؛ تُحمَّل القوائم محلياً في الخلفية بعد ظهور النافذة.
             InitializeComponent(); DataContext = this;
+            cmbProduct.IsEnabled = false;
+            cmbProduct.ToolTip = "جارٍ تحميل دليل الأصناف المحلي...";
+            Closed += (s, e) =>
+            {
+                _windowClosed = true;
+                if (_lookupCancellation != null) { try { _lookupCancellation.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); } }
+            };
+            Loaded += async (s, e) => await LoadLookupDataAsync();
             _lines.CollectionChanged += Lines_CollectionChanged;
-            cmbKind.Items.Add(new ComboBoxItem { Content = "بيع", Tag = "sale" });
-            cmbKind.Items.Add(new ComboBoxItem { Content = "شراء", Tag = "purchase" });
-            cmbKind.Items.Add(new ComboBoxItem { Content = "مرتجع بيع", Tag = "sale_return" });
             var requestedKind = existing == null ? kind : ((string)existing["kind"] ?? kind);
+            if (_canSale || String.Equals(requestedKind, "sale", StringComparison.OrdinalIgnoreCase))
+                cmbKind.Items.Add(new ComboBoxItem { Content = "بيع", Tag = "sale" });
+            if (_canPurchase || String.Equals(requestedKind, "purchase", StringComparison.OrdinalIgnoreCase))
+                cmbKind.Items.Add(new ComboBoxItem { Content = "شراء", Tag = "purchase" });
+            if (_canReturn || String.Equals(requestedKind, "sale_return", StringComparison.OrdinalIgnoreCase))
+                cmbKind.Items.Add(new ComboBoxItem { Content = "مرتجع بيع", Tag = "sale_return" });
+            if (cmbKind.Items.Count == 0)
+                cmbKind.Items.Add(new ComboBoxItem { Content = "بيع", Tag = "sale" });
             cmbKind.SelectedItem = cmbKind.Items.Cast<ComboBoxItem>().FirstOrDefault(x => String.Equals((string)x.Tag, requestedKind, StringComparison.OrdinalIgnoreCase)) ?? cmbKind.Items[0];
             cmbPayment.SelectedIndex = 0;
             var cashPicks = _accounts.Where(a => new[] { "cashbox", "bank", "wallet" }.Contains((string)a["category"]))
@@ -78,11 +100,11 @@ namespace Rashidi.Accountant.Windows.Views
             var warehousePicks = _warehouses.Select(w => new PickItem((string)w["id"], (string)w["name"])).ToList();
             if (warehousePicks.Count == 0) warehousePicks.Add(new PickItem("WH-MAIN", "المخزن الرئيسي"));
             cmbWarehouse.ItemsSource = warehousePicks;
-            cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
+            cmbProduct.ItemsSource = new List<ProductPick>();
             dpDate.SelectedDate = DateTime.Today;
             if (_existing != null) LoadExisting();
             else { txtTitle.Text = "إنشاء فاتورة " + ((ComboBoxItem)cmbKind.SelectedItem).Content + (wholesaleMode ? " جملة" : ""); SelectDefaults(); }
-            chkWholesale.IsChecked = _existing != null ? MoneyMath.B(_existing, "isWholesaleSaleV31") : wholesaleMode;
+            chkWholesale.IsChecked = _existing != null ? MoneyMath.B(_existing, "isWholesaleSaleV31") : (wholesaleMode && _canWholesale);
             RefreshWholesaleVisibility();
             RefreshParties();
             SelectDefaults();
@@ -90,6 +112,75 @@ namespace Rashidi.Accountant.Windows.Views
             _initializing = false;
             ApplyDefaultLineQuantity();
             UpdateTotals(); UpdateNewProductButton();
+        }
+
+
+        private async System.Threading.Tasks.Task LoadLookupDataAsync()
+        {
+            if (_windowClosed || _lookupsLoaded) return;
+            if (_lookupCancellation != null) { try { _lookupCancellation.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); } }
+            var cancellation = new System.Threading.CancellationTokenSource();
+            _lookupCancellation = cancellation;
+            try
+            {
+                var snapshot = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    try { _workspace.EnsureDefaultStructures(); } catch (Exception setupError) { System.Diagnostics.Trace.TraceWarning("Invoice lookup default-structure check failed; existing structures will be used: " + setupError.Message); }
+                    var products = _workspace.ReadCollection("products").Where(p => p != null && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    var accounts = _workspace.ReadCollection("accounts").Where(a => a != null && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived")).ToList();
+                    var warehouses = _workspace.ReadCollection("warehouses").Where(w => w != null && !MoneyMath.B(w, "isDeleted")).ToList();
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    return new InvoiceLookupSnapshot { Products = products, Accounts = accounts, Warehouses = warehouses };
+                }, cancellation.Token);
+                if (_windowClosed || cancellation.IsCancellationRequested || !IsLoaded) return;
+                _initializing = true;
+                _products = snapshot.Products; _accounts = snapshot.Accounts; _warehouses = snapshot.Warehouses;
+                cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
+                cmbProduct.IsEnabled = true;
+                cmbProduct.ToolTip = "ابحث بالاسم أو امسح باركود USB";
+                var cashPicks = _accounts.Where(a => new[] { "cashbox", "bank", "wallet" }.Contains((string)a["category"]))
+                    .Select(a => new PickItem((string)a["id"], (string)a["name"])).ToList();
+                if (cashPicks.Count == 0) cashPicks.Add(new PickItem("ACC-CASH-MAIN", "الصندوق الرئيسي"));
+                cmbCash.ItemsSource = cashPicks;
+                var warehousePicks = _warehouses.Select(w => new PickItem((string)w["id"], (string)w["name"])).ToList();
+                if (warehousePicks.Count == 0) warehousePicks.Add(new PickItem("WH-MAIN", "المخزن الرئيسي"));
+                cmbWarehouse.ItemsSource = warehousePicks;
+                RefreshParties();
+                if (_existing != null)
+                {
+                    SelectPick(cmbParty, (string)_existing["partyId"]);
+                    SelectPick(cmbCash, (string)_existing["receiveAccountId"]);
+                    SelectPick(cmbWarehouse, (string)_existing["warehouseId"]);
+                    foreach (var line in _lines)
+                    {
+                        var product = _products.FirstOrDefault(x => String.Equals((string)x["id"], line.ProductId, StringComparison.Ordinal));
+                        line.ProductSnapshot = product == null ? null : (JObject)product.DeepClone();
+                    }
+                }
+                SelectDefaults();
+                if (!String.IsNullOrWhiteSpace(_initialPartyId)) SelectPick(cmbParty, _initialPartyId);
+                _lookupsLoaded = true;
+                _initializing = false;
+                UpdateNewProductButton(); ApplyDefaultLineQuantity(); UpdateTotals();
+            }
+            catch (OperationCanceledException cancelError) { System.Diagnostics.Trace.TraceInformation("Invoice lookup load cancelled: " + cancelError.Message); }
+            catch (Exception ex)
+            {
+                if (!_windowClosed)
+                    Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تحميل قوائم الفاتورة", ex, "تعذر تحميل الأصناف والحسابات. لم تتغير بياناتك؛ أغلق النافذة وافتحها بعد التحقق من قاعدة البيانات المحلية.");
+            }
+            finally
+            {
+                if (Object.ReferenceEquals(_lookupCancellation, cancellation)) _lookupCancellation = null;
+                cancellation.Dispose();
+            }
+        }
+
+        private sealed class InvoiceLookupSnapshot
+        {
+            public List<JObject> Products; public List<JObject> Accounts; public List<JObject> Warehouses;
         }
 
         private double DefaultLineQuantity()
@@ -125,7 +216,22 @@ namespace Rashidi.Accountant.Windows.Views
             foreach (var item in (_existing["items"] as JArray ?? new JArray()).OfType<JObject>())
             {
                 var p = _products.FirstOrDefault(x => (string)x["id"] == (string)item["productId"]);
-                _lines.Add(new InvoiceLineRow { ProductId = (string)item["productId"], Name = (string)item["name"], Unit = (string)item["unit"], Barcode = (string)item["barcode"], Qty = N(item, "qty"), Price = N(item, "price"), Discount = N(item, "discount"), Cost = N(item, "cost"), ProductSnapshot = p == null ? null : (JObject)p.DeepClone() });
+                _lines.Add(new InvoiceLineRow
+                {
+                    ProductId = (string)item["productId"],
+                    Name = (string)item["name"],
+                    Unit = (string)item["unit"],
+                    Barcode = (string)item["barcode"],
+                    Qty = N(item, "qty"),
+                    Price = N(item, "price"),
+                    Discount = N(item, "discount"),
+                    Cost = N(item, "cost"),
+                    ProductSnapshot = p == null ? null : (JObject)p.DeepClone(),
+                    CompositeComponents = item["compositeComponents"] as JArray == null ? null : (JArray)item["compositeComponents"].DeepClone(),
+                    CompositeComponentCosts = item["compositeComponentCosts"] as JObject == null ? null : (JObject)item["compositeComponentCosts"].DeepClone(),
+                    SourceRecordId = (string)item["sourceRecordId"],
+                    SourceType = (string)item["sourceType"]
+                });
             }
         }
         private void SelectDefaults()
@@ -186,46 +292,88 @@ namespace Rashidi.Accountant.Windows.Views
             if (e.Key != Key.Enter) return;
             var typed = NormalizeScannedCode(cmbProduct.Text);
             if (typed.Length == 0) { e.Handled = true; return; }
-            var candidates = _products.Concat(_newProducts).Where(p => p != null).ToList();
-            var match = candidates.FirstOrDefault(p => String.Equals((string)p["barcode"], typed, StringComparison.OrdinalIgnoreCase))
-                ?? candidates.FirstOrDefault(p => String.Equals((string)p["code"], typed, StringComparison.OrdinalIgnoreCase))
-                ?? candidates.FirstOrDefault(p => !String.IsNullOrWhiteSpace((string)p["name"]) && ((string)p["name"]).IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0);
+            var selectedPick = cmbProduct.SelectedItem as ProductPick;
+            if (selectedPick != null && (String.Equals(typed, NormalizeScannedCode(selectedPick.Display), StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(typed, NormalizeScannedCode(selectedPick.Name), StringComparison.OrdinalIgnoreCase)))
+            {
+                AddLine_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
+            var candidates = _products.Concat(_newProducts).Where(p => p != null && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList();
+            var barcodeMatches = candidates.Where(p => String.Equals(NormalizeScannedCode((string)p["barcode"]), typed, StringComparison.OrdinalIgnoreCase)).ToList();
+            var codeMatches = barcodeMatches.Count > 0 ? new List<JObject>() : candidates.Where(p => String.Equals(NormalizeScannedCode((string)p["code"]), typed, StringComparison.OrdinalIgnoreCase)).ToList();
+            var exactMatches = barcodeMatches.Count > 0 ? barcodeMatches : codeMatches;
+            JObject match = exactMatches.Count == 1 ? exactMatches[0] : null;
+            if (exactMatches.Count > 1)
+            {
+                var picker = new ProductBarcodePickerWindow(typed, exactMatches) { Owner = this };
+                if (picker.ShowDialog() == true) match = picker.SelectedProduct;
+            }
+            var looksLikeCode = typed.Length >= 4 && typed.Any(Char.IsDigit) && typed.All(c => Char.IsLetterOrDigit(c) || c == '-' || c == '_' || c == '/');
+            if (match == null && exactMatches.Count == 0 && !looksLikeCode)
+                match = candidates.FirstOrDefault(p => !String.IsNullOrWhiteSpace((string)p["name"]) && ((string)p["name"]).IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0);
             if (match != null)
             {
                 var pick = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(x => x.Id == (string)match["id"]);
                 if (pick != null) cmbProduct.SelectedItem = pick;
-                try { Console.Beep(2600, 90); } catch { }
+                try { Console.Beep(2600, 90); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
                 AddLine_Click(this, new RoutedEventArgs());
             }
             else if (Kind == "purchase") { txtPrice.Focus(); txtPrice.SelectAll(); }
             else MessageBox.Show("الصنف أو الباركود غير موجود في المخزن.");
             e.Handled = true;
         }
-        private void UpdateNewProductButton() { if (btnNewProduct != null) { btnNewProduct.Visibility = Kind == "purchase" ? Visibility.Visible : Visibility.Collapsed; btnNewProduct.IsEnabled = Kind == "purchase"; } }
+        private void UpdateNewProductButton() { if (btnNewProduct != null) { var allow = Kind == "purchase" && _canManageProducts; btnNewProduct.Visibility = allow ? Visibility.Visible : Visibility.Collapsed; btnNewProduct.IsEnabled = allow && _lookupsLoaded; } }
         private void RefreshWholesaleVisibility()
         {
             if (chkWholesale == null) return;
-            chkWholesale.Visibility = Kind == "sale" ? Visibility.Visible : Visibility.Collapsed;
-            if (Kind != "sale") chkWholesale.IsChecked = false;
+            var allowWholesale = Kind == "sale" && _canWholesale;
+            chkWholesale.Visibility = allowWholesale ? Visibility.Visible : Visibility.Collapsed;
+            if (!allowWholesale && _existing == null) chkWholesale.IsChecked = false;
         }
-        private void CompleteProduct_Click(object sender, RoutedEventArgs e)
+        private async void CompleteProduct_Click(object sender, RoutedEventArgs e)
         {
+            if (!_canManageProducts) { MessageBox.Show("لا تملك صلاحية إدارة الأصناف."); return; }
             if (Kind != "purchase") return;
             var initialName = cmbProduct.Text.Trim();
             var initialPrice = NText(txtPrice.Text, 0);
-            var editor = new ProductEditorWindow(_workspace.ReadStore(), initialName, initialPrice,
-                _workspace.ReadCollection("warehouses"), _workspace.ReadCollection("products"), String.Empty, false) { Owner = this };
-            editor.SetOpeningStockJournalOptionVisible(false);
-            editor.SetOpeningQuantityEnabled(false); // The purchase invoice itself supplies the stock; avoid double-counting an opening quantity.
-            if (editor.ShowDialog() != true) return;
-            var product = editor.Product;
-            _newProducts.Add(product);
-            if (!String.IsNullOrWhiteSpace(editor.NewCategory)) _newCategory = editor.NewCategory;
-            var pick = new ProductPick(product);
-            cmbProduct.ItemsSource = _products.Concat(_newProducts).Select(x => new ProductPick(x)).ToList();
-            cmbProduct.SelectedItem = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(x => x.Id == pick.Id);
-            txtPrice.Text = initialPrice.ToString(CultureInfo.InvariantCulture);
-            AddLine_Click(this, new RoutedEventArgs());
+            btnNewProduct.IsEnabled = false;
+            try
+            {
+                var lookup = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var ws = _workspace.ReadWorkspaceSnapshot("warehouses", "products");
+                    return new
+                    {
+                        Store = ws.Store,
+                        Warehouses = ws.Collections["warehouses"],
+                        Products = ws.Collections["products"]
+                    };
+                });
+                if (_windowClosed || !IsLoaded) return;
+                var editor = new ProductEditorWindow(lookup.Store, initialName, initialPrice,
+                    lookup.Warehouses, lookup.Products, String.Empty, false) { Owner = this };
+                editor.SetOpeningStockJournalOptionVisible(false);
+                editor.SetOpeningQuantityEnabled(false); // The purchase invoice itself supplies the stock; avoid double-counting an opening quantity.
+                if (editor.ShowDialog() != true) return;
+                var product = editor.Product;
+                _newProducts.Add(product);
+                if (!String.IsNullOrWhiteSpace(editor.NewCategory)) _newCategory = editor.NewCategory;
+                var pick = new ProductPick(product);
+                cmbProduct.ItemsSource = _products.Concat(_newProducts).Select(x => new ProductPick(x)).ToList();
+                cmbProduct.SelectedItem = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(x => x.Id == pick.Id);
+                txtPrice.Text = initialPrice.ToString(CultureInfo.InvariantCulture);
+                AddLine_Click(this, new RoutedEventArgs());
+            }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر فتح نموذج الصنف الجديد", ex, "تعذر تحميل بيانات الأصناف. حاول مرة أخرى.");
+            }
+            finally
+            {
+                if (!_windowClosed && IsLoaded) UpdateNewProductButton();
+            }
         }
         private void AddLine_Click(object sender, RoutedEventArgs e)
         {
@@ -238,13 +386,13 @@ namespace Rashidi.Accountant.Windows.Views
             }
             if (pick == null) { MessageBox.Show("اختر صنفاً أولاً."); return; }
             var qty = NText(txtQty.Text, 0); var price = NText(txtPrice.Text, -1); var discount = NText(txtLineDiscount.Text, -1);
-            if (qty <= 0 || price < 0 || discount < 0 || discount > qty * price + 0.000001d || Double.IsNaN(qty) || Double.IsInfinity(qty) || Double.IsNaN(price) || Double.IsInfinity(price)) { MessageBox.Show("تحقق من الكمية والسعر والخصم."); return; }
-            if (Kind == "sale" && price + 0.000001d < N(pick.Product, "avgCost"))
+            if (Double.IsNaN(qty) || Double.IsInfinity(qty) || Double.IsNaN(price) || Double.IsInfinity(price) || Double.IsNaN(discount) || Double.IsInfinity(discount) || Double.IsInfinity(qty * price) || qty <= 0 || price < 0 || discount < 0 || discount > qty * price + 0.000001d) { MessageBox.Show("تحقق من الكمية والسعر والخصم."); return; }
+            if (Kind == "sale" && _canViewProductCost && price + 0.000001d < N(pick.Product, "avgCost"))
                 txtStatus.Text = "تنبيه: سعر البيع أقل من متوسط تكلفة الصنف (" + N(pick.Product, "avgCost").ToString("N2", CultureInfo.InvariantCulture) + ").";
             else txtStatus.Text = String.Empty;
             var existingLine = discount <= 0.000001d ? _lines.FirstOrDefault(x => x.ProductId == pick.Id && Math.Abs(x.Price - price) <= 0.000001d && Math.Abs(x.Discount) <= 0.000001d) : null;
             if (existingLine != null) existingLine.Qty = existingLine.Qty + qty;
-            else _lines.Add(new InvoiceLineRow { ProductId = pick.Id, Name = pick.Name, Unit = pick.Unit, Barcode = pick.Barcode, Qty = qty, Price = price, Discount = discount, Cost = N(pick.Product, "avgCost"), ProductSnapshot = pick.Product });
+            else _lines.Add(new InvoiceLineRow { ProductId = pick.Id, Name = pick.Name, Unit = pick.Unit, Barcode = pick.Barcode, Qty = qty, Price = price, Discount = discount, Cost = N(pick.Product, "avgCost"), ProductSnapshot = (JObject)pick.Product.DeepClone() });
             // Windows keeps the item-entry row inline (Android uses a popup). Reset it to the configured next-item quantity.
             txtQty.Text = DefaultLineQuantity().ToString(CultureInfo.InvariantCulture); txtLineDiscount.Text = "0"; txtProductReset(); UpdateTotals();
         }
@@ -253,8 +401,10 @@ namespace Rashidi.Accountant.Windows.Views
         private void ApplyLineTotal_Click(object sender, RoutedEventArgs e)
         {
             var qty = NText(txtQty.Text, 0); var discount = NText(txtLineDiscount.Text, 0); var total = NText(txtLineTotal.Text, -1);
-            if (qty <= 0 || total < 0) { MessageBox.Show("أدخل كمية وإجمالي بند صالحين."); return; }
-            txtPrice.Text = ((total + discount) / qty).ToString(CultureInfo.InvariantCulture);
+            if (Double.IsNaN(qty) || Double.IsInfinity(qty) || Double.IsNaN(discount) || Double.IsInfinity(discount) || Double.IsNaN(total) || Double.IsInfinity(total) || qty <= 0 || total < 0 || discount < 0) { MessageBox.Show("أدخل كمية وإجمالي بند صالحين."); return; }
+            var computedPrice = (total + discount) / qty;
+            if (Double.IsNaN(computedPrice) || Double.IsInfinity(computedPrice)) { MessageBox.Show("أدخل كمية وإجمالي بند صالحين."); return; }
+            txtPrice.Text = computedPrice.ToString(CultureInfo.InvariantCulture);
         }
         private void Totals_TextChanged(object sender, TextChangedEventArgs e) { if (!_initializing && !_updatingTotals) UpdateTotals(); }
         private void LineEntry_TextChanged(object sender, TextChangedEventArgs e)
@@ -298,7 +448,10 @@ namespace Rashidi.Accountant.Windows.Views
             _updatingTotals = true;
             try
             {
-                var subtotal = (double)MoneyMath.Round((decimal)_lines.Sum(x => x.Total));
+                var rawSubtotal = _lines.Sum(x => x.Total);
+                const double safeDecimalLimit = 7.9e28d;
+                if (Double.IsNaN(rawSubtotal) || Double.IsInfinity(rawSubtotal) || Math.Abs(rawSubtotal) > safeDecimalLimit) rawSubtotal = 0d;
+                var subtotal = (double)MoneyMath.Round(rawSubtotal);
                 var discount = Math.Max(0d, NText(txtDiscount.Text, 0));
                 var netAfterDiscount = Math.Max(0d, subtotal - discount);
                 var store = _workspace.ReadStore() ?? new JObject();
@@ -308,9 +461,11 @@ namespace Rashidi.Accountant.Windows.Views
                 var tax = 0d;
                 if (taxEnabled && rate > 0d)
                     tax = taxIncluded ? netAfterDiscount - (netAfterDiscount / (1d + rate / 100d)) : netAfterDiscount * rate / 100d;
-                tax = (double)MoneyMath.Round((decimal)Math.Max(0d, tax));
+                if (Double.IsNaN(tax) || Double.IsInfinity(tax) || tax < 0d || tax > 7.9e28d) tax = 0d;
+                tax = (double)MoneyMath.Round(tax);
                 var total = taxIncluded ? netAfterDiscount : netAfterDiscount + tax;
-                total = (double)MoneyMath.Round((decimal)Math.Max(0d, total));
+                if (Double.IsNaN(total) || Double.IsInfinity(total) || total < 0d || total > 7.9e28d) total = 0d;
+                total = (double)MoneyMath.Round(total);
                 var paymentTag = (cmbPayment.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "cash";
                 double paid;
                 if (paymentTag == "cash") { paid = total; txtPaid.IsReadOnly = true; }
@@ -324,7 +479,7 @@ namespace Rashidi.Accountant.Windows.Views
                 txtTotal.Text = "الإجمالي: " + total.ToString("N2", CultureInfo.InvariantCulture);
                 txtRemaining.Text = "المتبقي: " + Math.Max(0d, total - paid).ToString("N2", CultureInfo.InvariantCulture);
                 if (discount > subtotal + 0.000001d) txtStatus.Text = "تنبيه: الخصم العام أكبر من مجموع البنود.";
-                else if (!_lines.Any(x => Kind == "sale" && x.Cost > 0 && x.Price + 0.000001d < x.Cost)) txtStatus.Text = String.Empty;
+                else if (!_lines.Any(x => Kind == "sale" && x.Cost > 0 && (x.Qty > 0 ? Math.Max(0d, (x.Qty * x.Price - x.Discount) / x.Qty) : x.Price) + 0.005d < x.Cost)) txtStatus.Text = String.Empty;
             }
             finally { _updatingTotals = false; }
         }
@@ -373,11 +528,46 @@ namespace Rashidi.Accountant.Windows.Views
             return String.Empty;
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private async void Save_Click(object sender, RoutedEventArgs e)
         {
+            if (_saveInProgress) return;
+            var saveKind = Kind;
+            var isWholesaleChecked = saveKind == "sale" && chkWholesale != null && chkWholesale.IsChecked == true;
+            var canSaveSale = _canSale || (isWholesaleChecked && _canWholesale);
+            if ((saveKind == "sale" && !canSaveSale) || (saveKind == "purchase" && !_canPurchase) || (saveKind == "sale_return" && !_canReturn))
+            {
+                MessageBox.Show("لا تملك صلاحية حفظ هذا النوع من الفواتير.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var wasWholesale = _existing != null && MoneyMath.B(_existing, "isWholesaleSaleV31");
+            if (isWholesaleChecked && !_canWholesale && !wasWholesale)
+            {
+                MessageBox.Show("لا تملك صلاحية فواتير الجملة.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            _saveInProgress = true;
+            if (btnSaveInvoice != null) { btnSaveInvoice.IsEnabled = false; btnSaveInvoice.Content = "جارٍ الترحيل..."; }
             try
             {
+                if (!_lookupsLoaded) throw new InvalidOperationException("لا يزال دليل الأصناف قيد التحميل. انتظر حتى يصبح حقل الأصناف متاحاً ثم أكمل الفاتورة.");
+                if (gridItems != null)
+                {
+                    if (!gridItems.CommitEdit(DataGridEditingUnit.Cell, true) || !gridItems.CommitEdit(DataGridEditingUnit.Row, true))
+                        throw new InvalidOperationException("تحقق من صحة القيمة المعدلة داخل جدول البنود قبل الحفظ.");
+                }
                 if (_lines.Count == 0) throw new InvalidOperationException("أضف بنداً واحداً على الأقل.");
+                foreach (var ln in _lines)
+                {
+                    if (Double.IsNaN(ln.Qty) || Double.IsInfinity(ln.Qty) || ln.Qty <= 0d || ln.Qty > 1000000000d)
+                        throw new InvalidOperationException("كمية البند غير صالحة للصنف: " + ln.Name);
+                    if (Double.IsNaN(ln.Price) || Double.IsInfinity(ln.Price) || ln.Price < 0d || ln.Price > 1000000000000d)
+                        throw new InvalidOperationException("سعر البند غير صالح للصنف: " + ln.Name);
+                    if (Double.IsNaN(ln.Discount) || Double.IsInfinity(ln.Discount) || ln.Discount < 0d || ln.Discount > ln.Qty * ln.Price + 0.0001d)
+                        throw new InvalidOperationException("خصم البند غير صالح أو أكبر من إجمالي البند للصنف: " + ln.Name);
+                    var gross = ln.Qty * ln.Price;
+                    if (Double.IsNaN(gross) || Double.IsInfinity(gross) || gross > 1000000000000d)
+                        throw new InvalidOperationException("إجمالي البند يتجاوز الحد المالي الآمن للصنف: " + ln.Name);
+                }
                 var paymentTag = (cmbPayment.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "cash";
                 var party = cmbParty.SelectedItem as PickItem; var cash = cmbCash.SelectedItem as PickItem; var warehouse = cmbWarehouse.SelectedItem as PickItem;
                 if (party == null || cash == null || warehouse == null) throw new InvalidOperationException("حدد الحساب والطريقة والمخزن.");
@@ -388,26 +578,43 @@ namespace Rashidi.Accountant.Windows.Views
                     ["discount"] = NText(txtDiscount.Text, 0), ["tax"] = NText(txtTax.Text, 0), ["paidAmount"] = NText(txtPaid.Text, 0),
                     ["notes"] = txtNotes.Text, ["items"] = new JArray(_lines.Select(x => x.ToJson()))
                 };
-                var result = _workspace.SaveInvoice(draft, _editId, _newProducts, _newCategory, _userName);
+                // No WPF control or ObservableCollection is accessed inside the worker.
+                var result = await _workspace.SaveInvoiceAsync(draft, _editId, _newProducts, _newCategory, _userName);
+                if (_windowClosed || !IsLoaded) return;
                 MessageBox.Show("تم حفظ الفاتورة " + (string)result.Invoice["number"] + " وترحيل القيد وحركات المخزون محلياً إلى طابور مزامنة Firebase.", "تم الحفظ", MessageBoxButton.OK, MessageBoxImage.Information);
-                DialogResult = true;
+                _saveInProgress = false;
+                if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = true;
+                else Close();
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("لم يتم حفظ الفاتورة", ex, "تعذّرت العملية: لم يتم حفظ الفاتورة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+            finally
+            {
+                _saveInProgress = false;
+                if (btnSaveInvoice != null && IsLoaded) { btnSaveInvoice.IsEnabled = true; btnSaveInvoice.Content = "حفظ وترحيل محاسبياً"; }
+            }
         }
-        private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }
+        private void Cancel_Click(object sender, RoutedEventArgs e) { if (!_saveInProgress) { if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; else Close(); } }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape) { DialogResult = false; e.Handled = true; }
+            if (e.Key == Key.Escape) { if (!_saveInProgress) { if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; else Close(); } e.Handled = true; }
             else if (e.Key == Key.F1 && cmbKind != null) { cmbKind.Focus(); e.Handled = true; }
-            else if (e.Key == Key.Enter && gridItems != null && !(gridItems.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
+            else if (e.Key == Key.Enter && (txtQty.IsKeyboardFocusWithin || txtPrice.IsKeyboardFocusWithin || txtLineDiscount.IsKeyboardFocusWithin || txtLineTotal.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
         }
         private static string NormalizeScannedCode(string value)
         {
-            var text = (value ?? String.Empty).Trim();
-            return text.Replace("\r", String.Empty).Replace("\n", String.Empty).Replace("\t", String.Empty);
+            var text = (value ?? String.Empty).Normalize(System.Text.NormalizationForm.FormKC).Trim();
+            var result = new System.Text.StringBuilder(text.Length);
+            foreach (var ch in text)
+            {
+                if (Char.IsWhiteSpace(ch) || ch == '\u200B' || ch == '\u200C' || ch == '\u200D' || ch == '\u2060' || ch == '\uFEFF') continue;
+                if (ch >= '\u0660' && ch <= '\u0669') result.Append((char)('0' + ch - '\u0660'));
+                else if (ch >= '\u06F0' && ch <= '\u06F9') result.Append((char)('0' + ch - '\u06F0'));
+                else result.Append(Char.ToUpperInvariant(ch));
+            }
+            return result.ToString();
         }
         private static double N(JObject o, string key) { return o == null || o[key] == null ? 0 : MoneyMath.Safe(o[key]); }
-        private static double NText(string text, double fallback) { double n; return MoneyMath.TryParseDoubleInput(text, out n) ? n : fallback; }
+        private static double NText(string text, double fallback) { double n; return MoneyMath.TryParseDoubleInput(text, out n) && !Double.IsNaN(n) && !Double.IsInfinity(n) ? n : fallback; }
 
         public sealed class PickItem
         {
@@ -420,7 +627,7 @@ namespace Rashidi.Accountant.Windows.Views
             public string Unit { get; private set; } public double SalePrice { get; private set; } public double WholesalePrice { get; private set; } public double PurchasePrice { get; private set; }
             public string Display { get { return Name + (String.IsNullOrWhiteSpace(Barcode) ? "" : " • " + Barcode); } }
             public JObject Product { get; private set; }
-            public ProductPick(JObject product) { Product = (JObject)product.DeepClone(); Id = (string)product["id"] ?? ""; Name = (string)product["name"] ?? ""; Barcode = (string)product["barcode"] ?? ""; Unit = (string)product["unit"] ?? "حبة"; SalePrice = N(product, "salePrice"); WholesalePrice = N(product, "wholesalePrice"); PurchasePrice = N(product, "purchasePrice"); }
+            public ProductPick(JObject product) { Product = product; Id = (string)product["id"] ?? ""; Name = (string)product["name"] ?? ""; Barcode = (string)product["barcode"] ?? ""; Unit = (string)product["unit"] ?? "حبة"; SalePrice = N(product, "salePrice"); WholesalePrice = N(product, "wholesalePrice"); PurchasePrice = N(product, "purchasePrice"); }
         }
     }
 
@@ -428,7 +635,7 @@ namespace Rashidi.Accountant.Windows.Views
     {
         private double _qty, _price, _discount;
         public string ProductId { get; set; } public string Name { get; set; } public string Unit { get; set; } public string Barcode { get; set; }
-        public double Cost { get; set; } public JObject ProductSnapshot { get; set; }
+        public double Cost { get; set; } public JObject ProductSnapshot { get; set; } public JArray CompositeComponents { get; set; } public JObject CompositeComponentCosts { get; set; } public string SourceRecordId { get; set; } public string SourceType { get; set; }
         public double Qty { get { return _qty; } set { _qty = value; OnChanged("Qty"); OnChanged("Total"); } }
         public double Quantity { get { return Qty; } set { Qty = value; } }
         public double Price { get { return _price; } set { _price = value; OnChanged("Price"); OnChanged("Total"); } }
@@ -436,6 +643,14 @@ namespace Rashidi.Accountant.Windows.Views
         public double Total { get { return Math.Max(0, Qty * Price - Discount); } }
         public event PropertyChangedEventHandler PropertyChanged;
         private void OnChanged(string p) { var h = PropertyChanged; if (h != null) h(this, new PropertyChangedEventArgs(p)); }
-        public JObject ToJson() { return new JObject { ["productId"] = ProductId, ["name"] = Name, ["unit"] = Unit, ["qty"] = Qty, ["price"] = Price, ["cost"] = Cost, ["discount"] = Discount, ["total"] = Total, ["barcode"] = Barcode }; }
+        public JObject ToJson()
+        {
+            var obj = new JObject { ["productId"] = ProductId, ["name"] = Name, ["unit"] = Unit, ["qty"] = Qty, ["price"] = Price, ["cost"] = Cost, ["discount"] = Discount, ["total"] = Total, ["barcode"] = Barcode };
+            if (CompositeComponents != null) obj["compositeComponents"] = CompositeComponents.DeepClone();
+            if (CompositeComponentCosts != null) obj["compositeComponentCosts"] = CompositeComponentCosts.DeepClone();
+            if (!String.IsNullOrWhiteSpace(SourceRecordId)) obj["sourceRecordId"] = SourceRecordId;
+            if (!String.IsNullOrWhiteSpace(SourceType)) obj["sourceType"] = SourceType;
+            return obj;
+        }
     }
 }

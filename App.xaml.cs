@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,6 +10,10 @@ namespace Rashidi.Accountant.Windows
 {
     public partial class App : Application
     {
+        private static System.Threading.Mutex _instanceMutex;
+        private static bool _ownsInstanceMutex;
+        private static readonly object CrashLogLock = new object();
+
         public App()
         {
             DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -18,15 +23,32 @@ namespace Rashidi.Accountant.Windows
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            // Windows 7 SP1 may not negotiate TLS 1.2 by default. Set protocols before any Firebase HTTP client is created.
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
+            bool createdNew;
+            _instanceMutex = new System.Threading.Mutex(true, @"Local\Rashidi.Accountant.Windows.SingleInstance", out createdNew);
+            if (!createdNew)
+            {
+                _instanceMutex.Dispose();
+                _instanceMutex = null;
+                MessageBox.Show("محاسب الراشدي قيد التشغيل بالفعل.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown();
+                return;
+            }
+            _ownsInstanceMutex = true;
+            // Windows 7 SP1 may not negotiate TLS 1.2 by default. Preserve newer system defaults (e.g. TLS 1.3).
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             ServicePointManager.Expect100Continue = false;
+            if (ServicePointManager.DefaultConnectionLimit < 16) ServicePointManager.DefaultConnectionLimit = 16;
             base.OnStartup(e);
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             WriteFatalLog("WPF Dispatcher", e.Exception);
+            if (IsFatalException(e.Exception))
+            {
+                e.Handled = false;
+                return;
+            }
             e.Handled = true;
             try
             {
@@ -34,27 +56,70 @@ namespace Rashidi.Accountant.Windows
                 Rashidi.Accountant.Windows.Services.ErrorReporter.Report("خطأ غير متوقع في الواجهة", e.Exception,
                     "حدث خطأ غير متوقع، وتم منع إغلاق البرنامج. بياناتك سليمة. احفظ عملك ثم أعد المحاولة.");
             }
-            catch { /* لا نسمح لفشل عرض الرسالة بإخفاء الخطأ الأصلي. */ }
+            catch (Exception reportError) { System.Diagnostics.Trace.TraceWarning("Could not show dispatcher error notification: " + reportError.Message); }
         }
 
         private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
             var ex = e.ExceptionObject as Exception;
             WriteFatalLog(e.IsTerminating ? "AppDomain terminating" : "AppDomain", ex);
-            // AppDomain unhandled exceptions may terminate the CLR; logging and notification are best effort only.
-            try
+            // AppDomain events may arrive on worker threads. Never create a WPF window
+            // from a non-UI thread, and never block CLR termination waiting for dispatch.
+            if (!e.IsTerminating && !Dispatcher.HasShutdownStarted && !Dispatcher.HasShutdownFinished)
             {
-                MessageBox.Show("حدث خطأ خارج واجهة WPF." + (e.IsTerminating ? " قد يضطر النظام إلى إنهاء العملية لحماية البيانات." : "") +
-                    "\n\nالتفاصيل: " + (ex == null ? Convert.ToString(e.ExceptionObject) : ex.GetBaseException().Message),
-                    "محاسب الراشدي - خطأ عام", MessageBoxButton.OK, MessageBoxImage.Error);
+                Action show = delegate
+                {
+                    if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+                    try
+                    {
+                        MessageBox.Show("حدث خطأ خارج واجهة WPF." +
+                            "\n\nالتفاصيل: " + Rashidi.Accountant.Windows.Services.ErrorReporter.Sanitize(ex == null ? Convert.ToString(e.ExceptionObject) : ex.GetBaseException().Message),
+                            "محاسب الراشدي - خطأ عام", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    catch (Exception mbError) { System.Diagnostics.Trace.TraceWarning("Could not show AppDomain MessageBox: " + mbError.Message); }
+                };
+                try
+                {
+                    if (Dispatcher.CheckAccess()) show();
+                    else Dispatcher.BeginInvoke(show, System.Windows.Threading.DispatcherPriority.Background);
+                }
+                catch (InvalidOperationException dispatchError)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Could not dispatch AppDomain error notification: " + dispatchError.Message);
+                }
             }
-            catch { }
         }
 
         private void OnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
         {
-            WriteFatalLog("Unobserved Task", e.Exception);
-            if (e.Exception != null) e.SetObserved();
+            var flattened = e.Exception == null ? null : e.Exception.Flatten();
+            WriteFatalLog("Unobserved Task", flattened ?? e.Exception);
+            if (flattened != null && !flattened.InnerExceptions.Any(IsFatalException) && !IsFatalException(flattened))
+                e.SetObserved();
+        }
+
+        private static bool IsFatalException(Exception exception)
+        {
+            if (exception == null) return false;
+            var aggregate = exception as AggregateException;
+            if (aggregate != null) return aggregate.Flatten().InnerExceptions.Any(IsFatalException);
+            return exception is OutOfMemoryException || exception is StackOverflowException ||
+                exception is AccessViolationException || exception is AppDomainUnloadedException ||
+                exception is BadImageFormatException || exception is CannotUnloadAppDomainException;
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            try
+            {
+                if (_instanceMutex != null)
+                {
+                    if (_ownsInstanceMutex) { try { _instanceMutex.ReleaseMutex(); } catch (ApplicationException releaseError) { System.Diagnostics.Trace.WriteLine("Instance mutex was already released or not owned: " + releaseError.Message); } _ownsInstanceMutex = false; }
+                    _instanceMutex.Dispose();
+                    _instanceMutex = null;
+                }
+            }
+            finally { base.OnExit(e); }
         }
 
         private static void WriteFatalLog(string source, Exception exception)
@@ -64,10 +129,20 @@ namespace Rashidi.Accountant.Windows
                 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant", "logs");
                 Directory.CreateDirectory(folder);
                 var path = Path.Combine(folder, "crash_log.txt");
-                File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " | " + source + Environment.NewLine +
-                    (exception == null ? "Unknown error" : exception.ToString()) + Environment.NewLine + "----------------------------------------" + Environment.NewLine);
+                lock (CrashLogLock)
+                {
+                    var fi = new FileInfo(path);
+                    if (fi.Exists && fi.Length > 5L * 1024L * 1024L)
+                    {
+                        var rotated = path + ".old";
+                        if (File.Exists(rotated)) File.Delete(rotated);
+                        File.Move(path, rotated);
+                    }
+                    File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " | " + source + Environment.NewLine +
+                        Rashidi.Accountant.Windows.Services.ErrorReporter.Sanitize(exception == null ? "Unknown error" : exception.ToString()) + Environment.NewLine + "----------------------------------------" + Environment.NewLine);
+                }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
         }
     }
 }

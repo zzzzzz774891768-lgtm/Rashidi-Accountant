@@ -2,10 +2,13 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using System.IO;
 using Newtonsoft.Json.Linq;
@@ -30,9 +33,19 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private string _logoDataUrl = String.Empty;
         private bool _logoChanged;
         private Image _logoPreview;
-        private bool _isAdmin = true;
-        private bool _canManageTrashArchive = true;
-        private bool _canManageBackups = true;
+        private bool _isAdmin = false;
+        private bool _canManageTrashArchive = false;
+        private bool _canManageBackups = false;
+        private bool _canAccessSettings = false;
+        private bool _canSendWhatsApp = false;
+        private bool _canViewNotifications = false;
+        private bool _canEditGeneralSettings = false;
+        private bool _backupOnlySystemUser;
+        private bool _buildingSection;
+        private readonly DispatcherTimer _settingsSearchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        private static readonly Dictionary<string, SolidColorBrush> BrushCache = new Dictionary<string, SolidColorBrush>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object BrushCacheLock = new object();
+        private bool _isDirty;
         private readonly Dictionary<string, string> _titles = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             {"account_profile","الحساب والملف الشخصي"}, {"personal","بيانات المحل والبيانات الشخصية"},
@@ -40,13 +53,17 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             {"daily_closing_settings","إعدادات الإغلاق اليومي والسنوي"}, {"printing","إعدادات الفواتير والطباعة"},
             {"notifications","الإشعارات والتنبيهات"}, {"whatsapp","إعدادات وأتمتة واتساب"},
             {"ai_assistant","الذكاء الاصطناعي (المساعد الذكي)"}, {"security","الأمان وقفل التطبيق (PIN)"},
-            {"users","المستخدمون والصلاحيات"}, {"archive","قسم الأرشفة واستعادة المحذوفات"},
+            {"users","المستخدمون والصلاحيات"}, {"devices","الأجهزة المتصلة"}, {"archive","قسم الأرشفة واستعادة المحذوفات"},
             {"system","إدارة النظام"}, {"smart_recap","الملخص الذكي (الأسبوعي والشهري)"},
             {"developer","المطور"}
         };
         public DataGrid RecordsGrid { get { return null; } }
         public Action<string> SectionSelected;
         public event EventHandler SaveRequested;
+        // Returns true only after the host has validated and accepted the save.
+        // The event remains for compatibility with existing workspace integrations.
+        public Func<bool> SaveRequestCallback { get; set; }
+        public Func<Task<bool>> SaveRequestAsyncCallback { get; set; }
         public event EventHandler PinRequested;
         public event EventHandler LockRequested;
         public event EventHandler BackupRequested;
@@ -56,8 +73,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler AccountProfileRequested;
         public event EventHandler SystemToolsRequested;
         public event EventHandler SystemDevicesRequested;
+        public event EventHandler DevicesRequested;
+        public event EventHandler ArchiveRequested;
         public string SelectedSection { get { return _section; } }
-        public bool DarkTheme { get { return GetLocal("darkMode", "0") == "1"; } }
+        public bool DarkTheme { get { var v = GetLocal("darkMode", "0"); return v == "1" || String.Equals(v, "true", StringComparison.OrdinalIgnoreCase); } }
         public void SetDarkTheme(bool value)
         {
             _localValues["darkMode"] = value ? "1" : "0";
@@ -66,10 +85,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public void SetStoreSnapshot(JObject store)
         {
             _store = store == null ? new JObject() : (JObject)store.DeepClone();
-            _logoDataUrl = _store["logoDataUrl"] == null ? String.Empty : _store["logoDataUrl"].ToString();
-            _logoChanged = false;
             foreach (var key in new[] { "darkMode", "themeColor", "fontSize", "uiDensity", "uiCardStyle" })
                 if (!_localValues.ContainsKey(key) && _store[key] != null) _localValues[key] = _store[key].ToString();
+            // A background cloud refresh must not rebuild controls or discard unsaved edits.
+            if (_isDirty) return;
+            _logoDataUrl = _store["logoDataUrl"] == null ? String.Empty : _store["logoDataUrl"].ToString();
+            _logoChanged = false;
             LoadSection(_section);
         }
         public void SetLookupOptions(IEnumerable<KeyValuePair<string, string>> cashboxes, IEnumerable<KeyValuePair<string, string>> warehouses)
@@ -77,7 +98,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             _cashboxOptions.Clear(); _warehouseOptions.Clear();
             if (cashboxes != null) _cashboxOptions.AddRange(cashboxes.Where(x => !String.IsNullOrWhiteSpace(x.Key)));
             if (warehouses != null) _warehouseOptions.AddRange(warehouses.Where(x => !String.IsNullOrWhiteSpace(x.Key)));
-            if (_section == "printing") LoadSection(_section);
+            if (_section == "printing" && !_isDirty) LoadSection(_section);
         }
         public void SetLocalValue(string key, string value)
         {
@@ -86,28 +107,59 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (String.Equals(key, "darkMode", StringComparison.Ordinal)) ApplySectionTheme();
         }
         public void SetStatus(string message) { txtSettingsStatus.Text = message ?? ""; }
-        public void SetSectionPermissions(bool isAdmin, bool canManageTrashArchive, bool canManageBackups)
+        public void SetSectionPermissions(bool isAdmin, bool canManageTrashArchive, bool canManageBackups, bool canAccessSettings, bool canEditGeneralSettings, bool canSendWhatsApp = false, bool canViewNotifications = false)
         {
             _isAdmin = isAdmin; _canManageTrashArchive = canManageTrashArchive; _canManageBackups = canManageBackups;
+            _canAccessSettings = canAccessSettings; _canEditGeneralSettings = canEditGeneralSettings;
+            _canSendWhatsApp = canSendWhatsApp; _canViewNotifications = canViewNotifications;
+            _backupOnlySystemUser = !isAdmin && canManageBackups;
             UpdateNavigationSelection();
-            if (!IsSectionAllowed(_section)) LoadSection("account_profile");
+            if (!IsSectionAllowed(_section)) LoadSection(FirstAllowedSection());
+            else if (_section == "system") LoadSection("system");
+        }
+        private string FirstAllowedSection()
+        {
+            foreach (var candidate in new[] { "account_profile", "archive", "system", "whatsapp", "notifications", "devices", "language", "developer" })
+                if (IsSectionAllowed(candidate)) return candidate;
+            return "account_profile";
         }
         private bool IsSectionAllowed(string section)
         {
-            // Matches SettingsCategoriesCatalog in Android V1.3.77: ordinary profile,
-            // appearance and developer pages are available to signed-in users; ownerOnly
-            // categories require an owner; archive and system have their dedicated grants.
-            if (section == "account_profile" || section == "language" || section == "developer") return true;
+            // Match Android's independent exceptions: archive and backup users may
+            // open only their dedicated tools; general settings require access_settings.
             if (section == "archive") return _canManageTrashArchive;
             if (section == "system") return _isAdmin || _canManageBackups;
+            if (section == "whatsapp") return _isAdmin || _canSendWhatsApp || _canEditGeneralSettings;
+            if (section == "notifications") return _isAdmin || _canViewNotifications || _canEditGeneralSettings;
+            if (!_canAccessSettings) return false;
+            if (section == "devices") return true;
+            if (!_canEditGeneralSettings) return false;
+            if (section == "account_profile" || section == "language" || section == "developer") return true;
             if (section == "personal" || section == "categories_and_services" ||
                 section == "daily_closing_settings" || section == "printing" ||
-                section == "notifications" || section == "whatsapp" ||
                 section == "ai_assistant" || section == "security" ||
                 section == "users" || section == "smart_recap") return _isAdmin;
             return false;
         }
-        public void ShowSectionNotice(string section) { LoadSection(section); }
+        public bool HasUnsavedChanges { get { return _isDirty; } }
+        public bool ConfirmPendingChangesForNavigation()
+        {
+            if (!_isDirty) return true;
+            var choice = MessageBox.Show(
+                "لديك تغييرات غير محفوظة في الإعدادات. هل تريد حفظها قبل المغادرة؟\n\nنعم: حفظ ومتابعة\nلا: تجاهل التغييرات\nإلغاء: البقاء في الصفحة الحالية",
+                "تغييرات غير محفوظة", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            if (choice == MessageBoxResult.Cancel) return false;
+            if (choice == MessageBoxResult.Yes) return RequestSave();
+            DiscardPendingChanges();
+            return true;
+        }
+        public void ShowSectionNotice(string section)
+        {
+            if (!IsSectionAllowed(section)) return;
+            if (String.Equals(section, _section, StringComparison.Ordinal)) return;
+            if (!ConfirmPendingChangesForNavigation()) return;
+            LoadSection(section);
+        }
         public void SetStoreValues(string name, string owner, string currency, bool tax, string rate, bool inclusive)
         {
             _store["name"] = name ?? ""; _store["ownerName"] = owner ?? ""; _store["currency"] = currency ?? "ر.ي";
@@ -116,6 +168,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         }
         public JObject BuildStorePatch()
         {
+            if (!IsSectionAllowed(_section))
+                throw new UnauthorizedAccessException("لا تملك صلاحية تعديل هذا القسم من الإعدادات.");
+            if (_section == "language" && !_isAdmin) return new JObject();
             var patch = new JObject();
             foreach (var pair in _fields)
             {
@@ -156,7 +211,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (_section == "personal" && _logoChanged) patch["logoDataUrl"] = _logoDataUrl;
             // Keep visual preferences mirrored to the shared store contract while the app also
             // writes them to local Windows preferences for immediate application.
-            if (_section == "language")
+            if (_section == "language" && _canEditGeneralSettings)
             {
                 foreach (var key in new[] { "darkMode", "themeColor", "fontSize", "uiDensity", "uiCardStyle" })
                     if (_fields.ContainsKey(key))
@@ -207,10 +262,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public IDictionary<string, string> BuildLocalSettings()
         {
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (!IsSectionAllowed(_section)) return result;
             foreach (var pair in _fields)
             {
                 var spec = CurrentSpecs().FirstOrDefault(x => x.Key == pair.Key);
-                if (spec == null || !spec.Local) continue;
+                if (spec == null) continue;
+                if (!spec.Local && !(_section == "language" && !_isAdmin)) continue;
                 result[spec.Key] = ReadControl(pair.Value, spec);
             }
             if (_localValues.ContainsKey("darkMode")) result["darkMode"] = _localValues["darkMode"];
@@ -220,13 +277,37 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private static bool MoneyBool(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }
         private string Value(FieldSpec spec)
         {
-            if (spec.Local) return GetLocal(spec.Key, spec.DefaultValue);
+            if (spec.Local || (_section == "language" && !_isAdmin)) return GetLocal(spec.Key, spec.DefaultValue);
             var token = _store[spec.Key];
             if (token == null || token.Type == JTokenType.Null) return spec.DefaultValue;
-            if (spec.Kind == "bool") return token.Value<bool>() ? "1" : "0";
+            if (spec.Kind == "bool") return MoneyMath.B(_store, spec.Key) || String.Equals(token.ToString(), "1", StringComparison.Ordinal) ? "1" : "0";
             if (spec.Kind == "list" && token is JArray) return String.Join(", ", ((JArray)token).Select(x => x.ToString()));
             return token.ToString();
         }
+        private static void ApplyControlValue(FrameworkElement element, FieldSpec spec, string value)
+        {
+            if (element == null) return;
+            var text = value ?? String.Empty;
+            var check = element as CheckBox;
+            if (check != null) { check.IsChecked = text == "1" || String.Equals(text, "true", StringComparison.OrdinalIgnoreCase); return; }
+            var combo = element as ComboBox;
+            if (combo != null)
+            {
+                foreach (var item in combo.Items)
+                {
+                    var choice = item as ComboBoxItem;
+                    if (choice != null && (String.Equals(Convert.ToString(choice.Tag, CultureInfo.InvariantCulture), text, StringComparison.Ordinal) ||
+                        (choice.Tag == null && String.Equals(Convert.ToString(choice.Content, CultureInfo.InvariantCulture), text, StringComparison.Ordinal))))
+                    { combo.SelectedItem = choice; return; }
+                }
+                return;
+            }
+            var password = element as PasswordBox;
+            if (password != null) { password.Password = text; return; }
+            var box = element as TextBox;
+            if (box != null) box.Text = text;
+        }
+
         private static string ReadControl(FrameworkElement element, FieldSpec spec)
         {
             var check = element as CheckBox; if (check != null) return check.IsChecked == true ? "1" : "0";
@@ -294,9 +375,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     new FieldSpec("showRemainingBalanceOnPrint","إظهار الرصيد السابق والمتبقي في الطباعة","bool","1"),
                     new FieldSpec("barcodeContinuousScan","زيادة كمية البند عند تكرار مسح الباركود","bool","0"),
                     new FieldSpec("invoiceFooterNote","تذييل الفاتورة وملفات PDF","multiline"),
-                    new FieldSpec("defaultPrinter","الطابعة الافتراضية الخاصة بنظام Windows"),
+                    new FieldSpec("defaultPrinter","الطابعة الافتراضية الخاصة بنظام Windows","text","",true),
                     new FieldSpec("defaultPaperSize","حجم الورق","select","A4",false,new[]{"A4","80mm","58mm"}),
-                    new FieldSpec("pdfOutputFolder","مجلد حفظ PDF الخاص بنظام Windows") };
+                    new FieldSpec("pdfOutputFolder","مجلد حفظ PDF الخاص بنظام Windows","text","",true) };
                 case "notifications": return new List<FieldSpec> {
                     new FieldSpec("lowStockAlert","تنبيه نقص المخزون","bool","1"),
                     new FieldSpec("defaultMinStock","الحد الأدنى الافتراضي للتنبيه عن المخزون","integer","5"),
@@ -304,10 +385,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     new FieldSpec("autoWhatsappDebtLimit","سقف الدين لإرسال التنبيه","number","2000"),
                     new FieldSpec("soundEnabled","أصوات التنبيهات","bool","1"),
                     new FieldSpec("vibrationEnabled","الاهتزاز عند التنبيه (إذا كان الجهاز يدعمه)","bool","1"),
-                    new FieldSpec("overdueInvoiceAlerts","تنبيه الفواتير الآجلة المتأخرة في Windows","bool","1"),
+                    new FieldSpec("overdueInvoiceAlerts","تنبيه الفواتير الآجلة المتأخرة في Windows","bool","1",true),
                     new FieldSpec("lateInvoiceDays","أيام التأخير قبل التنبيه","integer","30"),
-                    new FieldSpec("readyServiceAlerts","تنبيه طلبات الصيانة الجاهزة غير المستلمة في Windows","bool","1"),
-                    new FieldSpec("syncAlerts","تنبيه العمليات التي تحتاج مزامنة في Windows","bool","1") };
+                    new FieldSpec("readyServiceAlerts","تنبيه طلبات الصيانة الجاهزة غير المستلمة في Windows","bool","1",true),
+                    new FieldSpec("syncAlerts","تنبيه العمليات التي تحتاج مزامنة في Windows","bool","1",true) };
                 case "whatsapp": return new List<FieldSpec> {
                     new FieldSpec("whatsappAutoSendEnabledV60","تفعيل خيارات الإرسال التلقائي (تُحفظ للمزامنة) ","bool","0"),
                     new FieldSpec("whatsappAutoReturnToAppV62","العودة إلى التطبيق بعد فتح واتساب (دعم الهاتف فقط)","bool","1"),
@@ -345,8 +426,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 case "ai_assistant": return new List<FieldSpec> {
                     new FieldSpec("aiEnabled","تفعيل المساعد الذكي","bool","0"),
                     new FieldSpec("aiProvider","مزود الذكاء الاصطناعي","select","gemini",false,new[]{"gemini","openrouter","groq"}),
-                    new FieldSpec("geminiApiKey","مفتاح Gemini API (يحفظ محلياً مشفراً)","secret","",true),
-                    new FieldSpec("aiModel","اسم النموذج"),
+                    new FieldSpec("geminiApiKey","مفتاح API للمزود المحدد (يحفظ محلياً مشفراً)","secret","",true),
+                    new FieldSpec("aiModel","اسم النموذج (اختياري، يكتشف تلقائياً عند تركه فارغاً)"),
                     new FieldSpec("aiAnalysisLevel","مستوى التحليل","select","daily",false,new[]{"daily","expense_anomaly","inventory_forecast"}),
                     new FieldSpec("aiConfirmRequired","طلب تأكيد قبل تنفيذ إجراءات المساعد","bool","0"),
                     new FieldSpec("aiWhatsappSendWithoutConfirmation","السماح بإرسال واتساب دون تأكيد (خيار متوافق، غير منفذ تلقائياً على Windows)","bool","0"),
@@ -358,12 +439,17 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     new FieldSpec("autoLockMinutes","القفل بعد مدة خمول بالدقائق (0 = أبداً)","integer","0",true),
                     new FieldSpec("pinRequiredForSensitiveActions","طلب PIN للعمليات الحساسة","bool","1",true),
                     new FieldSpec("deviceId","بصمة الجهاز (للقراءة فقط)","info","تُعرض من مركز المعلومات",true) };
+                case "devices": return new List<FieldSpec> {
+                    new FieldSpec("devicesInfo", "إدارة الأجهزة المتصلة", "info", "تعرض هذه الصفحة الأجهزة المسجلة في الغرفة السحابية وحالة اتصالها وآخر ظهور. المالك يستطيع طرد الأجهزة الأخرى، والمستخدم الفرعي يستطيع إلغاء تسجيل جهازه الحالي فقط."),
+                    new FieldSpec("devicesHint", "ملاحظة الأمان", "info", "لا تظهر أدوات الطرد في الوضع المحلي، ولا يمكن للمستخدم الفرعي إنهاء جلسة جهاز آخر.") };
                 case "users": return new List<FieldSpec> {
-                    new FieldSpec("usersInfo","إدارة المستخدمين","info","إدارة الحسابات الفرعية والصلاحيات التفصيلية الأربعين من شاشة إدارة المستخدمين في Windows.") };
+                    new FieldSpec("usersInfo","إدارة المستخدمين","info","إدارة الحسابات الفرعية والصلاحيات التفصيلية الـ56 من شاشة إدارة المستخدمين في Windows.") };
                 case "archive": return new List<FieldSpec> {
-                    new FieldSpec("archiveInfo","الأرشيف واستعادة المحذوفات","info","تتم استعادة السجلات المؤرشفة أو المحذوفة من القسم الأصلي للسجل حفاظاً على الروابط والقيود التابعة. النسخ الاحتياطي والاستعادة ضمن إدارة النظام."),
-                    new FieldSpec("cleanupDeletedAfterDays","مدة الاحتفاظ قبل تنظيف المحذوفات (أيام)","integer","90") };
-                case "system": return new List<FieldSpec> {
+                    new FieldSpec("archiveInfo","الأرشيف واستعادة المحذوفات","info","تتم إدارة السجلات المؤرشفة من الأرشيف المركزي مع الحفاظ على الروابط والقيود التابعة. افتح الأرشيف لعرض السجلات والبحث فيها واستعادتها وفق الصلاحيات المتاحة.") };
+                case "system":
+                    if (_backupOnlySystemUser) return new List<FieldSpec> {
+                        new FieldSpec("backupOnlySystemInfo","صلاحيات إدارة النظام","info","حسابك مخوّل بإدارة النسخ الاحتياطية فقط. إعدادات العملة والضريبة والمخزون والمزامنة وإدارة الأجهزة والمخازن محجوبة عن هذا الدور.") };
+                    return new List<FieldSpec> {
                     new FieldSpec("currency","العملة الافتراضية","currency_lookup","ر.ي"),
                     new FieldSpec("customCurrencies","إدارة العملات المتاحة","collection_currencies"),
                     new FieldSpec("decimals","الخانات العشرية","integer","0"),
@@ -389,16 +475,59 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 default: return new List<FieldSpec>();
             }
         }
-        public void LoadSection(string section)
+        public void LoadSection(string section, bool forceReload = false)
         {
+            _buildingSection = true;
+            try
+            {
+            if (!forceReload && _isDirty && IsSectionAllowed(section) && String.Equals(_section, section, StringComparison.Ordinal)) return;
+            if (!_canAccessSettings && !IsSectionAllowed(section))
+            {
+                _section = "account_profile";
+                txtSettingsPageTitle.Text = "الإعدادات محمية";
+                txtSettingsSectionDescription.Text = "لا تملك صلاحية الوصول إلى إعدادات التطبيق. اطلب من مالك المتجر منحك صلاحية الدخول إلى الإعدادات.";
+                _fields.Clear(); _editedCollections.Clear(); sectionFieldsHost.Children.Clear();
+                sectionFieldsHost.Children.Add(new Border { Background = Brush(DarkTheme ? "#26364A" : "#FFF7E6"), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(22), Child = new TextBlock { Text = "🔒 لا تملك صلاحية الوصول إلى الإعدادات", FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Foreground = Brush(DarkTheme ? "#F8FAFC" : "#6B4E0A"), TextAlignment = TextAlignment.Center } });
+                UpdateNavigationSelection();
+                btnEditAccountProfile.Visibility = Visibility.Collapsed; btnManageUsers.Visibility = Visibility.Collapsed;
+                btnOpenDevices.Visibility = Visibility.Collapsed; btnManageArchive.Visibility = Visibility.Collapsed; btnManagePin.Visibility = Visibility.Collapsed;
+                btnBackup.Visibility = Visibility.Collapsed; btnRestore.Visibility = Visibility.Collapsed;
+                btnRunDiagnostics.Visibility = Visibility.Collapsed; btnSystemTools.Visibility = Visibility.Collapsed; btnSystemDevices.Visibility = Visibility.Collapsed; if (btnManageArchive != null) btnManageArchive.Visibility = Visibility.Collapsed;
+                if (btnSaveSection != null) btnSaveSection.IsEnabled = false;
+                txtSettingsStatus.Text = String.Empty; _isDirty = false; return;
+            }
             if (section == "invoice_defaults" || section == "inventory" || section == "sync") section = "system";
             if (!String.IsNullOrWhiteSpace(section) && _titles.ContainsKey(section))
             {
                 if (!IsSectionAllowed(section))
                 {
-                    SetStatus("لا تملك صلاحية الوصول إلى هذا القسم من الإعدادات.");
+                    _section = section;
+                    txtSettingsPageTitle.Text = "قسم محمي بالصلاحيات";
+                    txtSettingsSectionDescription.Text = "لا يملك هذا الحساب الصلاحية اللازمة لفتح هذا القسم. اطلب من مالك المتجر مراجعة صلاحيات المستخدم.";
+                    _fields.Clear(); _editedCollections.Clear(); sectionFieldsHost.Children.Clear();
+                    sectionFieldsHost.Children.Add(new Border
+                    {
+                        Background = Brush(DarkTheme ? "#26364A" : "#FFF7E6"),
+                        BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(12), Padding = new Thickness(22),
+                        Child = new TextBlock
+                        {
+                            Text = "🔒 لا تملك صلاحية الوصول إلى هذا القسم",
+                            FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap,
+                            Foreground = Brush(DarkTheme ? "#F8FAFC" : "#6B4E0A"), TextAlignment = TextAlignment.Center
+                        }
+                    });
+                    btnEditAccountProfile.Visibility = Visibility.Collapsed; btnManageUsers.Visibility = Visibility.Collapsed;
+                    btnOpenDevices.Visibility = Visibility.Collapsed; btnManageArchive.Visibility = Visibility.Collapsed; btnManagePin.Visibility = Visibility.Collapsed;
+                    btnBackup.Visibility = Visibility.Collapsed; btnRestore.Visibility = Visibility.Collapsed;
+                    btnRunDiagnostics.Visibility = Visibility.Collapsed; btnSystemTools.Visibility = Visibility.Collapsed; btnSystemDevices.Visibility = Visibility.Collapsed;
+                    if (btnSaveSection != null) btnSaveSection.IsEnabled = false;
+                    SetStatus("تم حجب هذا القسم وفق صلاحيات الحساب.");
+                    UpdateNavigationSelection();
+                    _isDirty = false;
                     return;
                 }
+                if (!String.Equals(_section, section, StringComparison.Ordinal)) _editedCollections.Clear();
                 _section = section;
             }
             txtSettingsPageTitle.Text = _titles.ContainsKey(_section) ? _titles[_section] : _section;
@@ -440,6 +569,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                         VerticalScrollBarVisibility = spec.Kind == "multiline" || spec.Kind == "list" ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
                         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
 
+                AttachDirtyTracking(control);
                 var card = new Border { Background = DarkTheme ? Brush(spec.Kind == "bool" ? "#33415A" : "#26364A") : Brush(spec.Kind == "bool" ? "#FDF3D9" : "#FFFFFF"), BorderBrush = Brush(DarkTheme ? "#4A5768" : (spec.Kind == "bool" ? "#EBCB7A" : "#EDE3D0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 8, 11, 9), Margin = new Thickness(0, 0, 0, 6) };
                 if (spec.Kind == "bool" || spec.Kind == "info") card.Child = control;
                 else
@@ -457,14 +587,38 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (_section == "personal") AddLogoControls();
             btnEditAccountProfile.Visibility = _section == "account_profile" ? Visibility.Visible : Visibility.Collapsed;
             btnManageUsers.Visibility = _section == "users" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            btnOpenDevices.Visibility = _section == "devices" ? Visibility.Visible : Visibility.Collapsed;
+            btnManageArchive.Visibility = _section == "archive" && _canManageTrashArchive ? Visibility.Visible : Visibility.Collapsed;
             btnManagePin.Visibility = _section == "security" ? Visibility.Visible : Visibility.Collapsed;
             btnBackup.Visibility = _section == "system" && (_isAdmin || _canManageBackups) ? Visibility.Visible : Visibility.Collapsed;
-            btnRestore.Visibility = _section == "system" && (_isAdmin || _canManageBackups) ? Visibility.Visible : Visibility.Collapsed;
+            btnRestore.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            if (btnSaveSection != null) btnSaveSection.IsEnabled = IsSectionAllowed(_section);
             btnRunDiagnostics.Visibility = _section == "developer" ? Visibility.Visible : Visibility.Collapsed;
             btnSystemTools.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
             btnSystemDevices.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
             txtSettingsStatus.Text = "";
+            _isDirty = false;
+            AnimateSectionEntry();
             SectionSelected?.Invoke(_section);
+            }
+            finally { _buildingSection = false; }
+        }
+        private void AnimateSectionEntry()
+        {
+            // Small 150ms fade/slide keeps settings navigation smooth without delaying input.
+            if (!IsLoaded || sectionFieldsHost == null) return;
+            try
+            {
+                var slide = sectionFieldsHost.RenderTransform as TranslateTransform;
+                if (slide == null) { slide = new TranslateTransform(); sectionFieldsHost.RenderTransform = slide; }
+                sectionFieldsHost.BeginAnimation(UIElement.OpacityProperty,
+                    new DoubleAnimation(0.35d, 1d, TimeSpan.FromMilliseconds(150))
+                    { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                slide.BeginAnimation(TranslateTransform.YProperty,
+                    new DoubleAnimation(7d, 0d, TimeSpan.FromMilliseconds(160))
+                    { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Settings visual transition: " + ex); /* A visual transition must never block opening or saving a section. */ }
         }
         private void EditCollection_Click(object sender, RoutedEventArgs e)
         {
@@ -490,9 +644,26 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
             var editor = new Rashidi.Accountant.Windows.Views.SettingsCollectionEditorWindow(title, schema, (JArray)source.DeepClone()) { Owner = Window.GetWindow(this) };
             if (editor.ShowDialog() != true || editor.Result == null) return;
-            _editedCollections[key] = editor.Result;
-            LoadSection(_section);
-            SetStatus("تم تحديث القائمة مؤقتاً. اضغط حفظ إعدادات القسم لحفظها.");
+            var unsavedValues = new Dictionary<string, string>(StringComparer.Ordinal);
+            var currentSpecs = CurrentSpecs().ToDictionary(x => x.Key, x => x, StringComparer.Ordinal);
+            foreach (var pair in _fields)
+            {
+                FieldSpec fieldSpec;
+                if (currentSpecs.TryGetValue(pair.Key, out fieldSpec))
+                    unsavedValues[pair.Key] = ReadControl(pair.Value, fieldSpec);
+            }
+            _editedCollections[key] = (JArray)editor.Result.DeepClone();
+            LoadSection(_section, true);
+            var refreshedSpecs = CurrentSpecs().ToDictionary(x => x.Key, x => x, StringComparer.Ordinal);
+            foreach (var pair in unsavedValues)
+            {
+                FrameworkElement control;
+                FieldSpec fieldSpec;
+                if (_fields.TryGetValue(pair.Key, out control) && refreshedSpecs.TryGetValue(pair.Key, out fieldSpec))
+                    ApplyControlValue(control, fieldSpec, pair.Value);
+            }
+            MarkDirty();
+            SetStatus("تم تحديث القائمة مؤقتاً. احفظ القسم لتثبيت التغييرات.");
         }
 
         private void AddLogoControls()
@@ -530,13 +701,13 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     encoder.Save(buffer);
                     _logoDataUrl = "data:image/jpeg;base64," + Convert.ToBase64String(buffer.ToArray());
                 }
-                _logoChanged = true; if (_logoPreview != null) _logoPreview.Source = DecodeLogo(_logoDataUrl);
+                _logoChanged = true; MarkDirty(); if (_logoPreview != null) _logoPreview.Source = DecodeLogo(_logoDataUrl);
             }
-            catch (Exception ex) { SetStatus("تعذر قراءة الشعار: " + ex.Message); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("قراءة شعار المتجر", ex, "تعذر قراءة ملف الشعار. اختر صورة PNG أو JPG صالحة."); SetStatus("تعذر قراءة ملف الشعار. اختر صورة PNG أو JPG صالحة."); }
         }
         private void RemoveLogo_Click(object sender, RoutedEventArgs e)
         {
-            _logoDataUrl = String.Empty; _logoChanged = true; if (_logoPreview != null) _logoPreview.Source = null;
+            _logoDataUrl = String.Empty; _logoChanged = true; MarkDirty(); if (_logoPreview != null) _logoPreview.Source = null;
         }
         private static BitmapSource DecodeLogo(string dataUrl)
         {
@@ -549,17 +720,62 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 { image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit(); image.Freeze(); }
                 return image;
             }
-            catch { return null; }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Settings logo decode: " + ex); return null; }
         }
 
         private void Section_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button; if (button == null || button.Tag == null) return;
-            LoadSection(button.Tag.ToString());
+            var target = button.Tag.ToString();
+            if (String.Equals(target, _section, StringComparison.Ordinal)) return;
+            if (!ConfirmPendingChangesForNavigation()) return;
+            LoadSection(target);
+        }
+        private void AttachDirtyTracking(FrameworkElement control)
+        {
+            var text = control as TextBox; if (text != null) { text.TextChanged += SettingChanged; return; }
+            var combo = control as ComboBox; if (combo != null) { combo.SelectionChanged += SettingChanged; return; }
+            var check = control as CheckBox;
+            if (check != null) { check.Checked += SettingChanged; check.Unchecked += SettingChanged; return; }
+            var password = control as PasswordBox; if (password != null) password.PasswordChanged += SettingChanged;
+        }
+        private void SettingChanged(object sender, RoutedEventArgs e) { if (!_buildingSection) MarkDirty(); }
+        private void MarkDirty()
+        {
+            if (_buildingSection) return;
+            _isDirty = true;
+            if (txtSettingsStatus != null) SetStatus("توجد تغييرات غير محفوظة في هذا القسم.");
+        }
+        private bool RequestSave()
+        {
+            if (SaveRequestCallback != null) return SaveRequestCallback();
+            SaveRequested?.Invoke(this, EventArgs.Empty);
+            return !_isDirty;
+        }
+        public void AcceptSavedSnapshot(JObject store)
+        {
+            if (store != null) _store = (JObject)store.DeepClone();
+            _editedCollections.Clear(); _logoChanged = false; _isDirty = false;
+        }
+        private void DiscardPendingChanges()
+        {
+            _editedCollections.Clear();
+            _logoChanged = false;
+            _logoDataUrl = _store["logoDataUrl"] == null ? String.Empty : _store["logoDataUrl"].ToString();
+            _isDirty = false;
         }
         private static System.Windows.Media.SolidColorBrush Brush(string value)
         {
-            return (System.Windows.Media.SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(value);
+            var key = (value ?? "#000000").Trim();
+            lock (BrushCacheLock)
+            {
+                SolidColorBrush cached;
+                if (BrushCache.TryGetValue(key, out cached)) return cached;
+                var brush = (SolidColorBrush)new System.Windows.Media.BrushConverter().ConvertFromString(key);
+                if (brush.CanFreeze) brush.Freeze();
+                BrushCache[key] = brush;
+                return brush;
+            }
         }
         private ComboBox BuildCurrencyCombo(string selectedCurrency)
         {
@@ -602,9 +818,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 case "printing": return "ترقيم الفواتير والكميات الافتراضية وحساب القبض والمخزن والتذييل والشعار والتوقيعات وإعدادات PDF.";
                 case "notifications": return "حد المخزون وتنبيهات سقف الدين وأصوات التنبيه وإعدادات الإشعارات التي يدعمها Windows.";
                 case "whatsapp": return "إعدادات وقوالب واتساب المشتركة مع Android. خيارات العودة التلقائية وحزم الهاتف لا تعمل من سطح مكتب Windows.";
-                case "ai_assistant": return "مزود الذكاء الاصطناعي ومفتاح الاتصال والتأكيد والذاكرة والصوت.";
+                case "ai_assistant": return "يدعم Gemini وOpenRouter وGroq عبر اتصال HTTPS. أدخل اسم النموذج المطابق للمزود. عند التفعيل يُرسل سؤالك وملخص التحليل المحلي إلى المزود الخارجي؛ لا تُرسل المفتاح ضمن سجل المحادثة.";
                 case "security": return "قفل التطبيق ورمز PIN ومهلة الخمول وحماية الإجراءات الحساسة.";
-                case "users": return "إدارة الحسابات الفرعية والصلاحيات التفصيلية الأربعين.";
+                case "users": return "إدارة الحسابات الفرعية والصلاحيات التفصيلية الست والخمسين المطابقة لمرجع Android.";
+                case "devices": return "الأجهزة المسجلة في الغرفة السحابية، حالة الاتصال وآخر ظهور، مع صلاحيات الطرد أو إلغاء تسجيل الجهاز وفق نوع الحساب.";
                 case "archive": return "استعادة السجلات المؤرشفة والمحذوفة من أقسامها مع الحفاظ على الروابط المحاسبية.";
                 case "system": return "العملات والضريبة والمخزون وتكلفة البضاعة والمزامنة والنسخ الاحتياطي وإدارة الأجهزة والمخازن.";
                 case "smart_recap": return "الملخصات الأسبوعية والشهرية وتوقيت نهاية الأسبوع وإشعارات الملخص.";
@@ -646,6 +863,14 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         }
         private void SearchSettings_TextChanged(object sender, TextChangedEventArgs e)
         {
+            _settingsSearchDebounce.Stop();
+            _settingsSearchDebounce.Tick -= SettingsSearchDebounce_Tick;
+            _settingsSearchDebounce.Tick += SettingsSearchDebounce_Tick;
+            _settingsSearchDebounce.Start();
+        }
+        private void SettingsSearchDebounce_Tick(object sender, EventArgs e)
+        {
+            _settingsSearchDebounce.Stop();
             UpdateNavigationSelection();
         }
         private void ApplySectionTheme()
@@ -669,10 +894,16 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     info.Background = Brush(dark ? "#17263A" : "#F1F6FC");
                 }
             }
+            if (settingsSectionHeaderBorder != null)
+            {
+                settingsSectionHeaderBorder.Background = Brush(dark ? "#26364A" : "#FBF0D6");
+                settingsSectionHeaderBorder.BorderBrush = Brush(dark ? "#475569" : "#D8C9A8");
+            }
+            if (txtSettingsSectionLabel != null) txtSettingsSectionLabel.Foreground = Brush(dark ? "#FDE68A" : "#805A00");
             if (txtSettingsPageTitle != null) txtSettingsPageTitle.Foreground = Brush(dark ? "#F8FAFC" : "#142B45");
-            if (txtSettingsSectionDescription != null) txtSettingsSectionDescription.Foreground = Brush(dark ? "#CBD5E1" : "#64748B");
-            if (txtSettingsHeaderTitle != null) txtSettingsHeaderTitle.Foreground = Brush(dark ? "#F8FAFC" : "#142B45");
-            if (txtSettingsHeaderSubtitle != null) txtSettingsHeaderSubtitle.Foreground = Brush(dark ? "#CBD5E1" : "#64748B");
+            if (txtSettingsSectionDescription != null) txtSettingsSectionDescription.Foreground = Brush(dark ? "#CBD5E1" : "#475569");
+            if (txtSettingsHeaderTitle != null) txtSettingsHeaderTitle.Foreground = Brush("#F8FAFC");
+            if (txtSettingsHeaderSubtitle != null) txtSettingsHeaderSubtitle.Foreground = Brush("#CBD5E1");
             if (settingsContentBorder != null)
             {
                 settingsContentBorder.Background = Brush(dark ? "#1E293B" : "#FFFFFF");
@@ -720,7 +951,28 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             string label;
             return labels.TryGetValue(key, out values) && values.TryGetValue(option, out label) ? label : option;
         }
-        private void Save_Click(object sender, RoutedEventArgs e) { SaveRequested?.Invoke(this, EventArgs.Empty); }
+        private bool _saving;
+        private async void Save_Click(object sender, RoutedEventArgs e)
+        {
+            if (_saving) return;
+            _saving = true;
+            if (btnSaveSection != null) btnSaveSection.IsEnabled = false;
+            try
+            {
+                if (SaveRequestAsyncCallback != null)
+                {
+                    await SaveRequestAsyncCallback();
+                    return;
+                }
+                RequestSave();
+            }
+            catch (Exception ex) { SetStatus("تعذر حفظ الإعدادات: " + ex.Message); }
+            finally
+            {
+                _saving = false;
+                if (btnSaveSection != null) btnSaveSection.IsEnabled = IsSectionAllowed(_section);
+            }
+        }
         private void Pin_Click(object sender, RoutedEventArgs e) { PinRequested?.Invoke(this, EventArgs.Empty); }
         private void Lock_Click(object sender, RoutedEventArgs e) { LockRequested?.Invoke(this, EventArgs.Empty); }
         private void Backup_Click(object sender, RoutedEventArgs e) { BackupRequested?.Invoke(this, EventArgs.Empty); }
@@ -730,6 +982,13 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private void EditAccountProfile_Click(object sender, RoutedEventArgs e) { AccountProfileRequested?.Invoke(this, EventArgs.Empty); }
         private void SystemTools_Click(object sender, RoutedEventArgs e) { SystemToolsRequested?.Invoke(this, EventArgs.Empty); }
         private void SystemDevices_Click(object sender, RoutedEventArgs e) { SystemDevicesRequested?.Invoke(this, EventArgs.Empty); }
-        public SettingsView() { InitializeComponent(); LoadSection("account_profile"); }
+        private void OpenDevices_Click(object sender, RoutedEventArgs e) { DevicesRequested?.Invoke(this, EventArgs.Empty); }
+        private void ManageArchive_Click(object sender, RoutedEventArgs e) { ArchiveRequested?.Invoke(this, EventArgs.Empty); }
+        public SettingsView()
+        {
+            InitializeComponent();
+            Unloaded += (s, e) => _settingsSearchDebounce.Stop();
+            LoadSection("account_profile");
+        }
     }
 }

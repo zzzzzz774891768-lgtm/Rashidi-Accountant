@@ -1,5 +1,5 @@
 #define AppName "محاسب الراشدي"
-#define AppVersion "0.1.0"
+#define AppVersion "1.3.80"
 #define AppPublisher "Rashidi Accountant"
 #define AppExeName "Rashidi.Accountant.Windows.exe"
 
@@ -21,6 +21,10 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 MinVersion=6.1sp1
+CloseApplications=yes
+RestartApplications=yes
+AppMutex=Local\Rashidi.Accountant.Windows.SingleInstance
+UninstallDisplayName={#AppName}
 
 [Languages]
 Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"

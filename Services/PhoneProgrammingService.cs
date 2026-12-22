@@ -20,7 +20,53 @@ namespace Rashidi.Accountant.Windows.Services
     {
         private readonly string _root;
         private readonly DeviceToolsService _deviceTools;
+        private readonly object _adbDeviceSync = new object();
+        private readonly AsyncLocal<AdbOperationContext> _adbOperation = new AsyncLocal<AdbOperationContext>();
+        private string _selectedAdbSerial;
+
+        private sealed class AdbOperationContext
+        {
+            public string Serial;
+        }
+
+        private sealed class AdbOperationLease : IDisposable
+        {
+            private readonly PhoneProgrammingService _owner;
+            private readonly AdbOperationContext _previous;
+            private bool _disposed;
+            public AdbOperationLease(PhoneProgrammingService owner, AdbOperationContext previous)
+            { _owner = owner; _previous = previous; }
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _owner._adbOperation.Value = _previous;
+            }
+        }
+
+        private IDisposable BeginAdbOperation()
+        {
+            var previous = _adbOperation.Value;
+            if (previous != null) return new AdbOperationLease(this, previous);
+            _adbOperation.Value = new AdbOperationContext();
+            return new AdbOperationLease(this, null);
+        }
+
+        /// <summary>اختيار جهاز ADB للمهمة التالية. العمليات الجارية تحتفظ بالرقم الذي ثُبّت عند بدايتها.</summary>
+        public bool SelectAdbDevice(string serial)
+        {
+            if (String.IsNullOrWhiteSpace(serial)) return false;
+            lock (_adbDeviceSync) _selectedAdbSerial = serial.Trim();
+            // Never mutate a currently running operation's pinned identity.
+            return true;
+        }
+
+        public void ClearAdbDeviceSelection()
+        {
+            lock (_adbDeviceSync) _selectedAdbSerial = null;
+        }
         public AndroidDeviceInfo LastDetectedAndroidInfo { get; private set; }
+        public string SelectedAdbSerial { get { lock (_adbDeviceSync) return _selectedAdbSerial ?? String.Empty; } }
 
         public PhoneProgrammingService()
             : this(AppDomain.CurrentDomain.BaseDirectory)
@@ -31,6 +77,20 @@ namespace Rashidi.Accountant.Windows.Services
         {
             _root = Path.GetFullPath(baseDirectory ?? AppDomain.CurrentDomain.BaseDirectory);
             _deviceTools = new DeviceToolsService(_root);
+        }
+
+        public async Task<IList<string>> GetConnectedAdbDevicesAsync(CancellationToken token)
+        {
+            var adb = FindTool("PlatformTools", "adb.exe");
+            if (adb == null) return new List<string>();
+            var result = await RunProcessAsync(adb, "devices", 12000, token, null).ConfigureAwait(false);
+            if (!result.Success) return new List<string>();
+            var serials = SafeOutput(result).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
+                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                .Where(parts => parts.Length >= 2 && String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase))
+                .Select(parts => parts[0]).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToList();
+            return serials;
         }
 
         public string ToolsRoot { get { return Path.Combine(_root, "Tools"); } }
@@ -51,6 +111,8 @@ namespace Rashidi.Accountant.Windows.Services
 
         public async Task<PhoneToolResult> ReadAndroidDetailsAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var properties = await RunAdbAsync("shell getprop", 20000, token, output).ConfigureAwait(false);
             if (!properties.Success) return properties;
             var battery = await RunAdbAsync("shell dumpsys battery", 15000, token, output).ConfigureAwait(false);
@@ -108,10 +170,13 @@ namespace Rashidi.Accountant.Windows.Services
             result.AppendLine("=== حالة الشبكة والاتصال ===");
             result.AppendLine(network.Success ? SelectNetworkLines(SafeOutput(network)) : "لم تُقرأ بيانات الشبكة من الهاتف.");
             return PhoneToolResult.SuccessResult(result.ToString());
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> ReadNetworkAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var props = await RunAdbAsync("shell getprop", 20000, token, output).ConfigureAwait(false);
             if (!props.Success) return props;
             var registry = await RunAdbAsync("shell dumpsys telephony.registry", 20000, token, output).ConfigureAwait(false);
@@ -125,16 +190,19 @@ namespace Rashidi.Accountant.Windows.Services
             AppendProperty(builder, props.Output, "gsm.voice.network.type", "نوع شبكة المكالمات");
             builder.AppendLine(SelectNetworkLines(SafeOutput(registry)));
             return PhoneToolResult.SuccessResult(builder.ToString());
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> ReadFastbootDetailsAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var fastboot = FindTool("PlatformTools", "fastboot.exe");
             if (fastboot == null) return PhoneToolResult.Failed("أداة Fastboot غير متوفرة في Tools\\PlatformTools.");
             var devices = await RunProcessAsync(fastboot, "devices", 15000, token, output).ConfigureAwait(false);
             if (!devices.Success) return devices;
             var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2).ToList();
+                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2 && String.Equals(parts[1], "fastboot", StringComparison.OrdinalIgnoreCase)).ToList();
             if (rows.Count != 1) return PhoneToolResult.Failed(rows.Count == 0 ? "لا يوجد جهاز في وضع Fastboot." : "يوجد أكثر من جهاز Fastboot؛ اترك جهازاً واحداً فقط.");
             var serial = rows[0][0];
             var product = await RunProcessAsync(fastboot, "-s " + Quote(serial) + " getvar product", 15000, token, output).ConfigureAwait(false);
@@ -142,15 +210,18 @@ namespace Rashidi.Accountant.Windows.Services
             var secure = await RunProcessAsync(fastboot, "-s " + Quote(serial) + " getvar secure", 15000, token, output).ConfigureAwait(false);
             var info = "=== معلومات وضع Bootloader (Fastboot) ===" + Environment.NewLine +
                        "• الرقم التسلسلي: " + serial + Environment.NewLine +
-                       "• اسم المنتج/الطراز (Product): " + DescribeFastbootValue(product.Output, "غير معروف") + Environment.NewLine +
-                       "• حالة فتح Bootloader (Unlocked): " + DescribeFastbootValue(unlocked.Output, "غير معروفة") + Environment.NewLine +
-                       "• حالة الحماية (Secure): " + DescribeFastbootValue(secure.Output, "غير معروفة") + Environment.NewLine +
+                       "• اسم المنتج/الطراز (Product): " + DescribeFastbootValue(product.Output, "product", "غير معروف") + Environment.NewLine +
+                       "• حالة فتح Bootloader (Unlocked): " + DescribeFastbootValue(unlocked.Output, "unlocked", "غير معروفة") + Environment.NewLine +
+                       "• حالة الحماية (Secure): " + DescribeFastbootValue(secure.Output, "secure", "غير معروفة") + Environment.NewLine +
                        "• النتيجة: تم الاتصال بالهاتف في وضع Fastboot وقراءة بياناته. لا يتيح Fastboot قراءة الأسماء التجارية؛ استخدم تبويب Android / ADB لقراءة تفاصيل الجهاز الكاملة بعد الإقلاع.";
             return new PhoneToolResult { Success = product.Success, Output = info, DeviceSerial = serial };
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> BackupAndroidAsync(string customerName, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var target = CreateCustomerDirectory(customerName, "AndroidBackup");
             var mappings = new[] { new KeyValuePair<string, string>("/sdcard/DCIM", "DCIM"), new KeyValuePair<string, string>("/sdcard/Download", "Download"), new KeyValuePair<string, string>("/sdcard/Documents", "Documents") };
             var errors = new List<string>();
@@ -166,10 +237,13 @@ namespace Rashidi.Accountant.Windows.Services
             var summary = "مسار النسخة الاحتياطية: " + target + Environment.NewLine +
                           (errors.Count == 0 ? "اكتمل نسخ DCIM وDownload وDocuments." : "اكتمل النسخ جزئياً:\n" + String.Join("\n", errors));
             return new PhoneToolResult { Success = errors.Count == 0, Output = summary, FilePath = target };
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> RestoreAndroidAsync(string customerName, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var source = CreateCustomerDirectory(customerName, "AndroidBackup");
             var mappings = new[] { new KeyValuePair<string, string>("DCIM", "/sdcard/DCIM"), new KeyValuePair<string, string>("Download", "/sdcard/Download"), new KeyValuePair<string, string>("Documents", "/sdcard/Documents") };
             var errors = new List<string>();
@@ -183,24 +257,42 @@ namespace Rashidi.Accountant.Windows.Services
                 if (!result.Success) errors.Add(mapping.Key + ": " + result.Output);
             }
             return new PhoneToolResult { Success = errors.Count == 0, Output = errors.Count == 0 ? "تمت استعادة مجلدات النسخة الاحتياطية إلى الهاتف." : String.Join(Environment.NewLine, errors), FilePath = source };
-        }
+                    }
+}
 
         public Task<PhoneToolResult> InstallApkAsync(string apkPath, CancellationToken token, Action<string> output)
         {
             if (String.IsNullOrWhiteSpace(apkPath) || !File.Exists(apkPath) || !String.Equals(Path.GetExtension(apkPath), ".apk", StringComparison.OrdinalIgnoreCase))
                 return Task.FromResult(PhoneToolResult.Failed("اختر ملف APK موجوداً وصالحاً."));
-            return RunAdbAsync("install -r " + Quote(apkPath), 180000, token, output);
+            return RunAdbOperationAsync(() => RunAdbAsync("install -r " + Quote(apkPath), 180000, token, output));
         }
 
-        public Task<PhoneToolResult> UninstallPackageAsync(string packageName, CancellationToken token, Action<string> output)
+        public async Task<PhoneToolResult> UninstallPackageAsync(string packageName, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             if (String.IsNullOrWhiteSpace(packageName) || !Regex.IsMatch(packageName, @"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$"))
-                return Task.FromResult(PhoneToolResult.Failed("اسم الحزمة غير صالح. مثال: com.example.app"));
-            return RunAdbAsync("shell pm uninstall --user 0 " + packageName, 30000, token, output);
-        }
+                return PhoneToolResult.Failed("اسم الحزمة غير صالح. مثال: com.example.app");
+            var res = await RunAdbAsync("shell pm uninstall --user 0 " + packageName, 30000, token, output).ConfigureAwait(false);
+            if (res.WasCancelled || res.TimedOut) return res;
+            var text = SafeOutput(res);
+            if (!res.Success ||
+                text.IndexOf("Failure", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("DELETE_FAILED_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("Unknown package", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("Error:", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("SecurityException", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf("Success", StringComparison.OrdinalIgnoreCase) < 0)
+                return PhoneToolResult.Failed("فشلت إزالة الحزمة: " + text);
+            return res;
+                    }
+}
 
         public async Task<PhoneToolResult> CreateDiagnosticReportAsync(string customerName, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var sections = new List<string>();
             var failures = new List<string>();
             var commands = new[] { "shell dumpsys battery", "shell dumpsys meminfo", "shell df -h /data", "shell getprop gsm.operator.alpha", "shell getprop gsm.network.type" };
@@ -219,10 +311,13 @@ namespace Rashidi.Accountant.Windows.Services
             LastDiagnosticReportPath = reportPath;
             var status = failures.Count == 0 ? "اكتمل تقرير الفحص بجميع الأقسام." : "حُفظ التقرير جزئياً؛ تعذر تنفيذ: " + String.Join("، ", failures);
             return new PhoneToolResult { Success = failures.Count == 0, Output = status + Environment.NewLine + "مسار التقرير: " + reportPath + Environment.NewLine + report, FilePath = reportPath };
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> CaptureScreenshotAsync(string customerName, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var target = CreateCustomerDirectory(customerName, "Captures");
             var name = "Screen-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".png";
             var remote = "/sdcard/" + name;
@@ -233,10 +328,13 @@ namespace Rashidi.Accountant.Windows.Services
             if (pull.WasCancelled || pull.TimedOut) return pull;
             await RunAdbAsync("shell rm " + remote, 10000, token, output).ConfigureAwait(false);
             return new PhoneToolResult { Success = pull.Success, Output = pull.Success ? "تم حفظ لقطة الشاشة: " + local : pull.Output, FilePath = local };
-        }
+                    }
+}
 
         public async Task<PhoneToolResult> RecordScreenAsync(string customerName, int seconds, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             if (seconds < 5 || seconds > 180) return PhoneToolResult.Failed("مدة التسجيل يجب أن تكون بين 5 و180 ثانية.");
             var target = CreateCustomerDirectory(customerName, "Captures");
             var name = "Recording-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".mp4";
@@ -248,18 +346,19 @@ namespace Rashidi.Accountant.Windows.Services
             if (pull.WasCancelled || pull.TimedOut) return pull;
             await RunAdbAsync("shell rm " + remote, 10000, token, output).ConfigureAwait(false);
             return new PhoneToolResult { Success = pull.Success, Output = pull.Success ? "تم حفظ تسجيل الشاشة: " + local : pull.Output, FilePath = local };
-        }
+                    }
+}
 
         public Task<PhoneToolResult> SideloadUpdateAsync(string packagePath, CancellationToken token, Action<string> output)
         {
             if (String.IsNullOrWhiteSpace(packagePath) || !File.Exists(packagePath) || !String.Equals(Path.GetExtension(packagePath), ".zip", StringComparison.OrdinalIgnoreCase))
                 return Task.FromResult(PhoneToolResult.Failed("اختر ملف تحديث Recovery بامتداد ZIP."));
-            return RunAdbAsync("sideload " + Quote(packagePath), 900000, token, output);
+            return RunAdbOperationAsync(() => RunAdbAsync("sideload " + Quote(packagePath), 900000, token, output, true));
         }
 
         public Task<PhoneToolResult> OpenApnAsync(CancellationToken token)
         {
-            return RunAdbAsync("shell am start -a android.settings.APN_SETTINGS", 20000, token, null);
+            return RunAdbOperationAsync(() => RunAdbAsync("shell am start -a android.settings.APN_SETTINGS", 20000, token, null));
         }
 
         public static PhoneApnProfile GetApnProfile(string code)
@@ -291,6 +390,8 @@ namespace Rashidi.Accountant.Windows.Services
 
         public async Task<PhoneToolResult> ConfigureApnAsync(PhoneApnProfile profile, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             if (profile == null || String.IsNullOrWhiteSpace(profile.Name) || String.IsNullOrWhiteSpace(profile.Apn))
                 return PhoneToolResult.Failed("ملف APN المختار غير صالح.");
 
@@ -302,17 +403,19 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 var sim = await RunAdbAsync("shell getprop gsm.sim.operator.numeric", 12000, token, output).ConfigureAwait(false);
                 if (sim.WasCancelled || sim.TimedOut) return sim;
-                var numeric = ParseOperatorNumeric(sim.Output);
-                if (String.IsNullOrWhiteSpace(numeric))
+                var numerics = ParseOperatorNumerics(sim.Output);
+                if (numerics.Count == 0)
                 {
                     var current = await RunAdbAsync("shell getprop gsm.operator.numeric", 12000, token, output).ConfigureAwait(false);
                     if (current.WasCancelled || current.TimedOut) return current;
-                    numeric = ParseOperatorNumeric(current.Output);
+                    numerics = ParseOperatorNumerics(current.Output);
                 }
-                if (!String.IsNullOrWhiteSpace(numeric))
+                if (numerics.Count > 1)
+                    return PhoneToolResult.Failed("اكتُشفت شريحتان برمزي مشغّل مختلفين (" + String.Join("، ", numerics) + "). أُوقف ضبط APN التلقائي لتجنب استخدام رمز الشريحة الأولى على الثانية؛ يلزم اختيار ملف APN محدد MCC/MNC للشريحة المقصودة.");
+                if (numerics.Count == 1)
                 {
-                    mcc = numeric.Substring(0, 3);
-                    mnc = numeric.Substring(3);
+                    mcc = numerics[0].Substring(0, 3);
+                    mnc = numerics[0].Substring(3);
                 }
             }
 
@@ -366,11 +469,14 @@ namespace Rashidi.Accountant.Windows.Services
                 Output = "فُتح محرر APN القياسي عبر ACTION_INSERT. أُرسلت الحقول الإضافية للأجهزة التي تدعمها واجهة الشركة المصنّعة؛ واجهة AOSP قد تتجاهلها، لذلك راجع القيم التالية وأدخلها/احفظها يدوياً عند الحاجة.\n" +
                     FormatApnProfile(profile, mcc, mnc) + "\nلم يتم اختيار APN كافتراضي تلقائياً. نتيجة الإدراج المباشر: " + directText + "\nنتيجة فتح المحرر: " + opened.Output
             };
-        }
+                    }
+}
 
         /// <summary>جلب قائمة التطبيقات المثبّتة مع أسمائها المعروضة (بالعربية إن وُجدت).</summary>
         public async Task<PhoneToolResult> ListInstalledAppsAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var packages = await ListPackageNamesInternalAsync(token, output, "shell pm list packages -3").ConfigureAwait(false);
             if (!packages.Success) return packages;
             var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -399,13 +505,17 @@ namespace Rashidi.Accountant.Windows.Services
                 lines.Add((String.IsNullOrWhiteSpace(label) ? "" : label + "  |  ") + pkg);
             }
             return PhoneToolResult.SuccessResult(String.Join(Environment.NewLine, lines));
-        }
+                    }
+}
 
         // يعيد أسماء الحزم فقط (سطر لكل حزمة) لاستخدامها في نافذة اختيار التطبيقات.
         public async Task<PhoneToolResult> ListPackageNamesAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             return await ListPackageNamesInternalAsync(token, output, "shell pm list packages -3").ConfigureAwait(false);
-        }
+                    }
+}
 
         private async Task<PhoneToolResult> ListPackageNamesInternalAsync(CancellationToken token, Action<string> output, string command)
         {
@@ -431,30 +541,44 @@ namespace Rashidi.Accountant.Windows.Services
         {
             var fastboot = FindTool("PlatformTools", "fastboot.exe");
             if (fastboot == null) return PhoneToolResult.Failed("أداة Fastboot غير متوفرة في Tools\\PlatformTools.");
+            if (String.IsNullOrWhiteSpace(approvedSerial)) return PhoneToolResult.Failed("الرقم التسلسلي غير محدد؛ لم تُنفّذ إعادة الضبط.");
             var devices = await RunProcessAsync(fastboot, "devices", 15000, token, output).ConfigureAwait(false);
             if (!devices.Success) return devices;
             var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2).ToList();
+                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2 && String.Equals(parts[1], "fastboot", StringComparison.OrdinalIgnoreCase)).ToList();
             if (rows.Count != 1 || !String.Equals(rows[0][0], approvedSerial, StringComparison.OrdinalIgnoreCase))
                 return PhoneToolResult.Failed("تغير جهاز Fastboot بعد التأكيد. ألغيت عملية إعادة الضبط دون مسح.");
             var product = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " getvar product", 15000, token, output).ConfigureAwait(false);
-            if (!product.Success || String.IsNullOrWhiteSpace(product.Output)) return PhoneToolResult.Failed("تعذر التحقق من المنتج؛ لم تُنفّذ إعادة الضبط.");
+            if (!product.Success || !HasFastbootProduct(product.Output)) return PhoneToolResult.Failed("تعذر التحقق من المنتج؛ لم تُنفّذ إعادة الضبط.");
             var erase = new StringBuilder();
-            var ok = true;
+            var userDataErased = false;
             foreach (var target in new[] { "userdata", "cache" })
             {
-                token.ThrowIfCancellationRequested();
+                if (token.IsCancellationRequested) return new PhoneToolResult { WasCancelled = true, Success = false, Output = erase + "\nأُلغيت العملية قبل إكمال المسح." };
                 var result = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " erase " + target, 180000, token, output).ConfigureAwait(false);
-                erase.AppendLine("مسح " + target + ": " + (result.Success ? "تم" : "لم يتم") + " " + SafeOutput(result));
-                if (result.WasCancelled || result.TimedOut) return result;
-                if (!result.Success) ok = false;
+                var missingCache = target == "cache" && (SafeOutput(result).IndexOf("partition not found", StringComparison.OrdinalIgnoreCase) >= 0 || SafeOutput(result).IndexOf("does not exist", StringComparison.OrdinalIgnoreCase) >= 0 || SafeOutput(result).IndexOf("unknown partition", StringComparison.OrdinalIgnoreCase) >= 0);
+                if (result.WasCancelled || result.TimedOut)
+                    return new PhoneToolResult { WasCancelled = result.WasCancelled, TimedOut = result.TimedOut, Success = false, Output = erase + Environment.NewLine + "مسح " + target + ": " + SafeOutput(result) + Environment.NewLine + "لم يتم إرسال أمر بديل بعد الإلغاء/المهلة." };
+                if (target == "userdata" && !result.Success)
+                    return new PhoneToolResult { Success = false, Output = erase + Environment.NewLine + "فشل مسح userdata: " + SafeOutput(result), ErrorMessage = "لم يكتمل مسح بيانات المستخدم." };
+                if (target == "userdata") userDataErased = result.Success;
+                if (missingCache && userDataErased)
+                {
+                    erase.AppendLine("مسح cache: غير موجود على جهاز A/B؛ تم تجاوزه بعد نجاح مسح userdata (تحذير غير مانع). " + SafeOutput(result));
+                    continue;
+                }
+                erase.AppendLine("مسح " + target + ": " + (result.Success ? "تم" : "فشل") + " " + SafeOutput(result));
+                if (!result.Success) return new PhoneToolResult { Success = false, Output = erase.ToString(), ErrorMessage = "فشل مسح " + target + "; لم يُرسل reboot." };
             }
-            await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " erase metadata", 60000, token, output).ConfigureAwait(false);
-            if (!ok)
-                return new PhoneToolResult { Success = false, Output = erase.ToString(), ErrorMessage = "لم تكتمل عملية إعادة ضبط المصنع؛ راجع السجل." };
+            var metaErase = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " erase metadata", 60000, token, output).ConfigureAwait(false);
+            if (metaErase.WasCancelled || metaErase.TimedOut)
+                return new PhoneToolResult { WasCancelled = metaErase.WasCancelled, TimedOut = metaErase.TimedOut, Success = false, Output = erase + Environment.NewLine + "مسح metadata: " + SafeOutput(metaErase) };
+            erase.AppendLine("مسح metadata: " + (metaErase.Success ? "تم" : "غير متاح/تجاوز") + " " + SafeOutput(metaErase));
             var reboot = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " reboot", 30000, token, output).ConfigureAwait(false);
-            erase.AppendLine("إعادة تشغيل الهاتف: " + (reboot.Success ? "تم" : "لم يتم") + " " + SafeOutput(reboot));
-            return new PhoneToolResult { Success = reboot.Success, Output = erase.ToString() + Environment.NewLine + "اكتملت إعادة ضبط المصنع. عند إعادة تشغيل الهاتف سيطلب الإعداد الأولي.", DeviceSerial = approvedSerial };
+            erase.AppendLine("إعادة تشغيل الهاتف: " + (reboot.Success ? "تم" : "فشل") + " " + SafeOutput(reboot));
+            if (!reboot.Success)
+                return new PhoneToolResult { Success = false, Output = erase.ToString(), ErrorMessage = "اكتمل مسح البيانات، لكن إعادة التشغيل فشلت؛ لا تعلن العملية نجاحاً." };
+            return new PhoneToolResult { Success = true, Output = erase + Environment.NewLine + "اكتملت إعادة ضبط المصنع وأُعيد تشغيل الهاتف.", DeviceSerial = approvedSerial };
         }
 
         /// <summary>
@@ -462,13 +586,26 @@ namespace Rashidi.Accountant.Windows.Services
         /// </summary>
         public async Task<PhoneToolResult> FactoryResetAdbAsync(CancellationToken token, Action<string> output)
         {
+            // Exactly one destructive broadcast is allowed. Confirm the standard Android result=0 response explicitly.
             var reset = await RunAdbAsync("shell am broadcast -p android --receiver-foreground -a android.intent.action.FACTORY_RESET", 20000, token, output).ConfigureAwait(false);
-            if (reset.Success && SafeOutput(reset).IndexOf("result=-1", StringComparison.OrdinalIgnoreCase) < 0 &&
-                SafeOutput(reset).IndexOf("Permission Denial", StringComparison.OrdinalIgnoreCase) < 0)
-                return reset;
-            var fallback = await RunAdbAsync("shell broadcast -a android.intent.action.MASTER_CLEAR", 20000, token, output).ConfigureAwait(false);
-            if (fallback.Success) return fallback;
-            return PhoneToolResult.Failed("لم يسمح الهاتف بإعادة ضبط المصنع عبر ADB. استخدم «إعادة ضبط المصنع (Fastboot)» من تبويب Fastboot. " + SafeOutput(fallback));
+            if (reset.WasCancelled || reset.TimedOut) return reset;
+            var text = SafeOutput(reset);
+            var broadcastCompleted = Regex.IsMatch(text, @"(?im)^\s*Broadcast completed:", RegexOptions.CultureInvariant);
+            var resultZero = Regex.IsMatch(text, @"(?i)\bresult\s*=\s*0\b", RegexOptions.CultureInvariant);
+            var resultFailure = Regex.IsMatch(text, @"(?i)\bresult\s*=\s*-1\b", RegexOptions.CultureInvariant);
+            var errorText = new[] { "Permission Denial", "SecurityException", "Exception", "Error:", "Unknown command", "Unknown option", "not found" }
+                .Any(marker => text.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0);
+            if (reset.Success && broadcastCompleted && resultZero && !resultFailure && !errorText)
+                return PhoneToolResult.SuccessResult("أكد أندرويد استلام أمر إعادة ضبط المصنع مرة واحدة (Broadcast completed: result=0). لم يُرسل أي أمر بديل. " + text);
+            return PhoneToolResult.Failed("لم يؤكد الهاتف قبول أمر إعادة ضبط المصنع. لم يُرسل أمر بديل أو أمر مسح ثانٍ حمايةً من التكرار. " + text);
+        }
+
+        internal static bool HasFastbootProduct(string output)
+        {
+            var match = Regex.Match(output ?? String.Empty, @"(?im)^\s*(?:\(bootloader\)\s*)?product:\s*(?<value>\S+)");
+            return match.Success && !String.Equals(match.Groups["value"].Value.Trim(), "unknown", StringComparison.OrdinalIgnoreCase) &&
+                !String.Equals(match.Groups["value"].Value.Trim(), "(bootloader)", StringComparison.OrdinalIgnoreCase) &&
+                (output ?? String.Empty).IndexOf("unknown variable", StringComparison.OrdinalIgnoreCase) < 0;
         }
 
         private static string DescribeValue(string value, string fallback)
@@ -625,30 +762,36 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         // يقرأ قيمة getvar من مخرجات fastboot (السطر الذي يحتوي على colon) ويترجمها للعربية.
-        private static string DescribeFastbootValue(string output, string fallback)
+        private static string DescribeFastbootValue(string output, string expectedKey, string fallback)
         {
             if (String.IsNullOrWhiteSpace(output)) return fallback;
-            var line = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(x => x.Trim())
-                .FirstOrDefault(x => x.IndexOf(':') > 0 && !x.StartsWith("Finished", StringComparison.OrdinalIgnoreCase) && !x.StartsWith("OKAY", StringComparison.OrdinalIgnoreCase));
-            if (String.IsNullOrWhiteSpace(line)) return fallback;
-            var value = line.Substring(line.IndexOf(':') + 1).Trim();
-            if (value.Length == 0 || value.Equals("no", StringComparison.OrdinalIgnoreCase) && line.IndexOf("unlocked", StringComparison.OrdinalIgnoreCase) < 0) return fallback;
-            if (line.IndexOf("unlocked", StringComparison.OrdinalIgnoreCase) >= 0)
+            string value = null;
+            foreach (var raw in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var match = Regex.Match(raw.Trim(), @"^(?:\(bootloader\)\s*)?(?<key>[A-Za-z0-9_]+)\s*:\s*(?<value>.*)$", RegexOptions.IgnoreCase);
+                if (!match.Success || !String.Equals(match.Groups["key"].Value, expectedKey, StringComparison.OrdinalIgnoreCase)) continue;
+                value = match.Groups["value"].Value.Trim();
+                if (value.Length > 0) break;
+            }
+            if (String.IsNullOrWhiteSpace(value)) return fallback;
+            if (expectedKey == "unlocked")
                 return value.Equals("yes", StringComparison.OrdinalIgnoreCase) ? "مفتوح (yes)" : value.Equals("no", StringComparison.OrdinalIgnoreCase) ? "مقفل (no)" : value;
-            if (line.IndexOf("secure", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (expectedKey == "secure")
                 return value.Equals("yes", StringComparison.OrdinalIgnoreCase) ? "الحماية مفعّلة (yes)" : value.Equals("no", StringComparison.OrdinalIgnoreCase) ? "الحماية متوقفة (no)" : value;
             return value;
         }
 
+        private static List<string> ParseOperatorNumerics(string output)
+        {
+            return Regex.Matches(output ?? String.Empty, @"(?<!\d)\d{5,6}(?!\d)")
+                .Cast<Match>().Select(match => match.Value)
+                .Distinct(StringComparer.Ordinal).ToList();
+        }
+
         private static string ParseOperatorNumeric(string output)
         {
-            foreach (var candidate in (output ?? String.Empty).Split(new[] { ',', '\r', '\n', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var value = candidate.Trim();
-                if (Regex.IsMatch(value, @"^\d{5,6}$")) return value;
-            }
-            return String.Empty;
+            var values = ParseOperatorNumerics(output);
+            return values.Count == 1 ? values[0] : String.Empty;
         }
 
         private static string FormatApnProfile(PhoneApnProfile profile, string mcc, string mnc)
@@ -667,6 +810,8 @@ namespace Rashidi.Accountant.Windows.Services
 
         public async Task<PhoneToolResult> OpenRadioInfoAsync(CancellationToken token)
         {
+            using (BeginAdbOperation())
+            {
             var first = await RunAdbAsync("shell am start -n com.android.settings/.RadioInfo", 15000, token, null).ConfigureAwait(false);
             if (first.WasCancelled || first.TimedOut) return first;
             if (first.Success && first.Output.IndexOf("Error", StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -679,7 +824,8 @@ namespace Rashidi.Accountant.Windows.Services
                 return second;
             return PhoneToolResult.Failed("لم يسمح إصدار Android بفتح RadioInfo أو إعدادات شبكة الهاتف مباشرة. افتح إعدادات الشبكة يدوياً من الهاتف. " +
                 (String.IsNullOrWhiteSpace(second.Output) ? first.Output : second.Output));
-        }
+                    }
+}
 
         /// <summary>
         /// «إزالة شاشة السحب (لا يتجاوز PIN)»: يعطّل شاشة القفل غير المحمية (Swipe) فقط عبر
@@ -692,6 +838,8 @@ namespace Rashidi.Accountant.Windows.Services
         /// </summary>
         public async Task<PhoneToolResult> DisableSwipeLockscreenAsync(CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var notes = new StringBuilder();
             notes.AppendLine("=== إزالة شاشة السحب (لا يتجاوز قفل PIN أو النمط أو كلمة المرور) ===");
             var adb = FindTool("PlatformTools", "adb.exe");
@@ -760,7 +908,8 @@ namespace Rashidi.Accountant.Windows.Services
             notes.AppendLine("4) تعذّر قراءة حالة شاشة القفل من مخرجات الهاتف: " + SafeOutput(verify));
             notes.AppendLine("لم يتم التحقق من نجاح العملية؛ راجع الهاتف يدوياً أو أعد المحاولة.");
             return new PhoneToolResult { Success = false, ExitCode = verify.ExitCode, Output = notes.ToString(), ErrorMessage = "تعذّر التحقق من حالة شاشة القفل." };
-        }
+                    }
+}
 
         // يقرأ مخرجات locksettings get-disabled: يعيد true/false عند قراءة قيمة واضحة، أو null عند غير ذلك.
         private static bool? ParseLockScreenDisabled(PhoneToolResult result)
@@ -800,47 +949,89 @@ namespace Rashidi.Accountant.Windows.Services
         {
             var adb = FindTool("PlatformTools", "adb.exe");
             if (adb == null) return PhoneToolResult.Failed("ADB غير مرفق.");
-            for (var attempt = 0; attempt < Math.Max(1, seconds / 3); attempt++)
+            var budgetMs = Math.Max(1000L, (long)Math.Max(1, seconds) * 1000L);
+            var watch = Stopwatch.StartNew();
+            var context = _adbOperation.Value;
+            while (watch.ElapsedMilliseconds < budgetMs)
             {
-                token.ThrowIfCancellationRequested();
-                var devices = await RunProcessAsync(adb, "devices", 10000, token, output).ConfigureAwait(false);
-                if (devices.Success)
+                if (token.IsCancellationRequested) return PhoneToolResult.Cancelled("أُلغيت مهلة انتظار تصريح ADB.");
+                var remaining = Math.Max(1000L, budgetMs - watch.ElapsedMilliseconds);
+                var timeout = (int)Math.Min(5000L, remaining);
+                var devices = await RunProcessAsync(adb, "devices", timeout, token, output).ConfigureAwait(false);
+                if (devices.WasCancelled) return devices;
+                var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
+                    .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
+                    .Where(parts => parts.Length >= 2).ToList();
+                var readyRows = rows.Where(parts => String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase)).ToList();
+                var pinned = context == null ? null : context.Serial;
+                if (!String.IsNullOrWhiteSpace(pinned))
                 {
-                    var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
-                        .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
-                        .Where(parts => parts.Length >= 2).ToList();
-                    if (rows.Any(parts => String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase)))
-                        return PhoneToolResult.SuccessResult("الجهاز جاهز عبر ADB.");
-                    if (rows.Any(parts => String.Equals(parts[1], "unauthorized", StringComparison.OrdinalIgnoreCase)))
-                        output?.Invoke("الهاتف متصل لكنه بانتظار تصريح: اضغط «موافق» على نافذة «السماح بتصحيح USB» على شاشة الهاتف...");
-                    else if (rows.Any(parts => String.Equals(parts[1], "recovery", StringComparison.OrdinalIgnoreCase) || String.Equals(parts[1], "sideload", StringComparison.OrdinalIgnoreCase)))
-                        return PhoneToolResult.SuccessResult("الجهاز جاهز عبر ADB.");
+                    if (readyRows.Any(parts => String.Equals(parts[0], pinned, StringComparison.OrdinalIgnoreCase)))
+                        return PhoneToolResult.SuccessResult("الجهاز المحدد جاهز عبر ADB: " + pinned);
+                    if (rows.Any(parts => String.Equals(parts[0], pinned, StringComparison.OrdinalIgnoreCase) &&
+                        (String.Equals(parts[1], "recovery", StringComparison.OrdinalIgnoreCase) || String.Equals(parts[1], "sideload", StringComparison.OrdinalIgnoreCase))))
+                        return PhoneToolResult.Failed("الجهاز المحدد في وضع recovery/sideload وليس وضع ADB device المطلوب لهذه العملية.");
                 }
-                await Task.Delay(3000, token).ConfigureAwait(false);
+                else
+                {
+                    string preferred;
+                    lock (_adbDeviceSync) preferred = _selectedAdbSerial;
+                    var preferredRow = String.IsNullOrWhiteSpace(preferred) ? null : readyRows.FirstOrDefault(parts =>
+                        String.Equals(parts[0], preferred, StringComparison.OrdinalIgnoreCase));
+                    if (preferredRow != null)
+                    {
+                        if (context != null) context.Serial = preferredRow[0];
+                        return PhoneToolResult.SuccessResult("تم تثبيت الجهاز المختار لهذه العملية عبر ADB: " + preferredRow[0]);
+                    }
+                    if (readyRows.Count == 1)
+                    {
+                        if (context != null) context.Serial = readyRows[0][0];
+                        return PhoneToolResult.SuccessResult("تم تثبيت الجهاز لهذه العملية عبر ADB: " + readyRows[0][0]);
+                    }
+                    if (readyRows.Count > 1)
+                        return PhoneToolResult.Failed("يوجد أكثر من هاتف ADB مصرح؛ اختر الرقم التسلسلي للجهاز المقصود قبل المتابعة.");
+                }
+                if (rows.Any(parts => String.Equals(parts[1], "unauthorized", StringComparison.OrdinalIgnoreCase)))
+                    output?.Invoke("الهاتف متصل لكنه بانتظار تصريح: اضغط «موافق» على نافذة «السماح بتصحيح USB» على شاشة الهاتف...");
+                else if (rows.Any(parts => String.Equals(parts[1], "recovery", StringComparison.OrdinalIgnoreCase) || String.Equals(parts[1], "sideload", StringComparison.OrdinalIgnoreCase)))
+                    return PhoneToolResult.Failed("الجهاز متصل في وضع recovery/sideload؛ هذه العملية تتطلب حالة ADB device.");
+                var delay = (int)Math.Min(1000L, Math.Max(0L, budgetMs - watch.ElapsedMilliseconds));
+                if (delay > 0) await Task.Delay(delay, token).ConfigureAwait(false);
             }
-            return PhoneToolResult.Failed("لم يظهر الهاتف كجهاز ADB مصرّح خلال " + seconds.ToString(CultureInfo.InvariantCulture) + " ثانية.");
+            return PhoneToolResult.Failed("لم يظهر الهاتف كجهاز ADB بحالة device خلال " + seconds.ToString(CultureInfo.InvariantCulture) + " ثانية.");
         }
 
-        public Task<PhoneToolResult> RebootRecoveryAsync(CancellationToken token) { return RunAdbAsync("reboot recovery", 15000, token, null); }
-        public Task<PhoneToolResult> RebootBootloaderAsync(CancellationToken token) { return RunAdbAsync("reboot bootloader", 15000, token, null); }
+        public Task<PhoneToolResult> RebootRecoveryAsync(CancellationToken token) { return RunAdbOperationAsync(() => RunAdbAsync("reboot recovery", 15000, token, null)); }
+        public Task<PhoneToolResult> RebootBootloaderAsync(CancellationToken token) { return RunAdbOperationAsync(() => RunAdbAsync("reboot bootloader", 15000, token, null)); }
+
+        private async Task<PhoneToolResult> RunAdbOperationAsync(Func<Task<PhoneToolResult>> operation)
+        {
+            using (BeginAdbOperation()) return await operation().ConfigureAwait(false);
+        }
 
         public async Task<PhoneToolResult> FormatFastbootAsync(string approvedSerial, CancellationToken token, Action<string> output)
         {
+            using (BeginAdbOperation())
+            {
             var fastboot = FindTool("PlatformTools", "fastboot.exe");
             if (fastboot == null) return PhoneToolResult.Failed("Fastboot غير مرفق.");
             var devices = await RunProcessAsync(fastboot, "devices", 15000, token, output).ConfigureAwait(false);
             if (!devices.Success) return devices;
             var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2).ToList();
+                .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)).Where(parts => parts.Length >= 2 && String.Equals(parts[1], "fastboot", StringComparison.OrdinalIgnoreCase)).ToList();
             if (rows.Count != 1 || !String.Equals(rows[0][0], approvedSerial, StringComparison.OrdinalIgnoreCase))
                 return PhoneToolResult.Failed("تغير جهاز Fastboot بعد التأكيد. ألغيت العملية دون مسح.");
             var product = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " getvar product", 15000, token, output).ConfigureAwait(false);
-            if (!product.Success || String.IsNullOrWhiteSpace(product.Output)) return PhoneToolResult.Failed("تعذر التحقق من المنتج؛ لم ينفّذ المسح.");
+            if (!product.Success || !HasFastbootProduct(product.Output)) return PhoneToolResult.Failed("تعذر التحقق من المنتج؛ لم ينفّذ المسح.");
             var wipe = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " -w", 180000, token, output).ConfigureAwait(false);
-            if (!wipe.Success) return wipe;
-            return await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " reboot", 30000, token, output).ConfigureAwait(false);
-        }
+            if (!wipe.Success) return new PhoneToolResult { Success = false, WasCancelled = wipe.WasCancelled, TimedOut = wipe.TimedOut, Output = wipe.Output, ErrorMessage = wipe.ErrorMessage };
+            var reboot = await RunProcessAsync(fastboot, "-s " + Quote(approvedSerial) + " reboot", 30000, token, output).ConfigureAwait(false);
+            return new PhoneToolResult { Success = reboot.Success, WasCancelled = reboot.WasCancelled, TimedOut = reboot.TimedOut,
+                Output = "مخرجات المسح:" + Environment.NewLine + SafeOutput(wipe) + Environment.NewLine + "مخرجات إعادة التشغيل:" + Environment.NewLine + SafeOutput(reboot),
+                ErrorMessage = reboot.Success ? String.Empty : "نجح المسح لكن فشلت إعادة التشغيل." };
+                    }
+}
 
         public Task<PhoneToolResult> ReadIosInfoAsync(CancellationToken token, Action<string> output)
         {
@@ -862,7 +1053,10 @@ namespace Rashidi.Accountant.Windows.Services
                     return PhoneToolResult.Failed("أنشئ تقرير الفحص أولاً؛ لا يوجد تقرير محفوظ حالياً.");
                 try
                 {
-                    Process.Start(new ProcessStartInfo { FileName = "notepad.exe", Arguments = Quote(LastDiagnosticReportPath), UseShellExecute = false, CreateNoWindow = false, WindowStyle = ProcessWindowStyle.Normal });
+                    using (var launched = Process.Start(new ProcessStartInfo { FileName = "notepad.exe", Arguments = Quote(LastDiagnosticReportPath), UseShellExecute = false, CreateNoWindow = false, WindowStyle = ProcessWindowStyle.Normal }))
+                    {
+                        if (launched == null) return PhoneToolResult.Failed("تعذر بدء المفكرة.");
+                    }
                     return PhoneToolResult.SuccessResult("تم فتح التقرير في المفكرة. استخدم ملف > طباعة لإرساله إلى الطابعة.");
                 }
                 catch (Exception ex) { return PhoneToolResult.Failed("تعذر فتح التقرير: " + ex.Message); }
@@ -892,7 +1086,10 @@ namespace Rashidi.Accountant.Windows.Services
                         Arguments = File.Exists(vbs) ? Quote(vbs) : String.Empty,
                         WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = false, CreateNoWindow = !File.Exists(vbs), WindowStyle = ProcessWindowStyle.Normal
                     };
-                    Process.Start(start);
+                    using (var launched = Process.Start(start))
+                    {
+                        if (launched == null) return PhoneToolResult.Failed("تعذر بدء scrcpy.");
+                    }
                     return PhoneToolResult.SuccessResult("تم تشغيل scrcpy. يتطلب الهاتف تفعيل USB debugging والموافقة على هذا الكمبيوتر.");
                 }
                 catch (Exception ex) { return PhoneToolResult.Failed("تعذر تشغيل scrcpy: " + ex.Message); }
@@ -907,7 +1104,10 @@ namespace Rashidi.Accountant.Windows.Services
                 if (exe == null) return PhoneToolResult.Failed("Heimdall غير مرفق في Tools\\Heimdall.");
                 try
                 {
-                    Process.Start(new ProcessStartInfo { FileName = exe, WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = ProcessWindowStyle.Normal });
+                    using (var launched = Process.Start(new ProcessStartInfo { FileName = exe, WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = true, WindowStyle = ProcessWindowStyle.Normal }))
+                    {
+                        if (launched == null) return PhoneToolResult.Failed("تعذر بدء Heimdall.");
+                    }
                     return PhoneToolResult.SuccessResult("تم فتح Heimdall. تأكد من ملف PIT وتوافق ملفات firmware مع طراز الجهاز قبل أي تفليش.");
                 }
                 catch (Exception ex) { return PhoneToolResult.Failed("تعذر تشغيل Heimdall: " + ex.Message); }
@@ -925,16 +1125,30 @@ namespace Rashidi.Accountant.Windows.Services
 
         public string CreateCustomerDirectory(string customerName, string category)
         {
-            var safe = Regex.Replace((customerName ?? String.Empty).Trim(), @"[^\p{L}\p{Nd}_ -]", "_");
-            safe = safe.Trim(' ', '.', '_');
-            if (safe.Length == 0) safe = "عميل_عام";
-            if (safe.Length > 60) safe = safe.Substring(0, 60);
-            var path = Path.Combine(CustomerRoot, safe, category ?? "Files");
+            var safeCustomer = SafeDirectorySegment(customerName, "عميل_عام");
+            var safeCategory = SafeDirectorySegment(category, "Files");
+            var root = Path.GetFullPath(CustomerRoot);
+            var path = Path.GetFullPath(Path.Combine(root, safeCustomer, safeCategory));
+            var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("مسار مجلد العميل غير صالح.");
             Directory.CreateDirectory(path);
             return path;
         }
 
-        private async Task<PhoneToolResult> RunAdbAsync(string command, int timeout, CancellationToken token, Action<string> output)
+        private static string SafeDirectorySegment(string value, string fallback)
+        {
+            var safe = Regex.Replace((value ?? String.Empty).Trim(), @"[<>:""/\\|?*\x00-\x1F]", "_");
+            safe = Regex.Replace(safe, @"[. ]+$", String.Empty).Trim(' ', '.', '_');
+            if (safe.Length == 0 || safe == "." || safe == "..") safe = fallback;
+            var stem = Path.GetFileNameWithoutExtension(safe);
+            var reserved = new HashSet<string>(new[] { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" }, StringComparer.OrdinalIgnoreCase);
+            if (reserved.Contains(stem)) safe = "_" + safe;
+            if (safe.Length > 60) safe = safe.Substring(0, 60).TrimEnd(' ', '.');
+            return String.IsNullOrWhiteSpace(safe) ? fallback : safe;
+        }
+
+        private async Task<PhoneToolResult> RunAdbAsync(string command, int timeout, CancellationToken token, Action<string> output, bool requireSideload = false)
         {
             var adb = FindTool("PlatformTools", "adb.exe");
             if (adb == null) return PhoneToolResult.Failed("ADB غير مرفق في Tools\\PlatformTools.");
@@ -943,11 +1157,30 @@ namespace Rashidi.Accountant.Windows.Services
             var rows = SafeOutput(devices).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
                 .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
-                .Where(parts => parts.Length >= 2 && String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (rows.Count != 1) return PhoneToolResult.Failed(rows.Count == 0
-                ? "لم يتم العثور على جهاز ADB مصرح. فعّل USB debugging ووافق على رسالة الكمبيوتر في الهاتف."
-                : "يوجد أكثر من جهاز ADB متصل؛ اترك جهازاً واحداً فقط.");
-            return await RunProcessAsync(adb, "-s " + Quote(rows[0][0]) + " " + command, timeout, token, output).ConfigureAwait(false);
+                .Where(parts => parts.Length >= 2 && (requireSideload
+                    ? String.Equals(parts[1], "sideload", StringComparison.OrdinalIgnoreCase)
+                    : String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase))).ToList();
+            var context = _adbOperation.Value;
+            string serial = context == null ? null : context.Serial;
+            if (String.IsNullOrWhiteSpace(serial))
+            {
+                string preferred;
+                lock (_adbDeviceSync) preferred = _selectedAdbSerial;
+                var preferredRow = String.IsNullOrWhiteSpace(preferred) ? null : rows.FirstOrDefault(parts => String.Equals(parts[0], preferred, StringComparison.OrdinalIgnoreCase));
+                if (preferredRow != null) serial = preferredRow[0];
+                else if (rows.Count == 1) serial = rows[0][0];
+                else return PhoneToolResult.Failed(rows.Count == 0
+                    ? (requireSideload ? "لم يظهر أي جهاز في حالة sideload؛ أدخل الهاتف إلى وضع ADB sideload أولاً." : "لم يتم العثور على جهاز ADB مصرح. فعّل USB debugging ووافق على رسالة الكمبيوتر في الهاتف.")
+                    : "يوجد أكثر من جهاز مناسب متصل؛ اختر الرقم التسلسلي للجهاز المقصود قبل بدء العملية.");
+                if (context != null) context.Serial = serial; // Auto-discovery is pinned only to this operation; never mutates user selection.
+            }
+            var pinnedDevicePresent = rows.Any(parts => String.Equals(parts[0], serial, StringComparison.OrdinalIgnoreCase));
+            if (!pinnedDevicePresent)
+                return PhoneToolResult.Failed("انقطع الهاتف المحدد أو تغيّر اتصاله. أُوقفت العملية؛ لم يتم تحويل الأوامر تلقائياً إلى هاتف آخر. الرقم التسلسلي المثبّت: " + serial);
+            var adbCommand = command ?? String.Empty;
+            if (adbCommand.StartsWith("shell ", StringComparison.OrdinalIgnoreCase))
+                adbCommand = "shell " + Quote(adbCommand.Substring(6));
+            return await RunProcessAsync(adb, "-s " + Quote(serial) + " " + adbCommand, timeout, token, output).ConfigureAwait(false);
         }
 
         private static async Task<PhoneToolResult> RunProcessAsync(string executable, string arguments, int timeout, CancellationToken token, Action<string> output)
@@ -968,14 +1201,23 @@ namespace Rashidi.Accountant.Windows.Services
                     };
                     using (var process = new Process { StartInfo = info })
                     {
-                        DataReceivedEventHandler handler = delegate(object sender, DataReceivedEventArgs args)
+                        var stdoutClosed = new TaskCompletionSource<bool>();
+                        var stderrClosed = new TaskCompletionSource<bool>();
                         {
-                            if (args.Data == null) return;
+                        DataReceivedEventHandler stdoutHandler = delegate(object sender, DataReceivedEventArgs args)
+                        {
+                            if (args.Data == null) { stdoutClosed.TrySetResult(true); return; }
                             lock (sync) collected.AppendLine(args.Data);
-                            if (output != null) output(args.Data);
+                            if (output != null) { try { output(args.Data); } catch (Exception callbackError) { System.Diagnostics.Trace.TraceWarning("Phone output callback failed; pipe draining continues: " + callbackError.Message); } }
                         };
-                        process.OutputDataReceived += handler;
-                        process.ErrorDataReceived += handler;
+                        DataReceivedEventHandler stderrHandler = delegate(object sender, DataReceivedEventArgs args)
+                        {
+                            if (args.Data == null) { stderrClosed.TrySetResult(true); return; }
+                            lock (sync) collected.AppendLine(args.Data);
+                            if (output != null) { try { output(args.Data); } catch (Exception callbackError) { System.Diagnostics.Trace.TraceWarning("Phone output callback failed; pipe draining continues: " + callbackError.Message); } }
+                        };
+                        process.OutputDataReceived += stdoutHandler;
+                        process.ErrorDataReceived += stderrHandler;
                         process.Start();
                         process.BeginOutputReadLine();
                         process.BeginErrorReadLine();
@@ -984,19 +1226,26 @@ namespace Rashidi.Accountant.Windows.Services
                         {
                             if (token.IsCancellationRequested)
                             {
-                                try { process.Kill(); } catch { }
+                                try { process.Kill(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+                                try { process.WaitForExit(3000); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
                                 return PhoneToolResult.Cancelled("ألغى المستخدم العملية وتم إيقاف الأمر الخارجي.");
                             }
                             if (watch.ElapsedMilliseconds >= Math.Max(1000, timeout))
                             {
-                                try { process.Kill(); } catch { }
-                                try { process.WaitForExit(3000); } catch { }
+                                try { process.Kill(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+                                try { process.WaitForExit(3000); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
                                 return PhoneToolResult.TimedOutResult("انتهت مهلة التنفيذ بعد " + timeout.ToString(CultureInfo.InvariantCulture) + " ms.");
                             }
                         }
-                        process.WaitForExit();
+                        // Process exit may precede the final asynchronous stdout/stderr callbacks.
+                        // Drain them for a bounded period only; never block this worker indefinitely.
+                        var drainWatch = Stopwatch.StartNew();
+                        var drain = Task.WhenAll(stdoutClosed.Task, stderrClosed.Task);
+                        var drainRemaining = Math.Max(0, 1500 - (int)drainWatch.ElapsedMilliseconds);
+                        if (!drain.IsCompleted && drainRemaining > 0) drain.Wait(drainRemaining);
                         string text; lock (sync) text = collected.ToString();
                         return new PhoneToolResult { Success = process.ExitCode == 0, ExitCode = process.ExitCode, Output = text, ErrorMessage = process.ExitCode == 0 ? String.Empty : "Exit code " + process.ExitCode.ToString(CultureInfo.InvariantCulture) };
+                        }
                     }
                 }
                 catch (OperationCanceledException) { return PhoneToolResult.Cancelled("تم إلغاء العملية."); }
@@ -1026,11 +1275,25 @@ namespace Rashidi.Accountant.Windows.Services
                 .Where(line => !line.TrimStart().StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
                 .Select(line => line.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
                 .Where(parts => parts.Length >= 2 && String.Equals(parts[1], "device", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (rows.Count != 1) return "غير متاح";
-            var serialResult = await RunProcessAsync(adb, "-s " + Quote(rows[0][0]) + " get-serialno", 15000, token, output).ConfigureAwait(false);
-            var serial = SafeOutput(serialResult);
-            return serialResult.Success && !String.IsNullOrWhiteSpace(serial) && !String.Equals(serial, "unknown", StringComparison.OrdinalIgnoreCase)
-                ? serial : rows[0][0];
+            var context = _adbOperation.Value;
+            var selected = context == null ? null : context.Serial;
+            if (String.IsNullOrWhiteSpace(selected))
+            {
+                string preferred; lock (_adbDeviceSync) preferred = _selectedAdbSerial;
+                var match = String.IsNullOrWhiteSpace(preferred) ? null : rows.FirstOrDefault(x => String.Equals(x[0], preferred, StringComparison.OrdinalIgnoreCase));
+                if (match != null) selected = match[0];
+                else if (rows.Count == 1) selected = rows[0][0];
+                else return "غير متاح";
+                if (context != null) context.Serial = selected;
+            }
+            if (!rows.Any(x => String.Equals(x[0], selected, StringComparison.OrdinalIgnoreCase))) return "غير متاح";
+            // Query the handset's advertised hardware serial for display only. All command
+            // routing remains pinned to context.Serial (the adb transport serial), never this value.
+            var serialResult = await RunProcessAsync(adb, "-s " + Quote(selected) + " get-serialno", 10000, token, output).ConfigureAwait(false);
+            var returnedSerial = serialResult.Success ? SafeOutput(serialResult).Trim() : String.Empty;
+            if (String.IsNullOrWhiteSpace(returnedSerial) || String.Equals(returnedSerial, "unknown", StringComparison.OrdinalIgnoreCase))
+                returnedSerial = selected;
+            return returnedSerial;
         }
 
         private static string ExtractProperty(string source, string key)

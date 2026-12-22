@@ -21,7 +21,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,0,0,10">
                 <WrapPanel VerticalAlignment="Center">
-                    <ComboBox x:Name="cmbProduct" Width="300" IsEditable="True" DisplayMemberPath="Display" KeyDown="Product_KeyDown" Margin="3"/>
+                    <ComboBox x:Name="cmbProduct" Width="300" IsEditable="True" DisplayMemberPath="Display" SelectionChanged="Product_SelectionChanged" KeyDown="Product_KeyDown" Margin="3"/>
                     <TextBox x:Name="txtQty" Width="90" Text="1" Margin="3" ToolTip="الكمية"/>
                     <TextBox x:Name="txtPrice" Width="110" Text="0" Margin="3" ToolTip="سعر الوحدة"/>
                     <TextBox x:Name="txtDiscount" Width="100" Text="0" Margin="3" ToolTip="خصم البند"/>
@@ -48,7 +48,7 @@
             <Button DockPanel.Dock="Left" Content="إغلاق" Click="Cancel_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Padding="16,7"/>
             <Button DockPanel.Dock="Left" Content="حذف البند المحدد" Click="RemoveLine_Click" Background="#FFE4E6" Foreground="#BE123C"/>
             <TextBlock x:Name="txtTotal" Text="الإجمالي: 0.00" FontSize="20" FontWeight="Bold" Foreground="#1C2430" VerticalAlignment="Center" Margin="12,0"/>
-            <Button Content="معاينة PDF / طباعة" Click="PreviewPdf_Click" Background="#9C6F06" Foreground="White" FontWeight="Bold" HorizontalAlignment="Right"/><Button Content="حفظ عرض السعر" Click="Save_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}" Padding="18,7" FontWeight="Bold" HorizontalAlignment="Right"/>
+            <Button Content="معاينة PDF / طباعة" Click="PreviewPdf_Click" Background="#9C6F06" Foreground="White" FontWeight="Bold" HorizontalAlignment="Right"/><Button x:Name="btnSave" Content="حفظ عرض السعر" Click="Save_Click" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}" BorderBrush="{StaticResource AppAccentDeepBrush}" Padding="18,7" FontWeight="Bold" HorizontalAlignment="Right"/>
         </DockPanel>
     </Grid>
 </Window>

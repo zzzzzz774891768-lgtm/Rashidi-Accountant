@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static acceptance and arithmetic checks for Stage 05 daily operations.
 This is deliberately not presented as a C# compiler or a WPF/runtime integration test.
 """
@@ -54,11 +54,11 @@ check('All WPF XAML files parse as valid XML (%d)' % xaml_count, xaml_ok)
 # Five explicitly requested build/source corrections.
 check('verify-source.ps1 reads AccountsView XAML and code-behind together', '$accountsXaml' in verify_ps1 and '$accountsCodeBehind' in verify_ps1 and '$accountsSource = $accountsXaml + "`n" + $accountsCodeBehind' in verify_ps1)
 check('LocalAssistantEngine calls Currency(store) with the supported signature', 'Currency(store)' in assistant and 'Currency(store, dailyClosings)' not in assistant)
-check('DailyCashClosingWindow uses a four-argument Thickness constructor', 'new Thickness(0, 8, 0, 8)' in closing and 'new Thickness(0, 8)' not in closing)
+check('DailyCashClosingWindow uses supported four-argument Thickness constructors', 'new Thickness(0, 0, 0, 14)' in closing and 'new Thickness(0, 14, 0, 0)' in closing)
 check('InvoiceDetailsWindow imports UniformGrid namespace', 'using System.Windows.Controls.Primitives;' in details)
 check('MainWindow has no nonexistent btnTheme reference', 'btnTheme' not in main)
 check('MainWindow sets FontSize on the Window, not rootGrid', 'FontSize = _fontSizePreference' in main and 'rootGrid.FontSize' not in main)
-check('ObservableCollection account sorting uses LINQ plus Clear/re-add', '_rows.OrderBy' in main and '_rows.Clear();' in main and '_rows.Sort(' not in main)
+check('Account rows are sorted in the background snapshot before one bulk UI update', 'SortAccountRows(builtRows, request.AccountSortFilter)' in main and 'builtRows = SortAccountRows' in main and '_rows.ReplaceAll(result.Rows)' in main)
 
 # Project targets and source compatibility.
 check('.NET Framework 4.8 / x86 / C# 7.3 are retained', '<TargetFrameworkVersion>v4.8</TargetFrameworkVersion>' in project and '<PlatformTarget>x86</PlatformTarget>' in project and '<LangVersion>7.3</LangVersion>' in project)
@@ -71,7 +71,7 @@ check('Daily Journal service refuses deleted/archived or missing IDs during edit
 check('Daily Journal settlement and archive reject deleted or archived entries', 'SettleDailyJournalEntry' in service and 'ArchiveDailyJournalEntry' in service and 'entry == null || MoneyMath.B(entry, "isDeleted") || MoneyMath.B(entry, "isArchived")' in service)
 check('Daily Journal delete/settle/archive are separate service operations', 'DeleteDailyJournalEntry' in service and 'SettleDailyJournalEntry' in service and 'ArchiveDailyJournalEntry' in service)
 check('Daily Journal supports today/yesterday/week/month/all date filters', all(x in journal_xaml for x in ['Tag="today"','Tag="yesterday"','Tag="week"','Tag="month"','Tag="all"']))
-check('Daily Journal supports all/unpaid/partial/paid status filters', all(x in journal_xaml for x in ['Tag="all_status"','Tag="unpaid"','Tag="partially_paid"','Tag="paid"']) and all(x in main for x in ['_dailyJournalStatusFilter == "unpaid"','_dailyJournalStatusFilter == "partially_paid"','_dailyJournalStatusFilter == "paid"']))
+check('Daily Journal supports all/unpaid/partial/paid status filters in background row builder', all(x in journal_xaml for x in ['Tag="all_status"','Tag="unpaid"','Tag="partially_paid"','Tag="paid"']) and all(x in main for x in ['DailyJournalStatusFilter == "unpaid"','DailyJournalStatusFilter == "partially_paid"','DailyJournalStatusFilter == "paid"']))
 check('Daily Journal filters exist only in the dedicated reminder page', all(x in journal_xaml for x in ['Tag="today"','Tag="yesterday"','Tag="week"','Tag="month"','Tag="all"']) and 'FilterSelected' in journal_cs and 'dailyTransactions' not in journal_xaml and 'dailyClosings' not in journal_xaml)
 check('Daily Journal CRUD actions are connected to editors/services', all(x in read('Views/DailyJournalEditorWindow.xaml.cs') for x in ['SaveDailyJournalEntry']) and all(x in main for x in ['SettleDailyJournalEntry','ArchiveDailyJournalEntry','DeleteDailyJournalEntry']))
 check('Daily Journal settle confirmation explicitly prevents cash/account mutations', 'دون إنشاء سند قبض أو تغيير الصندوق أو الأرصدة' in main)
@@ -93,7 +93,7 @@ check('The Daily Journal page is dedicated to reminders and explains no cash mut
 
 # Manual accounting transactions.
 check('Manual journal editor validates balanced debit/credit lines', 'ValidateJournalLinesBalanced' in manual and 'SaveTransaction' in manual)
-check('Manual journal records are committed through the transactions service, not the note-only collection', 'manual_journal' in manual and '_workspace.SaveTransaction(tx)' in manual and '_sync.CommitBatch(new List<LocalMutation> { LocalMutation.Upsert("transactions", id, transaction) })' in service)
+check('Manual journal records are committed through the transactions service, not the note-only collection', 'manual_journal' in manual and '_workspace.SaveTransactionAsync(tx)' in manual and 'SaveTransaction(JObject transaction)' in service and 'var txMutations = new List<LocalMutation> { LocalMutation.Upsert("transactions", id, transaction) };' in service and '_sync.CommitBatch(txMutations)' in service)
 check('Manual journal edits are permission-gated and only editable manual types are allowed', 'IsManualTransactionEditable' in main and 'manage_daily_journal' in main)
 check('Invoice-linked and closing-linked transactions are protected from direct deletion/edit', 'الفواتير وإغلاقات اليومية تُعدّل من مستندها الأصلي' in main and 'dailyClosingId' in main)
 
@@ -101,18 +101,30 @@ check('Invoice-linked and closing-linked transactions are protected from direct 
 check('Closing preview validates date, active cashbox and computes historical opening balance', 'PreviewDailyCashClosing' in service and 'openingCashBalance' in service and 'openingTransactions' in service)
 check('Closing preview derives actual receipts/payments from cashbox ledger lines', 'ComputeSignedLineDelta' in service and 'totalReceipts' in service and 'totalPayments' in service)
 check('Closing refuses duplicate active close for same date and cashbox', 'alreadyClosed' in service and 'تم إغلاق هذا اليوم مسبقاً' in service)
-check('Closing validates actual count and allow-difference setting', 'actualBalance < 0d' in service and 'allowDailyClosingDifference' in service)
-check('Closing computes signed variance as actual minus book balance', 'actualBalance - expected' in service)
-check('Surplus journal debits cash and credits account 3105', 'زيادة فعلية في الصندوق' in service and 'ACC-CAP-DAILY-CLOSING' in service)
-check('Deficit journal debits 3105 and credits cash', 'عجز الصندوق' in service and 'ValidateJournalLinesBalanced(lines)' in service)
+check('Closing validates finite non-negative physical count and extra-balance permission', 'Double.IsNaN(actualBalance) || Double.IsInfinity(actualBalance) || actualBalance < 0d' in service and 'if (!canManageAdditionalBalance && Math.Abs(extraBalance - existingExtraBalance) > 0.005d)' in service)
+check('Physical variance is computed as actual cash count minus ledger book balance and never posted twice', 'actualBalance - MoneyMath.D(preview, "bookBalance")' in service and '(actual - _book)' in closing and 'differenceAmount' in service)
+check('Positive formula settlement debits cash and credits closing account 3105', 'var fromAccountId = isBalancedVoucher ? settlementAccountId : (settlementDelta >= 0d ? settlementAccountId : cashId);' in service and 'var toAccountId = isBalancedVoucher ? cashId : (settlementDelta >= 0d ? cashId : settlementAccountId);' in service and 'new JObject { ["accountId"] = toAccountId, ["debit"]' in service)
+check('Negative formula settlement debits account 3105 and credits cash through a balanced journal', 'settlementDelta >= 0d ? settlementAccountId : cashId' in service and 'settlementDelta >= 0d ? cashId : settlementAccountId' in service and 'ValidateJournalLinesBalanced(settlementLines)' in service)
 check('Closing and settlement transaction are committed as one mutation batch', 'mutations.Add(LocalMutation.Upsert("dailyClosings", closeId, close))' in service and '_sync.CommitBatch(mutations)' in service)
 check('Archived/deleted closing IDs are never reused for a new close', 'deletedClosingIdsV37' in service and 'baseCloseId + "-" + now.ToString' in service)
 check('Closing record stores signed and absolute variance plus opening/actual/book balances', all(x in service for x in ['"difference"','"differenceAmount"','"openingCashBalance"','"bookBalance"','"actualCashBalance"']))
 check('Closing supports archive and protected deletion policy', 'ArchiveDailyClosing' in service and 'DailyClosingDeletionPolicy.CanHardDelete' in service)
-check('Closing UI shows opening, daily receipts/payments, expected and actual balances', all(x in closing for x in ['الرصيد الافتتاحي قبل هذا اليوم','إجمالي المقبوضات في اليوم','إجمالي المدفوعات في اليوم','الرصيد الدفتري المفترض','الجرد الفعلي للنقد']))
+check('Closing UI shows opening balance, all formula inputs, physical count and settlement explanation', all(x in closing for x in ['الرصيد الافتتاحي','المبيعات النقدية (+)','المصروفات التشغيلية (-)','تسديدات العملاء (+)','الجرد الفعلي للنقد في الصندوق','الجرد الفعلي يُحفظ في المحضر ولا يُرحّل مرة ثانية']))
 check('Closing service maps positive receipts and negative payments separately', 'if (delta >= 0) receipts += delta; else payments += Math.Abs(delta);' in service)
+check('Daily closing automatically calculates customer receipts and supplier payments from journal lines', 'DailyClosingMetricsEngine.Calculate' in service and 'customerPaymentsIn' in (ROOT / 'Domain' / 'DailyClosingMetricsEngine.cs').read_text(encoding='utf-8') and 'supplierPaymentsTotal' in (ROOT / 'Domain' / 'DailyClosingMetricsEngine.cs').read_text(encoding='utf-8'))
+metrics_engine = (ROOT / 'Domain' / 'DailyClosingMetricsEngine.cs').read_text(encoding='utf-8')
+check('Daily closing metrics use invoice-linked journal transactions and avoid counting invoice payments twice', 'countedInvoiceTransactionIds' in metrics_engine and 'invoiceIdsWithDayTransaction' in metrics_engine and 'paymentMethod' in metrics_engine)
+check('Daily closing customer and supplier receipts/payments are capped to remaining cash movement per transaction', 'remainingCashCap' in metrics_engine and 'Math.Min(rawReceipt, remainingCashCap)' in metrics_engine and 'Math.Min(rawPayment, remainingCashCap)' in metrics_engine)
+check('Daily closing formula includes cash returns, excess purchase returns, expense refunds, customer receipts and supplier payments', all(x in metrics_engine for x in ['excessPurchaseReturn', 'excessGeneralRefund', 'excessDailyRefund', 'cashSalesReturns', 'supplierPayments']))
+check('Non-cash overdue total includes credit sales and non-cash customer debt as in Android', '[\"nonCashCreditDebtsToday\"] = Round(creditSales + nonCashCustomerDebts)' in metrics_engine)
+check('Daily closing uses active-date journal entries and excludes annual closing and prior closing-settlement entries', 'annualClosingId' in metrics_engine and 'daily_closing_settlement' in metrics_engine and 'Normalize(S(tx, \"date\")) == cleanDate' in metrics_engine)
+check('Daily closing preview provides auto-linked metrics and signed custom-field values', 'customFieldsAutoValues' in service and 'alreadyInMainCashbox' in service and 'linkedTargetType' in (ROOT / 'Domain' / 'DailyClosingMetricsEngine.cs').read_text(encoding='utf-8') and 'customPositiveTotal' in service and 'customNegativeTotal' in service)
+check('Daily closing persists automatic breakdown in the saved closing record', all(('"' + x + '"') in service for x in ['customerPaymentsIn','supplierPaymentsTotal','cashSalesTotal','cashPurchases','dailyExpensesTotal','cashDebtsOut','debts','expectedCashInDrawer','nonCashCreditDebtsToday']))
+check('Daily closing persists Android-compatible metric aliases', all(('\"' + x + '\"') in service for x in ['sales','generalExpenses','dailyExpenses','opening','customerReceiptsTotal','cashReturnsTotal','purchaseReturnsCashIn']))
+check('Daily closing passes full account catalog to metrics for archived party-account classification', 'ReadCollection(\"accounts\")' in service and 'DailyClosingMetricsEngine.Calculate' in service)
+check('Daily closing metrics engine is compiled into the Windows project', 'Compile Include="Domain\\DailyClosingMetricsEngine.cs"' in (ROOT / 'Rashidi.Accountant.Windows.csproj').read_text(encoding='utf-8'))
 check('MainWindow uses owner/sub-user closing permission checks and sync after saving', 'HasPermission("manage_daily_closing")' in main and 'await TrySyncAsync(false)' in main)
-check('Archived daily closing is not overwritten when re-closing that date', 'var existingBase = ReadCollection("dailyClosings")' in service and 'if (existingBase != null || wasDeleted)' in service)
+check('Archived daily closing is not overwritten when re-closing that date', 'var existingBase = closingSnapshot["dailyClosings"].FirstOrDefault' in service and 'if (existingBase != null || wasDeleted)' in service)
 
 # Data display / model.
 check('CloudRow includes daily journal and closing fields', all(x in cloud_row for x in ['Details','DebitAccount','CreditAccount','DebitTotal','CreditTotal','OpeningBalance','ActualBalance','Difference','Receipts','Payments']))

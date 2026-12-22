@@ -32,6 +32,15 @@
             <Setter Property="Padding" Value="9,7"/><Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderBrush" Value="#F0E8D8"/><Setter Property="BorderThickness" Value="0,0,1,1"/>
         </Style>
+        <Style TargetType="DataGridRow" BasedOn="{StaticResource AppDataGridRowStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Type}" Value="summary">
+                    <Setter Property="Background" Value="#F3F4F6"/>
+                    <Setter Property="Foreground" Value="#111827"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="4">
@@ -47,7 +56,7 @@
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <DockPanel Grid.Row="0" LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Right" Margin="0,0,20,0">
+                    <StackPanel DockPanel.Dock="Left" Margin="0,0,20,0">
                         <TextBlock Text="مركز التقارير" FontSize="11" Foreground="{StaticResource AppAccentBrush}" FontWeight="Bold"/>
                         <TextBlock Text="التقارير المالية والمخزنية" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,3,0,0"/>
                         <TextBlock Text="استعراض وتحليل بيانات المنشأة مع تصفية الفترة والبحث والتصدير" Foreground="#B9C4D2" FontSize="11" Margin="0,5,0,0"/>
@@ -140,7 +149,7 @@
                     <DockPanel LastChildFill="False">
                         <TextBlock Text="بحث داخل النتائج" VerticalAlignment="Center" Foreground="#51677F" FontWeight="SemiBold" Margin="5,0,8,0"/>
                         <TextBox x:Name="txtRowSearch" Width="300" ToolTip="ابحث في الاسم أو المرجع أو التفاصيل" TextChanged="Search_TextChanged"/>
-                        <TextBlock x:Name="txtRowsSummary" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="10,0,5,0" Foreground="#718398" Text="0 سجل"/>
+                        <TextBlock x:Name="txtRowsSummary" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,5,0" Foreground="#718398" Text="0 سجل"/>
                     </DockPanel>
                 </Border>
                 <Border Grid.Row="3" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="13" Padding="5">

@@ -14,21 +14,52 @@ namespace Rashidi.Accountant.Windows.Domain
     /// </summary>
     public static class ServiceDailyInvoiceEngine
     {
+        public static string NormalizeDateStrict(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value)) return String.Empty;
+            var chars = value.Trim().ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                if (chars[i] >= '\u0660' && chars[i] <= '\u0669') chars[i] = (char)('0' + (chars[i] - '\u0660'));
+                else if (chars[i] >= '\u06F0' && chars[i] <= '\u06F9') chars[i] = (char)('0' + (chars[i] - '\u06F0'));
+            }
+            var raw = new string(chars);
+            DateTime parsed;
+            if (DateTime.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out parsed))
+                return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            // Accept known ISO timestamps only. Do not use culture-dependent TryParse for
+            // ambiguous values such as 03/04/2026 or corrupt/blank input.
+            var isoFormats = new[] {
+                "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+                "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+                "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFFF"
+            };
+            DateTimeOffset offsetValue;
+            var offsetFormats = new[] { "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK" };
+            if (DateTimeOffset.TryParseExact(raw, offsetFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out offsetValue))
+                return raw.Substring(0, 10);
+            if (DateTime.TryParseExact(raw, isoFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out parsed))
+                return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return String.Empty;
+        }
+
         public static string NormalizeDate(string value)
         {
-            DateTime parsed;
-            if (DateTime.TryParseExact(value ?? String.Empty, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out parsed)) return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out parsed))
-                return parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            return DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            // Empty and malformed dates remain empty. Callers that create dated records
+            // must validate explicitly instead of silently assigning today's date.
+            return NormalizeDateStrict(value);
         }
 
         public static IList<LocalMutation> BuildMutations(string date, IEnumerable<JObject> serviceOrders,
             IEnumerable<JObject> printingRecords, IEnumerable<JObject> accounts, IEnumerable<JObject> invoices,
             IEnumerable<JObject> transactions, JObject store, string userName)
         {
-            var cleanDate = NormalizeDate(date);
+            var cleanDate = NormalizeDateStrict(date);
+            if (cleanDate.Length != 10) throw new InvalidOperationException("تاريخ تجميع خدمات اليوم غير صالح؛ لم يتم إنشاء فاتورة أو قيد بتاريخ بديل.");
             var invoiceId = "INV-PRG-DAILY-" + cleanDate;
             var transactionId = "TX-PRG-DAILY-" + cleanDate;
             var invoiceList = (invoices ?? Enumerable.Empty<JObject>()).Where(x => x != null).ToList();
@@ -62,7 +93,7 @@ namespace Rashidi.Accountant.Windows.Domain
 
             foreach (var record in (printingRecords ?? Enumerable.Empty<JObject>()).Where(x => x != null))
             {
-                if (MoneyMath.B(record, "isDeleted")) continue;
+                if (MoneyMath.B(record, "isDeleted") || MoneyMath.B(record, "isArchived")) continue;
                 var recordDate = NormalizeDate((string)record["date"]);
                 var price = MoneyMath.D(record, "price");
                 if (recordDate != cleanDate || price <= 0) continue;

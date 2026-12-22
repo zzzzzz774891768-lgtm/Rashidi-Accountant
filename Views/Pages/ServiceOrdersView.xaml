@@ -38,7 +38,7 @@
         </Grid.RowDefinitions>
 
         <DockPanel Grid.Row="0" LastChildFill="True">
-            <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                 <Button Content="برمجة الجوال" Background="#DCEBFA" Click="PhoneProgramming_Click"/>
                 <Button Content="+ طلب جديد" Background="#D9A420" Click="New_Click"/>
                 <Button Content="تعديل المحدد" Click="Edit_Click"/>

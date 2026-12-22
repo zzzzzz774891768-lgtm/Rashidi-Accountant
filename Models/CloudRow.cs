@@ -1,8 +1,11 @@
-﻿namespace Rashidi.Accountant.Windows.Models
+﻿using System.Collections.Generic;
+
+namespace Rashidi.Accountant.Windows.Models
 {
     public sealed class CloudRow
     {
         public string Id { get; set; }
+        public string RowNumber { get; set; }
         public string Reference { get; set; }
         public string Barcode { get; set; }
         public string Phone { get; set; }
@@ -47,9 +50,17 @@
         public string OpeningBalance { get; set; }
         public string ActualBalance { get; set; }
         public string Difference { get; set; }
+        public string InventoryValue { get; set; }
         public string Receipts { get; set; }
         public string Payments { get; set; }
         public string RawJson { get; set; }
+        // Cached product metadata prevents repeatedly parsing each row's JSON while filtering.
+        public bool IsComposite { get; set; }
+        public string SearchIndex { get; set; }
+        public double CurrentQtyValue { get; set; }
+        public bool HasWarehouseQtyMap { get; set; }
+        public Dictionary<string, double> WarehouseQuantities { get; set; }
+        public List<string> OccupiedWarehouseIds { get; set; }
         public long LastActivityAt { get; set; }
     }
 }

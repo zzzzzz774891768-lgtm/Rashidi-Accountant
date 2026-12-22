@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Rashidi.Accountant.Windows.Models;
 using Rashidi.Accountant.Windows.Domain;
 
@@ -27,6 +28,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private bool _canAdjustStock;
         private bool _canExportPdf;
         private bool _focusMode;
+        private DispatcherTimer _searchDebounceTimer;
         public DataGrid RecordsGrid { get { return gridRecords; } }
         public bool ShowArchived { get { return _showArchived; } }
         public CloudRow SelectedProduct { get { return gridRecords.SelectedItem as CloudRow; } }
@@ -66,6 +68,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             cmbSort.Items.Add(new FilterChoice("sale_desc", "الأعلى سعراً"));
             cmbSort.SelectedIndex = 0;
             _initializing = false;
+            _searchDebounceTimer = new DispatcherTimer(DispatcherPriority.Background);
+            _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(180);
+            _searchDebounceTimer.Tick += (s, e) => { _searchDebounceTimer.Stop(); RefreshFilters(); };
+            Unloaded += (s, e) => _searchDebounceTimer.Stop();
         }
 
         public void AttachRows(ObservableCollection<CloudRow> rows)
@@ -86,7 +92,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var id = (string)product["id"];
                 if (!String.IsNullOrWhiteSpace(id) && !_productById.ContainsKey(id)) _productById.Add(id, product);
             }
-            RefreshFilters();
+            // The caller refreshes once after both the rows and composite context are installed.
+
         }
 
         public void SetFilterOptions(IEnumerable<string> categories, IEnumerable<KeyValuePair<string, string>> warehouses)
@@ -133,16 +140,29 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         public void SetSearchText(string value)
         {
-            if (cmbCategory.Items.Count > 0) cmbCategory.SelectedIndex = 0;
-            if (cmbWarehouse.Items.Count > 0) cmbWarehouse.SelectedIndex = 0;
-            if (cmbStockState.Items.Count > 0) cmbStockState.SelectedIndex = 0;
-            txtSearch.Text = value ?? String.Empty;
-            txtSearch.CaretIndex = txtSearch.Text.Length;
+            var prevInit = _initializing;
+            _initializing = true;
+            try
+            {
+                if (cmbCategory.Items.Count > 0) cmbCategory.SelectedIndex = 0;
+                if (cmbWarehouse.Items.Count > 0) cmbWarehouse.SelectedIndex = 0;
+                if (cmbStockState.Items.Count > 0) cmbStockState.SelectedIndex = 0;
+                txtSearch.Text = value ?? String.Empty;
+                txtSearch.CaretIndex = txtSearch.Text.Length;
+            }
+            finally
+            {
+                _initializing = prevInit;
+            }
+            if (_searchDebounceTimer != null) _searchDebounceTimer.Stop();
             RefreshFilters();
         }
 
         public void RefreshFilters()
         {
+            // Base-stock rows are already prepared by the background loader for ALL.
+            // Only composite rows need recalculation in that mode; avoid touching every
+            // ordinary row on the UI thread whenever the page first opens.
             UpdateWarehouseQuantityDisplay();
             if (_view != null) _view.Refresh();
             UpdateSummary();
@@ -153,13 +173,13 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var row = value as CloudRow;
             if (row == null) return false;
             var query = (txtSearch.Text ?? String.Empty).Trim();
-            if (query.Length > 0 && String.Join(" ", row.Name, row.Code, row.Barcode, row.Category, row.Reference).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            if (query.Length > 0 && (row.SearchIndex ?? String.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) return false;
             var category = SelectedValue(cmbCategory, "ALL");
             if (category != "ALL" && !String.Equals(row.Category, category, StringComparison.OrdinalIgnoreCase)) return false;
             var warehouse = SelectedValue(cmbWarehouse, "ALL");
             if (warehouse != "ALL" && !ExistsInWarehouse(row, warehouse)) return false;
             var state = SelectedValue(cmbStockState, "all");
-            var qty = QuantityForWarehouse(row, warehouse);
+            var qty = row.QuantityValue;
             if (state == "available" && qty <= 0.000001d) return false;
             if (state == "low" && !(qty > 0.000001d && qty <= Parse(row.MinStock))) return false;
             if (state == "out" && qty > 0.000001d) return false;
@@ -171,35 +191,60 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private bool ExistsInWarehouse(CloudRow row, string warehouseId)
         {
-            try
-            {
-                Newtonsoft.Json.Linq.JObject product;
-                if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
-                if (MoneyMath.B(product, "isComposite")) return true;
-                var map = product["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
-                if (map == null || map.Properties().Count() == 0) return String.Equals(warehouseId, "WH-MAIN", StringComparison.Ordinal);
-                return map.Property(warehouseId) != null;
-            }
-            catch { return false; }
+            if (row == null) return false;
+            if (row.IsComposite) return true;
+            if (!row.HasWarehouseQtyMap) return String.Equals(warehouseId, "WH-MAIN", StringComparison.Ordinal);
+            return row.WarehouseQuantities != null && row.WarehouseQuantities.ContainsKey(warehouseId);
         }
 
         private double QuantityForWarehouse(CloudRow row, string warehouseId)
         {
             if (row == null) return 0d;
-            try
+            var scope = String.IsNullOrEmpty(warehouseId) ? "ALL" : warehouseId;
+            if (row.IsComposite)
             {
-                Newtonsoft.Json.Linq.JObject product;
-                if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
-                var scope = String.IsNullOrEmpty(warehouseId) ? "ALL" : warehouseId;
-                if (MoneyMath.B(product, "isComposite"))
-                    return CompositeProductEngine.AvailableQuantity(product, _products, scope);
-                if (scope == "ALL") return MoneyMath.D(product, "currentQty");
-                var map = product["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
-                if (map == null || map[scope] == null)
-                    return scope == "WH-MAIN" ? MoneyMath.D(product, "currentQty") : 0d;
-                return MoneyMath.Safe(map[scope]);
+                Newtonsoft.Json.Linq.JObject composite;
+                return _productById.TryGetValue(row.Id ?? String.Empty, out composite)
+                    ? CompositeAvailableQuantity(composite, scope) : 0d;
             }
-            catch { return 0d; }
+            if (String.Equals(scope, "ALL", StringComparison.OrdinalIgnoreCase)) return row.CurrentQtyValue;
+            double quantity;
+            if (row.WarehouseQuantities != null && row.WarehouseQuantities.TryGetValue(scope, out quantity)) return quantity;
+            return !row.HasWarehouseQtyMap && String.Equals(scope, "WH-MAIN", StringComparison.Ordinal) ? row.CurrentQtyValue : 0d;
+        }
+
+        // Same stock rule as CompositeProductEngine, but component lookup is O(1) by id.
+        // The old implementation repeatedly scanned the complete products list for every
+        // component while WPF was filtering every visible row.
+        private double CompositeAvailableQuantity(Newtonsoft.Json.Linq.JObject product, string warehouseId)
+        {
+            if (product == null || MoneyMath.B(product, "isDeleted") || MoneyMath.B(product, "isArchived")) return 0d;
+            var components = product["compositeComponents"] as Newtonsoft.Json.Linq.JArray;
+            if (components == null || components.Count == 0) return 0d;
+            var possible = Double.MaxValue;
+            foreach (var component in components.OfType<Newtonsoft.Json.Linq.JObject>())
+            {
+                var id = (string)component["productId"] ?? String.Empty;
+                var required = MoneyMath.D(component, "quantity");
+                Newtonsoft.Json.Linq.JObject baseProduct;
+                if (id.Length == 0 || required <= 0d || Double.IsNaN(required) || Double.IsInfinity(required) ||
+                    !_productById.TryGetValue(id, out baseProduct) || MoneyMath.B(baseProduct, "isDeleted") ||
+                    MoneyMath.B(baseProduct, "isArchived") || MoneyMath.B(baseProduct, "isComposite")) return 0d;
+                double stock;
+                if (String.Equals(warehouseId, "ALL", StringComparison.OrdinalIgnoreCase))
+                    stock = Math.Max(0d, MoneyMath.D(baseProduct, "currentQty"));
+                else
+                {
+                    var map = baseProduct["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
+                    var hasMap = map != null && map.Properties().Any(x => x.Value != null && x.Value.Type != Newtonsoft.Json.Linq.JTokenType.Null);
+                    stock = hasMap
+                        ? (map[warehouseId] == null ? 0d : Math.Max(0d, MoneyMath.Safe(map[warehouseId])))
+                        : String.Equals(warehouseId, "WH-MAIN", StringComparison.Ordinal)
+                            ? Math.Max(0d, MoneyMath.D(baseProduct, "currentQty")) : 0d;
+                }
+                possible = Math.Min(possible, Math.Floor((stock + 1e-9d) / required));
+            }
+            return possible == Double.MaxValue ? 0d : possible;
         }
 
         private void UpdateWarehouseQuantityDisplay()
@@ -211,24 +256,15 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 var quantity = QuantityForWarehouse(row, warehouse);
                 row.QuantityValue = quantity;
                 row.Quantity = quantity.ToString("N2", CultureInfo.InvariantCulture);
-                var isComposite = false;
-                Newtonsoft.Json.Linq.JObject productForRow;
-                try { if (!_productById.TryGetValue(row.Id ?? String.Empty, out productForRow)) productForRow = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}"); isComposite = MoneyMath.B(productForRow, "isComposite"); } catch { productForRow = null; }
                 var state = quantity <= 0.000001d ? "نفد المخزون" : quantity <= Parse(row.MinStock) ? "منخفض المخزون" : "متوفر";
-                if (!_showArchived) row.Status = isComposite ? "صنف مركب • متاح: " + quantity.ToString("0.##", CultureInfo.InvariantCulture) : state;
+                if (!_showArchived && !String.Equals(row.Status, "مؤرشف", StringComparison.Ordinal) && !String.Equals(row.Status, "محذوف", StringComparison.Ordinal))
+                    row.Status = row.IsComposite ? "صنف مركب • متاح: " + quantity.ToString("0.##", CultureInfo.InvariantCulture) : state;
                 if (warehouse == "ALL")
                 {
-                    try
-                    {
-                        Newtonsoft.Json.Linq.JObject product;
-                        if (!_productById.TryGetValue(row.Id ?? String.Empty, out product)) product = Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}");
-                        var map = product["warehouseQty"] as Newtonsoft.Json.Linq.JObject;
-                        var occupied = map == null ? new List<string>() : map.Properties().Where(x => Math.Abs(MoneyMath.Safe(x.Value)) > 0.000001d).Select(x => x.Name).ToList();
-                        if (occupied.Count == 0) row.Warehouse = "المخزن الرئيسي";
-                        else if (occupied.Count == 1) row.Warehouse = _warehouseNames.ContainsKey(occupied[0]) ? _warehouseNames[occupied[0]] : occupied[0];
-                        else row.Warehouse = "عدة مخازن";
-                    }
-                    catch { row.Warehouse = "غير محدد"; }
+                    var occupied = row.OccupiedWarehouseIds;
+                    if (occupied == null || occupied.Count == 0) row.Warehouse = "المخزن الرئيسي";
+                    else if (occupied.Count == 1) row.Warehouse = _warehouseNames.ContainsKey(occupied[0]) ? _warehouseNames[occupied[0]] : occupied[0];
+                    else row.Warehouse = "عدة مخازن";
                 }
                 else row.Warehouse = _warehouseNames.ContainsKey(warehouse) ? _warehouseNames[warehouse] : warehouse;
             }
@@ -247,14 +283,42 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private void UpdateSummary()
         {
-            var rows = _view == null ? new List<CloudRow>() : _view.Cast<object>().OfType<CloudRow>().ToList();
-            var stockBearingRows = rows.Where(x => !IsCompositeRow(x)).ToList();
-            txtProductSummary.Text = "الأصناف المعروضة: " + rows.Count.ToString("N0", CultureInfo.InvariantCulture) +
-                "   •   مجموع الكميات المخزنية الفعلية: " + stockBearingRows.Sum(x => Parse(x.Quantity)).ToString("N2", CultureInfo.InvariantCulture);
-            var costValue = stockBearingRows.Sum(x => Parse(x.Cost) * Parse(x.Quantity));
-            var retailValue = stockBearingRows.Sum(x => Parse(x.SalePrice) * Parse(x.Quantity));
-            txtProductValue.Text = _canSeeCost ? "قيمة المخزون بالتكلفة: " + costValue.ToString("N2", CultureInfo.InvariantCulture) : "قيمة التكلفة مخفية حسب الصلاحية";
-            txtProductSaleValue.Text = "قيمة المخزون بسعر البيع: " + retailValue.ToString("N2", CultureInfo.InvariantCulture);
+            var displayedCount = 0;
+            var stockQuantity = 0d;
+            var costValue = 0d;
+            var retailValue = 0d;
+            if (_view != null)
+            {
+                foreach (var value in _view)
+                {
+                    var row = value as CloudRow;
+                    if (row == null) continue;
+                    displayedCount++;
+                    if (IsCompositeRow(row)) continue;
+                    var quantity = row.QuantityValue;
+                    stockQuantity += quantity;
+                    costValue += row.CostValue * quantity;
+                    retailValue += row.SalePriceValue * quantity;
+                }
+            }
+            if (_showArchived)
+            {
+                var archivedCount = _view == null ? 0 : _view.Cast<object>().OfType<CloudRow>().Count(r => String.Equals(r.Status, "مؤرشف", StringComparison.Ordinal));
+                var deletedCount = _view == null ? 0 : _view.Cast<object>().OfType<CloudRow>().Count(r => String.Equals(r.Status, "محذوف", StringComparison.Ordinal));
+                txtProductSummary.Text = "السجلات المعروضة: " + displayedCount.ToString("N0", CultureInfo.InvariantCulture) +
+                    "   •   مؤرشف: " + archivedCount.ToString("N0", CultureInfo.InvariantCulture) +
+                    "   •   محذوف: " + deletedCount.ToString("N0", CultureInfo.InvariantCulture) +
+                    "   •   الكميات المسجلة: " + stockQuantity.ToString("N2", CultureInfo.InvariantCulture);
+                txtProductValue.Text = _canSeeCost ? "قيمة الأصناف المؤرشفة/المحذوفة بالتكلفة المسجلة: " + costValue.ToString("N2", CultureInfo.InvariantCulture) : "قيمة التكلفة مخفية حسب الصلاحية";
+                txtProductSaleValue.Text = "قيمة الأصناف المعروضة بسعر البيع المسجل: " + retailValue.ToString("N2", CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                txtProductSummary.Text = "الأصناف المعروضة: " + displayedCount.ToString("N0", CultureInfo.InvariantCulture) +
+                    "   •   مجموع الكميات المخزنية الفعلية: " + stockQuantity.ToString("N2", CultureInfo.InvariantCulture);
+                txtProductValue.Text = _canSeeCost ? "قيمة المخزون بالتكلفة: " + costValue.ToString("N2", CultureInfo.InvariantCulture) : "قيمة التكلفة مخفية حسب الصلاحية";
+                txtProductSaleValue.Text = "قيمة المخزون بسعر البيع: " + retailValue.ToString("N2", CultureInfo.InvariantCulture);
+            }
             btnShowArchived.Content = _showArchived ? "عرض الأصناف النشطة" : "عرض المؤرشف والمحذوف";
             btnArchiveSelected.Visibility = _showArchived ? Visibility.Collapsed : Visibility.Visible;
             btnDeleteProduct.Visibility = _showArchived ? Visibility.Collapsed : Visibility.Visible;
@@ -272,18 +336,24 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private static bool IsCompositeRow(CloudRow row)
         {
-            try { return MoneyMath.B(Newtonsoft.Json.Linq.JObject.Parse(row.RawJson ?? "{}"), "isComposite"); }
-            catch { return false; }
+            return row != null && row.IsComposite;
         }
 
         private void Filter_Changed(object sender, RoutedEventArgs e)
         {
             if (_initializing) return;
-            RefreshViewSort(); RefreshFilters();
+            if (ReferenceEquals(sender, txtSearch))
+            {
+                _searchDebounceTimer.Stop();
+                _searchDebounceTimer.Start();
+                return;
+            }
+            RefreshViewSort();
+            RefreshFilters();
         }
         private void CreateProduct_Click(object sender, RoutedEventArgs e) { var h = CreateProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void CreateComposite_Click(object sender, RoutedEventArgs e) { var h = CreateCompositeRequested; if (h != null) h(this, EventArgs.Empty); }
-        private void EditProduct_Click(object sender, RoutedEventArgs e) { var h = EditProductRequested; if (h != null && SelectedProduct != null) h(this, EventArgs.Empty); }
+        private void EditProduct_Click(object sender, RoutedEventArgs e) { if (!_canManageProducts || _showArchived || SelectedProduct == null) return; var h = EditProductRequested; if (h != null) h(this, EventArgs.Empty); }
         private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var selected = SelectedProduct != null;

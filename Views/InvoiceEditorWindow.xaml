@@ -80,7 +80,7 @@
                 CornerRadius="12" Padding="12,9" Margin="0,4,0,0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                    <Button Content="حفظ وترحيل محاسبياً" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}"
+                    <Button x:Name="btnSaveInvoice" Content="حفظ وترحيل محاسبياً" Background="{StaticResource AppPrimaryBrush}" Foreground="{StaticResource AppAccentBrush}"
                             BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Height="40" Padding="20,0" Click="Save_Click"/>
                     <Button Content="معاينة PDF / طباعة" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408"
                             BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Height="40" Padding="16,0" Click="PreviewDraft_Click"/>

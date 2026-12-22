@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static acceptance checks for stage 6 UI polish, account navigation and product deletion.
 This is source/XML QA only; it is not a C# compiler or a WPF runtime test.
 """
@@ -64,10 +64,10 @@ require('x:Name="btnArchiveSelected"' in products_xaml and 'Click="Archive_Click
         "Product page exposes separate delete and archive actions")
 require("ArchiveProductRequested" in products_cs and "DeleteProductRequested" in products_cs and "RestoreProductRequested" in products_cs,
         "Product delete/archive/restore buttons raise separate real events")
-require("ArchiveSelectedProduct()" in main_cs and 'RequireSensitiveActionPin("أرشفة الصنف")' in main_cs and
-        "DeleteSelectedProduct()" in main_cs and 'RequireSensitiveActionPin("حذف الصنف")' in main_cs,
+require("ArchiveSelectedProductAsync()" in main_cs and 'RequireSensitiveActionPin("أرشفة الصنف")' in main_cs and
+        "DeleteSelectedProductAsync()" in main_cs and 'RequireSensitiveActionPin("حذف الصنف")' in main_cs,
         "MainWindow applies separate permission/PIN checks before product delete and archive")
-require("_workspace.ArchiveProduct(row.Id)" in main_cs and "_workspace.DeleteUnusedProduct(row.Id)" in main_cs and "_workspace.RestoreProduct(row.Id)" in main_cs,
+require("_workspace.ArchiveProductAsync(row.Id)" in main_cs and "_workspace.DeleteUnusedProductAsync(row.Id)" in main_cs and "_workspace.RestoreProductAsync(row.Id)" in main_cs,
         "Product page routes deletion, archive and restore to dedicated workspace operations")
 for token in ['product["isDeleted"] = true', 'product["isArchived"] = false', 'LocalMutation.Upsert("products"']:
     require(token in workspace, "Product deletion creates a synchronized soft-delete tombstone: " + token)

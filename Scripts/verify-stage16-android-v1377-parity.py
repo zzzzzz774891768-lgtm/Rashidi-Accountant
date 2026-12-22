@@ -43,6 +43,7 @@ permissions_cs = read("Models/GranularPermissionCatalog.cs")
 main_cs = read("Views/MainWindow.xaml.cs")
 main_xaml = read("Views/MainWindow.xaml")
 pdf_cs = read("Services/PdfExportService.cs")
+pdf_writer = read("Services/VectorPdfDocumentWriter.cs")
 preview_cs = read("Views/PdfDocumentPreviewWindow.cs")
 source_ps = read("Scripts/verify-source.ps1")
 invoices_cs = read("Views/Pages/InvoicesView.xaml.cs")
@@ -51,10 +52,10 @@ workflow = read(".github/workflows/build-windows.yml")
 project = read("Rashidi.Accountant.Windows.csproj")
 
 # Reference manifest itself is derived from the exact uploaded Android archive.
-check("Pinned reference explicitly identifies Android V1.3.77", android.get("source", "").endswith("V1.3.77 uploaded reference"))
-check("Manifest records exactly 15 Android settings categories", len(android.get("settingsCategories", [])) == 15)
+check("Pinned reference explicitly identifies Android V1.3.77", ("V1.3.77" in android.get("source", "") and "CatalogsAndDefaults.kt" in android.get("source", "")))
+check("Manifest records exactly 16 Android settings categories", len(android.get("settingsCategories", [])) == 16)
 check("Manifest records exactly 18 Android reports", len(android.get("reports", [])) == 18)
-check("Manifest records exactly 40 Android granular permission keys", len(android.get("permissions", [])) == 40)
+check("Manifest records exactly 45 Android granular permission keys", len(android.get("permissions", [])) == 45)
 
 expected_settings = [item["id"] for item in android.get("settingsCategories", [])]
 windows_settings = re.findall(r'\{"([a-z0-9_]+)"\s*,', settings_cs.split("private readonly Dictionary<string, string> _titles", 1)[1].split("};", 1)[0])
@@ -82,14 +83,19 @@ check("Main navigation keeps the five Android destinations first and in Android 
       topbar_tags[:5] == [item["id"] for item in android.get("bottomNavigation", [])])
 check("Desktop adds only the two documented extra destinations after the Android five",
       topbar_tags[5:] == ["serviceOrders", "printingCopyRecordsV31"])
-check("Android sales tab opens the unified invoice workspace for sales and purchases", 'case "sales": section = "invoices"; break;' in main_cs and 'case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases");' in main_cs)
-check("Primary tabs are hidden according to Android permission gates", all(x in main_cs for x in ['btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "manage_cashboxes")', 'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases")', 'btnTabStatistics.Visibility = isOwner || HasAnyPermission("view_statistics", "view_reports")', 'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_daily_journal", "manage_daily_journal", "manage_expenses", "manage_cashboxes", "view_products", "manage_products")']))
+check("Android sales tab opens the unified invoice workspace for sales and purchases", 'case "sales": section = "invoices"; break;' in main_cs and 'case "invoices": return HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases", "manage_wholesale_sales", "manage_returns");' in main_cs)
+check("Primary tabs are hidden according to complete Android permission gates", all(x in main_cs for x in [
+    'btnTabAccounts.Visibility = isOwner || HasAnyPermission("view_accounts", "manage_accounts", "view_customers", "manage_customers", "view_suppliers", "manage_suppliers", "view_statements", "add_payments", "manage_cashboxes", "view_annual_closing", "perform_annual_closing", "view_annual_archive")',
+    'btnTabInvoices.Visibility = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales", "view_purchases", "create_purchases", "edit_delete_purchases", "manage_wholesale_sales", "manage_returns")',
+    'btnTabStatistics.Visibility = isOwner || HasAnyPermission("view_statistics", "view_reports", "view_capital_report")',
+    'btnTabOperations.Visibility = isOwner || HasAnyPermission("view_transactions", "view_reports", "view_sales", "view_purchases", "view_accounts", "view_customers", "manage_customers", "view_suppliers", "manage_suppliers", "view_statements", "add_payments", "manage_expenses", "manage_cashboxes", "manage_daily_journal", "view_daily_journal", "manage_daily_closing", "view_daily_closing", "manage_service_orders", "stock_adjustment", "view_capital_report", "view_products", "manage_products")'
+]))
 # القائمة الجانبية أعيد بناؤها بطلب صريح من صاحب المحل: ستة أهداف ثانوية فقط،
 # وزر تسجيل الدخول يظهر عند عدم وجود حساب مسجل على الجهاز.
 check("Drawer provides sign-in only when no account exists, before the sync shortcut",
       'Tag="signIn"' in main_xaml and 'var noAccount = _session == null || _session.IsLocal;' in main_cs
       and main_xaml.index('Tag="signIn"') < main_xaml.index('Tag="syncNow"'))
-check("Drawer provides the assistant, chat, settings and information center", all(x in main_xaml for x in ['Tag="aiAssistant"', 'Tag="chat"', 'Tag="settings"', 'Tag="infoCenter"']) and 'مركز المعلومات' in main_xaml)
+check("Drawer provides the assistant, chat, settings and information center", all(x in main_xaml for x in ['Tag="aiAssistant"', 'Tag="teamChat"', 'Tag="settings"', 'Tag="infoCenter"']) and 'Tag="archiveManager"' in main_xaml and 'مركز المعلومات' in main_xaml)
 check("Drawer includes the sync shortcut and customization/security controls", 'Tag="syncNow"' in main_xaml and 'Click="ThemeToggle_Click"' in main_xaml and 'Click="LockApp_Click"' in main_xaml and 'Click="SignOut_Click"' in main_xaml)
 check("Sidebar uses a grouped shortcut label and the customization/security label", 'Text="الوصول السريع"' in main_xaml and 'Text="التخصيص والحماية"' in main_xaml and 'Text="محاسب الراشدي"' in main_xaml)
 check("Profile and sync drawer actions have real handlers and 800ms anti-repeat", 'target == "account_profile"' in main_cs and 'target == "syncNow"' in main_cs and 'TotalMilliseconds < 800d' in main_cs)
@@ -108,7 +114,7 @@ windows_report_ids = list(re.findall(r'\{\s*"([a-z0-9_]+)"\s*,\s*"', reports_cs.
 engine_report_ids = re.findall(r'case\s+"([a-z0-9_]+)"\s*:', reports_engine)
 xaml_report_ids = re.findall(r'Tag="([a-z0-9_]+)"\s+Click="Report_Click"', reports_xaml)
 check("Windows report catalog IDs and order equal Android V1.3.77", windows_report_ids == expected_reports)
-check("Windows report engine implements all 18 Android report IDs in order", engine_report_ids == expected_reports)
+check("Windows report engine implements all 18 Android report IDs in order", engine_report_ids[:len(expected_reports)] == expected_reports and all(key in engine_report_ids for key in expected_reports))
 check("Windows reports navigation exposes exactly the same 18 IDs", xaml_report_ids == expected_reports)
 windows_report_titles = dict(re.findall(r'\{\s*"([a-z0-9_]+)"\s*,\s*"([^"]+)"\s*\}', reports_cs.split("ReportTitles", 1)[1].split("};", 1)[0]))
 android_report_titles = {item["id"]: item["titleAr"] for item in android.get("reports", [])}
@@ -116,7 +122,7 @@ check("All 18 Arabic report titles match Android V1.3.77 exactly", windows_repor
 
 expected_permissions = {item["id"] for item in android.get("permissions", [])}
 windows_permissions = set(re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permissions_cs))
-check("Windows granular permission keys exactly equal all 40 Android V1.3.77 permission keys", windows_permissions == expected_permissions)
+check("Windows granular permission keys exactly equal all 45 Android V1.3.77 permission keys", windows_permissions == expected_permissions)
 
 # Explicitly requested Stage 13 repairs.
 check("PowerShell verifier locates self-closing DashboardPanel XAML", '$dashboardStart = $mainXamlText.IndexOf(\'<Grid x:Name="DashboardPanel"\')' in source_ps and 'IndexOf(\'<Grid x:Name="DashboardPanel">\')' not in source_ps)
@@ -124,13 +130,13 @@ check("InvoicesView imports the CloudRow model namespace", "using Rashidi.Accoun
 check("WPF TableRowGroup header no longer uses the unsupported IsHeader member", "var headerGroup = new TableRowGroup();" in preview_cs and "IsHeader = true" not in preview_cs)
 
 # Required presentation and behavioral parity.
-check("Invoice and quotation lists sort newest first after filters", '.OrderByDescending(InvoiceActivityTimestamp)' in main_cs and '_rows.Add(row);' in main_cs and 'if (_collection == "invoices" || _collection == "quotations")' in main_cs)
+check("Invoice and quotation lists sort newest first after filters", '.OrderByDescending(InvoiceActivityTimestamp)' in main_cs and 'builtRows.Add(row);' in main_cs and 'if (request.Collection == "invoices" || request.Collection == "quotations")' in main_cs)
 check("Dashboard profit KPI is controlled by Android showTodayProfitOnDashboard and permission", 'MoneyMath.B(store, "showTodayProfitOnDashboard")' in main_cs and 'SetTodayProfit(' in read("Views/Pages/DashboardView.xaml.cs") and 'x:Name="cardTodayProfit"' in read("Views/Pages/DashboardView.xaml"))
 check("Financial statements and account statements use له / عليه wording", "إجمالي الأرصدة (له)" in read("Views/Pages/AccountsView.xaml") and "إجمالي الأرصدة (عليه)" in read("Views/Pages/AccountsView.xaml") and "له:" in read("Views/AccountDetailWindow.xaml.cs") and "عليه:" in read("Views/AccountDetailWindow.xaml.cs") and "إجمالي ما لنا / إجمالي ما علينا" in reports_engine)
 
 # PDF parity: A4 portrait, shaping/RTL, strong full grid and configured logo/footer/signatures.
-check("PDF output is A4 portrait", "/MediaBox [0 0 595 842]" in pdf_cs)
-check("PDF uses RTL Arabic shaping and Tahoma text", "FlowDirection.RightToLeft" in pdf_cs and 'new FontFamily("Tahoma")' in pdf_cs)
+check("PDF output is A4 portrait", "PageWidth = 793.70" in pdf_cs and "PageHeight = 1122.52" in pdf_cs and "A4Width = 595.0" in pdf_writer and "A4Height = 842.0" in pdf_writer and '" /MediaBox [0 0 " + PdfNumber(A4Width)' in pdf_writer)
+check("PDF uses RTL Arabic shaping and Tahoma text", "FlowDirection.RightToLeft" in pdf_cs and 'new FontFamily("Tahoma' in pdf_cs)
 check("PDF tables use repeated header, full-grid rules and alternating rows", all(x in pdf_cs for x in ["DrawFullGridTable", "DrawLine(borderPen", "zebraFill"]))
 check("PDF reads Android footer, signatures and remaining-balance settings", all(x in pdf_cs for x in ["invoiceFooterNote", "showPdfSignatures", "showRemainingBalanceOnPrint"]))
 check("PDF logo keeps its original aspect ratio", "Math.Min(boxSize / sourceWidth, boxSize / sourceHeight)" in pdf_cs and "drawWidth" in pdf_cs and "drawHeight" in pdf_cs)
@@ -144,7 +150,10 @@ check("Stage 17 product cost/quantity parity verifier runs before NuGet restore"
 check("Windows CI executes every Python verifier before NuGet restore",
       "python -m compileall -q ./Scripts" in workflow
       and "Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File" in workflow
-      and workflow.index("Verify every remaining script and byte-compile the verifier suite") < workflow.index("Restore NuGet packages"))
+      and "$failed.Count -gt 0" in workflow
+      and "Informational verifier" not in workflow
+      and "$global:LASTEXITCODE = 0" not in workflow
+      and workflow.index("Verify every source verifier (all failures block the workflow)") < workflow.index("Restore NuGet packages"))
 check("Windows CI executes PowerShell source validation before build", "./Scripts/verify-source.ps1" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
 

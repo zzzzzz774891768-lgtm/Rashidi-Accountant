@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -47,12 +48,11 @@ namespace Rashidi.Accountant.Windows.Domain
                 counterId = S(counter, "id");
             }
 
-            if (bankWallet && !isOpening && (counter == null || S(counter, "category") != "cashbox"))
-            {
-                counter = accounts.FirstOrDefault(a => Active(a) && S(a, "category") == "cashbox" && S(a, "id") != targetAccountId);
-                if (counter == null) throw new InvalidOperationException("حركات البنك والمحفظة العادية يجب أن تقابل صندوقاً نشطاً.");
-                counterId = S(counter, "id");
-            }
+            // Android V1.3.80 permits any other active account as the counterpart of a
+            // regular bank/wallet voucher. Only opening balances retain their dedicated
+            // retained-earnings counterpart rule above. Never post an account against itself.
+            if (counter == null || String.Equals(S(counter, "id"), targetAccountId, StringComparison.Ordinal))
+                throw new InvalidOperationException("اختر حساباً نشطاً آخر ليكون الطرف المقابل للحركة.");
             if (isCashOpening && (counter == null || S(counter, "id") != "ACC-CAP-RETAINED"))
                 throw new InvalidOperationException("يجب أن يقابل الرصيد الافتتاحي للصندوق حساب الأرباح المحتجزة (3104).");
 
@@ -61,8 +61,11 @@ namespace Rashidi.Accountant.Windows.Domain
             var creditNature = S(target, "nature") == "credit";
             var counterIsCash = counter != null && CashLike.Contains(S(counter, "category"));
             var lines = new JArray();
+            var roundedAmount = (double)MoneyMath.Round(amount);
+            if (roundedAmount <= 0d) throw new InvalidOperationException("المبلغ يجب أن يكون أكبر من صفر وأقل من الحد المسموح.");
+            amount = roundedAmount;
             Action<string, double, double, string> add = (id, debit, credit, memo) => lines.Add(new JObject {
-                ["accountId"] = id, ["debit"] = debit, ["credit"] = credit, ["memo"] = memo ?? ""
+                ["accountId"] = id, ["debit"] = MoneyMath.Round(debit), ["credit"] = MoneyMath.Round(credit), ["memo"] = memo ?? ""
             });
             string type, label;
             bool supplierCash = false;
@@ -124,14 +127,14 @@ namespace Rashidi.Accountant.Windows.Domain
             {
                 if (isLahu)
                 {
-                    type = isOpening ? "opening" : category == "supplier" ? "supplier_credit_lahu" : "capital_add";
+                    type = isOpening ? "opening" : (category == "supplier" || category == "suppliers") ? "supplier_credit_lahu" : "capital_add";
                     label = isOpening ? "رصيد افتتاحي (له)" : "قيد لـه — " + S(target, "name");
                     add(counterId, amount, 0, String.IsNullOrWhiteSpace(notes) ? "الطرف المقابل لـ " + label : notes);
                     add(targetAccountId, 0, amount, String.IsNullOrWhiteSpace(notes) ? label + " (له)" : notes);
                 }
                 else
                 {
-                    type = isOpening ? "opening" : category == "supplier" ? "supplier_payment" : "capital_withdraw";
+                    type = isOpening ? "opening" : (category == "supplier" || category == "suppliers") ? "supplier_payment" : "capital_withdraw";
                     label = isOpening ? "رصيد افتتاحي (عليه)" : "قيد عليـه — " + S(target, "name");
                     add(targetAccountId, amount, 0, String.IsNullOrWhiteSpace(notes) ? label + " (عليه)" : notes);
                     add(counterId, 0, amount, String.IsNullOrWhiteSpace(notes) ? "الطرف المقابل لـ " + label : notes);
@@ -139,16 +142,17 @@ namespace Rashidi.Accountant.Windows.Domain
             }
 
             if (!DoubleEntryAndBalanceEngine.ValidateJournalLinesBalanced(lines)) throw new InvalidOperationException("القيد المحاسبي غير متوازن؛ تم إلغاء العملية.");
+            var canonicalDate = ServiceDailyInvoiceEngine.NormalizeDateStrict(date);
             DateTime d;
-            if (!DateTime.TryParseExact(date ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d))
-                throw new InvalidOperationException("التاريخ يجب أن يكون بصيغة yyyy-MM-dd.");
+            if (canonicalDate.Length != 10 || !DateTime.TryParseExact(canonicalDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+                throw new InvalidOperationException("التاريخ مفقود أو غير صالح. أدخل تاريخاً بصيغة yyyy-MM-dd.");
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var suffix = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
             return new JObject {
-                ["id"] = "TX-" + now + "-" + suffix, ["date"] = d.ToString("yyyy-MM-dd"), ["time"] = DateTime.Now.ToString("HH:mm:ss"),
+                ["id"] = "TX-" + now + "-" + suffix, ["date"] = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ["time"] = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 ["timestamp"] = now, ["type"] = type, ["typeLabel"] = label,
                 ["fromAccountId"] = isLahu ? counterId : targetAccountId, ["toAccountId"] = isLahu ? targetAccountId : counterId,
-                ["partyId"] = targetAccountId, ["counterAccountId"] = counterId, ["amount"] = MoneyMath.Round((decimal)amount),
+                ["partyId"] = targetAccountId, ["counterAccountId"] = counterId, ["amount"] = MoneyMath.Round(amount),
                 ["description"] = String.IsNullOrWhiteSpace(notes) ? label + " — " + S(target, "name") : notes,
                 ["user"] = userName ?? "", ["createdByUid"] = uid ?? "", ["docRef"] = "VCH-" + suffix.Substring(0, 6),
                 ["invoiceId"] = JValue.CreateNull(), ["dailyClosingId"] = JValue.CreateNull(), ["djEntryId"] = JValue.CreateNull(),

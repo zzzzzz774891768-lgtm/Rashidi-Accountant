@@ -29,19 +29,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
             txtSummary.Text = "عدد الفواتير المعروضة: " + _invoiceRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             if (txtCountBadge != null) txtCountBadge.Text = _invoiceRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            gridRecords.Items.Refresh();
-            gridRecords.UpdateLayout();
-            if (_invoiceRows.Count > 0)
-            {
-                // Force a refresh after the containing page has completed its current layout pass.
-                gridRecords.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (!gridRecords.IsLoaded) return;
-                    gridRecords.Visibility = Visibility.Visible;
-                    gridRecords.Items.Refresh();
-                    gridRecords.UpdateLayout();
-                }), System.Windows.Threading.DispatcherPriority.Loaded);
-            }
+            // Assigning ItemsSource refreshes the DataGrid view; avoid duplicate refresh/layout passes. 
         }
         public Action<string> SectionSelected;
         public Action<string, string> DateRangeChanged;

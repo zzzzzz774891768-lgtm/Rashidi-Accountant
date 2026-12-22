@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using Newtonsoft.Json.Linq;
 
 namespace Rashidi.Accountant.Windows.Domain
@@ -8,8 +9,48 @@ namespace Rashidi.Accountant.Windows.Domain
     /// <summary>ترجمة مستقلة لبعض الدوال الحسابية النقية من محركات Kotlin. لا تدّعي تغطية كامل محرك Android.</summary>
     public static class MoneyMath
     {
+        public static decimal ToDecimalSafe(double value)
+        {
+            if (Double.IsNaN(value) || Double.IsInfinity(value)) throw new OverflowException("القيمة المالية ليست رقماً محدوداً.");
+            decimal parsed;
+            var text = value.ToString("R", CultureInfo.InvariantCulture);
+            if (!Decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                throw new OverflowException("القيمة تتجاوز النطاق العشري المسموح.");
+            return parsed;
+        }
         public static decimal Round(decimal value, int scale = 2) { return Math.Round(value, Math.Max(0, Math.Min(6, scale)), MidpointRounding.AwayFromZero); }
-        public static double Safe(JToken token) { double x; return TryParseDoubleInput(token == null ? "" : token.ToString(), out x) ? x : 0d; }
+        public static decimal Round(double value, int scale = 2) { return Round(ToDecimalSafe(value), scale); }
+        public static double RoundDouble(double value, int scale = 2) { return (double)Round(value, scale); }
+        public static double Safe(JToken token)
+        {
+            if (token == null || token.Type == JTokenType.Null || token.Type == JTokenType.Undefined) return 0d;
+            try
+            {
+                if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float || token.Type == JTokenType.Boolean)
+                {
+                    var value = Convert.ToDouble(((JValue)token).Value, CultureInfo.InvariantCulture);
+                    return Double.IsNaN(value) || Double.IsInfinity(value) ? 0d : value;
+                }
+            }
+            catch (Exception) { return 0d; }
+            double parsed;
+            return token.Type == JTokenType.String && TryParseDoubleInput(token.Value<string>(), out parsed) ? parsed : 0d;
+        }
+        public static bool TryParseDecimalToken(JToken token, out decimal result)
+        {
+            result = 0m;
+            if (token == null || token.Type == JTokenType.Null || token.Type == JTokenType.Undefined) return true;
+            try
+            {
+                if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float || token.Type == JTokenType.Boolean)
+                {
+                    result = Convert.ToDecimal(((JValue)token).Value, CultureInfo.InvariantCulture);
+                    return true;
+                }
+                return token.Type == JTokenType.String && TryParseDecimalInput(token.Value<string>(), out result);
+            }
+            catch (Exception) { result = 0m; return false; }
+        }
         public static double D(JObject o, string key) { return o == null ? 0d : Safe(o[key]); }
         public static bool B(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }
 
@@ -62,8 +103,14 @@ namespace Rashidi.Accountant.Windows.Domain
             foreach (var t in lines)
             {
                 var l = t as JObject; if (l == null) return false;
-                var accountId = l["accountId"]?.ToString(); var d = (decimal)MoneyMath.D(l, "debit"); var c = (decimal)MoneyMath.D(l, "credit");
+                var accountId = l["accountId"]?.ToString();
+                decimal d = 0m, c = 0m;
+                if (!MoneyMath.TryParseDecimalToken(l["debit"], out d)) return false;
+                if (!MoneyMath.TryParseDecimalToken(l["credit"], out c)) return false;
                 if (String.IsNullOrWhiteSpace(accountId) || d < 0 || c < 0 || (d > 0 && c > 0) || (d == 0 && c == 0)) return false;
+                // Decimal addition can overflow even when every individual token parsed
+                // successfully. Reject the journal instead of throwing through the UI.
+                if (d > Decimal.MaxValue - debit || c > Decimal.MaxValue - credit) return false;
                 debit += d; credit += c;
             }
             return debit > 0 && credit > 0 && Math.Abs(debit - credit) < 0.005m;
@@ -73,7 +120,9 @@ namespace Rashidi.Accountant.Windows.Domain
             if (account == null) return false;
             var category = account["category"] == null ? "" : account["category"].ToString();
             var nature = account["nature"] == null ? "debit" : account["nature"].ToString();
-            if (category == "customer" || category == "drawings") return true;
+            if (String.Equals(category, "customer", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(category, "customers", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(category, "drawings", StringComparison.OrdinalIgnoreCase)) return true;
             if (!String.Equals(nature, "debit", StringComparison.OrdinalIgnoreCase)) return false;
             // Android only treats an explicitly custom_* category with debit nature as a debit party.
             // Unknown standard categories must not silently inherit customer/debt sign semantics.
@@ -83,6 +132,8 @@ namespace Rashidi.Accountant.Windows.Domain
         public static bool IsInvertedDebitPartyTransaction(JObject transaction, IDictionary<string, JObject> accountsById)
         {
             if (transaction == null) return false;
+            var docRef = transaction["docRef"] == null ? String.Empty : transaction["docRef"].ToString();
+            if (String.Equals(docRef, "DCUST_ENTRY", StringComparison.Ordinal) || docRef.StartsWith("DCUST_PAY:", StringComparison.Ordinal)) return false;
             var supplierCash = MoneyMath.B(transaction, "supplierCashLahuAlayhV39");
             if (supplierCash)
             {
@@ -128,19 +179,39 @@ namespace Rashidi.Accountant.Windows.Domain
             var hasLahuAlayhMode = mode != null && mode.Type != JTokenType.Null;
             var supplierCash = MoneyMath.B(transaction, "supplierCashLahuAlayhV39");
             if (debitParty && (!hasLahuAlayhMode || !invertedDebitPartyTransaction)) return credit - debit;
-            if (category == "capital" && invertedDebitPartyTransaction && (!supplierCash || !String.IsNullOrWhiteSpace(transaction == null || transaction["partyId"] == null ? "" : transaction["partyId"].ToString()))) return debit - credit;
+            if (String.Equals(category, "capital", StringComparison.OrdinalIgnoreCase) && hasLahuAlayhMode && invertedDebitPartyTransaction &&
+                (!supplierCash || !String.IsNullOrWhiteSpace(transaction == null || transaction["partyId"] == null ? "" : transaction["partyId"].ToString()))) return debit - credit;
             if (supplierCash && (category == "cashbox" || category == "bank" || category == "wallet")) return credit - debit;
             if (category == "bank" || category == "wallet" || String.Equals(nature, "debit", StringComparison.OrdinalIgnoreCase)) return debit - credit;
             return credit - debit;
         }
 
-        public static Dictionary<string, double> ComputeAccountBalances(IEnumerable<JObject> accounts, IEnumerable<JObject> transactions, bool includeArchivedTransactions = false)
+        public static Dictionary<string, double> ComputeAccountBalances(IEnumerable<JObject> accounts, IEnumerable<JObject> transactions,
+            bool includeArchivedTransactions = false, IEnumerable<JObject> invoices = null, JObject store = null,
+            IEnumerable<JObject> annualClosings = null)
         {
             var list = (accounts ?? Enumerable.Empty<JObject>()).Where(a => a != null && !MoneyMath.B(a, "isDeleted")).ToList();
             var byId = list.Where(a => !String.IsNullOrWhiteSpace(a["id"] == null ? "" : a["id"].ToString()))
                 .GroupBy(a => a["id"].ToString(), StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            var txList = (transactions ?? Enumerable.Empty<JObject>()).Where(tx => tx != null && !MoneyMath.B(tx, "isDeleted") && (includeArchivedTransactions || !MoneyMath.B(tx, "isArchived")) && !MoneyMath.B(tx, "openingBalanceAlreadyCarriedForward") && String.IsNullOrWhiteSpace(tx["annualClosingId"] == null ? "" : tx["annualClosingId"].ToString())).ToList();
+            var invoiceRows = (invoices ?? Enumerable.Empty<JObject>()).Where(inv => inv != null).ToList();
+            var deletedInvoiceIds = new HashSet<string>(invoiceRows
+                .Where(inv => MoneyMath.B(inv, "isDeleted") || String.Equals(SafeString(inv, "status"), "deleted", StringComparison.OrdinalIgnoreCase))
+                .Select(inv => SafeString(inv, "id")).Where(id => !String.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
+            var archivedInvoiceIds = new HashSet<string>(invoiceRows
+                .Where(inv => MoneyMath.B(inv, "isArchived") && !MoneyMath.B(inv, "isDeleted") &&
+                    String.IsNullOrWhiteSpace(SafeString(inv, "annualClosingId")) &&
+                    !String.Equals(SafeString(inv, "status"), "deleted", StringComparison.OrdinalIgnoreCase))
+                .Select(inv => SafeString(inv, "id")).Where(id => !String.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
+            var txList = (transactions ?? Enumerable.Empty<JObject>()).Where(tx =>
+            {
+                if (tx == null || MoneyMath.B(tx, "isDeleted") || (!includeArchivedTransactions && MoneyMath.B(tx, "isArchived")) ||
+                    MoneyMath.B(tx, "openingBalanceAlreadyCarriedForward") || !String.IsNullOrWhiteSpace(SafeString(tx, "annualClosingId"))) return false;
+                var invoiceId = SafeString(tx, "invoiceId");
+                if (invoiceId.Length > 0 && (deletedInvoiceIds.Contains(invoiceId) ||
+                    (!includeArchivedTransactions && archivedInvoiceIds.Contains(invoiceId)))) return false;
+                return !IsOpeningBalanceAlreadyCarriedForward(tx, store, annualClosings);
+            }).ToList();
             var explicitOpeningTargets = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tx in txList)
             {
@@ -175,6 +246,41 @@ namespace Rashidi.Accountant.Windows.Domain
             }
             return balances;
         }
+        private static string SafeString(JObject obj, string key)
+        {
+            return obj == null || obj[key] == null || obj[key].Type == JTokenType.Null ? String.Empty : obj[key].ToString();
+        }
+
+        public static bool IsOpeningBalanceAlreadyCarriedForward(JObject transaction, JObject store, IEnumerable<JObject> annualClosings)
+        {
+            var type = SafeString(transaction, "type");
+            if (!String.Equals(type, "opening", StringComparison.OrdinalIgnoreCase) &&
+                !String.Equals(type, "opening_balance", StringComparison.OrdinalIgnoreCase)) return false;
+            var boundary = ServiceDailyInvoiceEngine.NormalizeDateStrict(SafeString(store, "closedUpToDate"));
+            if (boundary.Length != 10) return false;
+            var openingDateRaw = SafeString(transaction, "date");
+            if (!String.IsNullOrWhiteSpace(openingDateRaw))
+            {
+                var openingDate = ServiceDailyInvoiceEngine.NormalizeDateStrict(openingDateRaw);
+                return openingDate.Length == 10 && String.CompareOrdinal(openingDate, boundary) <= 0;
+            }
+            long closeTimestamp = 0L;
+            foreach (var closing in annualClosings ?? Enumerable.Empty<JObject>())
+            {
+                if (closing == null || MoneyMath.B(closing, "isDeleted") || MoneyMath.B(closing, "isArchived")) continue;
+                var closedTo = ServiceDailyInvoiceEngine.NormalizeDateStrict(SafeString(closing, "dateTo"));
+                if (closedTo.Length == 10 && String.CompareOrdinal(closedTo, boundary) <= 0)
+                {
+                    var closedAt = (long)MoneyMath.D(closing, "closedAt");
+                    if (closedAt > closeTimestamp) closeTimestamp = closedAt;
+                }
+            }
+            if (closeTimestamp <= 0L) return false;
+            var txTimestamp = (long)MoneyMath.D(transaction, "timestamp");
+            if (txTimestamp <= 0L) txTimestamp = (long)MoneyMath.D(transaction, "createdAt");
+            return txTimestamp > 0L && txTimestamp <= closeTimestamp;
+        }
+
         public static string BalanceStatus(double balance) { return balance > 0.005 ? "له" : balance < -0.005 ? "عليه" : "متزن"; }
     }
 
@@ -186,42 +292,60 @@ namespace Rashidi.Accountant.Windows.Domain
             if (Double.IsNaN(currentQuantity) || Double.IsInfinity(currentQuantity) || Double.IsNaN(currentAverageCost) || Double.IsInfinity(currentAverageCost) || Double.IsNaN(quantityDelta) || Double.IsInfinity(quantityDelta) || Double.IsNaN(inventoryValueDelta) || Double.IsInfinity(inventoryValueDelta) || currentAverageCost < -UnitEpsilon) return null;
             if (!allowNegativeStock && currentQuantity < -QtyEpsilon) return null;
             var currentCost = Math.Max(0, currentAverageCost); var currentQty = allowNegativeStock ? currentQuantity : Math.Max(0, currentQuantity);
-            var nextQty = (decimal)currentQty + (decimal)quantityDelta;
-            if (!allowNegativeStock && nextQty < (decimal)-QtyEpsilon) return null;
-            if ((double)nextQty <= QtyEpsilon) return currentCost;
-            if (currentQty < -QtyEpsilon && quantityDelta > QtyEpsilon)
+            decimal nextQty;
+            decimal nextValue;
+            try
             {
-                if (inventoryValueDelta < -ValueEpsilon) return allowNegativeStock ? currentCost : (double?)null;
-                var incoming = (double)((decimal)Math.Max(0, inventoryValueDelta) / (decimal)quantityDelta);
-                return incoming > UnitEpsilon ? incoming : Math.Abs(inventoryValueDelta) <= ValueEpsilon ? 0d : Math.Max(0, incoming);
+                var currentQtyDecimal = MoneyMath.ToDecimalSafe(currentQty);
+                var quantityDeltaDecimal = MoneyMath.ToDecimalSafe(quantityDelta);
+                var currentCostDecimal = MoneyMath.ToDecimalSafe(currentCost);
+                var inventoryValueDecimal = MoneyMath.ToDecimalSafe(inventoryValueDelta);
+                nextQty = currentQtyDecimal + quantityDeltaDecimal;
+                if (!allowNegativeStock && nextQty < -MoneyMath.ToDecimalSafe(QtyEpsilon)) return null;
+                if ((double)nextQty <= QtyEpsilon) return currentCost;
+                if (currentQty < -QtyEpsilon && quantityDelta > QtyEpsilon)
+                {
+                    if (inventoryValueDelta < -ValueEpsilon) return allowNegativeStock ? currentCost : (double?)null;
+                    var incoming = (double)MoneyMath.Round(Math.Max(0m, inventoryValueDecimal) / quantityDeltaDecimal, 6);
+                    return incoming > UnitEpsilon ? incoming : Math.Abs(inventoryValueDelta) <= ValueEpsilon ? 0d : Math.Max(0d, incoming);
+                }
+                nextValue = currentQtyDecimal * currentCostDecimal + inventoryValueDecimal;
             }
-            var nextValue = (decimal)currentQty * (decimal)currentCost + (decimal)inventoryValueDelta;
-            if ((double)nextQty > QtyEpsilon && (double)nextValue < -ValueEpsilon) return allowNegativeStock ? currentCost : (double?)null;
-            if ((double)nextValue <= ValueEpsilon) return nextValue > 0 ? Math.Max(0, (double)(nextValue / nextQty)) : 0d;
-            return Math.Max(0, (double)(nextValue / nextQty));
+            catch (OverflowException) { return null; }
+            if ((double)nextValue < -ValueEpsilon && (double)nextQty > QtyEpsilon) return allowNegativeStock ? currentCost : (double?)null;
+            if ((double)nextValue <= ValueEpsilon) return nextValue > 0m ? Math.Max(0d, (double)MoneyMath.Round(nextValue / nextQty, 6)) : 0d;
+            return Math.Max(0d, (double)MoneyMath.Round(nextValue / nextQty, 6));
         }
         public static double ApplyStockDelta(double currentQuantity, double delta, bool allowNegativeStock)
         {
             if (Double.IsNaN(currentQuantity) || Double.IsInfinity(currentQuantity)) return 0;
             if (Double.IsNaN(delta) || Double.IsInfinity(delta)) return currentQuantity;
-            var v = (double)MoneyMath.Round((decimal)currentQuantity + (decimal)delta, 6);
+            double v;
+            try { v = (double)MoneyMath.Round(MoneyMath.ToDecimalSafe(currentQuantity) + MoneyMath.ToDecimalSafe(delta), 6); }
+            catch (OverflowException) { return allowNegativeStock ? currentQuantity : Math.Max(0d, currentQuantity); }
             return allowNegativeStock ? v : Math.Max(0, v);
         }
         public static double ComputePurchaseReturnCostValue(double subtotal, double discount, double tax, bool taxIncluded, double originalQty, double originalLineTotal, double returnQty)
         {
             if (originalQty <= QtyEpsilon || returnQty <= QtyEpsilon) return 0;
-            decimal ratio = 1m;
-            if (subtotal > QtyEpsilon)
+            try
             {
-                var numerator = (decimal)subtotal - (decimal)Math.Max(0, discount) - (taxIncluded ? (decimal)Math.Max(0, tax) : 0m);
-                ratio = numerator > 0 ? numerator / (decimal)subtotal : 0m;
+                decimal ratio = 1m;
+                var subtotalValue = MoneyMath.ToDecimalSafe(subtotal);
+                if (subtotal > QtyEpsilon)
+                {
+                    var numerator = subtotalValue - MoneyMath.ToDecimalSafe(Math.Max(0d, discount)) - (taxIncluded ? MoneyMath.ToDecimalSafe(Math.Max(0d, tax)) : 0m);
+                    ratio = numerator > 0m ? numerator / subtotalValue : 0m;
+                }
+                return (double)MoneyMath.Round(MoneyMath.ToDecimalSafe(Math.Max(0d, originalLineTotal)) / MoneyMath.ToDecimalSafe(originalQty) * MoneyMath.ToDecimalSafe(returnQty) * ratio, 6);
             }
-            return (double)MoneyMath.Round((decimal)Math.Max(0, originalLineTotal) / (decimal)originalQty * (decimal)returnQty * ratio, 6);
+            catch (OverflowException) { return 0d; }
         }
         public static double ComputeSaleReturnCostValue(double unitCost, double returnQty)
         {
             if (unitCost <= UnitEpsilon || returnQty <= QtyEpsilon) return 0;
-            return (double)MoneyMath.Round((decimal)Math.Max(0, unitCost) * (decimal)returnQty, 6);
+            try { return (double)MoneyMath.Round(MoneyMath.ToDecimalSafe(Math.Max(0d, unitCost)) * MoneyMath.ToDecimalSafe(returnQty), 6); }
+            catch (OverflowException) { return 0d; }
         }
     }
 
@@ -229,6 +353,7 @@ namespace Rashidi.Accountant.Windows.Domain
     {
         public static string ValidateComponents(JArray components, IList<JObject> products, string currentProductId = "")
         {
+            products = (products ?? new List<JObject>()).Where(x => x != null).ToList();
             if (components == null || components.Count == 0) return "أضف مكوناً أساسياً واحداً على الأقل للصنف المركّب.";
             var ids = components.OfType<JObject>().Select(x => x["productId"]?.ToString() ?? "").ToList();
             if (ids.Where(x => x.Length > 0).Distinct().Count() != ids.Count) return "لا تكرر المكون نفسه أكثر من مرة؛ اجمع كميته في سطر واحد.";
@@ -245,21 +370,30 @@ namespace Rashidi.Accountant.Windows.Domain
         }
         public static double ResolveCost(JObject product, IList<JObject> products, JObject store)
         {
+            products = (products ?? new List<JObject>()).Where(x => x != null).ToList();
             if (product == null) return 0d;
             if (!MoneyMath.B(product, "isComposite")) return DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store);
             var comps = product["compositeComponents"] as JArray;
             if (comps == null || !String.IsNullOrWhiteSpace(ValidateComponents(comps, products, (string)product["id"]))) return 0d;
-            double total = 0d;
+            decimal total = 0m;
+            try
+            {
             foreach (var c in comps.OfType<JObject>())
             {
                 var p = products.FirstOrDefault(x => String.Equals(x["id"]?.ToString(), c["productId"]?.ToString(), StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && !MoneyMath.B(x, "isComposite"));
                 if (p == null) return 0d;
-                total += MoneyMath.D(c, "quantity") * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store);
+                var compQty = MoneyMath.D(c, "quantity");
+                var unitCost = DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store);
+                if (Double.IsNaN(compQty) || Double.IsInfinity(compQty) || Double.IsNaN(unitCost) || Double.IsInfinity(unitCost)) return 0d;
+                total += MoneyMath.ToDecimalSafe(compQty) * MoneyMath.ToDecimalSafe(unitCost);
             }
-            return Double.IsNaN(total) || Double.IsInfinity(total) ? 0d : total;
+            return (double)MoneyMath.Round(total, 6);
+            }
+            catch (OverflowException) { return 0d; }
         }
         public static double AvailableQuantity(JObject product, IList<JObject> products, string warehouseId)
         {
+            products = (products ?? new List<JObject>()).Where(x => x != null).ToList();
             if (product == null || MoneyMath.B(product, "isDeleted") || MoneyMath.B(product, "isArchived")) return 0d;
             if (!MoneyMath.B(product, "isComposite")) return WarehouseQty(product, warehouseId);
             var comps = product["compositeComponents"] as JArray; if (comps == null || comps.Count == 0) return 0d;
@@ -269,19 +403,44 @@ namespace Rashidi.Accountant.Windows.Domain
                 var p = products.FirstOrDefault(x => String.Equals(x["id"]?.ToString(), c["productId"]?.ToString(), StringComparison.Ordinal) && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && !MoneyMath.B(x, "isComposite"));
                 var q = MoneyMath.D(c, "quantity");
                 if (p == null || q <= 0d || Double.IsNaN(q) || Double.IsInfinity(q)) return 0d;
-                possible.Add(Math.Floor((WarehouseQty(p, warehouseId) + 1e-9) / q));
+                var whQty = WarehouseQty(p, warehouseId);
+                possible.Add(whQty <= 1e-9d ? 0d : Math.Floor((whQty + 1e-9d) / q));
             }
             return possible.Count == 0 ? 0d : possible.Min();
         }
         public static Dictionary<string, double> AggregateStockRequirements(IEnumerable<JObject> invoiceItems, IList<JObject> products)
         {
-            var result = new Dictionary<string, double>(StringComparer.Ordinal); var byId = products.ToDictionary(p => p["id"]?.ToString() ?? "", p => p, StringComparer.Ordinal);
+            products = (products ?? new List<JObject>()).Where(x => x != null).ToList();
+            var result = new Dictionary<string, double>(StringComparer.Ordinal); var byId = products.Where(p => p != null && !String.IsNullOrWhiteSpace(p["id"]?.ToString())).GroupBy(p => p["id"].ToString(), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             foreach (var item in invoiceItems ?? Enumerable.Empty<JObject>())
             {
-                var id = item["productId"]?.ToString() ?? ""; var qty = MoneyMath.D(item, "qty"); JObject p;
-                if (byId.TryGetValue(id, out p) && MoneyMath.B(p, "isComposite"))
-                { foreach (var c in (p["compositeComponents"] as JArray ?? new JArray()).OfType<JObject>()) { var cid = c["productId"]?.ToString() ?? ""; double v; result.TryGetValue(cid, out v); result[cid] = v + qty * MoneyMath.D(c, "quantity"); } }
-                else { double v; result.TryGetValue(id, out v); result[id] = v + qty; }
+                if (item == null) continue;
+                var id = item["productId"]?.ToString() ?? ""; var qty = MoneyMath.D(item, "qty");
+                if (String.IsNullOrWhiteSpace(id) || Double.IsNaN(qty) || Double.IsInfinity(qty) || qty <= 0d) continue;
+                JObject p;
+                var savedComponents = item["compositeComponents"] as JArray;
+                if (savedComponents == null || savedComponents.Count == 0)
+                {
+                    if (byId.TryGetValue(id, out p) && MoneyMath.B(p, "isComposite")) savedComponents = p["compositeComponents"] as JArray;
+                }
+                if (savedComponents != null && savedComponents.Count > 0)
+                {
+                    foreach (var c in savedComponents.OfType<JObject>())
+                    {
+                        var cid = c["productId"]?.ToString() ?? "";
+                        var cQty = MoneyMath.D(c, "quantity");
+                        if (String.IsNullOrWhiteSpace(cid) || Double.IsNaN(cQty) || Double.IsInfinity(cQty) || cQty <= 0d) continue;
+                        double v; result.TryGetValue(cid, out v);
+                        try { result[cid] = (double)MoneyMath.Round(MoneyMath.ToDecimalSafe(v) + MoneyMath.ToDecimalSafe(qty) * MoneyMath.ToDecimalSafe(cQty), 6); }
+                        catch (OverflowException) { throw new InvalidOperationException("كمية مكونات الصنف تتجاوز النطاق العددي الآمن."); }
+                    }
+                }
+                else
+                {
+                    double v; result.TryGetValue(id, out v);
+                    try { result[id] = (double)MoneyMath.Round(MoneyMath.ToDecimalSafe(v) + MoneyMath.ToDecimalSafe(qty), 6); }
+                    catch (OverflowException) { throw new InvalidOperationException("كمية الصنف تتجاوز النطاق العددي الآمن."); }
+                }
             }
             return result;
         }
@@ -292,7 +451,8 @@ namespace Rashidi.Accountant.Windows.Domain
             if (String.Equals(warehouseId, "ALL", StringComparison.OrdinalIgnoreCase))
                 return Math.Max(0d, MoneyMath.D(p, "currentQty"));
             var map = p?["warehouseQty"] as JObject;
-            if (map != null && map[warehouseId] != null) return Math.Max(0d, MoneyMath.Safe(map[warehouseId]));
+            if (map != null && map.Properties().Any())
+                return map[warehouseId] != null ? Math.Max(0d, MoneyMath.Safe(map[warehouseId])) : 0d;
             return warehouseId == "WH-MAIN" ? Math.Max(0d, MoneyMath.D(p, "currentQty")) : 0d;
         }
     }
