@@ -317,28 +317,33 @@ jobs:
             } finally { $stream.Dispose() }
           }
 
-          # scrcpy 1.17 is pinned as requested. This is an optional archived release;
-          # if its old Windows asset is unavailable, the build continues without it.
+          # scrcpy 1.17 is pinned as requested. Verify the upstream checksum before staging.
           try {
             $zip = Join-Path $optionalRoot 'scrcpy-win32-v1.17.zip'
             $checksumFile = Join-Path $optionalRoot 'scrcpy-v1.17-SHA256SUMS.txt'
-            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/SHA256SUMS.txt' -OutFile $checksumFile -UseBasicParsing
+            $extract = Join-Path $optionalRoot 'scrcpy'
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/SHA256SUMS.txt' -OutFile $checksumFile -UseBasicParsing -TimeoutSec 45
             $checksumLine = Get-Content -LiteralPath $checksumFile | Where-Object { $_ -match 'scrcpy-win32-v1\.17\.zip' } | Select-Object -First 1
-            if (!$checksumLine -or $checksumLine -notmatch '^\s*([0-9a-fA-F]{64})\s+\*?scrcpy-win32-v1\.17\.zip\s*
+            if (!$checksumLine -or $checksumLine -notmatch '^\s*([0-9a-fA-F]{64})\s+\*?scrcpy-win32-v1\.17\.zip\s*$') {
+              throw 'Official scrcpy SHA-256 entry is missing or malformed; the binary will not be staged.'
+            }
+            $expectedScrcpySha256 = $Matches[1].ToLowerInvariant()
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/scrcpy-win32-v1.17.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
+            $actualScrcpySha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualScrcpySha256 -ne $expectedScrcpySha256) { throw ('scrcpy SHA-256 mismatch; expected ' + $expectedScrcpySha256 + ', got ' + $actualScrcpySha256) }
             Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
             $exe = Get-ChildItem -Path $extract -Filter 'scrcpy.exe' -File -Recurse | Select-Object -First 1
             if (!$exe -or (Get-PeMachine $exe.FullName) -ne 0x014c) { throw 'scrcpy executable is missing or not x86.' }
             Get-ChildItem -Path $exe.Directory.FullName -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force
-            Write-Host 'Optional scrcpy x86 staged.'
+            Write-Host 'Optional scrcpy x86 staged after upstream SHA-256 and PE-x86 verification.'
           } catch {
-            if ($_.Exception.Message -match 'SHA-256|checksum') { throw }
             Write-Warning ('Optional scrcpy was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
             Remove-Item -LiteralPath (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Scrcpy') | Out-Null
           }
 
-          # The official Windows-binaries project publishes release assets. Accept only
-          # an archive which actually contains all requested executables as PE x86.
+          # The Windows binaries are resolved from one pinned GitHub release. Only archives
+          # with a published GitHub SHA-256 digest and a complete x86 executable set are staged.
           $LIBIMOBILEDEVICE_WINDOWS_TAG = 'v20261213-74585f8'
           try {
             $headers = @{ 'User-Agent' = 'RashidiAccountant-Windows-Build' }
@@ -349,7 +354,16 @@ jobs:
               $zip = Join-Path $optionalRoot ([IO.Path]::GetFileName($asset.name))
               $extract = Join-Path $optionalRoot ('ios-' + [Guid]::NewGuid().ToString('N'))
               try {
-                if ($asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})
+                if ($asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') {
+                  throw ('Missing upstream SHA-256 digest for libimobiledevice asset: ' + $asset.name)
+                }
+                $expectedIosSha256 = $Matches[1].ToLowerInvariant()
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 90
+                $actualIosSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualIosSha256 -ne $expectedIosSha256) {
+                  throw ('libimobiledevice SHA-256 mismatch for ' + $asset.name)
+                }
+                Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
                 $required = @('ideviceinfo.exe', 'idevicediagnostics.exe', 'idevicebackup2.exe')
                 $found = @{}
                 foreach ($name in $required) {
@@ -370,16 +384,16 @@ jobs:
                 }
                 throw 'iOS tools were not copied completely.'
               } catch {
-                if ($_.Exception.Message -match 'SHA-256|digest|checksum') { throw }
                 Write-Warning ('Skipping libimobiledevice archive ' + $asset.name + ': ' + $_.Exception.Message)
                 Remove-Item -LiteralPath (Join-Path $toolsRoot 'iOS') -Recurse -Force -ErrorAction SilentlyContinue
                 New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'iOS') | Out-Null
+              } finally {
+                if (Test-Path $extract) { Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue }
               }
             }
-            if (!$iosStaged) { Write-Warning 'No official libimobiledevice x86 package containing the requested tools was available; continuing.' }
+            if (!$iosStaged) { Write-Warning 'No verified official libimobiledevice x86 package was available; continuing without iOS tools.' }
           } catch {
-            if ($_.Exception.Message -match 'SHA-256|digest|checksum') { throw }
-            Write-Warning ('Optional libimobiledevice lookup/download failed; UI will show it as unavailable: ' + $_.Exception.Message)
+            Write-Warning ('Optional libimobiledevice lookup failed; UI will show it as unavailable: ' + $_.Exception.Message)
           }
 
           # Optional Heimdall 1.4.0 Win32 archive:
