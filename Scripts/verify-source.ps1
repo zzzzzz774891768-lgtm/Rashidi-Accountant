@@ -144,7 +144,7 @@ foreach ($token in @('!IsLoaded','_initializing','ACC-CASH-MAIN','ACC-CUST-CASH'
 $workspaceCode = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 foreach ($token in @('EnsureDefaultStructures','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($workspaceCode -notmatch [regex]::Escape($token)) { throw "Local/new-room structure setup missing: $token" } }
 foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabOperations','drawerLayer','SyncRetry_Click','invoiceSubTabs','StatisticsPanel')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
-foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
+foreach ($token in @('notifications_outbox','notificationsReadState','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
 
 $workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 if ($workspaceText -notmatch 'defaultWarehouse' -or $workspaceText -notmatch 'SaveAccountWithOpeningTransaction') { throw 'CS0136/default warehouse or atomic opening journal regression.' }
