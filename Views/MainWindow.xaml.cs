@@ -2144,7 +2144,11 @@ namespace Rashidi.Accountant.Windows.Views
             if (stats != null)
             {
                 stats.OpenReportsRequested += (s, e) => Navigate("reports");
-                stats.DateRangeChanged += (from, to) => SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات");
+                stats.DateRangeChanged += (from, to) =>
+                {
+                    SetWorkspaceDateRange(from, to);
+                    SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات");
+                };
             }
             var accountsView = page as AccountsView;
             if (accountsView != null)
@@ -5048,6 +5052,13 @@ namespace Rashidi.Accountant.Windows.Views
         private void Filter_DateChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_syncingWorkspaceDates) return;
+            var activeStatistics = PageHost == null ? null : PageHost.Content as StatisticsView;
+            if (activeStatistics != null && _section == "statistics")
+            {
+                activeStatistics.SetDateRange(ParseWorkspaceDate(WorkspaceDateText(dpDateFrom)), ParseWorkspaceDate(WorkspaceDateText(dpDateTo)));
+                SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات حسب فترة شريط التاريخ");
+                return;
+            }
             if (_collection.Length > 0 && DataPanel.Visibility == Visibility.Visible) LoadRows();
         }
 
