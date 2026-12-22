@@ -207,6 +207,13 @@ for token in ["invitationCodeUsed", "used_by_uid", "is_used", "GetWithEtagAsync"
     if token not in session_cs:
         fail(f"owner invitation invariant missing: {token}")
 
+sync_cs = (ROOT / "Services/CloudSyncService.cs").read_text(encoding="utf-8-sig")
+sync_now = sync_cs.split("public async Task SyncNowAsync(FirebaseSession session)", 1)[1].split("private async Task PushPendingAsync", 1)[0]
+revocation_index = sync_now.find("CheckRemoteRevocationAsync(session, token)")
+push_index = sync_now.find("PushPendingAsync(session, token, currentWipeEpoch, localKnownEpoch)")
+if revocation_index < 0 or push_index < 0 or revocation_index > push_index:
+    fail("Remote revocation check must precede pending outbox upload in SyncNowAsync")
+
 workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
 if "continue-on-error: true" in workflow or "Auto Unzip Phone Update" in workflow or "Get-ChildItem -Filter '*.zip'" in workflow:
     fail("CI must not suppress required verifier failures or import/delete arbitrary ZIP archives")
