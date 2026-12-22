@@ -45,7 +45,7 @@ check(android_keys == expected, 'Android V1.3.77 manifest defines the exact 18 r
 check(engine_keys == expected, 'ReportsEngine implements the exact 18 report IDs in expected order')
 check(ui_keys == expected, 'WPF report list exposes the same exact 18 unique report IDs')
 check(len(set(ui_keys)) == 18, 'No duplicate report buttons or missing report buttons')
-check(('V1.3.77' in manifest.get('source', '') and 'CatalogsAndDefaults.kt' in manifest.get('source', '')), 'Pinned Android V1.3.77 report manifest is present')
+check(('V1.3.77' in manifest.get('source', '') and 'uploaded reference' in manifest.get('source', '')), 'Pinned Android V1.3.77 historical report manifest is present')
 
 # Source data dependencies and report formulas.
 for collection in ['accounts','transactions','invoices','products','stockMovements','serviceOrders','printingCopyRecordsV31','dailyClosings','dailyJournalEntries']:
