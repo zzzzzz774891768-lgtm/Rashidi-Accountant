@@ -52,16 +52,16 @@ workflow = read(".github/workflows/build-windows.yml")
 project = read("Rashidi.Accountant.Windows.csproj")
 
 # Reference manifest itself is derived from the exact uploaded Android archive.
-check("Pinned reference explicitly identifies Android V1.3.77", ("V1.3.77" in android.get("source", "") and "CatalogsAndDefaults.kt" in android.get("source", "")))
-check("Manifest records exactly 16 Android settings categories", len(android.get("settingsCategories", [])) == 16)
+check("Pinned historical reference identifies the uploaded Android V1.3.77 baseline", "V1.3.77" in android.get("source", "") and "uploaded reference" in android.get("source", ""))
+check("Historical V1.3.77 manifest records its 15 settings categories", len(android.get("settingsCategories", [])) == 15)
 check("Manifest records exactly 18 Android reports", len(android.get("reports", [])) == 18)
 check("Pinned V1.3.77 manifest records its 40 historical granular permission keys", len(android.get("permissions", [])) == 40)
 
 expected_settings = [item["id"] for item in android.get("settingsCategories", [])]
 windows_settings = re.findall(r'\{"([a-z0-9_]+)"\s*,', settings_cs.split("private readonly Dictionary<string, string> _titles", 1)[1].split("};", 1)[0])
 xaml_settings = re.findall(r'Tag="([a-z_]+)"\s+Click="Section_Click"', settings_xaml)
-check("Windows settings catalog IDs and order equal Android V1.3.77", windows_settings == expected_settings)
-check("Windows settings navigation IDs and order equal Android V1.3.77", xaml_settings == expected_settings)
+check("Windows settings catalog preserves the 15 historical IDs/order and adds the documented desktop devices category", [key for key in windows_settings if key != "devices"] == expected_settings and windows_settings.count("devices") == 1)
+check("Windows settings navigation preserves the 15 historical IDs/order and exposes devices once", [key for key in xaml_settings if key != "devices"] == expected_settings and xaml_settings.count("devices") == 1)
 check("Legacy duplicate settings routes invoice_defaults/inventory/sync are absent", not any(f'Tag="{x}"' in settings_xaml for x in ["invoice_defaults", "inventory", "sync"]))
 check("All Android settings categories are permission-aware", "IsSectionAllowed" in settings_cs and "UpdateNavigationSelection" in settings_cs)
 owner_only_ids = {item["id"] for item in android.get("settingsCategories", []) if item.get("ownerOnly")}
@@ -70,7 +70,7 @@ check("Windows settings categories follow Android owner/archive/system grants", 
 check("Arabic and English category names match Android catalog exactly", all(item["titleAr"] in settings_cs for item in android.get("settingsCategories", [])))
 check("Structured editors exist for product categories, currencies, service types and daily-closing custom fields", all(x in settings_cs for x in ["productCategories", "customCurrencies", "customServiceTypes", "dailyClosingCustomFields"]) and all(x in collection_editor for x in ["product_categories", "currencies", "service_types", "daily_closing_fields"]))
 check("Currency collection cannot be saved empty", "يجب الاحتفاظ بعملة واحدة على الأقل" in settings_cs and "يجب الاحتفاظ بعملة واحدة على الأقل" in collection_editor)
-check("Backup controls honor the Android manage_backups exception in System Management", 'btnBackup.Visibility = _section == "system" && (_isAdmin || _canManageBackups)' in settings_cs and 'btnRestore.Visibility = _section == "system" && (_isAdmin || _canManageBackups)' in settings_cs)
+check("Backup export honors manage_backups while destructive restore remains owner-only", 'btnBackup.Visibility = _section == "system" && (_isAdmin || _canManageBackups)' in settings_cs and 'btnRestore.Visibility = _section == "system" && _isAdmin' in settings_cs and 'if (!_session.IsOwner || _session.IsSubUser)' in main_cs)
 check("System/archive use their dedicated Android permission grants", 'if (section == "archive") return _canManageTrashArchive;' in settings_cs and 'if (section == "system") return _isAdmin || _canManageBackups;' in settings_cs)
 check("PIN management action is scoped to the security settings category", 'btnManagePin.Visibility = _section == "security"' in settings_cs and 'x:Name="btnManagePin"' in settings_xaml)
 # Android uses five bottom-navigation destinations; desktop-only tools remain in the side drawer.
