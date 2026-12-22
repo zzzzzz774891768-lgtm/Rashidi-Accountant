@@ -483,6 +483,16 @@ namespace Rashidi.Accountant.Windows.Services
                 ((string)x["notes"] ?? String.Empty).StartsWith(marker, StringComparison.Ordinal) &&
                 !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived")).ToList();
 
+            // The floating shortcut owns one invoice for the date. If that invoice has already
+            // been completed/closed or has any returned quantity, never create a second reserved
+            // invoice silently. A new sale must use the regular invoice workflow instead.
+            var completedOrReturned = markedToday.Any(x =>
+                NormalizeQuickSaleDate((string)x["date"]) == date &&
+                (!String.Equals((string)x["status"] ?? "active", "active", StringComparison.Ordinal) ||
+                 HasPositiveValues(x["returnedQuantities"])));
+            if (completedOrReturned)
+                throw new InvalidOperationException("فاتورة البيع السريع لهذا اليوم مغلقة أو تحتوي على مرتجعات؛ لا يمكن الإضافة إليها. استخدم فاتورة مبيعات عادية.");
+
             var existing = markedToday.Where(x => String.Equals((string)x["status"] ?? "active", "active", StringComparison.Ordinal) &&
                 !HasPositiveValues(x["returnedQuantities"]) &&
                 String.Equals((string)x["paymentMethod"], "cash", StringComparison.Ordinal) &&
@@ -856,7 +866,7 @@ namespace Rashidi.Accountant.Windows.Services
                     throw new InvalidOperationException("الكمية المطلوبة غير صالحة.");
 
                 var oldMap = existing["warehouseQty"] as JObject ?? new JObject();
-                if (oldMap.Properties().Count() == 0 && Math.Abs(MoneyMath.D(existing, "currentQty")) > 0.000001d)
+                if (oldMap.Properties().Count() == 0 && MoneyMath.D(existing, "currentQty") > 0.000001d)
                     oldMap["WH-MAIN"] = MoneyMath.D(existing, "currentQty");
                 var oldQty = oldMap[warehouseId] == null ? 0d : MoneyMath.Safe(oldMap[warehouseId]);
                 var oldTotalQty = oldMap.Properties().Sum(x => MoneyMath.Safe(x.Value));
