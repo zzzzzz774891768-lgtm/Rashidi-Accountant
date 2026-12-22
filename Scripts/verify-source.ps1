@@ -119,7 +119,8 @@ foreach ($token in @('EnsureDeviceAuthorizationAsync','IsSubUserAccessDenied','d
 $authXaml = Get-Content (Join-Path $root 'Views/AuthWindow.xaml') -Raw
 $authCode = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
 foreach ($handler in @('LocalMode_Click','GmailSuffix_Click')) { if ($authXaml -notmatch $handler -or $authCode -notmatch ($handler + '\s*\(')) { throw "AuthWindow handler missing: $handler" } }
-if ($authCode -notmatch 'SaveProtectedSession\(null\)') { throw 'Local mode must clear a previous cached cloud session to allow explicit account switching.' }
+$localMode = [regex]::Match($authCode, '(?s)private void LocalMode_Click\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\z)')
+if (-not $localMode.Success -or $localMode.Value.Contains('SaveProtectedSession(null)') -or $localMode.Value.IndexOf('PinLockWindow') -lt 0 -or $localMode.Value.IndexOf('new MainWindow') -lt $localMode.Value.IndexOf('PinLockWindow') -or $localMode.Value.IndexOf('EnsureDefaultStructures') -lt 0) { throw 'Local trial must preserve cloud credentials, initialize its independent store, and pass the PIN gate before opening the local window.' }
 $mainCode = Get-Content (Join-Path $root 'Views/MainWindow.xaml.cs') -Raw
 if ($mainCode -notmatch '_session\.IsLocal \|\| _sessions == null') { throw 'Local mode must reject cloud-only device management calls.' }
 if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBanner\.Visibility = Visibility\.Visible') { throw 'Optional collection sync warnings must stay visible in the top sync banner.' }
