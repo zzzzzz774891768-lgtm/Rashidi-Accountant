@@ -2936,7 +2936,7 @@ namespace Rashidi.Accountant.Windows.Views
                 {
                     var id = (string)product["id"] ?? String.Empty;
                     if (id.Length == 0) continue;
-                    var available = CompositeProductEngine.AvailableQuantity(product, products.ToList(), "ALL");
+                    var available = CompositeProductEngine.AvailableQuantity(product, products, "ALL");
                     var minimum = MoneyMath.D(product, "minStock") > 0d ? MoneyMath.D(product, "minStock") : minimumDefault;
                     if (available > minimum + 0.000001d || hasActiveLog("low_stock", id)) continue;
                     var unit = (string)product["unit"] ?? "";
