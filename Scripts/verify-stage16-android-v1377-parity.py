@@ -153,7 +153,7 @@ check("Windows CI executes every Python verifier before NuGet restore",
       and "$failed.Count -gt 0" in workflow
       and "Informational verifier" not in workflow
       and "$global:LASTEXITCODE = 0" not in workflow
-      and workflow.index("Run every source verifier and byte-compile the verifier suite") < workflow.index("Restore NuGet packages"))
+      and workflow.index("Run required Windows source and regression checks") < workflow.index("Restore NuGet packages"))
 check("Windows CI executes the maintained Python source verifier before build", "python ./Scripts/verify-source.py" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
 
