@@ -1,0 +1,22 @@
+# Forward-compatibility note: Product.wholesalePrice (future Room v55 only)
+
+Reference basis: the exact Android 1.3.80 upload `rashidi-app-v1.3.80-bugfixes-and-logo-v20.zip`.
+Its application version is 1.3.80 (versionCode 80), Room database version is 54, and
+its Product model does **not** contain `wholesalePrice`. The Windows client may preserve
+an unknown/future `wholesalePrice` property in Firebase product metadata, but it must
+not assume that Android 1.3.80 writes or migrates this field.
+
+Do not apply the following proposal to the current Android release. If a future Android
+release deliberately adds this field, use a new Room schema version 55 and an additive,
+idempotent `MIGRATION_54_55`. The entity field must have a non-null zero default
+(`wholesalePrice: Double = 0.0` and `ColumnInfo(defaultValue = "0.0")`) and the migration
+must add the column only when it is missing:
+
+```kotlin
+addColumnIfMissing(db, "products", "wholesalePrice", "REAL NOT NULL DEFAULT 0.0")
+```
+
+The migration must preserve all existing product rows, IDs, warehouse quantities,
+composite components, and stock/accounting data. It must not rewrite purchase/sale prices,
+average cost, quantities, or inventory movements. Until such a release is approved and
+shipped, the v1.3.80 baseline remains Room v54 with no `wholesalePrice` column.
