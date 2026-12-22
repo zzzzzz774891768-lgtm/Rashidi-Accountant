@@ -2831,7 +2831,7 @@ namespace Rashidi.Accountant.Windows.Views
             var transactions = ReadObjects("transactions");
             var invoices = ReadObjects("invoices");
             var journal = ReadObjects("dailyJournalEntries");
-            var products = ReadObjects("products");
+            var products = ReadObjects("products").ToList();
             var store = ReadStore() ?? new JObject();
             var owner = _session != null && (!_session.IsSubUser || _session.IsOwner);
             var canAccounts = owner || HasAnyPermission("view_accounts", "manage_accounts");
