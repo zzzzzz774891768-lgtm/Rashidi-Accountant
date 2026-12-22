@@ -2457,14 +2457,14 @@ namespace Rashidi.Accountant.Windows.Services
             var transactions = allTransactions.Where(t => !MoneyMath.B(t, "isDeleted") && !MoneyMath.B(t, "isArchived") && String.IsNullOrWhiteSpace((string)t["annualClosingId"]) && String.CompareOrdinal(ServiceDailyInvoiceEngine.NormalizeDate((string)t["date"]), normalizedDate) <= 0).ToList();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false,
                 snapshot.ContainsKey("invoices") ? snapshot["invoices"].AsEnumerable() : Enumerable.Empty<JObject>(), store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
             var cashId = (string)cash["id"] ?? String.Empty;
             double book;
             if (!balances.TryGetValue(cashId, out book)) book = MoneyMath.D(cash, "openingBalance");
             var openingTransactions = transactions.Where(t => String.CompareOrdinal(ServiceDailyInvoiceEngine.NormalizeDate((string)t["date"]), normalizedDate) < 0).ToList();
             var openingBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, openingTransactions, false,
                 snapshot.ContainsKey("invoices") ? snapshot["invoices"] : Enumerable.Empty<JObject>(), store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
             double openingBalance;
             if (!openingBalances.TryGetValue(cashId, out openingBalance)) openingBalance = MoneyMath.D(cash, "openingBalance");
             var accountMap = accounts.Where(a => !String.IsNullOrWhiteSpace((string)a["id"])).GroupBy(a => (string)a["id"], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
