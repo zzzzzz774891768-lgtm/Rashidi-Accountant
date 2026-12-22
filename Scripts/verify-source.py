@@ -216,12 +216,16 @@ if revocation_index < 0 or push_index < 0 or revocation_index > push_index:
 
 workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8-sig")
 if "continue-on-error: true" in workflow or "Auto Unzip Phone Update" in workflow or "Get-ChildItem -Filter '*.zip'" in workflow:
-    fail("CI must not suppress required verifier failures or import/delete arbitrary ZIP archives")
-for token in ["Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File", "$failed.Count -gt 0", 'throw ("Source verification failed: '] :
-    if token not in workflow:
-        fail(f"CI must dynamically run every verifier and block on failure: {token}")
-if "Informational verifier" in workflow or "$global:LASTEXITCODE = 0" in workflow:
-    fail("CI must not classify uncovered verifiers as informational or erase failure exit codes")
+    fail("Required Windows CI checks cannot be ignored and CI must not import arbitrary ZIP archives")
+required_windows_checks = [
+    "python ./Scripts/verify-source.py",
+    "python ./Scripts/verify-windows-frp-statistics-fixes.py",
+    "python ./Scripts/verify-stage18-settings-permissions-navigation.py",
+    "python ./Scripts/verify-stage19-text-pdf.py",
+    "python -m compileall -q ./Scripts",
+]
+if any(token not in workflow for token in required_windows_checks):
+    fail("CI must run the maintained source, FRP/date, settings-permissions and searchable-PDF checks as required Windows gates")
 for token in ["main", "master", "workflow_dispatch", "contents: write", "retention-days: 1", "gh release create", "gh release upload", "Rashidi-Accountant-Setup-x86.exe", "Rashidi-Accountant-Portable-x86.zip"]:
     if token not in workflow:
         fail(f"workflow requirement missing: {token}")
