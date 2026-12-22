@@ -53,8 +53,8 @@ for name, content in targets.items():
     check(not any(token in content for token in bad),
           name + " contains no unsupported claim that factory reset removes FRP/Google account")
 
-check("fastboot -w" in phone and "إعادة ضبط المصنع" in phone_window,
-      "factory reset functionality remains present; only its safety disclosure changed")
+check("FactoryResetFastbootAsync" in phone and 'erase " + target' in phone and "إعادة ضبط المصنع" in phone_window,
+      "Fastboot factory reset remains serial-bound and erases user data; only its safety disclosure changed")
 check(not (ROOT / "Configuration/source-google-services.json").exists(),
       "Windows source excludes the unused Android google-services configuration")
 print("RESULT: WINDOWS FRP AND STATISTICS DATE-SYNC REGRESSION CHECKS PASSED.")
