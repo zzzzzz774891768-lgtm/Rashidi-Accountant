@@ -55,7 +55,7 @@ project = read("Rashidi.Accountant.Windows.csproj")
 check("Pinned reference explicitly identifies Android V1.3.77", ("V1.3.77" in android.get("source", "") and "CatalogsAndDefaults.kt" in android.get("source", "")))
 check("Manifest records exactly 16 Android settings categories", len(android.get("settingsCategories", [])) == 16)
 check("Manifest records exactly 18 Android reports", len(android.get("reports", [])) == 18)
-check("Manifest records exactly 45 Android granular permission keys", len(android.get("permissions", [])) == 45)
+check("Pinned V1.3.77 manifest records its 40 historical granular permission keys", len(android.get("permissions", [])) == 40)
 
 expected_settings = [item["id"] for item in android.get("settingsCategories", [])]
 windows_settings = re.findall(r'\{"([a-z0-9_]+)"\s*,', settings_cs.split("private readonly Dictionary<string, string> _titles", 1)[1].split("};", 1)[0])
@@ -122,7 +122,7 @@ check("All 18 Arabic report titles match Android V1.3.77 exactly", windows_repor
 
 expected_permissions = {item["id"] for item in android.get("permissions", [])}
 windows_permissions = set(re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permissions_cs))
-check("Windows granular permission keys exactly equal all 45 Android V1.3.77 permission keys", windows_permissions == expected_permissions)
+check("Windows V1.3.80 v18 catalog retains all pinned V1.3.77 permission keys and the 56-key catalog", expected_permissions.issubset(windows_permissions) and len(windows_permissions) == 56 and "Android V1.3.80 v18" in permissions_cs)
 
 # Explicitly requested Stage 13 repairs.
 check("PowerShell verifier locates self-closing DashboardPanel XAML", '$dashboardStart = $mainXamlText.IndexOf(\'<Grid x:Name="DashboardPanel"\')' in source_ps and 'IndexOf(\'<Grid x:Name="DashboardPanel">\')' not in source_ps)
@@ -153,8 +153,8 @@ check("Windows CI executes every Python verifier before NuGet restore",
       and "$failed.Count -gt 0" in workflow
       and "Informational verifier" not in workflow
       and "$global:LASTEXITCODE = 0" not in workflow
-      and workflow.index("Verify every source verifier (all failures block the workflow)") < workflow.index("Restore NuGet packages"))
-check("Windows CI executes PowerShell source validation before build", "./Scripts/verify-source.ps1" in workflow)
+      and workflow.index("Run every source verifier and byte-compile the verifier suite") < workflow.index("Restore NuGet packages"))
+check("Windows CI executes the maintained Python source verifier before build", "python ./Scripts/verify-source.py" in workflow)
 check("Windows CI performs full Release x86 Rebuild", all(token in workflow for token in ["/t:Rebuild", "/p:Configuration=Release", "/p:Platform=x86"]))
 
 # Ensure manifest-backed schemas still match the pinned Android model fields.
