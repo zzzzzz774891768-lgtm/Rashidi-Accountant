@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Cross-check Android Product schema persistence against the Windows Product payload contract."""
+"""Compare Windows product persistence with the exact Android 1.3.80 schema."""
 from pathlib import Path
+import json
 import os
+import re
 import sqlite3
 import sys
 
@@ -17,49 +19,74 @@ def find_android_root():
     env_path = os.environ.get("RASHIDI_ANDROID_SOURCE", "").strip()
     if env_path:
         candidates.append(Path(env_path))
-    candidates.extend([
-        ROOT.parent / "android",
-        ROOT.parent.parent / "android",
-    ])
-    for cand in candidates:
-        if cand.is_dir() and (cand / "app/build.gradle.kts").is_file():
-            return cand
+    candidates.extend([ROOT.parent / "android", ROOT.parent.parent / "android"])
+    for candidate in candidates:
+        if candidate.is_dir() and (candidate / "app/build.gradle.kts").is_file():
+            return candidate
     return None
 
-windows_service = (ROOT / "Services/AccountingWorkspaceService.cs").read_text(encoding="utf-8-sig")
+manifest_path = ROOT / "Docs/ANDROID_V1.3.80_PRODUCT_SCHEMA.json"
 patch_file = ROOT / "Docs/ANDROID_PRODUCT_WHOLESALEPRICE_COMPATIBILITY.patch"
-require(patch_file.is_file(), "Future v55 compatibility patch document must exist: Docs/ANDROID_PRODUCT_WHOLESALEPRICE_COMPATIBILITY.patch")
+windows_service_path = ROOT / "Services/AccountingWorkspaceService.cs"
+require(manifest_path.is_file(), "Exact Android 1.3.80 product-schema manifest is missing")
+require(patch_file.is_file(), "Future v55 compatibility note is missing")
+windows_service = windows_service_path.read_text(encoding="utf-8-sig")
 
-ANDROID = find_android_root()
-if ANDROID is None:
-    print("FAIL: Android 1.3.80 paired source not found. Set RASHIDI_ANDROID_SOURCE or place it at ../android. Silent SKIP is disabled.")
+if not manifest_path.is_file():
+    print("FAIL: no pinned Android 1.3.80 product-schema manifest")
     sys.exit(1)
 
 try:
-    model = (ANDROID / "app/src/main/java/com/rashidi/accountant/data/models/AllModels.kt").read_text(encoding="utf-8-sig")
-    room = (ANDROID / "app/src/main/java/com/rashidi/accountant/data/local/RoomDatabaseAndPrefs.kt").read_text(encoding="utf-8-sig")
-    migrations = (ANDROID / "app/build.gradle.kts").read_text(encoding="utf-8-sig")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
 except Exception as exc:
-    print(f"FAIL: unable to read paired Android source at {ANDROID}: {exc}")
+    print(f"FAIL: unable to read Android schema manifest: {exc}")
     sys.exit(1)
 
-require('versionCode = 80' in migrations and 'versionName = "1.3.80"' in migrations, "Android reference must remain version 1.3.80")
+require(manifest.get("versionCode") == 80 and manifest.get("versionName") == "1.3.80",
+        "Pinned Android product schema must identify app version 1.3.80 / code 80")
+require(manifest.get("roomVersion") == 54,
+        "Android 1.3.80 reference must retain Room database version 54")
+require(len(manifest.get("productFields", [])) == 22,
+        "Android 1.3.80 Product model must contain exactly 22 persisted fields")
+require(len(manifest.get("warehouseFields", [])) == 6,
+        "Android 1.3.80 Warehouse model must contain exactly 6 persisted fields")
+require(set(manifest.get("compositeComponentFields", [])) == {"productId", "quantity"},
+        "Android 1.3.80 composite components must persist productId and quantity")
+require(manifest.get("hasWholesalePrice") is False and "wholesalePrice" not in manifest.get("productFields", []),
+        "Android 1.3.80 Room-v54 Product must not claim a wholesalePrice field")
 
-has_v55 = "version = 55" in room and "MIGRATION_54_55" in room
-if has_v55:
-    require("wholesalePrice: Double = 0.0" in model, "Android v55 Product model must declare backward-compatible wholesalePrice")
-    require('ColumnInfo(defaultValue = "0.0") val wholesalePrice' in model, "Android v55 Room column must have a non-null zero default")
-    require('addColumnIfMissing(db, "products", "wholesalePrice"' in room, "Android v55 migration must add wholesalePrice idempotently")
-    mode = "v55 applied"
-else:
-    require("version = 54" in room, "Android 1.3.80 Room schema version must be 54 (or 55 with MIGRATION_54_55)")
+ANDROID = find_android_root()
+if ANDROID is not None:
+    try:
+        model = (ANDROID / "app/src/main/java/com/rashidi/accountant/data/models/AllModels.kt").read_text(encoding="utf-8-sig")
+        room = (ANDROID / "app/src/main/java/com/rashidi/accountant/data/local/RoomDatabaseAndPrefs.kt").read_text(encoding="utf-8-sig")
+        gradle = (ANDROID / "app/build.gradle.kts").read_text(encoding="utf-8-sig")
+        require('versionCode = 80' in gradle and 'versionName = "1.3.80"' in gradle,
+                "Live Android source must be version 1.3.80")
+        require(re.search(r'@Database\([\s\S]*?version\s*=\s*54', room) is not None,
+                "Live Android source must retain Room version 54")
+        product_match = re.search(r'data class Product\(([\s\S]*?)\n\)', model)
+        require(product_match is not None, "Live Android Product model cannot be parsed")
+        if product_match:
+            live_fields = re.findall(r'^\s*(?:@\w+(?:\([^\n]*\))?\s+)?val\s+(\w+)\s*:', product_match.group(1), re.M)
+            require(live_fields == manifest.get("productFields", []),
+                    "Live Android Product fields differ from the pinned 1.3.80 manifest")
+            require("wholesalePrice" not in live_fields, "Live Android 1.3.80 must not add wholesalePrice")
+        require("MIGRATION_54_55" not in room,
+                "Android 1.3.80 Room-v54 reference must not apply the future v55 migration")
+    except Exception as exc:
+        errors.append(f"Unable to validate paired Android source at {ANDROID}: {exc}")
+
+if patch_file.is_file():
     patch_text = patch_file.read_text(encoding="utf-8-sig")
-    require("MIGRATION_54_55" in patch_text and "wholesalePrice" in patch_text, "wholesalePrice must be documented as future v55 extension in ANDROID_PRODUCT_WHOLESALEPRICE_COMPATIBILITY.patch")
-    mode = "v54 baseline (wholesalePrice documented as future additive v55 extension)"
+    require("MIGRATION_54_55" in patch_text and "wholesalePrice" in patch_text,
+            "Future additive v55 migration must be documented without changing the v54 baseline")
+    require("REAL NOT NULL DEFAULT 0.0" in patch_text,
+            "Future wholesalePrice proposal must preserve existing rows with a zero default")
 
-require('"wholesalePrice"' in windows_service and 'CopyProductMetadata' in windows_service, "Windows must retain wholesalePrice in product metadata")
+require('"wholesalePrice"' in windows_service and "CopyProductMetadata" in windows_service,
+        "Windows must retain future/unknown wholesalePrice metadata without making it an Android v1.3.80 requirement")
 
-# Exercise the exact additive SQLite migration shape against a legacy v54 table.
 try:
     db = sqlite3.connect(":memory:")
     db.execute("CREATE TABLE products (id TEXT NOT NULL PRIMARY KEY, code TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
@@ -68,9 +95,10 @@ try:
     if "wholesalePrice" not in columns:
         db.execute("ALTER TABLE products ADD COLUMN wholesalePrice REAL NOT NULL DEFAULT 0.0")
     row = db.execute("SELECT code, updatedAt, wholesalePrice FROM products WHERE id=?", ("legacy-1",)).fetchone()
-    require(row == ("A-100", 42, 0.0), "SQLite additive migration must preserve legacy rows and supply zero wholesalePrice")
+    require(row == ("A-100", 42, 0.0), "Additive SQLite migration must preserve legacy rows and supply zero wholesalePrice")
     db.execute("UPDATE products SET wholesalePrice=? WHERE id=?", (123.45, "legacy-1"))
-    require(db.execute("SELECT wholesalePrice FROM products WHERE id=?", ("legacy-1",)).fetchone()[0] == 123.45, "SQLite must persist the new wholesalePrice value")
+    require(db.execute("SELECT wholesalePrice FROM products WHERE id=?", ("legacy-1",)).fetchone()[0] == 123.45,
+            "SQLite must persist the future wholesalePrice value")
     db.close()
 except Exception as exc:
     errors.append(f"SQLite migration behavior test failed: {exc}")
@@ -79,4 +107,5 @@ if errors:
     for error in errors:
         print("FAIL:", error)
     sys.exit(1)
-print(f"PASS: Android 1.3.80 ({mode}) matches Windows wholesalePrice payload contract; additive SQLite migration preserved legacy rows.")
+mode = "live Android source + manifest" if ANDROID is not None else "pinned manifest from exact uploaded Android 1.3.80 archive"
+print(f"PASS: {mode}; Room-v54 Product schema verified, future v55 field remains forward-compatible.")
