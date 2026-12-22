@@ -171,6 +171,7 @@
     <None Include="packages.config" />
     <Content Include="Configuration\firebase.json"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Configuration\firebase.local.json" Condition="'$(Configuration)' == 'Debug' And Exists('Configuration\firebase.local.json')"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="Configuration\firebase.local.json" Condition="'$(Configuration)' == 'Release' And Exists('Configuration\firebase.local.json')"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="Assets\app.ico"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\x86\SQLite.Interop.dll" Condition="Exists('packages\Stub.System.Data.SQLite.Core.NetFramework.1.0.119.0\build\net46\x86\SQLite.Interop.dll')"><Link>x86\SQLite.Interop.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
   </ItemGroup>
