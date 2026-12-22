@@ -128,7 +128,7 @@ if ($mainCode -notmatch 'NormalizeInvoiceKind\(JObject invoice\)' -or $mainCode 
 $accountsViewCode = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
 if ($accountsViewCode -notmatch 'AccountOpenRequested\?\.Invoke\(account\)' -or $accountsViewCode -notmatch 'DispatcherPriority\.Background') { throw 'Account row click must defer ledger navigation until the DataGrid selection event completes.' }
 $invoiceViewCode = Get-Content (Join-Path $root 'Views/Pages/InvoicesView.xaml.cs') -Raw
-if ($invoiceViewCode -notmatch 'gridRecords\.ItemsSource = _invoiceRows' -or $invoiceViewCode -notmatch 'gridRecords\.Items\.Refresh\(\)') { throw 'Invoice DataGrid must refresh its dedicated row source after save/filter/sync.' }
+if ($invoiceViewCode -notmatch 'gridRecords\.ItemsSource = null;' -or $invoiceViewCode -notmatch 'gridRecords\.ItemsSource = _invoiceRows;') { throw 'Invoice DataGrid must rebind its dedicated observable row source after save/filter/sync.' }
 $productViewCode = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml.cs') -Raw
 if ($productViewCode -notmatch 'btnDeleteProduct\.IsEnabled = selected') { throw 'Product delete action must follow current selection state.' }
 if ($localStoreText -notmatch 'PRAGMA busy_timeout=60000' -or $localStoreText -notmatch 'currentJournalMode' -or $localStoreText -notmatch 'DatabaseLocks\.GetOrAdd') { throw 'SQLite lock prevention requires long busy timeout, per-file process lock, and one-time WAL initialization.' }
