@@ -2838,7 +2838,7 @@ namespace Rashidi.Accountant.Windows.Views
             var canDaily = owner || HasAnyPermission("view_daily_journal", "manage_daily_journal");
             var canProducts = owner || HasAnyPermission("view_products", "manage_products");
             var accountBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
             var loggedRows = logged ?? new List<JObject>();
 
             Func<JObject, bool> isEffectivelyPaid = entry =>
@@ -2936,7 +2936,7 @@ namespace Rashidi.Accountant.Windows.Views
                 {
                     var id = (string)product["id"] ?? String.Empty;
                     if (id.Length == 0) continue;
-                    var available = CompositeProductEngine.AvailableQuantity(product, products, "ALL");
+                    var available = CompositeProductEngine.AvailableQuantity(product, products.ToList(), "ALL");
                     var minimum = MoneyMath.D(product, "minStock") > 0d ? MoneyMath.D(product, "minStock") : minimumDefault;
                     if (available > minimum + 0.000001d || hasActiveLog("low_stock", id)) continue;
                     var unit = (string)product["unit"] ?? "";
@@ -3404,7 +3404,7 @@ namespace Rashidi.Accountant.Windows.Views
             token.ThrowIfCancellationRequested();
             var store = ReadStore() ?? new JObject();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store["annualClosings"] as JArray);
+                (store["annualClosings"] as JArray)?.OfType<JObject>());
             Func<string, double> sumCategory = cat => accounts.Where(a => a["category"]?.ToString() == cat && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"))
                 .Sum(a => { double v; return balances.TryGetValue(a["id"]?.ToString() ?? "", out v) ? v : 0d; });
             var periodLabel = statsFrom == statsTo ? statsFrom : statsFrom + " إلى " + statsTo;
@@ -3881,7 +3881,7 @@ namespace Rashidi.Accountant.Windows.Views
             Dictionary<string, double> balances = null;
             if (accountList != null) balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accountList, accountBalanceTransactions,
                 archivedAccountsMode, accountInvoices.Values, accountStoreSnapshot,
-                accountStoreSnapshot == null ? null : accountStoreSnapshot["annualClosings"] as JArray);
+                accountStoreSnapshot == null || !(accountStoreSnapshot["annualClosings"] is JArray) ? null : ((JArray)accountStoreSnapshot["annualClosings"]).OfType<JObject>());
             var transactionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var lastActivityByAccount = new Dictionary<string, long>(StringComparer.Ordinal);
             var customAccountCategoryNames = request.Collection == "accounts"
