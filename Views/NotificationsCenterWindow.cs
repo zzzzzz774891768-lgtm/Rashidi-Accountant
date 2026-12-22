@@ -91,7 +91,7 @@ namespace Rashidi.Accountant.Windows.Views
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var header = new Border { Background = Brush("#1B2430"), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), Margin = new Thickness(0, 0, 0, 10) };
+            var header = new Border { Background = Brush("#1B2430"), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 0, 10) };
             var headerStack = new StackPanel();
             headerStack.Children.Add(new TextBlock { Text = "مركز الإشعارات", Foreground = Brush("#F2C557"), FontSize = 21, FontWeight = FontWeights.Bold });
             headerStack.Children.Add(new TextBlock { Text = "تنبيهات المخزون والديون واليومية والأجهزة والرسائل والملخصات الذكية حسب صلاحيات حسابك.", Foreground = Brush("#E7DFCF"), FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
@@ -115,7 +115,7 @@ namespace Rashidi.Accountant.Windows.Views
                     // Active alerts are computed from live balances and must remain visible
                     // after the owner clears only the durable notification history.
                     for (var index = _rows.Count - 1; index >= 0; index--)
-                        if (!ReadBoolean(_rows[index].Source["activeTransient"])) _rows.RemoveAt(index);
+                        if (!(Boolean.TryParse(_rows[index].Source["activeTransient"] == null ? String.Empty : _rows[index].Source["activeTransient"].ToString(), out var isActiveTransient) && isActiveTransient)) _rows.RemoveAt(index);
                     _status.Text = StatusText() + " • تم مسح السجل المحفوظ";
                 };
                 actionButtons.Children.Add(clearLog);
@@ -140,7 +140,7 @@ namespace Rashidi.Accountant.Windows.Views
             _grid.MouseDoubleClick += Grid_MouseDoubleClick;
             Grid.SetRow(_grid, 2); root.Children.Add(_grid);
 
-            var footer = new Border { Background = Brush("#FFF8E8"), BorderBrush = Brush("#E8D5A8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8), Margin = new Thickness(0, 9, 0, 0) };
+            var footer = new Border { Background = Brush("#FFF8E8"), BorderBrush = Brush("#E8D5A8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 9, 0, 0) };
             footer.Child = new TextBlock { Text = "ملاحظة: حالة القراءة لدى المالك تُزامن مع أجهزة الغرفة. أما المستخدم الفرعي فتُحفظ حالته محلياً لحسابه فقط.", Foreground = Brush("#795B18"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
             Grid.SetRow(footer, 3); root.Children.Add(footer);
             Content = root;

@@ -99,7 +99,11 @@ check("P2-2 safe bool helpers used in CloudSyncService and SessionService",
 
 # P2-7 / P3
 check("P2-7 Escape guards during save in InvoiceEditorWindow & QuickSaleWindow",
-      "if (!_saveInProgress) DialogResult = false;" in inv_ed and "if (!_saving) Close();" in quick)
+      ("if (_saveInProgress) e.Cancel = true;" in inv_ed and
+       "if (!_saveInProgress)" in inv_ed and
+       "ComponentDispatcher.IsThreadModal" in inv_ed and
+       ("DialogResult = false;" in inv_ed or "Close();" in inv_ed)) and
+      "if (!_saving) Close();" in quick)
 check("P2-7 QuotationEditorWindow IsLoaded/modal guard", "!IsLoaded" in quo_ed and "ComponentDispatcher.IsThreadModal" in quo_ed and "DialogResult = true" in quo_ed)
 check("P3 QuotationEditorWindow removes unused WholesalePrice", "WholesalePrice" not in quo_ed)
 

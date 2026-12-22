@@ -42,7 +42,7 @@ namespace Rashidi.Accountant.Windows.Views
                 Permissions = GranularPermissionCatalog.RolePreset(RoleLabel);
                 DialogResult = true;
             }
-            catch (InvalidOperationException ex) { txtError.Text = Rashidi.Accountant.Windows.Services.ErrorReporter.SafeMessage(ex, "تحقّق من صحة البيانات المدخلة."); }
+            catch (InvalidOperationException ex) { txtError.Text = Rashidi.Accountant.Windows.Services.ErrorReporter.Sanitize(ex.Message); }
             catch (Exception ex) { txtError.Text = "تعذّر حفظ البيانات: تحقّق من الحقول المطلوبة ثم حاول مرة أخرى."; Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("حفظ بيانات", ex, txtError.Text); }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; }

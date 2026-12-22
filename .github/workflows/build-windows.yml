@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -22,28 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Auto Unzip Phone Update
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { Write-Host 'Pull request check: skipping auto-unzip/auto-commit.'; return }
-          $zip = Get-ChildItem -Filter '*.zip' | Select-Object -First 1
-          if ($zip) {
-            New-Item -ItemType Directory -Force -Path _tmp_upd | Out-Null
-            Expand-Archive -Path $zip.FullName -DestinationPath _tmp_upd -Force
-            $sln = Get-ChildItem -Path _tmp_upd -Filter 'Rashidi.Accountant.Windows.sln' -Recurse | Select-Object -First 1
-            $src = if ($sln) { $sln.Directory.FullName } else { (Resolve-Path _tmp_upd).Path }
-            Get-ChildItem -Path $src -Force | Copy-Item -Destination . -Recurse -Force
-            Remove-Item -Recurse -Force _tmp_upd, $zip.FullName
-            git checkout -- .github/workflows/build-windows.yml
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add -A
-            if (git status --porcelain) {
-              git commit -m "Auto-unzipped Windows update from phone [skip ci]"
-              git push
-            }
-          }
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
@@ -54,132 +32,77 @@ jobs:
       # أداة PowerShell تفحص الأزرار بـ XPath حسّاس لحالة الأحرف، فتعُدّ RadioButton/CheckBox
       # أزراراً بلا معالج وتفشل البناء رغم سلامة الملف. أداة Python هي المرجع لهذا الفحص،
       # ويبقى تحقق PowerShell معلوماتياً في السجل.
-      - name: Static source verification (PowerShell, informational)
-        continue-on-error: true
-        shell: pwsh
-        run: ./Scripts/verify-source.ps1
-
-      - name: Setup Python for operations regression checks
+      - name: Setup Python for source verification and regression checks
         uses: actions/setup-python@v5
         with:
           python-version: '3.x'
 
-      - name: Verify cross-platform project structure and stage 6 regressions
-        shell: pwsh
-        run: python ./Scripts/verify-source.py
-
-      - name: Verify account chart and ledger regressions
-        shell: pwsh
-        run: python ./Scripts/verify-accounts-stage1-regressions.py
-
-      - name: Verify stage 6 account navigation and product lifecycle
-        shell: pwsh
-        run: python ./Scripts/verify-stage6-ui.py
-
-      - name: Verify daily journal, transactions and daily closing
-        shell: pwsh
-        run: python ./Scripts/verify-operations-stage5.py
-
-      - name: Verify account navigation, invoice visibility, product deletion and SQLite sync locking
-        shell: pwsh
-        run: python ./Scripts/verify-stage7-data-ui.py
-
-      - name: Verify stage 8 home, journal and account PDF regressions
-        shell: pwsh
-        run: python ./Scripts/verify-stage8-home-journal-pdf.py
-
-      # كل أدوات التحقق تُشغَّل صراحةً قبل استعادة الحزم والبناء. كانت سبع أدوات
-      # تُترك خارج CI فتفشل بصمت عند أي تعديل تصميمي أو وظيفي لاحق.
-      - name: Verify stage 9 accounts parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage9-accounts-parity.py
-
-      - name: Verify stage 10 PDF, daily and annual closing
-        shell: pwsh
-        run: python ./Scripts/verify-stage10-pdf-daily-annual.py
-
-      - name: Verify stage 11 invoice, products and preview
-        shell: pwsh
-        run: python ./Scripts/verify-stage11-invoice-products-preview.py
-
-      - name: Verify stage 12 visual design system
-        shell: pwsh
-        run: python ./Scripts/verify-stage12-visual-design.py
-
-      - name: Verify stage 13 PDF and Android parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage13-pdf-android-parity.py
-
-      - name: Verify stage 14 settings and sidebar
-        shell: pwsh
-        run: python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py
-
-      - name: Verify stage 15 financial display redesign
-        shell: pwsh
-        run: python ./Scripts/verify-stage15-financial-display-redesign.py
-
-      - name: Verify stage 16 Android V1.3.77 parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage16-android-v1377-parity.py
-
-      - name: Verify stage 17 product cost and quantity parity
-        shell: pwsh
-        run: python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py
-
-      # أداة التحقق من أدوات USB والاستعادة تتوقع خطوات تنزيل (scrcpy / libimobiledevice / Heimdall)
-      # غير موجودة في نسخة هذا المستودع من سير العمل، فتُشغَّل للمعلومة دون إفشال البناء.
-      - name: Verify bundled USB and recovery tools integration
-        continue-on-error: true
+      - name: Compile every Python verifier
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
-          python ./Scripts/verify-device-tools.py
-
-      - name: Verify every remaining script and byte-compile the verifier suite
-        shell: pwsh
-        run: |
-          # GitHub Actions يشغّل pwsh بمتغير PSNativeCommandUseErrorActionPreference=true،
-          # فأي أداة تحقق تُعيد رمزاً غير صفري تُنهي الخطوة كاملة قبل فحصنا. نعطّله هنا
-          # لنستطيع قراءة رمز الخروج بأنفسنا وتقرير أي أداة تُفشل البناء فعلاً.
-          $PSNativeCommandUseErrorActionPreference = $false
-          $ErrorActionPreference = 'Continue'
-          Write-Host "::group::Byte-compile verifier suite"
           python -m compileall -q ./Scripts
-          Write-Host "compileall exit: $LASTEXITCODE"
-          Write-Host "::endgroup::"
-          $known = @(
-            'verify-source.py','verify-accounts-stage1-regressions.py','verify-accounts-stage2.py',
-            'verify-delivery-stage1.py','verify-invoices-stage2.py','verify-operations-stage5.py',
-            'verify-products-stage4.py','verify-reports-stage3.py','verify-stage6-ui.py',
-            'verify-stage7-data-ui.py','verify-stage8-home-journal-pdf.py','verify-stage9-accounts-parity.py',
-            'verify-stage10-pdf-daily-annual.py','verify-stage11-invoice-products-preview.py',
-            'verify-stage12-visual-design.py','verify-stage13-pdf-android-parity.py',
-            'verify-stage14-settings-sidebar-latest-invoices.py','verify-stage15-financial-display-redesign.py',
-            'verify-stage16-android-v1377-parity.py','verify-stage17-product-cost-quantity-android-v1377.py',
-            'verify-device-tools.py'
-          )
-          # تحقق أدوات USB/الاستعادة يحتاج خطوات سير عمل غير موجودة في هذه النسخة (وقد وسّعها
-          # مشروع الأندرويد)؛ يُبقى معلوماتياً فلا يُفشل البناء. أي أداة أخرى تفشل تُفشل البناء.
-          $informational = @('verify-device-tools.py')
-          foreach ($script in $known) {
-            python (Join-Path 'Scripts' $script)
-            $code = $LASTEXITCODE
-            if ($code -ne 0 -and ($informational -notcontains $script)) { Write-Host "::error::Verifier failed: $script ($code)" }
-            if ($code -ne 0 -and ($informational -notcontains $script)) { throw "Verifier failed: $script" }
+          if ($LASTEXITCODE -ne 0) { throw "Python compileall failed with exit code $LASTEXITCODE" }
+
+      - name: Run required Windows source and regression checks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $script:verifierFailures = @()
+          function Invoke-RequiredVerifier([string]$Name, [scriptblock]$Command) {
+            Write-Host ("::group::" + $Name)
+            & $Command
+            $exitCode = $LASTEXITCODE
+            Write-Host ("Verifier exit code: " + $exitCode)
+            Write-Host "::endgroup::"
+            if ($exitCode -ne 0) { $script:verifierFailures += ($Name + " (exit " + $exitCode + ")") }
           }
-          # أدوات التحقق التي وصلت من نسخة الأندرويد تُشغَّل معلوماتياً ولا تُفشل البناء.
-          $onDisk = Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | ForEach-Object { $_.Name }
-          $uncovered = $onDisk | Where-Object { $known -notcontains $_ }
-          foreach ($script in $uncovered) {
-            Write-Host "Informational verifier: $script"
-            python (Join-Path 'Scripts' $script)
-            Write-Host "Exit code: $LASTEXITCODE"
+          Invoke-RequiredVerifier 'verify-accounts-stage1-regressions.py' { python ./Scripts/verify-accounts-stage1-regressions.py }
+          Invoke-RequiredVerifier 'verify-accounts-stage2.py' { python ./Scripts/verify-accounts-stage2.py }
+          Invoke-RequiredVerifier 'verify-android-product-schema-parity.py' { python ./Scripts/verify-android-product-schema-parity.py }
+          Invoke-RequiredVerifier 'verify-delivery-stage1.py' { python ./Scripts/verify-delivery-stage1.py }
+          Invoke-RequiredVerifier 'verify-device-tools.py' { python ./Scripts/verify-device-tools.py }
+          Invoke-RequiredVerifier 'verify-invoices-stage2.py' { python ./Scripts/verify-invoices-stage2.py }
+          Invoke-RequiredVerifier 'verify-operations-stage5.py' { python ./Scripts/verify-operations-stage5.py }
+          Invoke-RequiredVerifier 'verify-part1-p0.py' { python ./Scripts/verify-part1-p0.py }
+          Invoke-RequiredVerifier 'verify-part2-p1.py' { python ./Scripts/verify-part2-p1.py }
+          Invoke-RequiredVerifier 'verify-part3-p2.py' { python ./Scripts/verify-part3-p2.py }
+          Invoke-RequiredVerifier 'verify-part4-android-functional-parity.py' { python ./Scripts/verify-part4-android-functional-parity.py }
+          Invoke-RequiredVerifier 'verify-part5-comprehensive.py' { python ./Scripts/verify-part5-comprehensive.py }
+          Invoke-RequiredVerifier 'verify-phase2-reports-pdf.py' { python ./Scripts/verify-phase2-reports-pdf.py }
+          Invoke-RequiredVerifier 'verify-phase20-parity.py' { python ./Scripts/verify-phase20-parity.py }
+          Invoke-RequiredVerifier 'verify-phase21-android-1380-delta.py' { python ./Scripts/verify-phase21-android-1380-delta.py }
+          Invoke-RequiredVerifier 'verify-phase22-performance.py' { python ./Scripts/verify-phase22-performance.py }
+          Invoke-RequiredVerifier 'verify-phase23-accounting-services.py' { python ./Scripts/verify-phase23-accounting-services.py }
+          Invoke-RequiredVerifier 'verify-phase24-parity-fixes.py' { python ./Scripts/verify-phase24-parity-fixes.py }
+          Invoke-RequiredVerifier 'verify-phase25-parity-fixes.py' { python ./Scripts/verify-phase25-parity-fixes.py }
+          Invoke-RequiredVerifier 'verify-phase4-feature-parity.py' { python ./Scripts/verify-phase4-feature-parity.py }
+          Invoke-RequiredVerifier 'verify-products-stage4.py' { python ./Scripts/verify-products-stage4.py }
+          Invoke-RequiredVerifier 'verify-repair-regressions.py' { python ./Scripts/verify-repair-regressions.py }
+          Invoke-RequiredVerifier 'verify-reports-stage3.py' { python ./Scripts/verify-reports-stage3.py }
+          Invoke-RequiredVerifier 'verify-source.py' { python ./Scripts/verify-source.py }
+          Invoke-RequiredVerifier 'verify-stage10-pdf-daily-annual.py' { python ./Scripts/verify-stage10-pdf-daily-annual.py }
+          Invoke-RequiredVerifier 'verify-stage11-invoice-products-preview.py' { python ./Scripts/verify-stage11-invoice-products-preview.py }
+          Invoke-RequiredVerifier 'verify-stage12-visual-design.py' { python ./Scripts/verify-stage12-visual-design.py }
+          Invoke-RequiredVerifier 'verify-stage13-pdf-android-parity.py' { python ./Scripts/verify-stage13-pdf-android-parity.py }
+          Invoke-RequiredVerifier 'verify-stage14-settings-sidebar-latest-invoices.py' { python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py }
+          Invoke-RequiredVerifier 'verify-stage15-financial-display-redesign.py' { python ./Scripts/verify-stage15-financial-display-redesign.py }
+          Invoke-RequiredVerifier 'verify-stage16-android-v1377-parity.py' { python ./Scripts/verify-stage16-android-v1377-parity.py }
+          Invoke-RequiredVerifier 'verify-stage17-product-cost-quantity-android-v1377.py' { python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py }
+          Invoke-RequiredVerifier 'verify-stage18-settings-permissions-navigation.py' { python ./Scripts/verify-stage18-settings-permissions-navigation.py }
+          Invoke-RequiredVerifier 'verify-stage19-text-pdf.py' { python ./Scripts/verify-stage19-text-pdf.py }
+          Invoke-RequiredVerifier 'verify-stage6-ui.py' { python ./Scripts/verify-stage6-ui.py }
+          Invoke-RequiredVerifier 'verify-stage7-data-ui.py' { python ./Scripts/verify-stage7-data-ui.py }
+          Invoke-RequiredVerifier 'verify-stage8-home-journal-pdf.py' { python ./Scripts/verify-stage8-home-journal-pdf.py }
+          Invoke-RequiredVerifier 'verify-stage9-accounts-parity.py' { python ./Scripts/verify-stage9-accounts-parity.py }
+          Invoke-RequiredVerifier 'verify-windows-frp-statistics-fixes.py' { python ./Scripts/verify-windows-frp-statistics-fixes.py }
+          if ($script:verifierFailures.Count -gt 0) {
+            $script:verifierFailures | ForEach-Object { Write-Host ("::error::" + $_) }
+            throw ("Verifier suite failed: " + ($script:verifierFailures -join ', '))
           }
-          Write-Host "Verifier sweep finished."
-          # غلاف pwsh في GitHub Actions ينهي الخطوة بـ exit $LASTEXITCODE، وآخر أمر
-          # شُغّل قد يكون تحققاً معلوماتياً فاشلاً؛ نصفّر الرمز بعد أن تجاوزنا كل الفحوص.
-          $global:LASTEXITCODE = 0
-          exit 0
+          Write-Host "PASS: all required verifier scripts passed exactly once."
 
       - name: Restore NuGet packages
         shell: pwsh
@@ -211,6 +134,32 @@ jobs:
             Write-Host "::error::Build failed with exit code $code"
             exit $code
           }
+
+      - name: Set and verify LARGEADDRESSAWARE on the x86 executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = '.\bin\Release\x86\Rashidi.Accountant.Windows.exe'
+          if (!(Test-Path $exe)) { throw "Missing executable for LARGEADDRESSAWARE: $exe" }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw 'vswhere.exe was not found; cannot locate editbin.exe.' }
+          $vsPath = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($vsPath)) { throw 'Visual C++ build tools are not installed; editbin.exe is required.' }
+          $editbin = Get-ChildItem -Path (Join-Path $vsPath 'VC\Tools\MSVC') -Filter 'editbin.exe' -File -Recurse |
+            Where-Object { $_.FullName -match '\\Hostx64\\x86\\editbin\.exe$' } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$editbin) { throw 'x86-targeting editbin.exe was not found.' }
+          & $editbin.FullName /LARGEADDRESSAWARE $exe
+          if ($LASTEXITCODE -ne 0) { throw "editbin.exe failed with exit code $LASTEXITCODE" }
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          if ($bytes.Length -lt 0x40) { throw 'Executable is too short to contain a valid DOS header.' }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ($peOffset -lt 0x40 -or $peOffset -gt ($bytes.Length - 24)) { throw 'Executable PE header offset is out of bounds.' }
+          if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { throw 'Executable PE signature is invalid.' }
+          $characteristicsOffset = $peOffset + 4 + 18
+          $characteristics = [BitConverter]::ToUInt16($bytes, $characteristicsOffset)
+          if (($characteristics -band 0x0020) -eq 0) { throw 'IMAGE_FILE_LARGE_ADDRESS_AWARE (0x0020) is not set.' }
+          Write-Host ('PASS: LARGEADDRESSAWARE verified; Characteristics=0x{0:X4}' -f $characteristics)
 
       - name: Upload build log
         if: always()
@@ -263,6 +212,7 @@ jobs:
               if ($reader.ReadUInt16() -ne 0x5A4D) { throw "Invalid PE/DOS header: $path" }
               $stream.Position = 0x3C
               $peOffset = $reader.ReadInt32()
+              if ($peOffset -lt 0x40 -or $peOffset -gt ($stream.Length - 6)) { throw "Invalid PE offset: $path" }
               $stream.Position = $peOffset
               if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $path" }
               return $reader.ReadUInt16()
@@ -336,6 +286,8 @@ jobs:
           $sourceArchive = Join-Path $downloadRoot 'testdisk-7.2-source.tar.bz2'
           Invoke-WebRequest -Uri 'https://www.cgsecurity.org/testdisk-7.2.tar.bz2' -OutFile $sourceArchive -UseBasicParsing
           if (!(Test-Path $sourceArchive) -or (Get-Item $sourceArchive).Length -lt 100000) { throw 'The official TestDisk 7.2 corresponding source archive is missing or unexpectedly small.' }
+          $sourceSha256 = (Get-FileHash -LiteralPath $sourceArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sourceSha256 -ne 'f8343be20cb4001c5d91a2e3bcd918398f00ae6d8310894a5a9f2feb813c283f') { throw ('TestDisk 7.2 source SHA-256 mismatch: ' + $sourceSha256) }
           Copy-Item -LiteralPath $sourceArchive -Destination (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2') -Force
           if (!(Test-Path (Join-Path $recoveryTarget 'testdisk-7.2-source.tar.bz2'))) { throw 'Could not stage the PhotoRec/TestDisk GPL source archive.' }
           Write-Host ('Bundled Android Platform-Tools 33.0.3 x86 with app-local UCRT: ' + (Join-Path $platformTarget 'adb.exe'))
@@ -365,34 +317,52 @@ jobs:
             } finally { $stream.Dispose() }
           }
 
-          # scrcpy 1.17 is pinned as requested. This is an optional archived release;
-          # if its old Windows asset is unavailable, the build continues without it.
+          # scrcpy 1.17 is pinned as requested. Verify the upstream checksum before staging.
           try {
             $zip = Join-Path $optionalRoot 'scrcpy-win32-v1.17.zip'
-            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/scrcpy-win32-v1.17.zip' -OutFile $zip -UseBasicParsing
+            $checksumFile = Join-Path $optionalRoot 'scrcpy-v1.17-SHA256SUMS.txt'
             $extract = Join-Path $optionalRoot 'scrcpy'
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/SHA256SUMS.txt' -OutFile $checksumFile -UseBasicParsing -TimeoutSec 45
+            $checksumLine = Get-Content -LiteralPath $checksumFile | Where-Object { $_ -match 'scrcpy-win32-v1\.17\.zip' } | Select-Object -First 1
+            if (!$checksumLine -or $checksumLine -notmatch '^\s*([0-9a-fA-F]{64})\s+\*?scrcpy-win32-v1\.17\.zip\s*$') {
+              throw 'Official scrcpy SHA-256 entry is missing or malformed; the binary will not be staged.'
+            }
+            $expectedScrcpySha256 = $Matches[1].ToLowerInvariant()
+            Invoke-WebRequest -Uri 'https://github.com/Genymobile/scrcpy/releases/download/v1.17/scrcpy-win32-v1.17.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
+            $actualScrcpySha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualScrcpySha256 -ne $expectedScrcpySha256) { throw ('scrcpy SHA-256 mismatch; expected ' + $expectedScrcpySha256 + ', got ' + $actualScrcpySha256) }
             Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
             $exe = Get-ChildItem -Path $extract -Filter 'scrcpy.exe' -File -Recurse | Select-Object -First 1
             if (!$exe -or (Get-PeMachine $exe.FullName) -ne 0x014c) { throw 'scrcpy executable is missing or not x86.' }
             Get-ChildItem -Path $exe.Directory.FullName -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force
-            Write-Host 'Optional scrcpy x86 staged.'
+            Write-Host 'Optional scrcpy x86 staged after upstream SHA-256 and PE-x86 verification.'
           } catch {
             Write-Warning ('Optional scrcpy was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
             Remove-Item -LiteralPath (Join-Path $toolsRoot 'Scrcpy') -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Scrcpy') | Out-Null
           }
 
-          # The official Windows-binaries project publishes release assets. Accept only
-          # an archive which actually contains all requested executables as PE x86.
+          # The Windows binaries are resolved from one pinned GitHub release. Only archives
+          # with a published GitHub SHA-256 digest and a complete x86 executable set are staged.
+          $LIBIMOBILEDEVICE_WINDOWS_TAG = 'v20261213-74585f8'
           try {
             $headers = @{ 'User-Agent' = 'RashidiAccountant-Windows-Build' }
-            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/latest' -Headers $headers -TimeoutSec 30
+            $release = Invoke-RestMethod -Uri ('https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/tags/' + $LIBIMOBILEDEVICE_WINDOWS_TAG) -Headers $headers -TimeoutSec 30
+            if ($release.tag_name -ne $LIBIMOBILEDEVICE_WINDOWS_TAG) { throw 'libimobiledevice release tag did not match the pinned version.' }
             $iosStaged = $false
             foreach ($asset in @($release.assets | Where-Object { $_.name -match '\.zip$' })) {
               $zip = Join-Path $optionalRoot ([IO.Path]::GetFileName($asset.name))
               $extract = Join-Path $optionalRoot ('ios-' + [Guid]::NewGuid().ToString('N'))
               try {
+                if ($asset.digest -notmatch '^sha256:([0-9a-fA-F]{64})$') {
+                  throw ('Missing upstream SHA-256 digest for libimobiledevice asset: ' + $asset.name)
+                }
+                $expectedIosSha256 = $Matches[1].ToLowerInvariant()
                 Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing -TimeoutSec 90
+                $actualIosSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualIosSha256 -ne $expectedIosSha256) {
+                  throw ('libimobiledevice SHA-256 mismatch for ' + $asset.name)
+                }
                 Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
                 $required = @('ideviceinfo.exe', 'idevicediagnostics.exe', 'idevicebackup2.exe')
                 $found = @{}
@@ -417,39 +387,25 @@ jobs:
                 Write-Warning ('Skipping libimobiledevice archive ' + $asset.name + ': ' + $_.Exception.Message)
                 Remove-Item -LiteralPath (Join-Path $toolsRoot 'iOS') -Recurse -Force -ErrorAction SilentlyContinue
                 New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'iOS') | Out-Null
+              } finally {
+                if (Test-Path $extract) { Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue }
               }
             }
-            if (!$iosStaged) { Write-Warning 'No official libimobiledevice x86 package containing the requested tools was available; continuing.' }
+            if (!$iosStaged) { Write-Warning 'No verified official libimobiledevice x86 package was available; continuing without iOS tools.' }
           } catch {
-            Write-Warning ('Optional libimobiledevice lookup/download failed; UI will show it as unavailable: ' + $_.Exception.Message)
+            Write-Warning ('Optional libimobiledevice lookup failed; UI will show it as unavailable: ' + $_.Exception.Message)
           }
 
-          # Heimdall Suite's official Windows x86 archive is linked by its project website.
-          # Flashing remains user-operated in Heimdall Frontend; the app does not auto-flash.
-          try {
-            $zip = Join-Path $optionalRoot 'heimdall-suite-1.4.0-win32.zip'
-            Invoke-WebRequest -Uri 'https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
-            $extract = Join-Path $optionalRoot 'heimdall'
-            Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
-            $cli = Get-ChildItem -Path $extract -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1
-            $gui = Get-ChildItem -Path $extract -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1
-            if (!$cli -or !$gui) { throw 'Heimdall CLI or frontend is missing.' }
-            if ((Get-PeMachine $cli.FullName) -ne 0x014c -or (Get-PeMachine $gui.FullName) -ne 0x014c) { throw 'Heimdall package is not x86.' }
-            Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Heimdall') -Recurse -Force
-            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall CLI was not copied into Tools.' }
-            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall frontend was not copied into Tools.' }
-            Write-Host 'Optional Heimdall x86 suite staged with adjacent runtime and driver files.'
-          } catch {
-            Write-Warning ('Optional Heimdall was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
-            Remove-Item -LiteralPath (Join-Path $toolsRoot 'Heimdall') -Recurse -Force -ErrorAction SilentlyContinue
-            New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Heimdall') | Out-Null
-          }
-
-          Remove-Item -LiteralPath $optionalRoot -Recurse -Force -ErrorAction SilentlyContinue
+          # Optional Heimdall 1.4.0 Win32 archive:
+          # https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip
+          # Upstream does not publish a verifiable SHA-256 for this legacy archive. Fail closed:
+          # do not download or bundle an unauthenticated executable set; the UI reports Heimdall unavailable.
+          Write-Warning 'Optional Heimdall 1.4.0 Win32 skipped: no trustworthy upstream SHA-256 is published.'
+                    Remove-Item -LiteralPath $optionalRoot -Recurse -Force -ErrorAction SilentlyContinue
 
       - name: Install Inno Setup
         shell: pwsh
-        run: choco install innosetup -y --no-progress
+        run: choco install innosetup --version=6.7.1 -y --no-progress
 
       - name: Build installer
         shell: pwsh
@@ -472,7 +428,6 @@ jobs:
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
-        continue-on-error: true
         with:
           name: Rashidi-Accountant-Windows-x86
           path: |
@@ -481,12 +436,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Publish GitHub Release on every successful build
-        if: success() && github.event_name != 'pull_request'
+  publish-release:
+    if: success() && github.event_name != 'pull_request'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Rashidi-Accountant-Windows-x86
+          path: artifacts
+
+      - name: Publish GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_REF -like 'refs/tags/*') {
             $releaseTag = $env:GITHUB_REF_NAME
           } else {
@@ -499,3 +467,4 @@ jobs:
           }
           gh release upload $releaseTag .\artifacts\Rashidi-Accountant-Setup-x86.exe .\artifacts\Rashidi-Accountant-Portable-x86.zip --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw "Failed to upload release assets to $releaseTag" }
+

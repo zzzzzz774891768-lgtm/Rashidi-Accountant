@@ -197,7 +197,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 var d = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(x, "date"));
                 return d.Length == 10 && String.CompareOrdinal(d, to) <= 0;
             }).ToList();
-            var allBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactionsToDate, false, invoicesToDate, store, store == null ? null : store["annualClosings"] as JArray);
+            var allBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactionsToDate, false, invoicesToDate, store, store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
             var periodTransactions = transactions.Where(x => InRange(S(x, "date"), from, to)).ToList();
             var operatingTransactions = periodTransactions.Where(x => S(x, "type") != "opening" && S(x, "type") != "opening_balance").ToList();
             var periodInvoices = invoices.Where(x => InRange(S(x, "date"), from, to)).ToList();
@@ -861,7 +861,7 @@ namespace Rashidi.Accountant.Windows.Domain
                         var transactionDate = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(x, "date"));
                         return transactionDate.Length == 10 && String.CompareOrdinal(transactionDate, asOfText) <= 0;
                     }).ToList();
-                    var debtBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, asOfTransactions, false, debtInvoices, store, store == null ? null : store["annualClosings"] as JArray);
+                    var debtBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, asOfTransactions, false, debtInvoices, store, store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
                     var validTransactions = transactions.Where(tx => !IsOpeningCarriedForward(tx, store))
                         .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal)
                         .ThenBy(x => S(x, "time"), StringComparer.Ordinal).ThenBy(x => D(x, "timestamp")).ToList();

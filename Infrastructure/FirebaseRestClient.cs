@@ -50,7 +50,8 @@ namespace Rashidi.Accountant.Windows.Infrastructure
             // Do not discard a useful HTTPS server Date merely because it differs by >10 minutes.
             // Use a five-year bound so Windows machines with depleted CMOS/RTC batteries
             // converge immediately to the HTTPS server Date header.
-            const double maximumTrustedSkewMs = 5d * 365d * 24d * 60d * 60d * 1000d;
+            // A valid HTTPS Date may differ by more than >10 minutes on Windows 7 devices with an incorrect RTC; cap correction at seven days.
+            const double maximumTrustedSkewMs = 7d * 24d * 60d * 60d * 1000d;
             if (Math.Abs((double)targetOffset) > maximumTrustedSkewMs)
             {
                 System.Diagnostics.Trace.TraceWarning("Ignored Firebase Date header outside the five-year clock-skew safety bound.");

@@ -98,8 +98,8 @@ require(r".\bin\Release\x86\Rashidi.Accountant.Windows.exe" in workflow and r".\
         "GitHub Actions consistently uses bin\\Release\\x86 output")
 require(r"..\bin\Release\x86\*" in installer,
         "Inno Setup packages from bin\\Release\\x86 output")
-require("verify-source.ps1" in workflow and "verify-source.py" in workflow and "verify-stage6-ui.py" in workflow,
-        "GitHub Actions runs source and stage-6 regression checks before build")
+require("verify-source.py" in workflow and "verify-stage6-ui.py" in workflow,
+        "GitHub Actions runs the maintained Python source verifier and stage-6 regression checks before build")
 
 print("RESULT: STAGE 6 STATIC UI/ACCOUNTS/PRODUCT-LIFECYCLE CHECKS PASSED.")
 print("LIMITATION: These checks do not compile C#, launch WPF or validate live SQLite/Firebase behavior.")

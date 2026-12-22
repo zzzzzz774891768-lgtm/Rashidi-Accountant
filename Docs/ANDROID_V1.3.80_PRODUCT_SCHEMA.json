@@ -1,0 +1,45 @@
+{
+  "source": "Rashidi Accountant Android V1.3.80 exact uploaded reference archive",
+  "archive": "rashidi-app-v1.3.80-bugfixes-and-logo-v20.zip",
+  "versionCode": 80,
+  "versionName": "1.3.80",
+  "roomVersion": 54,
+  "productFields": [
+    "id",
+    "code",
+    "barcode",
+    "name",
+    "category",
+    "unit",
+    "purchasePrice",
+    "salePrice",
+    "lastPurchasePrice",
+    "avgCost",
+    "minStock",
+    "openingQty",
+    "currentQty",
+    "warehouseQty",
+    "supplierId",
+    "addedDate",
+    "description",
+    "isArchived",
+    "isDeleted",
+    "isComposite",
+    "compositeComponents",
+    "updatedAt"
+  ],
+  "warehouseFields": [
+    "id",
+    "name",
+    "location",
+    "isDefault",
+    "isDeleted",
+    "updatedAt"
+  ],
+  "compositeComponentFields": [
+    "productId",
+    "quantity"
+  ],
+  "hasWholesalePrice": false,
+  "compatibility": "wholesalePrice is not part of the v1.3.80 Room-v54 Product schema; a future v55 migration must be additive and backward-compatible."
+}

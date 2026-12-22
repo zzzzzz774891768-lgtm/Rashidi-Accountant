@@ -182,7 +182,7 @@ namespace Rashidi.Accountant.Windows.Views
             var transactions = workspaceSnapshot.Collections["transactions"]
                 .Where(t => !MoneyMath.B(t, "isDeleted") && (MoneyMath.B(accountSnapshot, "isArchived") || !MoneyMath.B(t, "isArchived")) &&
                     String.IsNullOrWhiteSpace((string)t["annualClosingId"]) && !MoneyMath.B(t, "openingBalanceAlreadyCarriedForward") &&
-                    !DoubleEntryAndBalanceEngine.IsOpeningBalanceAlreadyCarriedForward(t, storeSnapshot, annualClosings))
+                    !DoubleEntryAndBalanceEngine.IsOpeningBalanceAlreadyCarriedForward(t, storeSnapshot, annualClosings == null ? null : annualClosings.OfType<JObject>()))
                 .Where(t =>
                 {
                     var invoiceId = (string)t["invoiceId"] ?? "";
@@ -278,7 +278,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             resultRows.AddRange(visibleRows);
             var currentBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions,
-                MoneyMath.B(accountSnapshot, "isArchived"), invoices, storeSnapshot, annualClosings);
+                MoneyMath.B(accountSnapshot, "isArchived"), invoices, storeSnapshot, annualClosings == null ? null : annualClosings.OfType<JObject>());
             double fullBalance;
             if (!currentBalances.TryGetValue(id, out fullBalance)) fullBalance = running;
             var fullBalanceStatus = AccountBalanceStatus(accountSnapshot, fullBalance);

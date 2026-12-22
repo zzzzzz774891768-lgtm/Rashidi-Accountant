@@ -185,3 +185,4 @@
     <Copy SourceFiles="$(SQLiteInteropSource)" DestinationFolder="$(TargetDir)x86" SkipUnchangedFiles="true" Condition="Exists('$(SQLiteInteropSource)')" />
   </Target>
 </Project>
+

@@ -90,7 +90,11 @@ foreach ($name in @('ACC-REV-SALES','ACC-REV-RET','ACC-LIAB-TAX','ACC-COST-COGS'
 $localStore = Get-Content (Join-Path $root 'Infrastructure/LocalStore.cs') -Raw
 foreach ($name in @('room_wipe_epoch','roomWipeEpoch','RoomWipeEpoch','ApplyBatch','sync_outbox')) { if ($localStore -notmatch [regex]::Escape($name)) { throw "Local persistence/outbox invariant missing: $name" } }
 $sync = Get-Content (Join-Path $root 'Services/CloudSyncService.cs') -Raw
-if ($sync.IndexOf('CheckRemoteRevocationAsync(session, token)') -gt $sync.IndexOf('PushPendingAsync(session, token)')) { throw 'Revocation check must precede outbox upload.' }
+$syncNow = [regex]::Match($sync, '(?s)public async Task SyncNowAsync\(FirebaseSession session\).*?\n        private async Task PushPendingAsync')
+if (-not $syncNow.Success) { throw 'SyncNowAsync implementation could not be isolated for revocation-order verification.' }
+$revocationIndex = $syncNow.Value.IndexOf('CheckRemoteRevocationAsync(session, token)')
+$pushIndex = $syncNow.Value.IndexOf('PushPendingAsync(session, token, currentWipeEpoch, localKnownEpoch)')
+if ($revocationIndex -lt 0 -or $pushIndex -lt 0 -or $revocationIndex -gt $pushIndex) { throw 'Remote revocation check must precede pending outbox upload in SyncNowAsync.' }
 $workflow = Get-Content (Join-Path $root '.github/workflows/build-windows.yml') -Raw
 foreach ($required in @('main','master','workflow_dispatch','tags:','contents: write','retention-days: 1','gh release create','gh release upload','Rashidi-Accountant-Setup-x86.exe','Rashidi-Accountant-Portable-x86.zip')) { if ($workflow -notmatch [regex]::Escape($required)) { throw "Workflow requirement missing: $required" } }
 if ($workflow.Contains('continue-on-error: true') -or $workflow.Contains('Auto Unzip Phone Update') -or $workflow.Contains("Get-ChildItem -Filter '*.zip'")) { throw 'Required CI checks cannot be ignored and CI must not select/delete arbitrary ZIP files.' }
@@ -115,7 +119,8 @@ foreach ($token in @('EnsureDeviceAuthorizationAsync','IsSubUserAccessDenied','d
 $authXaml = Get-Content (Join-Path $root 'Views/AuthWindow.xaml') -Raw
 $authCode = Get-Content (Join-Path $root 'Views/AuthWindow.xaml.cs') -Raw
 foreach ($handler in @('LocalMode_Click','GmailSuffix_Click')) { if ($authXaml -notmatch $handler -or $authCode -notmatch ($handler + '\s*\(')) { throw "AuthWindow handler missing: $handler" } }
-if ($authCode -notmatch 'SaveProtectedSession\(null\)') { throw 'Local mode must clear a previous cached cloud session to allow explicit account switching.' }
+$localMode = [regex]::Match($authCode, '(?s)private void LocalMode_Click\([^)]*\)\s*\{(.*?)(?=\n\s*private\s+|\z)')
+if (-not $localMode.Success -or $localMode.Value.Contains('SaveProtectedSession(null)') -or $localMode.Value.IndexOf('PinLockWindow') -lt 0 -or $localMode.Value.IndexOf('new MainWindow') -lt $localMode.Value.IndexOf('PinLockWindow') -or $localMode.Value.IndexOf('EnsureDefaultStructures') -lt 0) { throw 'Local trial must preserve cloud credentials, initialize its independent store, and pass the PIN gate before opening the local window.' }
 $mainCode = Get-Content (Join-Path $root 'Views/MainWindow.xaml.cs') -Raw
 if ($mainCode -notmatch '_session\.IsLocal \|\| _sessions == null') { throw 'Local mode must reject cloud-only device management calls.' }
 if ($mainCode -notmatch '_syncHadWarning' -or $mainCode -notmatch 'syncErrorBanner\.Visibility = Visibility\.Visible') { throw 'Optional collection sync warnings must stay visible in the top sync banner.' }
@@ -123,7 +128,7 @@ if ($mainCode -notmatch 'NormalizeInvoiceKind\(JObject invoice\)' -or $mainCode 
 $accountsViewCode = Get-Content (Join-Path $root 'Views/Pages/AccountsView.xaml.cs') -Raw
 if ($accountsViewCode -notmatch 'AccountOpenRequested\?\.Invoke\(account\)' -or $accountsViewCode -notmatch 'DispatcherPriority\.Background') { throw 'Account row click must defer ledger navigation until the DataGrid selection event completes.' }
 $invoiceViewCode = Get-Content (Join-Path $root 'Views/Pages/InvoicesView.xaml.cs') -Raw
-if ($invoiceViewCode -notmatch 'gridRecords\.ItemsSource = _invoiceRows' -or $invoiceViewCode -notmatch 'gridRecords\.Items\.Refresh\(\)') { throw 'Invoice DataGrid must refresh its dedicated row source after save/filter/sync.' }
+if ($invoiceViewCode -notmatch 'gridRecords\.ItemsSource = null;' -or $invoiceViewCode -notmatch 'gridRecords\.ItemsSource = _invoiceRows;') { throw 'Invoice DataGrid must rebind its dedicated observable row source after save/filter/sync.' }
 $productViewCode = Get-Content (Join-Path $root 'Views/Pages/ProductsView.xaml.cs') -Raw
 if ($productViewCode -notmatch 'btnDeleteProduct\.IsEnabled = selected') { throw 'Product delete action must follow current selection state.' }
 if ($localStoreText -notmatch 'PRAGMA busy_timeout=60000' -or $localStoreText -notmatch 'currentJournalMode' -or $localStoreText -notmatch 'DatabaseLocks\.GetOrAdd') { throw 'SQLite lock prevention requires long busy timeout, per-file process lock, and one-time WAL initialization.' }
@@ -139,7 +144,7 @@ foreach ($token in @('!IsLoaded','_initializing','ACC-CASH-MAIN','ACC-CUST-CASH'
 $workspaceCode = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 foreach ($token in @('EnsureDefaultStructures','ACC-CASH-MAIN','ACC-CUST-CASH','WH-MAIN')) { if ($workspaceCode -notmatch [regex]::Escape($token)) { throw "Local/new-room structure setup missing: $token" } }
 foreach ($token in @('btnTabDashboard','btnTabAccounts','btnTabInvoices','btnTabStatistics','btnTabOperations','drawerLayer','SyncRetry_Click','invoiceSubTabs','StatisticsPanel')) { if ($mainXaml -notmatch [regex]::Escape($token)) { throw "Desktop navigation/sync shell missing: $token" } }
-foreach ($token in @('notificationsV16','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
+foreach ($token in @('notifications_outbox','notificationsReadState','auditLogs','dailyRepaymentSchedules','printingCopyRecordsV31','serviceOrders')) { if ($syncText -notmatch [regex]::Escape($token)) { throw "Optional pull collection missing: $token" } }
 
 $workspaceText = Get-Content (Join-Path $root 'Services/AccountingWorkspaceService.cs') -Raw
 if ($workspaceText -notmatch 'defaultWarehouse' -or $workspaceText -notmatch 'SaveAccountWithOpeningTransaction') { throw 'CS0136/default warehouse or atomic opening journal regression.' }

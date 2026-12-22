@@ -38,7 +38,7 @@ namespace Rashidi.Accountant.Windows.Views
             PreviewKeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape) { if (_saving) { e.Handled = true; return; } if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; Close(); }
-                if (e.Key == Key.Enter && !txtDetails.IsKeyboardFocused) { Save_Click(FindName("btnSave") ?? sender, new RoutedEventArgs()); e.Handled = true; }
+                if (e.Key == Key.Enter && !txtDetails.IsKeyboardFocused) { Save_Click(FindName("btnSave") ?? s, new RoutedEventArgs()); e.Handled = true; }
             };
         }
         private bool _saving;

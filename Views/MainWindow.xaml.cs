@@ -2144,7 +2144,11 @@ namespace Rashidi.Accountant.Windows.Views
             if (stats != null)
             {
                 stats.OpenReportsRequested += (s, e) => Navigate("reports");
-                stats.DateRangeChanged += (from, to) => SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات");
+                stats.DateRangeChanged += (from, to) =>
+                {
+                    SetWorkspaceDateRange(from, to);
+                    SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات");
+                };
             }
             var accountsView = page as AccountsView;
             if (accountsView != null)
@@ -2827,14 +2831,14 @@ namespace Rashidi.Accountant.Windows.Views
             var transactions = ReadObjects("transactions");
             var invoices = ReadObjects("invoices");
             var journal = ReadObjects("dailyJournalEntries");
-            var products = ReadObjects("products");
+            var products = ReadObjects("products").ToList();
             var store = ReadStore() ?? new JObject();
             var owner = _session != null && (!_session.IsSubUser || _session.IsOwner);
             var canAccounts = owner || HasAnyPermission("view_accounts", "manage_accounts");
             var canDaily = owner || HasAnyPermission("view_daily_journal", "manage_daily_journal");
             var canProducts = owner || HasAnyPermission("view_products", "manage_products");
             var accountBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
             var loggedRows = logged ?? new List<JObject>();
 
             Func<JObject, bool> isEffectivelyPaid = entry =>
@@ -3400,7 +3404,7 @@ namespace Rashidi.Accountant.Windows.Views
             token.ThrowIfCancellationRequested();
             var store = ReadStore() ?? new JObject();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store["annualClosings"] as JArray);
+                (store["annualClosings"] as JArray)?.OfType<JObject>());
             Func<string, double> sumCategory = cat => accounts.Where(a => a["category"]?.ToString() == cat && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"))
                 .Sum(a => { double v; return balances.TryGetValue(a["id"]?.ToString() ?? "", out v) ? v : 0d; });
             var periodLabel = statsFrom == statsTo ? statsFrom : statsFrom + " إلى " + statsTo;
@@ -3877,7 +3881,7 @@ namespace Rashidi.Accountant.Windows.Views
             Dictionary<string, double> balances = null;
             if (accountList != null) balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accountList, accountBalanceTransactions,
                 archivedAccountsMode, accountInvoices.Values, accountStoreSnapshot,
-                accountStoreSnapshot == null ? null : accountStoreSnapshot["annualClosings"] as JArray);
+                accountStoreSnapshot == null || !(accountStoreSnapshot["annualClosings"] is JArray) ? null : ((JArray)accountStoreSnapshot["annualClosings"]).OfType<JObject>());
             var transactionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var lastActivityByAccount = new Dictionary<string, long>(StringComparer.Ordinal);
             var customAccountCategoryNames = request.Collection == "accounts"
@@ -5048,6 +5052,13 @@ namespace Rashidi.Accountant.Windows.Views
         private void Filter_DateChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_syncingWorkspaceDates) return;
+            var activeStatistics = PageHost == null ? null : PageHost.Content as StatisticsView;
+            if (activeStatistics != null && _section == "statistics")
+            {
+                activeStatistics.SetDateRange(ParseWorkspaceDate(WorkspaceDateText(dpDateFrom)), ParseWorkspaceDate(WorkspaceDateText(dpDateTo)));
+                SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات حسب فترة شريط التاريخ");
+                return;
+            }
             if (_collection.Length > 0 && DataPanel.Visibility == Visibility.Visible) LoadRows();
         }
 

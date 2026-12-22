@@ -57,7 +57,7 @@ check('latest' in settings_test.lower(), 'Stage 14 regression verifier remains i
 ledger_cs = read('Views/AccountDetailWindow.xaml.cs')
 ledger_xaml = read('Views/AccountDetailWindow.xaml')
 pdf_service = read('Services/PdfExportService.cs')
-for token in ['Lahu = Format(Math.Max(0d, delta))', 'Alayh = Format(Math.Max(0d, -delta))', 'signedMovement < -0.005d', 'signedMovement > 0.005d']:
+for token in ['var lahuVal = invertColumns ? Math.Max(0d, -delta) : Math.Max(0d, delta);', 'var alayhVal = invertColumns ? Math.Max(0d, delta) : Math.Max(0d, -delta);', 'signedMovement < -0.005d', 'signedMovement > 0.005d']:
     check(token in ledger_cs, 'Account statement signed-balance behavior: ' + token)
 check('AccountBalanceStatus(accountSnapshot, fullBalance)' in ledger_cs or 'AccountBalanceStatus(_account, fullBalance)' in ledger_cs,
       'Account statement balance status uses the immutable account snapshot in the worker')
@@ -65,7 +65,7 @@ check('Lahu = "—", Alayh = "—"' in ledger_cs,
       'Opening and previous-balance rows have the new Lahu/Alayh bindings')
 check('Header="له"' in ledger_xaml and 'Header="عليه"' in ledger_xaml and '{Binding Lahu}' in ledger_xaml and '{Binding Alayh}' in ledger_xaml,
       'Account statement grid labels only له / عليه')
-check('"م", "التاريخ", "البيان / التفاصيل"' in pdf_service and 'isBankWalletStatement ? "لـه"' in pdf_service and 'isBankWalletStatement ? "عليـه"' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service,
+check('"م", "التاريخ", "البيان / التفاصيل"' in pdf_service and 'isBankWalletStatement ? "لـه (-)" : "لـه (+)"' in pdf_service and 'isBankWalletStatement ? "عليـه (+)" : "عليـه (-)"' in pdf_service and 'row.Lahu' in pdf_service and 'row.Alayh' in pdf_service,
       'Statement PDF follows Android six-column له / عليه layout for bank, wallet and other accounts')
 check('• له: ' in ledger_cs and '• عليه: ' in ledger_cs and 'إجمالي له:' in ledger_cs and 'إجمالي عليه:' in ledger_cs,
       'Statement summaries and WhatsApp message use له / عليه')

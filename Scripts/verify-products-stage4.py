@@ -34,7 +34,7 @@ for field in ['id', 'name', 'location', 'isDefault', 'isDeleted', 'updatedAt']:
     check('Android V1.3.77 Warehouse schema field ' + field, field in warehouse_fields)
 check('Android V1.3.77 CompositeComponent schema includes productId and quantity', {'productId', 'quantity'}.issubset(component_fields))
 check('Wholesale price is explicitly documented as a Windows-only extension, not an Android Product field', 'wholesalePrice' not in product_fields)
-check('Pinned Android V1.3.77 parity manifest is present and versioned', ('V1.3.77' in manifest.get('source', '') and 'CatalogsAndDefaults.kt' in manifest.get('source', '')))
+check('Pinned Android V1.3.77 historical parity manifest is present and versioned', ('V1.3.77' in manifest.get('source', '') and 'uploaded reference' in manifest.get('source', '')))
 
 # XAML well-formedness and expected product/editor controls.
 xaml_files = list(ROOT.rglob('*.xaml'))

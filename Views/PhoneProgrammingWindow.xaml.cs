@@ -263,7 +263,7 @@ namespace Rashidi.Accountant.Windows.Views
         private async void DisableSwipeLock_Click(object sender, RoutedEventArgs e)
         {
             await RunConfirmedAsync("إزالة شاشة السحب (لا يتجاوز PIN)",
-                "سيتصل البرنامج بالهاتف عبر ADB وينتظر حتى يظهر كجهاز مصرّح (اضغط «موافق» على نافذة «السماح بتصحيح USB» إن ظهرت)، ثم يوقظ الشاشة ويحاول إزاحة شاشة القفل وينفّذ أمر Android الرسمي (locksettings set-disabled true)، ثم يتحقق من الحالة الفعلية بأمر locksettings get-disabled ولا يعتبر العملية ناجحة إلا إذا أعاد الهاتف true. تنبيه صريح: هذا الأمر لا يزيل القفل الآمن (PIN أو النمط أو كلمة المرور) ولا يتجاوزه — إن كان الهاتف محمياً بقفل آمن فسينتهي التقرير برفض واضح. للعميل الذي نسي رمزه: الحلول الرسمية هي إدخال الرمز أو استرداد الحساب من الشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح كل البيانات وتزيل الرمز وحساب Google.",
+                "سيتصل البرنامج بالهاتف عبر ADB وينتظر حتى يظهر كجهاز مصرّح (اضغط «موافق» على نافذة «السماح بتصحيح USB» إن ظهرت)، ثم يوقظ الشاشة ويحاول إزاحة شاشة القفل وينفّذ أمر Android الرسمي (locksettings set-disabled true)، ثم يتحقق من الحالة الفعلية بأمر locksettings get-disabled ولا يعتبر العملية ناجحة إلا إذا أعاد الهاتف true. تنبيه صريح: هذا الأمر لا يزيل القفل الآمن (PIN أو النمط أو كلمة المرور) ولا يتجاوزه — إن كان الهاتف محمياً بقفل آمن فسينتهي التقرير برفض واضح. للعميل الذي نسي رمزه: الحلول الرسمية هي إدخال الرمز أو استرداد الحساب من الشركة المصنّعة، وإلا فإعادة ضبط المصنع (Fastboot) التي تمسح كل البيانات وقد تزيل قفل الشاشة المحلي، لكنها لا تضمن إزالة حماية FRP وقد يطلب Android حساب Google السابق بعد إعادة الضبط.",
                 token => _service.DisableSwipeLockscreenAsync(token, AppendOutput));
         }
 
@@ -460,14 +460,14 @@ namespace Rashidi.Accountant.Windows.Views
         private async void FactoryResetFastboot_Click(object sender, RoutedEventArgs e)
         {
             await RunConfirmedAsync("التحقق من جهاز Fastboot قبل إعادة ضبط المصنع",
-                "إعادة ضبط المصنع تمسح جميع بيانات الهاتف: الصور، جهات الاتصال، التطبيقات، الرسائل، والرمز/النمط/كلمة المرور وحساب Google. لا يمكن التراجع. سيبدأ البرنامج بفحص جهاز Fastboot وقراءة الرقم التسلسلي ثم يطلب تأكيدين إضافيين.",
+                "إعادة ضبط المصنع تمسح بيانات المستخدم مثل الصور وجهات الاتصال والتطبيقات والرسائل وإعدادات قفل الشاشة المحلية. لا تضمن إزالة حماية FRP، وقد يطلب Android حساب Google السابق بعد إعادة الضبط. لا يمكن التراجع. سيبدأ البرنامج بفحص جهاز Fastboot وقراءة الرقم التسلسلي ثم يطلب تأكيدين إضافيين.",
                 async token =>
                 {
                     var detected = await _service.ReadFastbootDetailsAsync(token, AppendOutput);
                     if (!detected.Success) return detected;
                     AppendOutput("تم اكتشاف الجهاز المراد إعادة ضبطه:\n" + detected.Output);
                     var first = MessageBox.Show(this,
-                        "التأكيد الأول لإعادة ضبط المصنع:\n" + detected.Output + "\n\nسيتم مسح userdata وcache نهائياً وسيعود الهاتف كأنه جديد ويُزال رمز القفل. هل تريد المتابعة إلى التأكيد النهائي؟",
+                        "التأكيد الأول لإعادة ضبط المصنع:\n" + detected.Output + "\n\nسيتم مسح userdata وcache نهائياً. قد يُزال قفل الشاشة المحلي، لكن قد تبقى حماية FRP ويُطلب حساب Google السابق عند الإعداد. هل تريد المتابعة إلى التأكيد النهائي؟",
                         "تحذير إعادة ضبط المصنع", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                     if (first != MessageBoxResult.Yes) return PhoneToolResult.Cancelled("أُلغيت إعادة الضبط بعد التأكيد الأول.");
                     var second = MessageBox.Show(this, "هل أنت متأكد من المتابعة الآن وإعادة ضبط الجهاز ذي الرقم " + detected.DeviceSerial + "؟", "التأكيد النهائي", MessageBoxButton.YesNo, MessageBoxImage.Stop);
@@ -480,7 +480,7 @@ namespace Rashidi.Accountant.Windows.Views
         private async void FactoryResetAdb_Click(object sender, RoutedEventArgs e)
         {
             await RunConfirmedAsync("إعادة ضبط المصنع عبر ADB",
-                "إعادة ضبط المصنع تمسح جميع بيانات الهاتف وتزيل الرمز والنمط وكلمة المرور. الطريقة الثانية تعمل إذا كان الهاتف يسمح بتصحيح USB مصرّحاً. إن رفض الهاتف الأمر استخدم «إعادة ضبط المصنع (Fastboot)».",
+                "إعادة ضبط المصنع تمسح بيانات المستخدم وإعدادات قفل الشاشة المحلية. لا تضمن إزالة حماية FRP، وقد يطلب Android حساب Google السابق بعد إعادة الضبط. الطريقة الثانية تعمل إذا كان الهاتف يسمح بتصحيح USB مصرّحاً. إن رفض الهاتف الأمر استخدم «إعادة ضبط المصنع (Fastboot)».",
                 token => _service.FactoryResetAdbAsync(token, AppendOutput));
         }
 

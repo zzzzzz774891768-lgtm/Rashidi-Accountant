@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Rashidi.Accountant.Windows.Models;
 using Newtonsoft.Json.Linq;
 
 namespace Rashidi.Accountant.Windows.Domain
@@ -179,8 +180,8 @@ namespace Rashidi.Accountant.Windows.Domain
             var closingAccounts = AccountsAtCutoff(accounts, dateTo);
             var txToDate = Active(transactions).Where(x => { var d = NormalizeDate(S(x, "date")); return IsUnclosed(x) && d.Length == 10 && String.CompareOrdinal(d, dateTo) <= 0; }).ToList();
             var txBefore = txToDate.Where(x => { var d = NormalizeDate(S(x, "date")); return d.Length == 10 && String.CompareOrdinal(d, dateFrom) < 0; }).ToList();
-            result.OpeningBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(openingAccounts, txBefore, false, invoices, store, annualClosings);
-            result.ClosingBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(closingAccounts, txToDate, false, invoices, store, annualClosings);
+            result.OpeningBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(openingAccounts, txBefore, false, (invoices ?? new JArray()).OfType<JObject>(), store, (annualClosings ?? new JArray()).OfType<JObject>());
+            result.ClosingBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(closingAccounts, txToDate, false, (invoices ?? new JArray()).OfType<JObject>(), store, (annualClosings ?? new JArray()).OfType<JObject>());
             var carryAccounts = closingAccounts.ToList();
             result.CashboxBalance = SumCategory(carryAccounts, result.ClosingBalances, "cashbox");
             result.BankBalance = SumCategory(carryAccounts, result.ClosingBalances, "bank");
