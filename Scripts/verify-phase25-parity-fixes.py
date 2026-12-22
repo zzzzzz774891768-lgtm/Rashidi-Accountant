@@ -48,7 +48,8 @@ sa_win = read("Views/StockAdjustmentWindow.xaml.cs")
 # Config / CI / Security
 check("FirebaseConfig wraps JSON parse error cleanly", "catch (JsonException" in fb_cfg and "InvalidOperationException" in fb_cfg)
 check("csproj conditionally copies firebase.local.json", "Configuration\\firebase.local.json" in csproj and "Exists(" in csproj)
-check("CI stages Firebase API key & verifies SHA-256", "RASHIDI_FIREBASE_API_KEY" in wf and "Assert-Sha256" in wf and "LIBIMOBILEDEVICE_WINDOWS_TAG" in wf)
+check("Firebase API key remains runtime-only and is not injected into CI artifacts", "RASHIDI_FIREBASE_API_KEY" in fb_cfg and "firebase.local.json" in fb_cfg and "RASHIDI_FIREBASE_API_KEY" not in wf and "firebase.local.json" not in wf)
+check("CI pins and verifies the Windows x86 platform-tools and recovery downloads", "platformSha256" in wf and "recoverySha256" in wf and "1e59afd40a74c5c0eab0a9fad3f0faf8a674267106e0b19921be9f67081808c2" in wf and "0718a4529611e5f8b6d5fcb873279d23a0b212b18bcf72291f3b47351bfc7126" in wf)
 check("AiProviderService safely extracts string/object/raw error", "ExtractErrorMessage(" in ai)
 check("ErrorReporter.Sanitize redacts secrets and is used in App.xaml.cs", "public static string Sanitize(" in err and "ErrorReporter.Sanitize(" in app)
 
