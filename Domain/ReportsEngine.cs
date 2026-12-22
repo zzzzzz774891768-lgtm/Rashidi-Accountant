@@ -861,7 +861,7 @@ namespace Rashidi.Accountant.Windows.Domain
                         var transactionDate = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(x, "date"));
                         return transactionDate.Length == 10 && String.CompareOrdinal(transactionDate, asOfText) <= 0;
                     }).ToList();
-                    var debtBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, asOfTransactions, false, debtInvoices, store, store == null ? null : store["annualClosings"] as JArray);
+                    var debtBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, asOfTransactions, false, debtInvoices, store, store == null || !(store["annualClosings"] is JArray) ? null : ((JArray)store["annualClosings"]).OfType<JObject>());
                     var validTransactions = transactions.Where(tx => !IsOpeningCarriedForward(tx, store))
                         .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal)
                         .ThenBy(x => S(x, "time"), StringComparer.Ordinal).ThenBy(x => D(x, "timestamp")).ToList();
