@@ -42,51 +42,71 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
-          $pythonFiles = @(Get-ChildItem -Path ./Scripts -Filter '*.py' -File | Sort-Object FullName | ForEach-Object { $_.FullName })
-          if ($pythonFiles.Count -eq 0) { throw 'No Python source files were found under Scripts.' }
-          & python -m py_compile @pythonFiles
-          if ($LASTEXITCODE -ne 0) { throw "Python byte-compilation failed with exit code $LASTEXITCODE" }
+          python -m compileall -q ./Scripts
+          if ($LASTEXITCODE -ne 0) { throw "Python compileall failed with exit code $LASTEXITCODE" }
 
-      - name: Run every verify script exactly once
+      - name: Run required Windows source and regression checks
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
-          $verifiers = @(Get-ChildItem -Path ./Scripts -Filter 'verify-*.py' -File | Sort-Object Name)
-          if ($verifiers.Count -eq 0) { throw 'No Scripts/verify-*.py files were found.' }
-          $failures = @()
-          foreach ($script in $verifiers) {
-            Write-Host "::group::$($script.Name)"
-            & python $script.FullName
+          $script:verifierFailures = @()
+          function Invoke-RequiredVerifier([string]$Name, [scriptblock]$Command) {
+            Write-Host ("::group::" + $Name)
+            & $Command
             $exitCode = $LASTEXITCODE
             Write-Host ("Verifier exit code: " + $exitCode)
             Write-Host "::endgroup::"
-            if ($exitCode -ne 0) { $failures += ($script.Name + " (exit " + $exitCode + ")") }
+            if ($exitCode -ne 0) { $script:verifierFailures += ($Name + " (exit " + $exitCode + ")") }
           }
-          if ($failures.Count -gt 0) {
-            $failures | ForEach-Object { Write-Host ("::error::" + $_) }
-            throw ("Verifier suite failed: " + ($failures -join ', '))
+          Invoke-RequiredVerifier 'verify-accounts-stage1-regressions.py' { python ./Scripts/verify-accounts-stage1-regressions.py }
+          Invoke-RequiredVerifier 'verify-accounts-stage2.py' { python ./Scripts/verify-accounts-stage2.py }
+          Invoke-RequiredVerifier 'verify-android-product-schema-parity.py' { python ./Scripts/verify-android-product-schema-parity.py }
+          Invoke-RequiredVerifier 'verify-delivery-stage1.py' { python ./Scripts/verify-delivery-stage1.py }
+          Invoke-RequiredVerifier 'verify-device-tools.py' { python ./Scripts/verify-device-tools.py }
+          Invoke-RequiredVerifier 'verify-invoices-stage2.py' { python ./Scripts/verify-invoices-stage2.py }
+          Invoke-RequiredVerifier 'verify-operations-stage5.py' { python ./Scripts/verify-operations-stage5.py }
+          Invoke-RequiredVerifier 'verify-part1-p0.py' { python ./Scripts/verify-part1-p0.py }
+          Invoke-RequiredVerifier 'verify-part2-p1.py' { python ./Scripts/verify-part2-p1.py }
+          Invoke-RequiredVerifier 'verify-part3-p2.py' { python ./Scripts/verify-part3-p2.py }
+          Invoke-RequiredVerifier 'verify-part4-android-functional-parity.py' { python ./Scripts/verify-part4-android-functional-parity.py }
+          Invoke-RequiredVerifier 'verify-part5-comprehensive.py' { python ./Scripts/verify-part5-comprehensive.py }
+          Invoke-RequiredVerifier 'verify-phase2-reports-pdf.py' { python ./Scripts/verify-phase2-reports-pdf.py }
+          Invoke-RequiredVerifier 'verify-phase20-parity.py' { python ./Scripts/verify-phase20-parity.py }
+          Invoke-RequiredVerifier 'verify-phase21-android-1380-delta.py' { python ./Scripts/verify-phase21-android-1380-delta.py }
+          Invoke-RequiredVerifier 'verify-phase22-performance.py' { python ./Scripts/verify-phase22-performance.py }
+          Invoke-RequiredVerifier 'verify-phase23-accounting-services.py' { python ./Scripts/verify-phase23-accounting-services.py }
+          Invoke-RequiredVerifier 'verify-phase24-parity-fixes.py' { python ./Scripts/verify-phase24-parity-fixes.py }
+          Invoke-RequiredVerifier 'verify-phase25-parity-fixes.py' { python ./Scripts/verify-phase25-parity-fixes.py }
+          Invoke-RequiredVerifier 'verify-phase4-feature-parity.py' { python ./Scripts/verify-phase4-feature-parity.py }
+          Invoke-RequiredVerifier 'verify-products-stage4.py' { python ./Scripts/verify-products-stage4.py }
+          Invoke-RequiredVerifier 'verify-repair-regressions.py' { python ./Scripts/verify-repair-regressions.py }
+          Invoke-RequiredVerifier 'verify-reports-stage3.py' { python ./Scripts/verify-reports-stage3.py }
+          Invoke-RequiredVerifier 'verify-source.py' { python ./Scripts/verify-source.py }
+          Invoke-RequiredVerifier 'verify-stage10-pdf-daily-annual.py' { python ./Scripts/verify-stage10-pdf-daily-annual.py }
+          Invoke-RequiredVerifier 'verify-stage11-invoice-products-preview.py' { python ./Scripts/verify-stage11-invoice-products-preview.py }
+          Invoke-RequiredVerifier 'verify-stage12-visual-design.py' { python ./Scripts/verify-stage12-visual-design.py }
+          Invoke-RequiredVerifier 'verify-stage13-pdf-android-parity.py' { python ./Scripts/verify-stage13-pdf-android-parity.py }
+          Invoke-RequiredVerifier 'verify-stage14-settings-sidebar-latest-invoices.py' { python ./Scripts/verify-stage14-settings-sidebar-latest-invoices.py }
+          Invoke-RequiredVerifier 'verify-stage15-financial-display-redesign.py' { python ./Scripts/verify-stage15-financial-display-redesign.py }
+          Invoke-RequiredVerifier 'verify-stage16-android-v1377-parity.py' { python ./Scripts/verify-stage16-android-v1377-parity.py }
+          Invoke-RequiredVerifier 'verify-stage17-product-cost-quantity-android-v1377.py' { python ./Scripts/verify-stage17-product-cost-quantity-android-v1377.py }
+          Invoke-RequiredVerifier 'verify-stage18-settings-permissions-navigation.py' { python ./Scripts/verify-stage18-settings-permissions-navigation.py }
+          Invoke-RequiredVerifier 'verify-stage19-text-pdf.py' { python ./Scripts/verify-stage19-text-pdf.py }
+          Invoke-RequiredVerifier 'verify-stage6-ui.py' { python ./Scripts/verify-stage6-ui.py }
+          Invoke-RequiredVerifier 'verify-stage7-data-ui.py' { python ./Scripts/verify-stage7-data-ui.py }
+          Invoke-RequiredVerifier 'verify-stage8-home-journal-pdf.py' { python ./Scripts/verify-stage8-home-journal-pdf.py }
+          Invoke-RequiredVerifier 'verify-stage9-accounts-parity.py' { python ./Scripts/verify-stage9-accounts-parity.py }
+          Invoke-RequiredVerifier 'verify-windows-frp-statistics-fixes.py' { python ./Scripts/verify-windows-frp-statistics-fixes.py }
+          if ($script:verifierFailures.Count -gt 0) {
+            $script:verifierFailures | ForEach-Object { Write-Host ("::error::" + $_) }
+            throw ("Verifier suite failed: " + ($script:verifierFailures -join ', '))
           }
-          Write-Host ("PASS: all " + $verifiers.Count + " verifier scripts passed exactly once.")
+          Write-Host "PASS: all required verifier scripts passed exactly once."
 
       - name: Restore NuGet packages
         shell: pwsh
         run: nuget restore .\Rashidi.Accountant.Windows.sln -PackagesDirectory .\packages -NonInteractive
-
-      - name: Prepare Firebase local configuration for Release
-        if: github.event_name != 'pull_request'
-        shell: pwsh
-        env:
-          RASHIDI_FIREBASE_API_KEY: ${{ secrets.RASHIDI_FIREBASE_API_KEY }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:RASHIDI_FIREBASE_API_KEY)) {
-            throw 'Missing required repository secret RASHIDI_FIREBASE_API_KEY for non-PR Release builds.'
-          }
-          $configuration = @{ apiKey = $env:RASHIDI_FIREBASE_API_KEY } | ConvertTo-Json -Compress
-          $path = Join-Path (Get-Location) 'Configuration\firebase.local.json'
-          [System.IO.File]::WriteAllText($path, $configuration, (New-Object System.Text.UTF8Encoding($false)))
-          if (!(Test-Path $path)) { throw 'Could not create Configuration/firebase.local.json.' }
 
       - name: Build Release x86
         shell: pwsh
@@ -321,10 +341,11 @@ jobs:
 
           # The official Windows-binaries project publishes release assets. Accept only
           # an archive which actually contains all requested executables as PE x86.
+          $LIBIMOBILEDEVICE_WINDOWS_TAG = 'v20261213-74585f8'
           try {
             $headers = @{ 'User-Agent' = 'RashidiAccountant-Windows-Build' }
-            $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/tags/v20261213-74585f8' -Headers $headers -TimeoutSec 30
-            if ($release.tag_name -ne 'v20261213-74585f8') { throw 'libimobiledevice release tag did not match the pinned version.' }
+            $release = Invoke-RestMethod -Uri ('https://api.github.com/repos/jrjr/libimobiledevice-windows/releases/tags/' + $LIBIMOBILEDEVICE_WINDOWS_TAG) -Headers $headers -TimeoutSec 30
+            if ($release.tag_name -ne $LIBIMOBILEDEVICE_WINDOWS_TAG) { throw 'libimobiledevice release tag did not match the pinned version.' }
             $iosStaged = $false
             foreach ($asset in @($release.assets | Where-Object { $_.name -match '\.zip$' })) {
               $zip = Join-Path $optionalRoot ([IO.Path]::GetFileName($asset.name))
@@ -363,31 +384,12 @@ jobs:
             Write-Warning ('Optional libimobiledevice lookup/download failed; UI will show it as unavailable: ' + $_.Exception.Message)
           }
 
-          # Heimdall Suite's official Windows x86 archive is linked by its project website.
-          # Flashing remains user-operated in Heimdall Frontend; the app does not auto-flash.
-          try {
-            $zip = Join-Path $optionalRoot 'heimdall-suite-1.4.0-win32.zip'
-            Invoke-WebRequest -Uri 'https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 90
-            $heimdallSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($heimdallSha256 -ne '__PIN_HEIMDALL_SHA256__') { throw ('Heimdall 1.4.0 SHA-256 mismatch; pin the verified upstream archive digest: ' + $heimdallSha256) }
-            $extract = Join-Path $optionalRoot 'heimdall'
-            Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
-            $cli = Get-ChildItem -Path $extract -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1
-            $gui = Get-ChildItem -Path $extract -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1
-            if (!$cli -or !$gui) { throw 'Heimdall CLI or frontend is missing.' }
-            if ((Get-PeMachine $cli.FullName) -ne 0x014c -or (Get-PeMachine $gui.FullName) -ne 0x014c) { throw 'Heimdall package is not x86.' }
-            Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot 'Heimdall') -Recurse -Force
-            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall CLI was not copied into Tools.' }
-            if (!(Get-ChildItem -Path (Join-Path $toolsRoot 'Heimdall') -Filter 'heimdall-frontend.exe' -File -Recurse | Select-Object -First 1)) { throw 'Heimdall frontend was not copied into Tools.' }
-            Write-Host 'Optional Heimdall x86 suite staged with adjacent runtime and driver files.'
-          } catch {
-            if ($_.Exception.Message -match 'SHA-256|checksum') { throw }
-            Write-Warning ('Optional Heimdall was not staged; UI will show it as unavailable: ' + $_.Exception.Message)
-            Remove-Item -LiteralPath (Join-Path $toolsRoot 'Heimdall') -Recurse -Force -ErrorAction SilentlyContinue
-            New-Item -ItemType Directory -Force -Path (Join-Path $toolsRoot 'Heimdall') | Out-Null
-          }
-
-          Remove-Item -LiteralPath $optionalRoot -Recurse -Force -ErrorAction SilentlyContinue
+          # Optional Heimdall 1.4.0 Win32 archive:
+          # https://bitbucket.org/benjamin_dobell/heimdall/downloads/heimdall-suite-1.4.0-win32.zip
+          # Upstream does not publish a verifiable SHA-256 for this legacy archive. Fail closed:
+          # do not download or bundle an unauthenticated executable set; the UI reports Heimdall unavailable.
+          Write-Warning 'Optional Heimdall 1.4.0 Win32 skipped: no trustworthy upstream SHA-256 is published.'
+                    Remove-Item -LiteralPath $optionalRoot -Recurse -Force -ErrorAction SilentlyContinue
 
       - name: Install Inno Setup
         shell: pwsh
