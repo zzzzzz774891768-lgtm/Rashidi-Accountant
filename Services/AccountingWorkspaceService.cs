@@ -1645,7 +1645,7 @@ namespace Rashidi.Accountant.Windows.Services
                         !String.IsNullOrWhiteSpace((string)definition["linkedAccountId"]);
                     var oldValue = existingValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
                     var autoValue = autoValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
-                    var customAmount = linked ? MoneyMath.D(autoValue, "customAmount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "customAmount"));
+                    var customAmount = linked ? MoneyMath.D(autoValue, "amount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "amount"));
                     var subtract = effect == "subtract" || effect == "minus" || effect == "negative";
                     if (customAmount >= 0d)
                     {
