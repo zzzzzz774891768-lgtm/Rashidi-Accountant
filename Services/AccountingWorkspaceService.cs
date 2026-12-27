@@ -483,6 +483,12 @@ namespace Rashidi.Accountant.Windows.Services
                 ((string)x["notes"] ?? String.Empty).StartsWith(marker, StringComparison.Ordinal) &&
                 !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived")).ToList();
 
+            // مطابقة الأندرويد: إذا كانت فاتورة البيع السريع لليوم مقفلة أو مرتجعة تتوقف الإضافة.
+            var completedOrReturned = markedToday.Any(x => !String.Equals((string)x["status"] ?? "active", "active", StringComparison.Ordinal) ||
+                HasPositiveValues(x["returnedQuantities"]));
+            if (completedOrReturned)
+                throw new InvalidOperationException("الفاتورة الموحدة لليوم مُرتجعة أو مقفلة؛ أُوقف الإضافة حفاظاً على سلامة القيود.");
+
             var existing = markedToday.Where(x => String.Equals((string)x["status"] ?? "active", "active", StringComparison.Ordinal) &&
                 !HasPositiveValues(x["returnedQuantities"]) &&
                 String.Equals((string)x["paymentMethod"], "cash", StringComparison.Ordinal) &&

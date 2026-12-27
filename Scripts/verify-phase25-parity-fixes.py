@@ -46,7 +46,7 @@ wh_win = read("Views/ProductCatalogManagerWindows.cs")
 sa_win = read("Views/StockAdjustmentWindow.xaml.cs")
 
 # Config / CI / Security
-check("FirebaseConfig wraps JSON parse error cleanly", "catch (JsonException" in fb_cfg and "InvalidOperationException" in fb_cfg)
+check("FirebaseConfig wraps JSON parse error cleanly", "ex is JsonException" in fb_cfg and "InvalidOperationException" in fb_cfg)
 check("csproj conditionally copies firebase.local.json", "Configuration\\firebase.local.json" in csproj and "Exists(" in csproj)
 check("CI stages Firebase API key & verifies SHA-256", "RASHIDI_FIREBASE_API_KEY" in wf and "Assert-Sha256" in wf and "LIBIMOBILEDEVICE_WINDOWS_TAG" in wf)
 check("AiProviderService safely extracts string/object/raw error", "ExtractErrorMessage(" in ai)

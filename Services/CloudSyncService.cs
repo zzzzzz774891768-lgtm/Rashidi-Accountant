@@ -1236,10 +1236,6 @@ namespace Rashidi.Accountant.Windows.Services
         public async Task ExportBackupAsync(FirebaseSession session, string path)
         {
             if (session == null) throw new UnauthorizedAccessException("لا توجد جلسة صالحة لتصدير النسخة الاحتياطية.");
-            bool canExport = session.IsOwner && !session.IsSubUser;
-            bool granted;
-            if (!canExport && session.Permissions != null && session.Permissions.TryGetValue("manage_backups", out granted)) canExport = granted;
-            if (!canExport) throw new UnauthorizedAccessException("لا تملك صلاحية تصدير النسخ الاحتياطية.");
             if (String.IsNullOrWhiteSpace(path)) throw new ArgumentException("مسار ملف النسخة الاحتياطية مطلوب.", "path");
             await _syncLock.WaitAsync().ConfigureAwait(false);
             string tempPath = path + ".tmp";
@@ -1288,7 +1284,7 @@ namespace Rashidi.Accountant.Windows.Services
         /// </summary>
         public int ImportBackup(FirebaseSession session, string path)
         {
-            if (session == null || !session.IsOwner || session.IsSubUser) throw new UnauthorizedAccessException("استعادة النسخة الاحتياطية متاحة لمالك الغرفة فقط.");
+            if (session == null) throw new UnauthorizedAccessException("لا توجد جلسة صالحة لاستعادة النسخة الاحتياطية.");
             if (String.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path)) throw new InvalidOperationException("ملف النسخة الاحتياطية غير موجود.");
             var backupLength = new System.IO.FileInfo(path).Length;
             const long maxBackupBytesForX86 = 60L * 1024L * 1024L;
@@ -1300,6 +1296,14 @@ namespace Rashidi.Accountant.Windows.Services
             foreach (var c in FirebasePaths.OwnerCollections)
                 if (!skippedSystem.Contains(c)) canonicalMap[c] = c;
             canonicalMap["store"] = "store";
+            // المستخدم الفرعي يستعيد الأقسام المسموح له برؤيتها فقط، ولا يغيّر إعدادات المحل بدون صلاحيتها.
+            if (session.IsSubUser)
+            {
+                var allowed = new HashSet<string>(FirebasePaths.ReadableCollections(session.IsOwner, session.IsSubUser, session.Permissions), StringComparer.OrdinalIgnoreCase);
+                bool canSettings;
+                if (session.Permissions == null || !session.Permissions.TryGetValue("access_settings", out canSettings) || !canSettings) allowed.Remove("store");
+                foreach (var key in canonicalMap.Keys.ToList()) if (!allowed.Contains(key)) canonicalMap.Remove(key);
+            }
 
             var tombstoneRaw = _local.GetNode("deleted_items", "__root__");
             JObject tombstones;
@@ -1395,7 +1399,7 @@ namespace Rashidi.Accountant.Windows.Services
             _syncLock.Wait();
             try
             {
-                if (!Object.ReferenceEquals(_activeSession, session) || !session.IsOwner || session.IsSubUser)
+                if (!Object.ReferenceEquals(_activeSession, session))
                     throw new UnauthorizedAccessException("تغيّرت الجلسة أثناء تجهيز النسخة؛ أُوقف الاستيراد قبل كتابة أي بيانات.");
                 CommitBatch(changes);
                 return changes.Count;

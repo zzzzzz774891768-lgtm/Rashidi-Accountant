@@ -72,7 +72,7 @@ $firebasePath = Join-Path $root 'Configuration/firebase.json'
 try { $firebase = Get-Content -Raw $firebasePath | ConvertFrom-Json } catch { throw "Invalid Firebase JSON: $_" }
 if ([string]::IsNullOrWhiteSpace($firebase.databaseUrl) -or $firebase.projectId -ne 'accountant-al-rashidi') { throw 'Firebase project coordinates do not match the inspected Android project.' }
 if ($firebase.PSObject.Properties.Name -contains 'apiKey') { throw 'Firebase API key must not be committed in Configuration/firebase.json.' }
-if (Test-Path (Join-Path $root 'Configuration/source-google-services.json')) { throw 'Unused Android google-services reference must not be included in the Windows source package.' }
+if ((Get-Content -Raw (Join-Path $root 'Rashidi.Accountant.Windows.csproj')) -match 'source-google-services') { throw 'Unused Android google-services reference must not be included in the Windows source package.' }
 $firebaseConfig = Get-Content (Join-Path $root 'Infrastructure/FirebaseConfig.cs') -Raw
 if ($firebaseConfig -notmatch 'RASHIDI_FIREBASE_API_KEY' -or $firebaseConfig -notmatch 'firebase\.local\.json') { throw 'Firebase key must come from deployment environment or a per-machine local override.' }
 

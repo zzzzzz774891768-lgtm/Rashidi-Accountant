@@ -58,6 +58,8 @@ namespace Rashidi.Accountant.Windows.Models
             new PermissionDefinition("view_smart_recap", "عرض الملخص الذكي الأسبوعي والشهري", "لوحة التحكم والملخص"),
             new PermissionDefinition("manage_additional_balance", "إدارة الرصيد الإضافي في الإغلاق اليومي", "الإغلاق اليومي"),
             new PermissionDefinition("send_whatsapp", "إرسال الفواتير والكشوف والتنبيهات عبر واتساب", "التواصل والتنبيهات"),
+            new PermissionDefinition("access_whatsapp_settings", "الدخول إلى إعدادات واتساب", "التواصل والتنبيهات"),
+            new PermissionDefinition("edit_whatsapp_templates", "التحكم في كتابات وقوالب رسائل واتساب", "التواصل والتنبيهات"),
             new PermissionDefinition("view_notifications", "عرض قائمة الإشعارات والتنبيهات", "التواصل والتنبيهات"),
             new PermissionDefinition("manage_trash_archive", "الوصول إلى الأرشفة واستعادة المحذوفات", "النظام والنسخ الاحتياطي"),
             new PermissionDefinition("manage_backups", "تصدير واستيراد النسخ الاحتياطية JSON", "النظام والنسخ الاحتياطي"),

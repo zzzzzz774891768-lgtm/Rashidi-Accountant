@@ -98,7 +98,7 @@ check("P2-32 section 10: Process.Start handles are disposed", len(all_process_ca
 check("P2-33 section 10: Android shell text and Windows argv use nested quoting", 'adbCommand = "shell " + Quote(adbCommand.Substring(6));' in phone and 'ShellQuote(profile.Apn)' in phone and 'ShellQuote(profile.Name)' in phone and 'private static string ShellQuote(string value)' in phone)
 check("P2-34 section 3: daily service invoice ID prefix is counted", 'B(invoice, "isProgrammingAndPrintingDailyInvoiceV31") || S(invoice, "id").StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal)' in metrics and 'invoiceId.StartsWith("INV-PRG-DAILY-", StringComparison.Ordinal)' in metrics)
 check("P2-35 section 3: plural customers category is debit-side", 'String.Equals(category, "customers", StringComparison.OrdinalIgnoreCase)' in metrics)
-check("Extra-01 WH-MAIN fallback is used only when the old warehouse map is empty", 'oldMap.Properties().Count() == 0 && MoneyMath.D(existing, "currentQty") > 0.000001d' in workspace)
+check("Extra-01 WH-MAIN fallback is used only when the old warehouse map is empty", 'oldMap.Properties().Count() == 0 && Math.Abs(MoneyMath.D(existing, "currentQty")) > 0.000001d' in workspace)
 check("Extra-02 TLS verifier accepts SecurityProtocol assignment and |=", 'SecurityProtocol\\s*\\|?=' in source_ps)
 check("Extra-03 DeviceTools QuoteArgument preserves normal path backslashes", 'builder.Append(\'\\\\\', backslashes * 2 + 1)' in device and 'Replace("\\\\", "\\\\\\\\")' not in device)
 check("Extra-04 ErrorReporter isolates regex timeout and lazily loads local apiKey", 'catch (RegexMatchTimeoutException) { return input; }' in reporter and 'match.Groups["key"]' in reporter and 'new Lazy<string>(LoadLocalFirebaseApiKey, true)' in reporter)
@@ -112,7 +112,7 @@ network = read("Services/PhoneNetworkService.cs")
 clock = read("Infrastructure/FirebaseRestClient.cs")
 check("P2: network snapshot fails closed when airplane/data/Wi-Fi state cannot be read", all(token in network for token in ["!airplane.Success", "!data.Success", "!wifi.Success", "!registry.Success"]))
 check("P2: APN preferred-state failure is not confused with an empty successful response", "noPreferredApn" in network and "String.IsNullOrWhiteSpace(preferText) || (!prefer.Success && !noPreferredApn)" in network)
-check("P2: Firebase trusted clock accepts realistic Win7 skew above ten minutes but remains bounded", "maximumTrustedSkewMs = 7d * 24d * 60d * 60d * 1000d" in clock and ">10 minutes" in clock)
+check("P2: Firebase trusted clock accepts realistic Win7 skew above ten minutes but remains bounded", "maximumTrustedSkewMs = 5d * 365d * 24d * 60d * 60d * 1000d" in clock and ">10 minutes" in clock)
 
 failed = [label for label, passed in checks if not passed]
 

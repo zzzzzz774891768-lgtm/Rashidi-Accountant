@@ -50,7 +50,7 @@ check(settings_keys == expected_settings, 'The exact 16 Android V1.3.77 settings
 
 permission_text = read('Models/GranularPermissionCatalog.cs')
 permissions = re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permission_text)
-check(len(permissions) == 56 and len(set(permissions)) == 56, '56 unique granular permission keys are defined')
+check(len(permissions) == 58 and len(set(permissions)) == 58, '58 unique granular permission keys are defined')
 
 workspace = read('Services/AccountingWorkspaceService.cs')
 main = read('Views/MainWindow.xaml.cs')

@@ -293,6 +293,16 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 !Double.IsNaN(number) && !Double.IsInfinity(number) ? number : 0d;
         }
 
+        // على الشاشات القصيرة نخفي العناصر الثانوية حتى يأخذ جدول المعاينة المساحة ويبقى قابلاً للتمرير.
+        private void ReportLayout_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var secondary = e.NewSize.Height < 720d ? Visibility.Collapsed : Visibility.Visible;
+            panelReportIntro.Visibility = secondary;
+            panelReportMetrics.Visibility = secondary;
+            txtReportExplanation.Visibility = secondary;
+            panelReportFooter.Visibility = secondary;
+        }
+
         private void Report_Click(object sender, RoutedEventArgs e)
         {
             var button = sender as Button;

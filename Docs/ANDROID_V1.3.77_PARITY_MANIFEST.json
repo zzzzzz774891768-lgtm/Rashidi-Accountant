@@ -1,5 +1,5 @@
 {
-  "source": "Rashidi Accountant Android V1.3.77 uploaded reference",
+  "source": "Rashidi Accountant Android V1.3.80 (v24) - settingsCategories and permissions regenerated from CatalogsAndDefaults.kt; other sections carried from V1.3.77",
   "settingsCategories": [
     {
       "id": "account_profile",
@@ -48,7 +48,7 @@
       "icon": "🔔",
       "titleAr": "الإشعارات والتنبيهات",
       "titleEn": "Notifications & Alerts",
-      "ownerOnly": true
+      "ownerOnly": false
     },
     {
       "id": "whatsapp",
@@ -79,6 +79,13 @@
       "ownerOnly": true
     },
     {
+      "id": "devices",
+      "icon": "📱",
+      "titleAr": "الأجهزة المتصلة",
+      "titleEn": "Connected Devices",
+      "ownerOnly": false
+    },
+    {
       "id": "archive",
       "icon": "📦",
       "titleAr": "قسم الأرشفة واستعادة المحذوفات",
@@ -98,6 +105,13 @@
       "titleAr": "الملخص الذكي (الأسبوعي والشهري)",
       "titleEn": "Smart Recap (Weekly & Monthly)",
       "ownerOnly": true
+    },
+    {
+      "id": "app_updates",
+      "icon": "🔄",
+      "titleAr": "التحقق من وجود تحديثات",
+      "titleEn": "Check for Updates",
+      "ownerOnly": false
     },
     {
       "id": "developer",
@@ -238,14 +252,68 @@
     },
     {
       "id": "view_accounts",
-      "labelAr": "عرض قسم الحسابات والعملاء والموردين",
-      "labelEn": "View Accounts, Customers & Suppliers",
+      "labelAr": "عرض قسم الحسابات وأرصدة الأموال",
+      "labelEn": "View Accounts & Cash Balances",
       "groupAr": "الحسابات والعملاء"
     },
     {
       "id": "manage_accounts",
-      "labelAr": "إضافة/تعديل/حذف العملاء والموردين والحسابات",
-      "labelEn": "Manage Accounts, Customers & Suppliers",
+      "labelAr": "إدارة الحسابات (إضافة/تعديل/حذف)",
+      "labelEn": "Manage Accounts (Add/Edit/Delete)",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "view_customers",
+      "labelAr": "عرض قوائم عملاء الحساب",
+      "labelEn": "View Customer List",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "view_daily_customers",
+      "labelAr": "الدخول إلى العملاء اليوميين",
+      "labelEn": "Access Daily Customers",
+      "groupAr": "العملاء اليوميون"
+    },
+    {
+      "id": "add_daily_customers",
+      "labelAr": "إضافة معاملات ودفعات العملاء اليوميين",
+      "labelEn": "Add Daily Customer Entries & Payments",
+      "groupAr": "العملاء اليوميون"
+    },
+    {
+      "id": "edit_daily_customers",
+      "labelAr": "تعديل معاملات ودفعات العملاء اليوميين",
+      "labelEn": "Edit Daily Customer Entries & Payments",
+      "groupAr": "العملاء اليوميون"
+    },
+    {
+      "id": "delete_daily_customers",
+      "labelAr": "حذف معاملات ودفعات العملاء اليوميين",
+      "labelEn": "Delete Daily Customer Entries & Payments",
+      "groupAr": "العملاء اليوميون"
+    },
+    {
+      "id": "export_daily_customers_pdf",
+      "labelAr": "تصدير ومشاركة كشوف العملاء اليوميين PDF",
+      "labelEn": "Export Daily Customers PDF",
+      "groupAr": "العملاء اليوميون"
+    },
+    {
+      "id": "manage_customers",
+      "labelAr": "إضافة/تعديل/حذف العملاء",
+      "labelEn": "Add/Edit/Delete Customers",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "view_suppliers",
+      "labelAr": "عرض قوائم موردين الحساب",
+      "labelEn": "View Supplier List",
+      "groupAr": "الحسابات والعملاء"
+    },
+    {
+      "id": "manage_suppliers",
+      "labelAr": "إضافة/تعديل/حذف الموردين",
+      "labelEn": "Add/Edit/Delete Suppliers",
       "groupAr": "الحسابات والعملاء"
     },
     {
@@ -318,6 +386,12 @@
       "id": "view_capital_report",
       "labelAr": "عرض تقرير رأس المال والمركز المالي",
       "labelEn": "View Capital & Financial Position Report",
+      "groupAr": "التقارير والإحصائيات"
+    },
+    {
+      "id": "view_report_profit",
+      "labelAr": "إظهار الأرباح في التقارير",
+      "labelEn": "Show Profit Figures in Reports",
       "groupAr": "التقارير والإحصائيات"
     },
     {
@@ -421,6 +495,54 @@
       "labelAr": "تصدير واستيراد النسخ الاحتياطية JSON",
       "labelEn": "Export & Import JSON Backups",
       "groupAr": "النظام والنسخ الاحتياطي"
+    },
+    {
+      "id": "edit_invoice_prices",
+      "labelAr": "تعديل أسعار البيع يدوياً داخل الفاتورة",
+      "labelEn": "Edit Prices Manually in Invoices",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "apply_invoice_discount",
+      "labelAr": "إضافة خصم على الفواتير",
+      "labelEn": "Apply Invoice Discounts",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "sell_below_cost",
+      "labelAr": "السماح بالبيع بأقل من سعر التكلفة",
+      "labelEn": "Allow Selling Below Cost",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "change_invoice_number",
+      "labelAr": "تعديل رقم الفاتورة يدوياً",
+      "labelEn": "Edit Invoice Number Manually",
+      "groupAr": "المبيعات"
+    },
+    {
+      "id": "edit_daily_closing",
+      "labelAr": "تعديل الإغلاقات اليومية السابقة",
+      "labelEn": "Edit Previous Daily Closings",
+      "groupAr": "الإغلاق اليومي"
+    },
+    {
+      "id": "delete_daily_closing",
+      "labelAr": "حذف أو أرشفة الإغلاقات اليومية",
+      "labelEn": "Delete or Archive Daily Closings",
+      "groupAr": "الإغلاق اليومي"
+    },
+    {
+      "id": "access_whatsapp_settings",
+      "labelAr": "الدخول إلى إعدادات واتساب",
+      "labelEn": "Access WhatsApp Settings",
+      "groupAr": "التواصل والتنبيهات"
+    },
+    {
+      "id": "edit_whatsapp_templates",
+      "labelAr": "التحكم في كتابات وقوالب رسائل واتساب",
+      "labelEn": "Edit WhatsApp Message Texts & Templates",
+      "groupAr": "التواصل والتنبيهات"
     }
   ],
   "storeConfigFields": [

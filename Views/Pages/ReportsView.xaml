@@ -43,11 +43,11 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="4">
+    <Grid Margin="4" SizeChanged="ReportLayout_SizeChanged">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- Unified report workspace header and date toolbar -->
-        <Border Grid.Row="0" CornerRadius="16" Padding="18" Margin="0,0,0,11" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
+        <Border Grid.Row="0" CornerRadius="16" Padding="12" Margin="0,0,0,8" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#141C26" Offset="0"/><GradientStop Color="#26323F" Offset="1"/>
@@ -56,7 +56,7 @@
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <DockPanel Grid.Row="0" LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Left" Margin="0,0,20,0">
+                    <StackPanel x:Name="panelReportIntro" DockPanel.Dock="Left" Margin="0,0,20,0">
                         <TextBlock Text="مركز التقارير" FontSize="11" Foreground="{StaticResource AppAccentBrush}" FontWeight="Bold"/>
                         <TextBlock Text="التقارير المالية والمخزنية" FontSize="18" FontWeight="Bold" Foreground="White" Margin="0,3,0,0"/>
                         <TextBlock Text="استعراض وتحليل بيانات المنشأة مع تصفية الفترة والبحث والتصدير" Foreground="#B9C4D2" FontSize="11" Margin="0,5,0,0"/>
@@ -66,7 +66,7 @@
                         <Button Content="تحديث التقرير" Padding="16,7" Click="Run_Click" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59"/>
                     </WrapPanel>
                 </DockPanel>
-                <Border Grid.Row="1" Background="#1F2A36" CornerRadius="11" Padding="9" Margin="0,13,0,0" BorderBrush="#3A4756" BorderThickness="1">
+                <Border Grid.Row="1" Background="#1F2A36" CornerRadius="11" Padding="9" Margin="0,8,0,0" BorderBrush="#3A4756" BorderThickness="1">
                     <WrapPanel VerticalAlignment="Center">
                         <TextBlock Text="الفترة" Foreground="#E8E2D5" FontWeight="Bold" VerticalAlignment="Center" Margin="5,0,10,0"/>
                         <TextBlock Text="من" Foreground="#C9C1B2" VerticalAlignment="Center"/>
@@ -124,14 +124,14 @@
 
             <!-- Report output area fills the remaining workspace and scrolls independently -->
             <Grid Grid.Column="1">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="220"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Border Grid.Row="0" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="14" Margin="0,0,0,9">
                     <StackPanel>
                         <TextBlock x:Name="txtSelectedReport" Text="اختر أحد التقارير الثمانية عشر" FontSize="19" FontWeight="Bold" Foreground="#4A3708"/>
                         <TextBlock x:Name="txtReportExplanation" Text="اختر تقريرًا من القائمة لعرض بياناته المحلية." Foreground="#687C91" TextWrapping="Wrap" Margin="0,5,0,0" FontSize="12"/>
                     </StackPanel>
                 </Border>
-                <UniformGrid Grid.Row="1" Columns="4" Margin="-3,0,-3,8">
+                <UniformGrid x:Name="panelReportMetrics" Grid.Row="1" Columns="4" Margin="-3,0,-3,8">
                     <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="3">
                         <StackPanel><TextBlock x:Name="txtMetricLabel1" Text="عدد السجلات" Foreground="#6B7885" FontSize="10"/><TextBlock x:Name="txtMetricValue1" Text="—" FontSize="19" FontWeight="Bold" Foreground="#4A3708" Margin="0,4,0,0"/></StackPanel>
                     </Border>
@@ -172,7 +172,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </Border>
-                <Border Grid.Row="4" Background="#F7F1E4" BorderBrush="#D5E0EC" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,8,0,0">
+                <Border x:Name="panelReportFooter" Grid.Row="4" Background="#F7F1E4" BorderBrush="#D5E0EC" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,8,0,0">
                     <TextBlock x:Name="txtReportFooter" Text="ملخص النتائج" FontWeight="SemiBold" Foreground="#37536F" TextWrapping="Wrap"/>
                 </Border>
             </Grid>

@@ -591,7 +591,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             btnManageArchive.Visibility = _section == "archive" && _canManageTrashArchive ? Visibility.Visible : Visibility.Collapsed;
             btnManagePin.Visibility = _section == "security" ? Visibility.Visible : Visibility.Collapsed;
             btnBackup.Visibility = _section == "system" && (_isAdmin || _canManageBackups) ? Visibility.Visible : Visibility.Collapsed;
-            btnRestore.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            btnRestore.Visibility = _section == "system" && _canManageBackups ? Visibility.Visible : Visibility.Collapsed;
             if (btnSaveSection != null) btnSaveSection.IsEnabled = IsSectionAllowed(_section);
             btnRunDiagnostics.Visibility = _section == "developer" ? Visibility.Visible : Visibility.Collapsed;
             btnSystemTools.Visibility = _section == "system" && _isAdmin ? Visibility.Visible : Visibility.Collapsed;

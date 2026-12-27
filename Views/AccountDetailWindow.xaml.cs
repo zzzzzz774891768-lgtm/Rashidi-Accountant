@@ -352,7 +352,7 @@ namespace Rashidi.Accountant.Windows.Views
             var category = (string)_account["category"] ?? "";
             btnAccountInvoice.Visibility = category == "customer" || category == "customers" || category == "supplier" || category == "suppliers" ? Visibility.Visible : Visibility.Collapsed;
             btnAccountInvoice.IsEnabled = _createInvoice != null && !isArchived && ((category == "customer" || category == "customers") ? _session.Can("create_sales") : ((category == "supplier" || category == "suppliers") && _session.Can("create_purchases")));
-            btnVoucher.IsEnabled = CanAddTransactionForAccount(category);
+            btnVoucher.IsEnabled = CanAddTransactionForAccount(category, (string)_account["nature"]);
             btnManualJournal.IsEnabled = _session.Can("manage_accounts");
             btnEditAccount.IsEnabled = (_session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"))) && !isArchived;
             btnWhatsApp.IsEnabled = _session.Can("send_whatsapp") && (!String.IsNullOrWhiteSpace((string)_account["phone"]) || !String.IsNullOrWhiteSpace((string)_account["whatsapp"]));
@@ -494,7 +494,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var partyVoucher = partyAccount != null && lineCount == 2;
                 var canManualEdit = manual && lineCount == 2 && _session.Can("manage_accounts");
                 var canManualDelete = manual && _session.Can("manage_accounts");
-                var canPartyEdit = partyVoucher && CanAddTransactionForAccount((string)partyAccount["category"]);
+                var canPartyEdit = partyVoucher && CanAddTransactionForAccount((string)partyAccount["category"], (string)partyAccount["nature"]);
                 edit.IsEnabled = canManualEdit || canPartyEdit;
                 remove.IsEnabled = canManualDelete || canPartyEdit;
             };
@@ -556,7 +556,7 @@ namespace Rashidi.Accountant.Windows.Views
                 return;
             }
             if (isManual && !_session.Can("manage_accounts")) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف القيود."); return; }
-            if (isPartyVoucher && !CanAddTransactionForAccount((string)partyAccount["category"])) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف سند هذا الحساب."); return; }
+            if (isPartyVoucher && !CanAddTransactionForAccount((string)partyAccount["category"], (string)partyAccount["nature"])) { MessageBox.Show("لا تملك صلاحية تعديل أو حذف سند هذا الحساب."); return; }
             if (String.Equals(Convert.ToString(item.Tag), "edit", StringComparison.Ordinal))
             {
                 if (isManual && (transaction["lines"] as JArray ?? new JArray()).Count != 2)
@@ -673,19 +673,21 @@ namespace Rashidi.Accountant.Windows.Views
                 (account["active"] == null || MoneyMath.B(account, "active")) ? account : null;
         }
 
-        private bool CanAddTransactionForAccount(string category)
+        private bool CanAddTransactionForAccount(string category, string nature)
         {
             category = (category ?? String.Empty).Trim().ToLowerInvariant();
-            if (category == "cashbox" || category == "bank" || category == "wallet") return _session.Can("manage_cashboxes");
-            if (category == "capital" || category == "drawings") return _session.Can("view_capital_report") && _session.Can("manage_accounts");
+            // مطابقة الأندرويد (recordPartyLahuAlayhTransaction).
+            if (category == "cashbox" || category == "bank" || category == "wallet") return _session.Can("manage_cashboxes") && _session.Can("add_payments");
+            if (category == "capital" || category == "drawings" || category == "capital_drawings") return (_session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser)));
             if (category == "expense" || category == "daily_expense") return _session.Can("manage_expenses");
-            return _session.Can("add_payments") || _session.Can("manage_accounts");
+            if (category == "customer" || category == "customers" || category == "supplier" || category == "suppliers") return _session.Can("add_payments");
+            return (_session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser))) || (!String.Equals(nature, "credit", StringComparison.OrdinalIgnoreCase) && _session.Can("add_payments") && _session.Can("manage_accounts"));
         }
 
         private void Voucher_Click(object sender, RoutedEventArgs e)
         {
             var category = (string)_account["category"] ?? "";
-            if (!CanAddTransactionForAccount(category))
+            if (!CanAddTransactionForAccount(category, (string)_account["nature"]))
             { MessageBox.Show("لا تملك صلاحية تسجيل سند لهذا الحساب."); return; }
             try
             {

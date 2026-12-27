@@ -1142,7 +1142,7 @@ namespace Rashidi.Accountant.Windows.Views
                 case "notifications": return HasPermission("view_notifications");
                 case "account_profile": return _session != null;
                 case "syncNow": return _session != null && !_session.IsLocal;
-                case "settings": return _session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser) || HasAnyPermission("access_settings", "manage_trash_archive", "manage_backups", "view_notifications", "send_whatsapp"));
+                case "settings": return _session != null;
                 case "aiAssistant": return _session != null && (HasPermission("use_ai_assistant") || String.Equals(_aiHubMode, "info", StringComparison.Ordinal));
                 case "infoCenter": return _session != null;
                 case "teamChat": return _session != null && !_session.IsLocal;
@@ -1553,10 +1553,11 @@ namespace Rashidi.Accountant.Windows.Views
             var settings = PageHost.Content as SettingsView;
             if (settings != null)
                 settings.SetSectionPermissions(_session != null && (!_session.IsSubUser || _session.IsOwner),
-                    HasPermission("manage_trash_archive"), HasPermission("manage_backups"),
-                    _session != null && (!_session.IsSubUser || _session.IsOwner || HasAnyPermission("access_settings", "manage_trash_archive", "manage_backups", "send_whatsapp", "view_notifications")),
+                    HasPermission("manage_trash_archive"), _session != null, // النسخ الاحتياطي متاح لكل مستخدم مسجل
+
+                    _session != null,
                     _session != null && (!_session.IsSubUser || _session.IsOwner || HasPermission("access_settings")),
-                    HasPermission("send_whatsapp"), HasPermission("view_notifications"));
+                    HasAnyPermission("send_whatsapp", "access_whatsapp_settings", "edit_whatsapp_templates"), HasPermission("view_notifications"));
         }
 
         private void UpdateActionButtonsForCurrentSection()
@@ -2259,10 +2260,11 @@ namespace Rashidi.Accountant.Windows.Views
                 settings.SetLocalValue("smallScreenMode", _smallScreenMode ? "1" : "0");
                 SafeFireAndForget(LoadSettingsLookupsAsync(settings), "تحميل خيارات الصناديق والمخازن");
                 settings.SetSectionPermissions(_session != null && (!_session.IsSubUser || _session.IsOwner),
-                    HasPermission("manage_trash_archive"), HasPermission("manage_backups"),
-                    _session != null && (!_session.IsSubUser || _session.IsOwner || HasAnyPermission("access_settings", "manage_trash_archive", "manage_backups", "send_whatsapp", "view_notifications")),
+                    HasPermission("manage_trash_archive"), _session != null, // النسخ الاحتياطي متاح لكل مستخدم مسجل
+
+                    _session != null,
                     _session != null && (!_session.IsSubUser || _session.IsOwner || HasPermission("access_settings")),
-                    HasPermission("send_whatsapp"), HasPermission("view_notifications"));
+                    HasAnyPermission("send_whatsapp", "access_whatsapp_settings", "edit_whatsapp_templates"), HasPermission("view_notifications"));
                 settings.SetLocalValue("deviceId", _sessions == null ? "غير متاح" : _sessions.CurrentDeviceId);
                 settings.SetLocalValue("localDatabasePath", _local.DatabasePath);
                 settings.SetLocalValue("accountName", _session == null ? "غير متاح" : (_session.Name ?? ""));
@@ -2519,7 +2521,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (view == null) return false;
                 var canSaveSection = HasPermission("access_settings") ||
                     (view.SelectedSection == "notifications" && HasPermission("view_notifications")) ||
-                    (view.SelectedSection == "whatsapp" && HasPermission("send_whatsapp"));
+                    (view.SelectedSection == "whatsapp" && HasPermission("edit_whatsapp_templates"));
                 if (!canSaveSection) throw new InvalidOperationException("لا تملك صلاحية حفظ هذا القسم من الإعدادات.");
                 var patch = view.BuildStorePatch();
                 var requestedCategories = patch["productCategories"] as JArray;
@@ -2571,7 +2573,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (view == null) return false;
                 var canSaveSection = HasPermission("access_settings") ||
                     (view.SelectedSection == "notifications" && HasPermission("view_notifications")) ||
-                    (view.SelectedSection == "whatsapp" && HasPermission("send_whatsapp"));
+                    (view.SelectedSection == "whatsapp" && HasPermission("edit_whatsapp_templates"));
                 if (!canSaveSection) throw new InvalidOperationException("لا تملك صلاحية حفظ هذا القسم من الإعدادات.");
                 var patch = view.BuildStorePatch();
                 var requestedCategories = patch["productCategories"] as JArray;
@@ -4450,7 +4452,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (action == "open") { OpenAccountDetail(account); return; }
             if (action == "voucher")
             {
-                if (!CanAddAccountTransaction(category)) { MessageBox.Show("لا تملك صلاحية تسجيل سند لهذا الحساب."); return; }
+                if (!CanAddAccountTransaction(category, (string)account["nature"])) { MessageBox.Show("لا تملك صلاحية تسجيل سند لهذا الحساب."); return; }
                 try
                 {
                     var editor = new PartyVoucherWindow(_workspace, account, _session.Name, _session.Uid) { Owner = this };
@@ -4892,16 +4894,15 @@ namespace Rashidi.Accountant.Windows.Views
             try { return JObject.Parse(row.RawJson); } catch { return null; }
         }
 
-        private bool CanAddAccountTransaction(string category)
+        private bool CanAddAccountTransaction(string category, string nature)
         {
             category = (category ?? String.Empty).Trim().ToLowerInvariant();
-            if (category == "cashbox" || category == "bank" || category == "wallet") return HasPermission("manage_cashboxes");
-            if (category == "capital" || category == "drawings" || category == "capital_drawings")
-                return HasPermission("view_capital_report") && HasPermission("manage_accounts");
+            // مطابقة الأندرويد (recordPartyLahuAlayhTransaction).
+            if (category == "cashbox" || category == "bank" || category == "wallet") return HasPermission("manage_cashboxes") && HasPermission("add_payments");
+            if (category == "capital" || category == "drawings" || category == "capital_drawings") return (_session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser)));
             if (category == "expense" || category == "daily_expense") return HasPermission("manage_expenses");
-            if (category == "customer" || category == "customers") return HasAnyPermission("add_payments", "manage_customers", "manage_accounts");
-            if (category == "supplier" || category == "suppliers") return HasAnyPermission("add_payments", "manage_suppliers", "manage_accounts");
-            return HasPermission("add_payments") || HasPermission("manage_accounts");
+            if (category == "customer" || category == "customers" || category == "supplier" || category == "suppliers") return HasPermission("add_payments");
+            return (_session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser))) || (!String.Equals(nature, "credit", StringComparison.OrdinalIgnoreCase) && HasPermission("add_payments") && HasPermission("manage_accounts"));
         }
 
         private bool CanManageAccountRecord(string category)
@@ -6103,7 +6104,7 @@ namespace Rashidi.Accountant.Windows.Views
             btnEdit.IsEnabled = (hasNode && (invoiceEdit || otherEdit) && !(_collection == "quotations" && String.Equals((string)node["status"], "converted", StringComparison.OrdinalIgnoreCase)))
                 || linkedTxInvoiceId.Length > 0;
             btnConvertQuotation.IsEnabled = _collection == "quotations" && hasNode && HasPermission("create_sales") && !MoneyMath.B(node, "isDeleted") && !String.Equals((string)node["status"], "converted", StringComparison.OrdinalIgnoreCase);
-            btnVoucher.IsEnabled = _collection == "accounts" && hasNode && CanAddAccountTransaction((string)node["category"]);
+            btnVoucher.IsEnabled = _collection == "accounts" && hasNode && CanAddAccountTransaction((string)node["category"], (string)node["nature"]);
             var journalPaid = node != null && (MoneyMath.B(node, "isPaid") || String.Equals(node["status"]?.ToString(), "paid", StringComparison.OrdinalIgnoreCase));
             btnSettleJournal.IsEnabled = _collection == "dailyJournalEntries" && hasNode && HasPermission("manage_daily_journal") && !journalPaid;
             btnArchiveJournal.IsEnabled = _collection == "dailyJournalEntries" && hasNode && HasPermission("manage_daily_journal") && !MoneyMath.B(node, "isArchived");
@@ -6272,7 +6273,7 @@ namespace Rashidi.Accountant.Windows.Views
             JObject target;
             try { target = JObject.Parse(selected.RawJson ?? "{}"); }
             catch { MessageBox.Show("تعذر قراءة بيانات الحساب المحدد."); return; }
-            if (!CanAddAccountTransaction((string)target["category"])) { MessageBox.Show("لا تملك صلاحية إضافة السند لهذا التصنيف."); return; }
+            if (!CanAddAccountTransaction((string)target["category"], (string)target["nature"])) { MessageBox.Show("لا تملك صلاحية إضافة السند لهذا التصنيف."); return; }
             try
             {
                 var editor = new PartyVoucherWindow(_workspace, target, _session.Name, _session.Uid) { Owner = this };
@@ -6549,7 +6550,7 @@ namespace Rashidi.Accountant.Windows.Views
 
         private async Task RestoreBackupCoreAsync()
         {
-            if (!_session.IsOwner || _session.IsSubUser) { MessageBox.Show("استعادة النسخة الاحتياطية متاحة لمالك الغرفة فقط."); return; }
+            if (_session == null) return;
             if (!RequireSensitiveActionPin("استعادة نسخة احتياطية")) return;
             var dlg = new OpenFileDialog { Filter = "Rashidi JSON backup (*.json)|*.json|JSON (*.json)|*.json", CheckFileExists = true };
             if (dlg.ShowDialog() != true) return;
