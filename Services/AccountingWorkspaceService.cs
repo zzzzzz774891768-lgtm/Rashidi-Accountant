@@ -444,9 +444,15 @@ namespace Rashidi.Accountant.Windows.Services
             var invRefreshNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var newInvoiceDate = ServiceDailyInvoiceEngine.NormalizeDate((string)result.Invoice["date"] ?? String.Empty);
             if (!String.IsNullOrWhiteSpace(oldInvoiceDate) && !String.Equals(oldInvoiceDate, newInvoiceDate, StringComparison.Ordinal))
-                result.Mutations.AddRange(BuildDailyClosingRefreshMutationsAfterBatch(oldInvoiceDate, result.Mutations, invRefreshNow, snapshot, storeSnapshot));
+            {
+                foreach (var mutation in BuildDailyClosingRefreshMutationsAfterBatch(oldInvoiceDate, result.Mutations, invRefreshNow, snapshot, storeSnapshot))
+                    result.Mutations.Add(mutation);
+            }
             if (!String.IsNullOrWhiteSpace(newInvoiceDate))
-                result.Mutations.AddRange(BuildDailyClosingRefreshMutationsAfterBatch(newInvoiceDate, result.Mutations, invRefreshNow, snapshot, storeSnapshot));
+            {
+                foreach (var mutation in BuildDailyClosingRefreshMutationsAfterBatch(newInvoiceDate, result.Mutations, invRefreshNow, snapshot, storeSnapshot))
+                    result.Mutations.Add(mutation);
+            }
             _sync.CommitBatch(result.Mutations);
             return result;
         }
@@ -1418,7 +1424,7 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 var laterInvoice = invoices.Any(other => !String.Equals((string)other["id"], invoiceId, StringComparison.Ordinal) &&
                     !MoneyMath.B(other, "isDeleted") && !MoneyMath.B(other, "isArchived") && isLater(other) &&
-                    AggregateInvoiceStockRequirements(other, productById).Keys.Any(affectedIds.Contains));
+                    AggregateInvoiceStockRequirements((other["items"] as JArray ?? new JArray()).OfType<JObject>(), productById).Keys.Any(affectedIds.Contains));
                 var laterAdjustment = adjustments.Any(adjustment => !MoneyMath.B(adjustment, "isDeleted") &&
                     affectedIds.Contains((string)adjustment["productId"] ?? String.Empty) && IsLaterAdjustment(adjustment, invoiceDate, invoiceTime, createdAt));
                 var returnPrefix = "MOV-RET-" + invoiceId + "-";
@@ -1639,18 +1645,18 @@ namespace Rashidi.Accountant.Windows.Services
                         !String.IsNullOrWhiteSpace((string)definition["linkedAccountId"]);
                     var oldValue = existingValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
                     var autoValue = autoValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
-                    var amount = linked ? MoneyMath.D(autoValue, "amount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "amount"));
+                    var customAmount = linked ? MoneyMath.D(autoValue, "customAmount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "customAmount"));
                     var subtract = effect == "subtract" || effect == "minus" || effect == "negative";
-                    if (amount >= 0d)
+                    if (customAmount >= 0d)
                     {
-                        if (subtract) customNegative += amount; else customPositive += amount;
+                        if (subtract) customNegative += customAmount; else customPositive += customAmount;
                     }
                     else
                     {
-                        if (subtract) customPositive += Math.Abs(amount); else customNegative += Math.Abs(amount);
+                        if (subtract) customPositive += Math.Abs(customAmount); else customNegative += Math.Abs(customAmount);
                     }
                     updatedValues.Add(new JObject { ["id"] = id, ["name"] = (string)definition["name"] ?? String.Empty,
-                        ["effect"] = effect, ["amount"] = MoneyMath.Round(amount) });
+                        ["effect"] = effect, ["customAmount"] = MoneyMath.Round(customAmount) });
                 }
 
                 // Preserve the manually approved closing inputs, while refreshing all auto-derived
@@ -1747,7 +1753,7 @@ namespace Rashidi.Accountant.Windows.Services
                     .ToList();
                 txsForBook.Add(settlementTx);
                 var refreshedBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(activeBookAccounts, txsForBook, false,
-                    invoices, store, store == null ? null : store["annualClosings"] as JArray);
+                    invoices, store, store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
                 double refreshedBook;
                 if (!refreshedBalances.TryGetValue(cashboxId, out refreshedBook)) refreshedBook = MoneyMath.D(cashbox, "openingBalance");
                 refreshedBook = (double)MoneyMath.Round(refreshedBook);
@@ -2463,14 +2469,14 @@ namespace Rashidi.Accountant.Windows.Services
             var transactions = allTransactions.Where(t => !MoneyMath.B(t, "isDeleted") && !MoneyMath.B(t, "isArchived") && String.IsNullOrWhiteSpace((string)t["annualClosingId"]) && String.CompareOrdinal(ServiceDailyInvoiceEngine.NormalizeDate((string)t["date"]), normalizedDate) <= 0).ToList();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false,
                 snapshot.ContainsKey("invoices") ? snapshot["invoices"] : Enumerable.Empty<JObject>(), store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
             var cashId = (string)cash["id"] ?? String.Empty;
             double book;
             if (!balances.TryGetValue(cashId, out book)) book = MoneyMath.D(cash, "openingBalance");
             var openingTransactions = transactions.Where(t => String.CompareOrdinal(ServiceDailyInvoiceEngine.NormalizeDate((string)t["date"]), normalizedDate) < 0).ToList();
             var openingBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, openingTransactions, false,
                 snapshot.ContainsKey("invoices") ? snapshot["invoices"] : Enumerable.Empty<JObject>(), store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
             double openingBalance;
             if (!openingBalances.TryGetValue(cashId, out openingBalance)) openingBalance = MoneyMath.D(cash, "openingBalance");
             var accountMap = accounts.Where(a => !String.IsNullOrWhiteSpace((string)a["id"])).GroupBy(a => (string)a["id"], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
@@ -3266,7 +3272,7 @@ namespace Rashidi.Accountant.Windows.Services
                 String.Equals((string)pr["supplierId"], id, StringComparison.Ordinal));
             var activeTransactions = nonDeletedTransactions.Where(t => !MoneyMath.B(t, "isArchived")).ToList();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, activeTransactions, false,
-                snapshot["invoices"], store, store == null ? null : store["annualClosings"] as JArray);
+                snapshot["invoices"], store, store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
             double currentBalance;
             if (!balances.TryGetValue(id, out currentBalance)) currentBalance = MoneyMath.D(account, "openingBalance");
             if (usedInTransactions || usedInInvoices || usedInJournal || usedInSchedules || usedInProducts || Math.Abs(currentBalance) > 0.005d || Math.Abs(MoneyMath.D(account, "openingBalance")) > 0.005d)
