@@ -2829,14 +2829,14 @@ namespace Rashidi.Accountant.Windows.Views
             var transactions = ReadObjects("transactions");
             var invoices = ReadObjects("invoices");
             var journal = ReadObjects("dailyJournalEntries");
-            var products = ReadObjects("products");
+            var products = ReadObjects("products").ToList();
             var store = ReadStore() ?? new JObject();
             var owner = _session != null && (!_session.IsSubUser || _session.IsOwner);
             var canAccounts = owner || HasAnyPermission("view_accounts", "manage_accounts");
             var canDaily = owner || HasAnyPermission("view_daily_journal", "manage_daily_journal");
             var canProducts = owner || HasAnyPermission("view_products", "manage_products");
             var accountBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store == null ? null : store["annualClosings"] as JArray);
+                store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
             var loggedRows = logged ?? new List<JObject>();
 
             Func<JObject, bool> isEffectivelyPaid = entry =>
@@ -3402,7 +3402,7 @@ namespace Rashidi.Accountant.Windows.Views
             token.ThrowIfCancellationRequested();
             var store = ReadStore() ?? new JObject();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store["annualClosings"] as JArray);
+                (store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>());
             Func<string, double> sumCategory = cat => accounts.Where(a => a["category"]?.ToString() == cat && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"))
                 .Sum(a => { double v; return balances.TryGetValue(a["id"]?.ToString() ?? "", out v) ? v : 0d; });
             var periodLabel = statsFrom == statsTo ? statsFrom : statsFrom + " إلى " + statsTo;
