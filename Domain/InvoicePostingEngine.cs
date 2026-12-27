@@ -39,7 +39,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 throw new InvalidOperationException("طريقة الدفع يجب أن تكون cash أو credit أو mixed.");
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var date = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(draft, "date"));
+            var date = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(draft, "date", String.Empty));
             DateTime parsedDate;
             if (date.Length != 10 || !DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate))
                 throw new InvalidOperationException("التاريخ مفقود أو غير صالح. أدخل تاريخاً صحيحاً بصيغة yyyy-MM-dd؛ لم يتم استبداله بتاريخ اليوم.");
