@@ -490,7 +490,7 @@ namespace Rashidi.Accountant.Windows.Services
                     output.Append(geometryDrawing.Pen.LineJoin == PenLineJoin.Round ? "1 j\n" : geometryDrawing.Pen.LineJoin == PenLineJoin.Bevel ? "2 j\n" : "0 j\n");
                 }
                 if (hasFill && hasStroke) output.Append(UsesEvenOddFill(geometryDrawing.Geometry) ? "B*\n" : "B\n");
-                else if (hasFill) output.Append(geometryDrawing.Geometry != null && geometryDrawing.Geometry.FillRule == FillRule.EvenOdd ? "f*\n" : "f\n");
+                else if (hasFill) output.Append(UsesEvenOddFill(geometryDrawing.Geometry) ? "f*\n" : "f\n");
                 else if (hasStroke) output.Append("S\n");
                 output.Append("Q\n");
                 return;
