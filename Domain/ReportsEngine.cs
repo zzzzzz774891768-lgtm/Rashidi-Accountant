@@ -1202,6 +1202,21 @@ namespace Rashidi.Accountant.Windows.Domain
                     if (rows.Count == 0)
                         rows.Add(new CloudRow { Id = "empty", Reference = "—", Name = "لا توجد حسابات", Type = "—", DebitTotal = N(0d), CreditTotal = N(0d), Total = N(0d), Status = "—" });
 
+                    // تدقيق القيد المزدوج (قراءة فقط): يجب أن يتساوى طرفا كل قيد.
+                    var unbalanced = validTransactions.Where(tx =>
+                    {
+                        var lines = (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+                        return lines.Count > 0 && Math.Abs(lines.Sum(l => D(l, "debit")) - lines.Sum(l => D(l, "credit"))) > 0.005d;
+                    }).ToList();
+                    foreach (var tx in unbalanced.Take(100))
+                    {
+                        var lines = (tx["lines"] as JArray).OfType<JObject>().ToList();
+                        var gap = Math.Abs(lines.Sum(l => D(l, "debit")) - lines.Sum(l => D(l, "credit")));
+                        rows.Add(new CloudRow { Id = "audit-" + S(tx, "id"), Reference = S(tx, "id"), Date = S(tx, "date"), Type = "summary",
+                            Name = "⚠ قيد غير متوازن — الفرق " + gap.ToString("N2", CultureInfo.InvariantCulture) });
+                    }
+                    if (unbalanced.Count > 0)
+                        rows.Add(new CloudRow { Id = "audit-count", Type = "summary", Name = "⚠ عدد القيود غير المتوازنة: " + unbalanced.Count.ToString(CultureInfo.InvariantCulture) });
                     var difference = Math.Abs(grandDebit - grandCredit);
                     return Result(rows,
                         "ميزان المراجعة للفترة من " + from + " إلى " + to + ". يعرض إجمالي الجانب الأول والجانب المقابل لكل حساب مع الرصيد الصافي، ويُظهر الحسابات التي لا يزال لها أثر في القيود حتى عند تعطيلها، ويكشف الأرصدة الافتتاحية غير المرحلة بدلاً من إخفائها.",
