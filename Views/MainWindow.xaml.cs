@@ -3879,7 +3879,7 @@ namespace Rashidi.Accountant.Windows.Views
             Dictionary<string, double> balances = null;
             if (accountList != null) balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accountList, accountBalanceTransactions,
                 archivedAccountsMode, accountInvoices.Values, accountStoreSnapshot,
-                accountStoreSnapshot == null ? null : accountStoreSnapshot["annualClosings"] as JArray);
+                accountStoreSnapshot == null ? null : ((accountStoreSnapshot["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
             var transactionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var lastActivityByAccount = new Dictionary<string, long>(StringComparer.Ordinal);
             var customAccountCategoryNames = request.Collection == "accounts"
