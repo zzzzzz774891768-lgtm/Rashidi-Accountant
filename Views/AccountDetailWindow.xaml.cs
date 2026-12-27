@@ -171,7 +171,7 @@ namespace Rashidi.Accountant.Windows.Views
             var accounts = workspaceSnapshot.Collections["accounts"];
             var invoices = workspaceSnapshot.Collections["invoices"];
             var storeSnapshot = workspaceSnapshot.Store ?? new JObject();
-            var annualClosings = storeSnapshot["annualClosings"] as JArray;
+            var annualClosings = (storeSnapshot["annualClosings"] as JArray ?? new JArray()).OfType<JObject>();
             var accountsById = accounts.Where(a => !String.IsNullOrWhiteSpace((string)a["id"]))
                 .GroupBy(a => (string)a["id"], StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
