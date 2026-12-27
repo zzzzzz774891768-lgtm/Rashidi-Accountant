@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using Rashidi.Accountant.Windows.Models;
 
 namespace Rashidi.Accountant.Windows.Domain
 {
