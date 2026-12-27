@@ -1639,18 +1639,18 @@ namespace Rashidi.Accountant.Windows.Services
                         !String.IsNullOrWhiteSpace((string)definition["linkedAccountId"]);
                     var oldValue = existingValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
                     var autoValue = autoValues.OfType<JObject>().FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
-                    var amount = linked ? MoneyMath.D(autoValue, "amount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "amount"));
+                    var fieldAmount = linked ? MoneyMath.D(autoValue, "amount") : (oldValue == null ? MoneyMath.D(definition, "defaultAmount") : MoneyMath.D(oldValue, "amount"));
                     var subtract = effect == "subtract" || effect == "minus" || effect == "negative";
-                    if (amount >= 0d)
+                    if (fieldAmount >= 0d)
                     {
-                        if (subtract) customNegative += amount; else customPositive += amount;
+                        if (subtract) customNegative += fieldAmount; else customPositive += fieldAmount;
                     }
                     else
                     {
-                        if (subtract) customPositive += Math.Abs(amount); else customNegative += Math.Abs(amount);
+                        if (subtract) customPositive += Math.Abs(fieldAmount); else customNegative += Math.Abs(fieldAmount);
                     }
                     updatedValues.Add(new JObject { ["id"] = id, ["name"] = (string)definition["name"] ?? String.Empty,
-                        ["effect"] = effect, ["amount"] = MoneyMath.Round(amount) });
+                        ["effect"] = effect, ["amount"] = MoneyMath.Round(fieldAmount) });
                 }
 
                 // Preserve the manually approved closing inputs, while refreshing all auto-derived

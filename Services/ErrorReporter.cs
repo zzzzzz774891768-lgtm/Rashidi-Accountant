@@ -84,6 +84,12 @@ namespace Rashidi.Accountant.Windows.Services
             return builder.ToString();
         }
 
+        public static string SafeMessage(Exception exception, string fallback)
+        {
+            var message = exception == null ? null : Sanitize(exception.Message);
+            return String.IsNullOrWhiteSpace(message) ? fallback : message;
+        }
+
         public static string Sanitize(string text)
         {
             if (String.IsNullOrEmpty(text)) return text ?? String.Empty;
