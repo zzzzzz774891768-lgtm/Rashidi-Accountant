@@ -159,9 +159,6 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate><DataTemplate>
                                     <Border Background="{StaticResource AppSurfaceBrush}" CornerRadius="12" Padding="15,13" Margin="5" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1">
-                                        <Border.Effect>
-                                            <DropShadowEffect BlurRadius="10" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430" />
-                                        </Border.Effect>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Label}" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5"/>
                                             <TextBlock Text="{Binding Value}" Foreground="{StaticResource AppPrimaryBrush}" FontSize="21" FontWeight="Bold" Margin="0,6,0,2"/>
@@ -218,9 +215,6 @@
                         </DockPanel>
                     </Border>
                     <Border Grid.Row="2" Background="{StaticResource AppSurfaceBrush}" CornerRadius="13" Padding="7" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.08" Color="#1C2430" />
-                        </Border.Effect>
                         <ContentControl x:Name="PageHost" />
                     </Border>
                 </Grid>
@@ -231,7 +225,6 @@
         <Grid x:Name="drawerLayer" Grid.RowSpan="4" Visibility="Collapsed" Panel.ZIndex="100">
             <Border Background="#7A1C1409" MouseDown="CloseDrawer_Click" />
             <Border x:Name="drawerPanel" Width="318" HorizontalAlignment="Right" Background="#1B2430" BorderBrush="{StaticResource AppAccentBrush}" BorderThickness="2,0,0,0">
-                <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="0" Direction="180" Opacity="0.30" Color="#000000"/></Border.Effect>
                 <Border.Resources>
                     <Style x:Key="DrawerNavigationButtonStyle" TargetType="Button" BasedOn="{StaticResource AppButtonStyle}">
                         <Setter Property="Template" Value="{x:Null}" />

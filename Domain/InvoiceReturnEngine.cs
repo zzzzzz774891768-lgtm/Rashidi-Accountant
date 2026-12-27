@@ -77,7 +77,7 @@ namespace Rashidi.Accountant.Windows.Domain
                     JObject product;
                     if (!byId.TryGetValue(pair.Key, out product)) throw new InvalidOperationException("الصنف المرتبط بالفاتورة غير موجود: " + pair.Key);
                     var qtyMap = product["warehouseQty"] as JObject;
-                    var warehouseQty = qtyMap != null && qtyMap[warehouseId] != null && qtyMap[warehouseId].Type != JTokenType.Null ? N(qtyMap, warehouseId) : (warehouseId == "WH-MAIN" ? N(product, "currentQty") : 0d);
+                    var warehouseQty = qtyMap != null && qtyMap[warehouseId] != null && qtyMap[warehouseId].Type != JTokenType.Null ? N(qtyMap, warehouseId) : (warehouseId == "WH-MAIN" && (qtyMap == null || !qtyMap.HasValues) ? N(product, "currentQty") : 0d);
                     if (pair.Value > warehouseQty + Epsilon || pair.Value > N(product, "currentQty") + Epsilon)
                         throw new InvalidOperationException("لا يمكن إرجاع كمية من «" + S(product, "name", pair.Key) + "» للمورد لأن رصيد المخزون الحالي غير كافٍ.");
                     // Cost compatibility is validated after applying the exact proportional scale below.

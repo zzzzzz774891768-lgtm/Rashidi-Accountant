@@ -1400,6 +1400,15 @@ namespace Rashidi.Accountant.Windows.Infrastructure
 
     }
 
+    internal static class LocalMutationListExtensions
+    {
+        // IList لا يوفر AddRange؛ List<T> يستخدم دالته الأصلية.
+        public static void AddRange(this IList<LocalMutation> target, IEnumerable<LocalMutation> items)
+        {
+            foreach (var item in items.ToList()) target.Add(item);
+        }
+    }
+
     public sealed class LocalMutation
     {
         public string Collection { get; set; }

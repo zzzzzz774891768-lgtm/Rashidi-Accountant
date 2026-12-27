@@ -262,9 +262,9 @@
         <Style x:Key="AppDataGridStyle" TargetType="DataGrid">
             <Setter Property="FontFamily" Value="Segoe UI" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="RowHeight" Value="27" />
+            <Setter Property="RowHeight" Value="30" />
             <Setter Property="MinRowHeight" Value="25" />
-            <Setter Property="ColumnHeaderHeight" Value="31" />
+            <Setter Property="ColumnHeaderHeight" Value="34" />
             <Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}" />
             <Setter Property="RowBackground" Value="{StaticResource AppSurfaceBrush}" />
             <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}" />

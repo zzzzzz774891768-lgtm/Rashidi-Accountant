@@ -1564,9 +1564,9 @@ namespace Rashidi.Accountant.Windows.Views
         {
             if (_session == null) return;
             if (btnExport != null) btnExport.IsEnabled = _session.Can("export_share_pdf");
-            var invoiceCreate = _section == "sales" ? HasPermission("create_sales") :
-                _section == "wholesale" ? HasPermission("create_sales") && HasPermission("manage_wholesale_sales") :
-                _section == "purchases" ? HasPermission("create_purchases") :
+            var invoiceCreate = _section == "sales" ? HasAnyPermission("create_sales", "edit_delete_sales") :
+                _section == "wholesale" ? HasPermission("manage_wholesale_sales") :
+                _section == "purchases" ? HasAnyPermission("create_purchases", "edit_delete_purchases") :
                 _section == "returns" ? HasPermission("manage_returns") : false;
             var canCreateQuotation = _section == "quotations" && (HasPermission("create_sales") || HasPermission("edit_delete_sales"));
             var canCreateAccount = _section == "accounts" && CanCreateAccountInSelectedCategory();
@@ -2829,14 +2829,14 @@ namespace Rashidi.Accountant.Windows.Views
             var transactions = ReadObjects("transactions");
             var invoices = ReadObjects("invoices");
             var journal = ReadObjects("dailyJournalEntries");
-            var products = ReadObjects("products").ToList();
+            var products = ReadObjects("products");
             var store = ReadStore() ?? new JObject();
             var owner = _session != null && (!_session.IsSubUser || _session.IsOwner);
             var canAccounts = owner || HasAnyPermission("view_accounts", "manage_accounts");
             var canDaily = owner || HasAnyPermission("view_daily_journal", "manage_daily_journal");
             var canProducts = owner || HasAnyPermission("view_products", "manage_products");
             var accountBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                store == null ? null : ((store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
+                (store == null ? null : store["annualClosings"] as JArray)?.OfType<JObject>());
             var loggedRows = logged ?? new List<JObject>();
 
             Func<JObject, bool> isEffectivelyPaid = entry =>
@@ -3402,7 +3402,7 @@ namespace Rashidi.Accountant.Windows.Views
             token.ThrowIfCancellationRequested();
             var store = ReadStore() ?? new JObject();
             var balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions, false, invoices, store,
-                (store["annualClosings"] as JArray ?? new JArray()).OfType<JObject>());
+                (store["annualClosings"] as JArray)?.OfType<JObject>());
             Func<string, double> sumCategory = cat => accounts.Where(a => a["category"]?.ToString() == cat && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"))
                 .Sum(a => { double v; return balances.TryGetValue(a["id"]?.ToString() ?? "", out v) ? v : 0d; });
             var periodLabel = statsFrom == statsTo ? statsFrom : statsFrom + " إلى " + statsTo;
@@ -3879,7 +3879,7 @@ namespace Rashidi.Accountant.Windows.Views
             Dictionary<string, double> balances = null;
             if (accountList != null) balances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accountList, accountBalanceTransactions,
                 archivedAccountsMode, accountInvoices.Values, accountStoreSnapshot,
-                accountStoreSnapshot == null ? null : ((accountStoreSnapshot["annualClosings"] as JArray ?? new JArray()).OfType<JObject>()));
+                (accountStoreSnapshot == null ? null : accountStoreSnapshot["annualClosings"] as JArray)?.OfType<JObject>());
             var transactionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             var lastActivityByAccount = new Dictionary<string, long>(StringComparer.Ordinal);
             var customAccountCategoryNames = request.Collection == "accounts"
@@ -5134,7 +5134,7 @@ namespace Rashidi.Accountant.Windows.Views
                     return;
                 }
                 var kind = _section == "purchases" ? "purchase" : "sale";
-                var canCreateInv = kind == "purchase" ? HasPermission("create_purchases") : (_section == "wholesale" ? (HasPermission("create_sales") && HasPermission("manage_wholesale_sales")) : HasPermission("create_sales"));
+                var canCreateInv = kind == "purchase" ? HasAnyPermission("create_purchases", "edit_delete_purchases") : (_section == "wholesale" ? HasPermission("manage_wholesale_sales") : HasAnyPermission("create_sales", "edit_delete_sales"));
                 if (!canCreateInv) { MessageBox.Show("لا تملك صلاحية إنشاء هذا النوع من الفواتير.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
                 var editor = new InvoiceEditorWindow(_workspace, kind, null, _session.Name, _section == "wholesale", null, HasPermission("export_share_pdf"), HasPermission("create_sales") || HasPermission("edit_delete_sales"), HasPermission("create_purchases") || HasPermission("edit_delete_purchases"), HasPermission("manage_returns"), HasPermission("manage_wholesale_sales"), HasPermission("manage_products"), HasPermission("view_product_cost")) { Owner = this };
                 if (editor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
@@ -5898,7 +5898,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (MoneyMath.B(invoice, "isProgrammingAndPrintingDailyInvoiceV31") || InvoiceHasReturns(invoice)) return false;
             if (kind == "purchase") return HasPermission("edit_delete_purchases");
             if (kind == "sale_return") return HasPermission("manage_returns");
-            if (kind == "sale" && MoneyMath.B(invoice, "isWholesaleSaleV31")) return HasPermission("manage_wholesale_sales");
+            if (kind == "sale" && MoneyMath.B(invoice, "isWholesaleSaleV31")) return HasAnyPermission("edit_delete_sales", "manage_wholesale_sales");
             if (kind == "sale") return HasPermission("edit_delete_sales");
             return false;
         }
@@ -5910,7 +5910,7 @@ namespace Rashidi.Accountant.Windows.Views
             var kind = NormalizeInvoiceKind(invoice);
             if (kind == "purchase") return HasPermission("edit_delete_purchases");
             if (kind == "sale_return") return HasPermission("manage_returns");
-            if (kind == "sale" && MoneyMath.B(invoice, "isWholesaleSaleV31")) return HasPermission("manage_wholesale_sales");
+            if (kind == "sale" && MoneyMath.B(invoice, "isWholesaleSaleV31")) return HasAnyPermission("edit_delete_sales", "manage_wholesale_sales");
             if (kind == "sale") return HasPermission("edit_delete_sales");
             return false;
         }

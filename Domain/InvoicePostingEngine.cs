@@ -39,7 +39,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 throw new InvalidOperationException("طريقة الدفع يجب أن تكون cash أو credit أو mixed.");
 
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var date = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(draft, "date", String.Empty));
+            var date = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(draft, "date", null));
             DateTime parsedDate;
             if (date.Length != 10 || !DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDate))
                 throw new InvalidOperationException("التاريخ مفقود أو غير صالح. أدخل تاريخاً صحيحاً بصيغة yyyy-MM-dd؛ لم يتم استبداله بتاريخ اليوم.");
@@ -812,7 +812,7 @@ namespace Rashidi.Accountant.Windows.Domain
         }
         private static string NormalizeName(string x) { return String.Join(" ", (x ?? "").Trim().ToLowerInvariant().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)); }
         private static int ParseCode(JObject p) { var code = S(p, "code", ""); int n; var raw = code.StartsWith("PRD-") ? code.Substring(4) : code.StartsWith("P-") ? code.Substring(2) : ""; return Int32.TryParse(raw, out n) ? n : 100; }
-        private static double WarehouseQty(JObject p, string warehouse) { var map = p["warehouseQty"] as JObject; if (map != null && map[warehouse] != null) return MoneyMath.Safe(map[warehouse]); return warehouse == "WH-MAIN" ? N(p, "currentQty") : 0; }
+        private static double WarehouseQty(JObject p, string warehouse) { var map = p["warehouseQty"] as JObject; if (map != null && map[warehouse] != null) return MoneyMath.Safe(map[warehouse]); return warehouse == "WH-MAIN" && (map == null || !map.HasValues) ? N(p, "currentQty") : 0; }
         private static void Add(IDictionary<string, double> d, string k, double v) { if (String.IsNullOrWhiteSpace(k)) return; double old; d.TryGetValue(k, out old); d[k] = old + v; }
         private static bool HasPositiveValues(JToken token) { if (token is JObject) return ((JObject)token).Properties().Any(p => MoneyMath.Safe(p.Value) > Epsilon); if (token is JArray) return ((JArray)token).Any(x => MoneyMath.Safe(x) > Epsilon); return false; }
         private static bool Finite(double x) { return !Double.IsNaN(x) && !Double.IsInfinity(x); }

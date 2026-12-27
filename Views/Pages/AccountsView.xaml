@@ -162,7 +162,6 @@
         <!-- 1) قسم المؤشرات: أربع بطاقات منفصلة بعرض كامل، مرتّبة وواضحة -->
         <UniformGrid x:Name="overviewCards" Grid.Row="2" Rows="1" Columns="4" Margin="0,0,0,4">
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
-                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource AppAccentSoftBrush}" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
                         <TextBlock Text="🏦" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -174,7 +173,6 @@
                 </StackPanel>
             </Border>
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
-                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="#FBF0D6" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
                         <TextBlock Text="↑" FontSize="16" FontWeight="Bold" Foreground="#9C6F06" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -186,7 +184,6 @@
                 </StackPanel>
             </Border>
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
-                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="#E6F5EE" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
                         <TextBlock Text="↓" FontSize="16" FontWeight="Bold" Foreground="#0F7A54" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -198,7 +195,6 @@
                 </StackPanel>
             </Border>
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
-                <Border.Effect><DropShadowEffect BlurRadius="9" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#1C2430"/></Border.Effect>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="#F2EDE1" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
                         <TextBlock Text="⚖" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>

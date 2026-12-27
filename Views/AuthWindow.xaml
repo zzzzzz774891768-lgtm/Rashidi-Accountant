@@ -18,7 +18,6 @@
         <!-- ═══ بطاقة واحدة فخمة: لوحة تعريفية حبرية يميناً + نموذج أبيض يساراً ═══ -->
         <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1"
                 CornerRadius="20" VerticalAlignment="Center" ClipToBounds="True">
-            <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="4" Direction="270" Opacity="0.14" Color="#1C2430" /></Border.Effect>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.05*" />

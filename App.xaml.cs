@@ -39,6 +39,14 @@ namespace Rashidi.Accountant.Windows
             ServicePointManager.Expect100Continue = false;
             if (ServicePointManager.DefaultConnectionLimit < 16) ServicePointManager.DefaultConnectionLimit = 16;
             base.OnStartup(e);
+            // الأجهزة الضعيفة (ويندوز 7 أو بدون تسريع رسومي كامل): 30 إطاراً للحركة لتخفيف المعالج.
+            try
+            {
+                if ((System.Windows.Media.RenderCapability.Tier >> 16) < 2 || Environment.OSVersion.Version < new Version(6, 2))
+                    System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
+                        typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = 30 });
+            }
+            catch (ArgumentException) { /* تحسين اختياري: لا يوقف تشغيل البرنامج. */ }
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
