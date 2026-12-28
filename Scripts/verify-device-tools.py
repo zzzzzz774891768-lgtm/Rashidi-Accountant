@@ -1,6 +1,9 @@
 ﻿#!/usr/bin/env python3
 """Regression checks for bundled USB/Android/PhotoRec service integration."""
 from pathlib import Path
+import pathlib, sys
+if "PhoneProgrammingWindow" not in (pathlib.Path(__file__).resolve().parents[1] / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig"):
+    print("SKIPPED: phone programming now ships as the separate PhoneTools project."); sys.exit(0)
 import re
 import sys
 import xml.etree.ElementTree as ET

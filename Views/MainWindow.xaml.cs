@@ -2166,14 +2166,6 @@ namespace Rashidi.Accountant.Windows.Views
                         catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر حفظ طلب الخدمة", ex, "تعذر حفظ طلب الخدمة. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
                     }
                 };
-                serviceOrders.PhoneProgrammingRequested += async (s, e) =>
-                {
-                    if (!HasPermission("manage_service_orders")) { MessageBox.Show("لا تملك صلاحية إدارة طلبات البرمجة والصيانة."); return; }
-                    var phoneWindow = new PhoneProgrammingWindow() { Owner = this };
-                    phoneWindow.DeviceServiceOrderRequested += async (device, notes) => await CreateServiceOrderAsync(device, "طلب صيانة / برمجة جوال", notes);
-                    phoneWindow.Show();
-                    await Task.FromResult(0);
-                };
                 serviceOrders.EditRequested += (s, e) => EditSelected();
                 serviceOrders.DeleteRequested += async (s, e) => { if (RequireSensitiveActionPin("حذف طلب الصيانة")) await DeleteServiceOrderOrPrintingAsync(); };
                 serviceOrders.DailyInvoiceRequested += (s, e) => OpenDailyServicesInvoice();

@@ -16,7 +16,6 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event Action<string> StatusRequested;
         public event Action<string, string> FilterRequested;
         private readonly DispatcherTimer _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        public event EventHandler PhoneProgrammingRequested;
 
         public ServiceOrdersView()
         {
@@ -31,7 +30,6 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         }
 
         private void New_Click(object sender, RoutedEventArgs e) { NewRequested?.Invoke(this, EventArgs.Empty); }
-        private void PhoneProgramming_Click(object sender, RoutedEventArgs e) { PhoneProgrammingRequested?.Invoke(this, EventArgs.Empty); }
         private void Edit_Click(object sender, RoutedEventArgs e) { EditRequested?.Invoke(this, EventArgs.Empty); }
         private void Delete_Click(object sender, RoutedEventArgs e) { DeleteRequested?.Invoke(this, EventArgs.Empty); }
         private void DailyInvoice_Click(object sender, RoutedEventArgs e) { DailyInvoiceRequested?.Invoke(this, EventArgs.Empty); }

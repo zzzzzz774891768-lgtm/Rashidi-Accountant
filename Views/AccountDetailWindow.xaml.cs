@@ -188,7 +188,7 @@ namespace Rashidi.Accountant.Windows.Views
                     var invoiceId = (string)t["invoiceId"] ?? "";
                     if (invoiceId.Length == 0) return true;
                     JObject invoice;
-                    return !invoiceStatus.TryGetValue(invoiceId, out invoice) || (!MoneyMath.B(invoice, "isDeleted") && (MoneyMath.B(accountSnapshot, "isArchived") || !MoneyMath.B(invoice, "isArchived")));
+                    return !invoiceStatus.TryGetValue(invoiceId, out invoice) || (!MoneyMath.B(invoice, "isDeleted") && !String.Equals((string)invoice["status"], "deleted", StringComparison.OrdinalIgnoreCase) && (MoneyMath.B(accountSnapshot, "isArchived") || !MoneyMath.B(invoice, "isArchived")));
                 })
                 .OrderBy(TransactionSortKey).ToList();
             cancellationToken.ThrowIfCancellationRequested();

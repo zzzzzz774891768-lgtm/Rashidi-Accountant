@@ -27,7 +27,9 @@ foreach ($path in $pages) { if (!(Test-Path (Join-Path $root $path))) { throw "P
 foreach ($path in $appDefs) { if (!(Test-Path (Join-Path $root $path))) { throw "ApplicationDefinition references missing XAML: $path" } }
 
 $allCs = Get-ChildItem -Path $root -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
+$allCs = $allCs | Where-Object { @('Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
 $allXaml = Get-ChildItem -Path $root -Recurse -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
+$allXaml = $allXaml | Where-Object { @('Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
 foreach ($file in $allCs) {
     $rel = Normalize-ProjectPath ($file.FullName.Substring($root.Length + 1))
     if ($compiled -notcontains $rel) { throw "C# source is not registered in .csproj Compile: $rel" }
@@ -229,6 +231,7 @@ foreach ($token in @('PinLockWindow.IsPinEnabled','new PinLockWindow(roomLocal)'
 if ($mainCode -notmatch 'ChangePin_Click' -or $mainCode -notmatch 'ui.darkTheme') { throw 'Theme persistence and PIN change handlers are required.' }
 
 # Independent phone-programming screen and cancellable tool execution.
+if (Test-Path (Join-Path $root 'Services/PhoneProgrammingService.cs.enabled')) {
 $phoneService = Get-Content (Join-Path $root 'Services/PhoneProgrammingService.cs') -Raw
 $phoneWindowXaml = Get-Content (Join-Path $root 'Views/PhoneProgrammingWindow.xaml') -Raw
 $phoneWindowCode = Get-Content (Join-Path $root 'Views/PhoneProgrammingWindow.xaml.cs') -Raw
@@ -251,6 +254,7 @@ foreach ($token in @('scrcpy-win32-v1.17.zip','api.github.com/repos/jrjr/libimob
     if ($phoneWorkflow -notmatch [regex]::Escape($token)) { throw "Optional x86 phone-tool CI staging invariant missing: $token" }
 }
 if ($phoneWorkflow -notmatch [regex]::Escape('Get-ChildItem -Path $extract -Force | Copy-Item -Destination (Join-Path $toolsRoot ''Heimdall'') -Recurse -Force')) { throw 'Heimdall package must stage all adjacent runtime and driver files.' }
+}
 
 Write-Host "Static source verification passed: $($allCs.Count) C# files, $($allXaml.Count) XAML files, explicit .csproj coverage, XAML handlers, Firebase configuration and workflow checked." -ForegroundColor Green
 Write-Host 'This verifies source registration/structure only; it does not replace MSBuild, Windows runtime, Firebase rules and accounting acceptance tests.' -ForegroundColor Yellow
