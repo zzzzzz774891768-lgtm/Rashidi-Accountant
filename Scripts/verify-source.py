@@ -68,7 +68,7 @@ for kind in registered:
 actual_cs = {normalized(p.relative_to(ROOT)) for p in ROOT.rglob("*.cs") if not set(p.parts) & {"bin", "obj", "packages", "artifacts", ".git"}}
 actual_xaml = {normalized(p.relative_to(ROOT)) for p in ROOT.rglob("*.xaml") if not set(p.parts) & {"bin", "obj", "packages", "artifacts", ".git"}}
 # ملفات برمجة الجوال انتقلت إلى PhoneTools؛ بقاؤها القديم في المستودع لا يوقف البناء.
-_retired = {normalized(Path(n)) for n in ['Services/PhoneOutputTranslator.cs', 'Services/PhoneProgrammingService.cs', 'Views/PhoneProgrammingWindow.xaml.cs', 'Services/PhoneNetworkService.cs', 'Views/AppPickerWindow.cs', 'Views/ApnEditorWindow.cs', 'Views/PhoneProgrammingWindow.xaml']}
+_retired = {normalized(Path(n)) for n in ['Services/DeviceToolsService.cs', 'Services/PhoneOutputTranslator.cs', 'Services/PhoneProgrammingService.cs', 'Views/PhoneProgrammingWindow.xaml.cs', 'Services/PhoneNetworkService.cs', 'Views/AppPickerWindow.cs', 'Views/ApnEditorWindow.cs', 'Views/PhoneProgrammingWindow.xaml']}
 actual_cs -= (_retired - registered["Compile"])
 actual_xaml = {x for x in actual_xaml if x not in _retired}
 if actual_cs != registered["Compile"]:

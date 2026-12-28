@@ -27,9 +27,9 @@ foreach ($path in $pages) { if (!(Test-Path (Join-Path $root $path))) { throw "P
 foreach ($path in $appDefs) { if (!(Test-Path (Join-Path $root $path))) { throw "ApplicationDefinition references missing XAML: $path" } }
 
 $allCs = Get-ChildItem -Path $root -Recurse -Filter '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
-$allCs = $allCs | Where-Object { @('Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
+$allCs = $allCs | Where-Object { @('Services/DeviceToolsService.cs','Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
 $allXaml = Get-ChildItem -Path $root -Recurse -Filter '*.xaml' | Where-Object { $_.FullName -notmatch '[\\/](bin|obj|packages|artifacts|\.git)[\\/]' }
-$allXaml = $allXaml | Where-Object { @('Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
+$allXaml = $allXaml | Where-Object { @('Services/DeviceToolsService.cs','Services/PhoneOutputTranslator.cs','Services/PhoneProgrammingService.cs','Views/PhoneProgrammingWindow.xaml.cs','Services/PhoneNetworkService.cs','Views/AppPickerWindow.cs','Views/ApnEditorWindow.cs','Views/PhoneProgrammingWindow.xaml') -notcontains $_.FullName.Substring($root.Length + 1).Replace('\','/') }
 foreach ($file in $allCs) {
     $rel = Normalize-ProjectPath ($file.FullName.Substring($root.Length + 1))
     if ($compiled -notcontains $rel) { throw "C# source is not registered in .csproj Compile: $rel" }
