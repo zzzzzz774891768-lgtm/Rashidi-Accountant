@@ -1,5 +1,5 @@
 #define AppName "محاسب الراشدي"
-#define AppVersion "1.3.80"
+#define AppVersion "1.3.82"
 #define AppPublisher "Rashidi Accountant"
 #define AppExeName "Rashidi.Accountant.Windows.exe"
 

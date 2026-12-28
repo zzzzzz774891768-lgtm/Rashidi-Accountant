@@ -33,7 +33,7 @@
     <Button x:Name="btnTabPurchases" Content="شراء" Padding="15,6" Tag="purchases" Click="Tab_Click"/>
     <Button x:Name="btnTabReturns" Content="مرتجعات" Padding="15,6" Tag="returns" Click="Tab_Click"/>
     <Button x:Name="btnTabQuotations" Content="عروض أسعار" Padding="15,6" Tag="quotations" Click="Tab_Click"/>
-    <Button x:Name="btnFocusMode" Content="⛶ ملء الشاشة" Click="FullScreen_Click" Padding="13,6" Background="{StaticResource AppPrimaryBrush}" Foreground="White" BorderBrush="{StaticResource AppPrimaryBrush}"/>
+    <Button x:Name="btnFocusMode" Content="ملء الشاشة" Click="FullScreen_Click" Padding="13,6" Background="{StaticResource AppPrimaryBrush}" Foreground="White" BorderBrush="{StaticResource AppPrimaryBrush}"/>
   </WrapPanel>
   <Border Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="9" Padding="6,3" VerticalAlignment="Center">
     <WrapPanel VerticalAlignment="Center">

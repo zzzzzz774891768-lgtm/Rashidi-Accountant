@@ -98,7 +98,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#EEF2F8">
-        <TextBlock Text="🏦" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="☰" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="الحسابات" FontSize="15.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
       </DockPanel>
@@ -114,7 +114,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#E9F6EF">
-        <TextBlock Text="🧾" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="↑" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="المبيعات" FontSize="15.5" FontWeight="Bold" Foreground="#0E6446" VerticalAlignment="Center"/>
       </DockPanel>
@@ -130,7 +130,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#E9EEFA">
-        <TextBlock Text="🛒" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="↓" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="المشتريات" FontSize="15.5" FontWeight="Bold" Foreground="#1D4ED8" VerticalAlignment="Center"/>
       </DockPanel>
@@ -146,7 +146,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#F2EDFB">
-        <TextBlock Text="📊" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="▤" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="التقارير" FontSize="15.5" FontWeight="Bold" Foreground="#6D28D9" VerticalAlignment="Center"/>
       </DockPanel>
@@ -159,7 +159,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#FDF0E6">
-        <TextBlock Text="📦" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="▣" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="المنتجات والمخزون" FontSize="15.5" FontWeight="Bold" Foreground="#C2410C" VerticalAlignment="Center"/>
       </DockPanel>
@@ -175,7 +175,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#E7F4F7">
-        <TextBlock Text="📒" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="✎" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="دفتر اليومية" FontSize="15.5" FontWeight="Bold" Foreground="#0E7490" VerticalAlignment="Center"/>
       </DockPanel>
@@ -191,7 +191,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#E5EBF9">
-        <TextBlock Text="💳" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="⇄" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="المعاملات اليومية" FontSize="15.5" FontWeight="Bold" Foreground="#1D4ED8" VerticalAlignment="Center"/>
       </DockPanel>
@@ -205,7 +205,7 @@
      <StackPanel>
       <DockPanel>
        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="#FBF3DF">
-        <TextBlock Text="🔒" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Text="✓" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        </Border>
        <TextBlock Text="الإغلاق اليومي" FontSize="15.5" FontWeight="Bold" Foreground="#92400E" VerticalAlignment="Center"/>
       </DockPanel>

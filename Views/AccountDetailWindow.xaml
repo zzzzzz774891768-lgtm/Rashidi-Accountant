@@ -125,11 +125,11 @@
 
                 <!-- نسخ سريع: أيقونات صغيرة فقط -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="7,0,0,0">
-                    <Button Content="⧉" Click="CopyBalance_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11" Margin="0,0,3,0"
+                    <Button Content="نسخ" Click="CopyBalance_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11" Margin="0,0,3,0"
                             Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" ToolTip="نسخ الرصيد الحالي"/>
-                    <Button Content="⧉" Click="CopyPhone_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11" Margin="0,0,3,0"
+                    <Button Content="نسخ" Click="CopyPhone_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11" Margin="0,0,3,0"
                             Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" ToolTip="نسخ رقم الهاتف"/>
-                    <Button Content="⧉" Click="CopyAccountNumber_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11"
+                    <Button Content="نسخ" Click="CopyAccountNumber_Click" MinHeight="26" MinWidth="30" Padding="6,2" FontSize="11"
                             Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" ToolTip="نسخ رقم الحساب"/>
                 </StackPanel>
 
@@ -173,7 +173,7 @@
                     <Border DockPanel.Dock="Right" Height="31" CornerRadius="8" Background="{StaticResource AppSurfaceAltBrush}"
                             BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" Margin="2">
                         <DockPanel LastChildFill="True">
-                            <TextBlock DockPanel.Dock="Right" Text="🔎" FontSize="11.5" Foreground="{StaticResource AppMutedBrush}" VerticalAlignment="Center" Margin="8,0,2,0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="⌕" FontSize="11.5" Foreground="{StaticResource AppMutedBrush}" VerticalAlignment="Center" Margin="8,0,2,0"/>
                             <TextBox x:Name="txtLedgerSearch" Width="280" Height="29" BorderThickness="0" Background="Transparent"
                                      ToolTip="ابحث في البيان أو المرجع أو الحساب المقابل"/>
                         </DockPanel>

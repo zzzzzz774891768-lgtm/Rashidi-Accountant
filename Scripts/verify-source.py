@@ -222,10 +222,10 @@ for token in ["main", "master", "workflow_dispatch", "contents: write", "retenti
         fail(f"workflow requirement missing: {token}")
 assembly_info = (ROOT / "Properties/AssemblyInfo.cs").read_text(encoding="utf-8-sig")
 installer_iss = (ROOT / "Installer/Rashidi-Accountant.iss").read_text(encoding="utf-8-sig")
-if 'AssemblyVersion("1.3.80.0")' not in assembly_info or 'AssemblyFileVersion("1.3.80.0")' not in assembly_info:
-    fail("Assembly version metadata must be 1.3.80.0")
-if '#define AppVersion "1.3.80"' not in installer_iss:
-    fail("Installer version metadata must be 1.3.80")
+if 'AssemblyVersion("1.3.82.0")' not in assembly_info or 'AssemblyFileVersion("1.3.82.0")' not in assembly_info:
+    fail("Assembly version metadata must be 1.3.82.0")
+if '#define AppVersion "1.3.82"' not in installer_iss:
+    fail("Installer version metadata must be 1.3.82")
 
 # Regression checks for the exact failures previously reported.
 csproj_text = (ROOT / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig")

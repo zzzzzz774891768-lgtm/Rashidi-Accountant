@@ -487,7 +487,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                 txtSettingsPageTitle.Text = "الإعدادات محمية";
                 txtSettingsSectionDescription.Text = "لا تملك صلاحية الوصول إلى إعدادات التطبيق. اطلب من مالك المتجر منحك صلاحية الدخول إلى الإعدادات.";
                 _fields.Clear(); _editedCollections.Clear(); sectionFieldsHost.Children.Clear();
-                sectionFieldsHost.Children.Add(new Border { Background = Brush(DarkTheme ? "#26364A" : "#FFF7E6"), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(22), Child = new TextBlock { Text = "🔒 لا تملك صلاحية الوصول إلى الإعدادات", FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Foreground = Brush(DarkTheme ? "#F8FAFC" : "#6B4E0A"), TextAlignment = TextAlignment.Center } });
+                sectionFieldsHost.Children.Add(new Border { Background = Brush(DarkTheme ? "#26364A" : "#FFF7E6"), BorderBrush = Brush("#D6A22A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(22), Child = new TextBlock { Text = "لا تملك صلاحية الوصول إلى الإعدادات", FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Foreground = Brush(DarkTheme ? "#F8FAFC" : "#6B4E0A"), TextAlignment = TextAlignment.Center } });
                 UpdateNavigationSelection();
                 btnEditAccountProfile.Visibility = Visibility.Collapsed; btnManageUsers.Visibility = Visibility.Collapsed;
                 btnOpenDevices.Visibility = Visibility.Collapsed; btnManageArchive.Visibility = Visibility.Collapsed; btnManagePin.Visibility = Visibility.Collapsed;
@@ -512,7 +512,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                         CornerRadius = new CornerRadius(12), Padding = new Thickness(22),
                         Child = new TextBlock
                         {
-                            Text = "🔒 لا تملك صلاحية الوصول إلى هذا القسم",
+                            Text = "لا تملك صلاحية الوصول إلى هذا القسم",
                             FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap,
                             Foreground = Brush(DarkTheme ? "#F8FAFC" : "#6B4E0A"), TextAlignment = TextAlignment.Center
                         }

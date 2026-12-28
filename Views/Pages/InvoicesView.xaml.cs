@@ -165,14 +165,14 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public void ResetFocusModeUi()
         {
             _focusMode = false;
-            if (btnFocusMode != null) btnFocusMode.Content = "⛶ ملء الشاشة";
+            if (btnFocusMode != null) btnFocusMode.Content = "ملء الشاشة";
         }
         private void FullScreen_Click(object sender, RoutedEventArgs e)
         {
             _focusMode = !_focusMode;
             var main = Window.GetWindow(this) as MainWindow;
             if (main != null) main.SetWorkspaceFocusMode(_focusMode);
-            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "⛶ ملء الشاشة";
+            btnFocusMode.Content = _focusMode ? "استعادة الشريط" : "ملء الشاشة";
         }
 
         private static System.Windows.Media.Color ColorFromHex(string hex)

@@ -33,7 +33,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 var categoryId = S(categoryNode, "id");
                 if (String.IsNullOrWhiteSpace(categoryId)) continue;
-                cmbCategory.Items.Add(new ComboBoxItem { Content = (S(categoryNode, "emoji").Length > 0 ? S(categoryNode, "emoji") + " " : "⭐ ") + S(categoryNode, "name"), Tag = categoryId });
+                cmbCategory.Items.Add(new ComboBoxItem { Content = (S(categoryNode, "emoji").Length > 0 ? App.SafeGlyph(S(categoryNode, "emoji")) + " " : "★ ") + S(categoryNode, "name"), Tag = categoryId });
             }
             if (btnSave != null) btnSave.IsEnabled = false;
             Loaded += async (sender, args) =>

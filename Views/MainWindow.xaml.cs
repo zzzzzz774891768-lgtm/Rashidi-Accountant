@@ -733,11 +733,11 @@ namespace Rashidi.Accountant.Windows.Views
             var menu = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
             menu.PlacementTarget = sender as UIElement;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            var accountItem = new MenuItem { Header = "👤  الحساب والملف الشخصي" };
+            var accountItem = new MenuItem { Header = "الحساب والملف الشخصي" };
             // نفس مسار القائمة الجانبية: الإعدادات ثم قسم الملف الشخصي، لأن "account_profile"
             // ليس قسماً مستقلاً في موجّه الصفحات.
             accountItem.Click += (s, args) => OpenAccountProfileSection();
-            var switchItem = new MenuItem { Header = "🔑  تسجيل الدخول بحساب آخر" };
+            var switchItem = new MenuItem { Header = "تسجيل الدخول بحساب آخر" };
             switchItem.Click += (s, args) => SignInAgain_Click(this, new RoutedEventArgs());
             var signOutItem = new MenuItem { Header = "↪  تسجيل الخروج" };
             signOutItem.Click += (s, args) => SignOut_Click(this, new RoutedEventArgs());
@@ -2911,7 +2911,7 @@ namespace Rashidi.Accountant.Windows.Views
                     rows.Add(new JObject
                     {
                         ["id"] = "active-journal-" + id, ["type"] = "daily_journal",
-                        ["title"] = "📒 " + title + " — " + amount.ToString("N2", CultureInfo.InvariantCulture),
+                        ["title"] = "" + title + " — " + amount.ToString("N2", CultureInfo.InvariantCulture),
                         ["body"] = ((string)entry["date"] ?? String.Empty) + " • " + details,
                         ["createdAt"] = timestamp, ["targetId"] = id, ["isRead"] = false,
                         ["activeTransient"] = true, ["desktopIsRead"] = locallyRead != null && locallyRead.Contains("active-journal-" + id)
@@ -2934,7 +2934,7 @@ namespace Rashidi.Accountant.Windows.Views
                     rows.Add(new JObject
                     {
                         ["id"] = "active-stock-" + id, ["type"] = "low_stock",
-                        ["title"] = "📦 نقص مخزون: " + ((string)product["name"] ?? "صنف"),
+                        ["title"] = "نقص مخزون: " + ((string)product["name"] ?? "صنف"),
                         ["body"] = "المتبقي: " + available.ToString("N2", CultureInfo.InvariantCulture) + " " + unit,
                         ["createdAt"] = timestamp, ["targetId"] = id, ["isRead"] = false,
                         ["activeTransient"] = true, ["desktopIsRead"] = locallyRead != null && locallyRead.Contains("active-stock-" + id)
@@ -2958,7 +2958,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (!allowed) return;
             // Do not scan accounts, transactions and products from a button refresh.
             var unread = _notificationCache.Count(x => !MoneyBool(x, "desktopIsRead") && !MoneyBool(x, "isRead"));
-            btnNotifications.Content = unread > 0 ? "🔔 الإشعارات (" + unread.ToString(CultureInfo.InvariantCulture) + ")" : "🔔 الإشعارات";
+            btnNotifications.Content = unread > 0 ? "الإشعارات (" + unread.ToString(CultureInfo.InvariantCulture) + ")" : "الإشعارات";
             btnNotifications.ToolTip = unread > 0 ? "لديك " + unread + " إشعار غير مقروء" : "مركز الإشعارات والتنبيهات";
         }
 
@@ -5580,7 +5580,7 @@ namespace Rashidi.Accountant.Windows.Views
             header.Children.Add(new TextBlock { Text = subtitle ?? String.Empty, FontSize = 12, Foreground = BrushFromColor(Color.FromRgb(71, 85, 105)), Margin = new Thickness(0, 4, 0, 0) });
             DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
-            var export = new Button { Content = "📄 تصدير PDF", Padding = new Thickness(18, 10, 18, 10), Background = BrushFromColor(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, Margin = new Thickness(3), IsEnabled = _session.Can("export_share_pdf"), ToolTip = "يتطلب صلاحية export_share_pdf" };
+            var export = new Button { Content = "تصدير PDF", Padding = new Thickness(18, 10, 18, 10), Background = BrushFromColor(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, Margin = new Thickness(3), IsEnabled = _session.Can("export_share_pdf"), ToolTip = "يتطلب صلاحية export_share_pdf" };
             export.Click += (sender, args) => exportPdf();
             var close = new Button { Content = "إغلاق", Padding = new Thickness(18, 10, 18, 10), Margin = new Thickness(3), IsCancel = true };
             close.Click += (sender, args) => window.Close();

@@ -11,7 +11,7 @@
         </Grid.RowDefinitions>
         <StackPanel HorizontalAlignment="Center">
             <Border Width="54" Height="54" CornerRadius="16" Background="{StaticResource AppAccentBrush}" HorizontalAlignment="Center">
-                <TextBlock Text="🔒" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock Text="●●●●" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <TextBlock x:Name="txtTitle" Text="التطبيق مقفل" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AppAccentBrush}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
             <TextBlock Text="أدخل رمز الحماية لفتح المحل" FontSize="11.5" Foreground="#B9AE97" HorizontalAlignment="Center" Margin="0,5,0,0"/>

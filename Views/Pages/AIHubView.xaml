@@ -20,8 +20,8 @@
         </Border>
       </StackPanel>
       <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Center">
-        <Button x:Name="btnModeAssistant" Content="🤖 المساعد" Padding="14,6" Click="ModeAssistant_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
-        <Button x:Name="btnModeChat" Content="💬 محادثة المساعد" Padding="14,6" Click="ModeChat_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
+        <Button x:Name="btnModeAssistant" Content="المساعد" Padding="14,6" Click="ModeAssistant_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
+        <Button x:Name="btnModeChat" Content="محادثة المساعد" Padding="14,6" Click="ModeChat_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
         <Button x:Name="btnModeInfo" Content="ℹ️ مركز المعلومات" Padding="14,6" Click="ModeInfo_Click" Background="{StaticResource AppSurfaceSunkenBrush}" Foreground="{StaticResource AppPrimaryBrush}"/>
       </WrapPanel>
     </DockPanel>

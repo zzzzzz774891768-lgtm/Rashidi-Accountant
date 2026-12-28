@@ -58,12 +58,12 @@ namespace Rashidi.Accountant.Windows.Views
 
             var actions = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 8) };
             var rightActions = new StackPanel { Orientation = Orientation.Horizontal };
-            var print = new Button { Content = "🖨 معاينة ثم طباعة", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#0F172A"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+            var print = new Button { Content = "معاينة ثم طباعة", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#0F172A"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
             print.Click += Print_Click;
             rightActions.Children.Add(print);
             if (_exportPdf != null)
             {
-                var save = new Button { Content = "📄 حفظ PDF", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
+                var save = new Button { Content = "حفظ PDF", Padding = new Thickness(18, 9, 18, 9), Margin = new Thickness(3), Background = Brush("#1D4ED8"), Foreground = Brushes.White, FontWeight = FontWeights.Bold };
                 save.Click += SavePdf_Click;
                 rightActions.Children.Add(save);
             }

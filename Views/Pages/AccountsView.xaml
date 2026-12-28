@@ -164,7 +164,7 @@
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="12,9" Margin="4">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource AppAccentSoftBrush}" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
-                        <TextBlock Text="🏦" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="▣" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="الحسابات النشطة" Foreground="{StaticResource AppMutedBrush}" FontSize="11"/>
