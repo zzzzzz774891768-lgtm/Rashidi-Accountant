@@ -332,7 +332,7 @@ namespace Rashidi.Accountant.Windows.Views
             txtDueDays.Text = MoneyMath.D(_account, "dueDays").ToString("0", CultureInfo.InvariantCulture) + " يوم";
             var isCustomer = String.Equals((string)_account["category"], "customer", StringComparison.OrdinalIgnoreCase) || String.Equals((string)_account["category"], "customers", StringComparison.OrdinalIgnoreCase);
             var creditLimit = MoneyMath.D(_account, "creditLimit");
-            var creditLimitEnabled = MoneyMath.B(_account, "creditLimitEnabled") || creditLimit > 0.005d;
+            var creditLimitEnabled = _account["creditLimitEnabled"] == null ? creditLimit > 0.005d : MoneyMath.B(_account, "creditLimitEnabled");
             var customerDebt = Math.Max(0d, -result.FullBalance);
             var exceededCreditLimit = isCustomer && creditLimitEnabled && creditLimit > 0.005d && customerDebt > creditLimit + 0.005d;
             txtCreditWarningBox.Visibility = exceededCreditLimit ? Visibility.Visible : Visibility.Collapsed;

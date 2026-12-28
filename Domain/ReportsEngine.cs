@@ -445,7 +445,7 @@ namespace Rashidi.Accountant.Windows.Domain
                 {
                     var category = key == "customers" ? "customer" : "supplier";
                     var rows = new List<CloudRow>();
-                    double netBalancesTotal = 0d;
+                    double netBalancesTotal = 0d, totalForUs = 0d, totalOnUs = 0d;
                     foreach (var account in accounts.Where(x => (S(x, "category") == category || S(x, "category") == category + "s") &&
                         !(key == "customers" && S(x, "id") == "ACC-CUST-CASH")))
                     {
@@ -453,9 +453,21 @@ namespace Rashidi.Accountant.Windows.Domain
                         var ending = allBalances.ContainsKey(id) ? allBalances[id] : D(account, "openingBalance");
                         netBalancesTotal += ending;
                         var movement = PeriodAccountDelta(id, periodTransactions, accountsById);
-                        var relatedInvoices = periodInvoices.Where(x => S(x, "partyId") == id || S(x, "accountId") == id).ToList();
-                        var invoiced = relatedInvoices.Sum(x => Math.Max(0d, D(x, "total")));
-                        var paid = relatedInvoices.Sum(x => Math.Max(0d, D(x, "paidAmount")));
+                        // مطابقة الأندرويد: صافي الفواتير بعد المرتجعات، والمسدد يشمل السندات المستقلة.
+                        var expectedKind = category == "customer" ? "sale" : "purchase";
+                        var relatedInvoices = periodInvoices.Where(x => Active(x) && S(x, "partyId") == id && S(x, "kind") == expectedKind).ToList();
+                        var standaloneReturns = category == "customer"
+                            ? periodInvoices.Where(x => Active(x) && S(x, "partyId") == id && S(x, "kind") == "sale_return").ToList()
+                            : new List<JObject>();
+                        var invoiced = MoneyMath.Round(relatedInvoices.Sum(x => InvoiceNetAfterReturns(x)) - standaloneReturns.Sum(x => Math.Max(0d, D(x, "total"))));
+                        var directPaid = periodTransactions.Where(tx => Active(tx) && S(tx, "annualClosingId").Length == 0 && S(tx, "invoiceId").Length == 0 &&
+                                !IsOpeningCarriedForward(tx, store) &&
+                                !new[] { "opening", "opening_balance", "sale_return", "purchase_return", "reversal" }.Contains(S(tx, "type")))
+                            .Sum(tx => (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Where(line => S(line, "accountId") == id)
+                                .Sum(line => category == "customer" && S(tx, "lahuAlayhMode").Length == 0 ? D(line, "credit") : D(line, "debit")));
+                        var paid = MoneyMath.Round(relatedInvoices.Where(x => S(x, "status") != "returned").Sum(x => D(x, "paidAmount")) + directPaid
+                            - standaloneReturns.Sum(x => Math.Max(0d, D(x, "paidAmount"))));
+                        if (ending < -0.005d) totalForUs += -ending; else if (ending > 0.005d) totalOnUs += ending;
                         var row = Row(id, S(account, "code"), "", S(account, "name"), category, ending, "",
                             "الفواتير " + N(invoiced) + " • المسدد " + N(paid) + " • صافي الحركة " + N(movement) + " • أول المدة " + N(ending - movement));
                         row.Subtotal = N(ending - movement);
@@ -467,7 +479,8 @@ namespace Rashidi.Accountant.Windows.Domain
                         rows.Add(row);
                     }
                     rows = rows.OrderByDescending(x => Math.Abs(Parse(x.Total))).ToList();
-                    return Result(rows, key == "customers" ? "أرصدة العملاء في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة." : "أرصدة الموردين في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة.", Tuple.Create("صافي الأرصدة", netBalancesTotal));
+                    return Result(rows, key == "customers" ? "أرصدة العملاء في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة." : "أرصدة الموردين في نهاية الفترة، مع رصيد أول المدة وصافي حركة الفترة.", Tuple.Create("عدد الحسابات", (double)rows.Count), Tuple.Create("ما لنا (عليه)", totalForUs),
+                        Tuple.Create("ما علينا (له)", totalOnUs), Tuple.Create("الصافي", Math.Abs(totalForUs - totalOnUs)));
                 }
                 case "warehouse_statement_rep":
                 {
@@ -475,9 +488,9 @@ namespace Rashidi.Accountant.Windows.Domain
                     // report date range is selected; use currentQty and product-level unit cost.
                     double totalCostValue = 0d;
                     double totalRetailValue = 0d;
-                    var rows = products.Where(p => !MoneyMath.B(p, "isComposite")).Select((product, index) =>
+                    var rows = products.Where(p => Active(p)).Select((product, index) =>
                     {
-                        var quantity = Math.Max(0d, D(product, "currentQty"));
+                        var quantity = D(product, "currentQty"); // الأندرويد لا يصفّر الكمية السالبة
                         var unitCost = CompositeProductEngine.ResolveCost(product, products, store);
                         var unitSale = Math.Max(0d, D(product, "salePrice"));
                         var costValue = quantity * unitCost;
@@ -1429,6 +1442,29 @@ namespace Rashidi.Accountant.Windows.Domain
             var value = status.Substring(index + marker.Length).Trim();
             double parsed;
             return MoneyMath.TryParseDoubleInput(value, out parsed) ? parsed : 0d;
+        }
+
+        // computeInvoiceNetAfterReturnsV30 في الأندرويد.
+        private static double InvoiceNetAfterReturns(JObject invoice)
+        {
+            if (S(invoice, "status") == "returned") return 0d;
+            var total = D(invoice, "total");
+            var returned = invoice["returnedQuantities"] as JObject;
+            if (returned == null || !returned.HasValues) return total;
+            var items = (invoice["items"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+            Func<JObject, double> qty = i => i["qty"] != null ? D(i, "qty") : D(i, "quantity");
+            var sub = D(invoice, "subtotal");
+            if (sub <= 0d) sub = items.Sum(i => Math.Max(0d, qty(i) * D(i, "price") - D(i, "discount")));
+            var grossReturned = items.Sum(i =>
+            {
+                var quantity = qty(i);
+                var productTotal = items.Where(o => S(o, "productId") == S(i, "productId")).Sum(o => qty(o));
+                var returnedQty = productTotal > 1e-6 ? D(returned, S(i, "productId")) * (quantity / productTotal) : 0d;
+                var lineTotal = D(i, "total") > 0d ? D(i, "total") : Math.Max(0d, quantity * D(i, "price") - D(i, "discount"));
+                return returnedQty * (quantity > 0d ? lineTotal / quantity : D(i, "price"));
+            });
+            var ratio = sub > 0d ? Math.Min(1d, Math.Max(0d, grossReturned / sub)) : 0d;
+            return Math.Max(0d, total * (1d - ratio));
         }
 
         private static double EffectiveInvoiceSubtotal(JObject invoice)
