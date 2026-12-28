@@ -459,13 +459,13 @@ namespace Rashidi.Accountant.Windows.Domain
                         var standaloneReturns = category == "customer"
                             ? periodInvoices.Where(x => Active(x) && S(x, "partyId") == id && S(x, "kind") == "sale_return").ToList()
                             : new List<JObject>();
-                        var invoiced = MoneyMath.Round(relatedInvoices.Sum(x => InvoiceNetAfterReturns(x)) - standaloneReturns.Sum(x => Math.Max(0d, D(x, "total"))));
+                        var invoiced = (double)MoneyMath.Round(relatedInvoices.Sum(x => InvoiceNetAfterReturns(x)) - standaloneReturns.Sum(x => Math.Max(0d, D(x, "total"))));
                         var directPaid = periodTransactions.Where(tx => Active(tx) && S(tx, "annualClosingId").Length == 0 && S(tx, "invoiceId").Length == 0 &&
                                 !IsOpeningCarriedForward(tx, store) &&
                                 !new[] { "opening", "opening_balance", "sale_return", "purchase_return", "reversal" }.Contains(S(tx, "type")))
                             .Sum(tx => (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Where(line => S(line, "accountId") == id)
                                 .Sum(line => category == "customer" && S(tx, "lahuAlayhMode").Length == 0 ? D(line, "credit") : D(line, "debit")));
-                        var paid = MoneyMath.Round(relatedInvoices.Where(x => S(x, "status") != "returned").Sum(x => D(x, "paidAmount")) + directPaid
+                        var paid = (double)MoneyMath.Round(relatedInvoices.Where(x => S(x, "status") != "returned").Sum(x => D(x, "paidAmount")) + directPaid
                             - standaloneReturns.Sum(x => Math.Max(0d, D(x, "paidAmount"))));
                         if (ending < -0.005d) totalForUs += -ending; else if (ending > 0.005d) totalOnUs += ending;
                         var row = Row(id, S(account, "code"), "", S(account, "name"), category, ending, "",
