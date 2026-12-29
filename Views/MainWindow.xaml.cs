@@ -5255,6 +5255,137 @@ namespace Rashidi.Accountant.Windows.Views
             return Double.TryParse(first, NumberStyles.Any, CultureInfo.InvariantCulture, out amount) ? amount : 0d;
         }
 
+        private async void GlobalSearch_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var isOwner = _session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser));
+                var accountSearchAllowed = isOwner ||
+                    HasAnyPermission("view_customers", "manage_customers", "view_accounts", "manage_accounts",
+                        "view_suppliers", "manage_suppliers", "view_statements");
+                var productSearchAllowed = isOwner || HasAnyPermission("view_products", "manage_products", "stock_adjustment");
+                var salesSearchAllowed = isOwner || HasAnyPermission("view_sales", "create_sales", "edit_delete_sales");
+                var purchaseSearchAllowed = isOwner || HasAnyPermission("view_purchases", "create_purchases", "edit_delete_purchases");
+                if (!accountSearchAllowed && !productSearchAllowed && !salesSearchAllowed && !purchaseSearchAllowed)
+                {
+                    MessageBox.Show("لا توجد لديك صلاحية لبحث العملاء أو الأصناف أو الفواتير.", "البحث الشامل", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                // Read the three collections and store root in one SQLite snapshot so a search
+                // opened during sync cannot combine rows from different local revisions.
+                var snapshot = await Task.Run(() => _workspace.ReadWorkspaceSnapshot("accounts", "products", "invoices"));
+                var accounts = accountSearchAllowed
+                    ? snapshot.Collections["accounts"].Where(CanSearchGlobalAccount).ToList()
+                    : new List<JObject>();
+                var products = productSearchAllowed
+                    ? snapshot.Collections["products"].Where(p => p != null && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).ToList()
+                    : new List<JObject>();
+                var invoices = snapshot.Collections["invoices"].Where(invoice =>
+                {
+                    if (invoice == null || MoneyMath.B(invoice, "isDeleted") || MoneyMath.B(invoice, "isArchived") ||
+                        !String.IsNullOrWhiteSpace((string)invoice["annualClosingId"])) return false;
+                    var kind = NormalizeInvoiceKind(invoice);
+                    return ((kind == "sale" || kind == "sale_return") && salesSearchAllowed) ||
+                           (kind == "purchase" && purchaseSearchAllowed);
+                }).ToList();
+
+                var index = await Task.Run(() => GlobalSearchWindow.BuildIndex(accounts, products, invoices));
+                var window = new GlobalSearchWindow(index) { Owner = this };
+                if (window.ShowDialog() == true && window.SelectedHit != null)
+                    await OpenGlobalSearchHitAsync(window.SelectedHit);
+            }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر فتح البحث الشامل", ex,
+                    "تعذر إكمال البحث الشامل. لم يتم تغيير أي بيانات؛ تحقق من قاعدة البيانات المحلية ثم أعد المحاولة.");
+            }
+        }
+
+        private bool CanSearchGlobalAccount(JObject account)
+        {
+            if (account == null || MoneyMath.B(account, "isDeleted") || MoneyMath.B(account, "isArchived")) return false;
+            if (account["active"] != null && !MoneyMath.B(account, "active")) return false;
+            var category = ((string)account["category"] ?? String.Empty).Trim().ToLowerInvariant();
+            var owner = _session != null && (_session.IsLocal || (_session.IsOwner && !_session.IsSubUser));
+            if (owner) return true;
+            if (category == "customer" || category == "customers")
+                return HasAnyPermission("view_accounts", "manage_accounts", "view_customers", "manage_customers");
+            if (category == "supplier" || category == "suppliers")
+                return HasAnyPermission("view_accounts", "manage_accounts", "view_suppliers", "manage_suppliers");
+            if (category == "cashbox" || category == "bank" || category == "wallet") return HasPermission("manage_cashboxes");
+            if (category == "capital_drawings" || category == "capital" || category == "drawings") return HasPermission("view_capital_report");
+            if (category == "expense" || category == "daily_expense") return HasPermission("manage_expenses") || HasPermission("view_reports");
+            if (category.StartsWith("revenue", StringComparison.Ordinal)) return HasPermission("view_sales") || HasPermission("view_reports");
+            if (category == "cogs" || category == "liability") return HasPermission("view_reports");
+            if (category == "inventory") return HasPermission("view_reports") || HasPermission("manage_products") || HasPermission("view_purchases");
+            return HasPermission("view_statements") || HasAnyPermission("view_accounts", "manage_accounts");
+        }
+
+        private async Task OpenGlobalSearchHitAsync(GlobalSearchWindow.SearchHit hit)
+        {
+            if (hit == null || hit.Record == null) return;
+            if (hit.Kind == "account")
+            {
+                var category = (string)hit.Record["category"] ?? String.Empty;
+                if (_session != null && _session.IsSubUser && !HasPermission("view_statements"))
+                {
+                    // Customer/supplier visibility does not itself grant statement details.
+                    // Keep the result useful without widening the existing statement permission.
+                    Navigate("accounts");
+                    var accountsPage = PageHost.Content as AccountsView;
+                    if (accountsPage != null) accountsPage.SetSearchText((string)hit.Record["name"] ?? String.Empty);
+                }
+                else OpenAccountDetail(hit.Record);
+                return;
+            }
+
+            if (hit.Kind == "product")
+            {
+                Navigate("products");
+                var productPage = PageHost.Content as ProductsView;
+                if (productPage != null) productPage.SetSearchText((string)hit.Record["name"] ?? String.Empty);
+                return;
+            }
+
+            if (hit.Kind == "invoice")
+            {
+                var invoice = hit.Record;
+                var kind = NormalizeInvoiceKind(invoice);
+                if (CanEditInvoiceRecord(invoice))
+                {
+                    try
+                    {
+                        var editor = new InvoiceEditorWindow(_workspace, kind, invoice, _session == null ? String.Empty : _session.Name,
+                            false, null, HasPermission("export_share_pdf"),
+                            HasPermission("create_sales") || HasPermission("edit_delete_sales"),
+                            HasPermission("create_purchases") || HasPermission("edit_delete_purchases"),
+                            HasPermission("manage_returns"), HasPermission("manage_wholesale_sales"),
+                            HasPermission("manage_products"), HasPermission("view_product_cost")) { Owner = this };
+                        if (editor.ShowDialog() == true)
+                        {
+                            LoadRows();
+                            await TrySyncAsync(false);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر فتح محرر الفاتورة", ex,
+                            "تعذر فتح الفاتورة. لم يتغير أي سجل؛ تحقق من صلاحياتك وحالة الفاتورة.");
+                    }
+                    return;
+                }
+
+                // Read-only/create-only users are taken to the relevant invoice list, not
+                // into an editor they are not authorized to use.
+                var target = kind == "purchase" ? "purchases" : "sales";
+                Navigate(target);
+                txtSearch.Text = First(invoice, "number", "id");
+                if (_searchDebounceTimer != null) _searchDebounceTimer.Stop();
+                LoadRows();
+            }
+        }
+
         private void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_collection.Length == 0 || DataPanel.Visibility != Visibility.Visible) return;

@@ -328,5 +328,9 @@ namespace Rashidi.Accountant.Windows.Domain
         }
 
         private static string S(JObject o, string key) { return o == null || o[key] == null ? "" : o[key].ToString(); }
+        // The batch writer stores calculated numeric values in JObject rows. Keep its
+        // conversion semantics identical to the existing accounting engines and avoid
+        // a second, culture-sensitive parser.
+        private static double D(JObject o, string key) { return MoneyMath.D(o, key); }
     }
 }

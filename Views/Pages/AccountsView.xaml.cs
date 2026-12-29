@@ -142,6 +142,18 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
         }
 
+        public void SetSearchText(string value)
+        {
+            if (txtAccountSearch == null) return;
+            if (_accountSearchDebounce != null) _accountSearchDebounce.Stop();
+            // Search-result navigation must land on the account list, not the category cards.
+            // Navigate("accounts") resets the workspace filter to "all" before this method runs.
+            SetSelectedCategory("all", "جميع الحسابات", false, true);
+            txtAccountSearch.Text = value ?? String.Empty;
+            if (_accountSearchDebounce != null) _accountSearchDebounce.Stop();
+            AccountSearchRequested?.Invoke(txtAccountSearch.Text);
+        }
+
         public void SetQuickExpenseAvailability(bool allowed)
         {
             _canUseQuickExpenses = allowed;

@@ -117,6 +117,7 @@
     <Compile Include="Views\TeamChatView.cs" />
     <Compile Include="Views\AuthWindow.xaml.cs"><DependentUpon>AuthWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\ManualJournalWindow.xaml.cs"><DependentUpon>ManualJournalWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\GlobalSearchWindow.cs" />
     <Compile Include="Views\MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\AnnualClosingConfirmWindow.cs" />
     <Compile Include="Views\DailyCashClosingWindow.cs" />
