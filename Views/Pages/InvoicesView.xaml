@@ -21,7 +21,7 @@
 <DockPanel LastChildFill="True">
   <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
     <Border Width="4" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,9,1" VerticalAlignment="Stretch"/>
-    <TextBlock Text="الفواتير" FontSize="18.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
+    <TextBlock x:Name="txtViewTitle" Text="الفواتير" FontSize="18.5" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}" VerticalAlignment="Center"/>
     <Border Style="{StaticResource AppBadgeStyle}" Margin="8,0,0,0">
       <TextBlock x:Name="txtCountBadge" Text="0" FontSize="11.5" FontWeight="Bold" Foreground="#7A5A05"/>
     </Border>
@@ -31,7 +31,8 @@
     <Button x:Name="btnTabSales" Content="بيع" Padding="15,6" Tag="sales" Click="Tab_Click"/>
     <Button x:Name="btnTabWholesale" Content="جملة" Padding="15,6" Tag="wholesale" Click="Tab_Click"/>
     <Button x:Name="btnTabPurchases" Content="شراء" Padding="15,6" Tag="purchases" Click="Tab_Click"/>
-    <Button x:Name="btnTabReturns" Content="مرتجعات" Padding="15,6" Tag="returns" Click="Tab_Click"/>
+    <Button x:Name="btnTabReturns" Content="منفذة" Padding="15,6" Tag="returns" Click="Tab_Click"/>
+    <Button x:Name="btnTabReturnable" Content="قابلة للإرجاع" Padding="15,6" Tag="returnable" Click="Tab_Click"/>
     <Button x:Name="btnTabQuotations" Content="عروض أسعار" Padding="15,6" Tag="quotations" Click="Tab_Click"/>
     <Button x:Name="btnFocusMode" Content="ملء الشاشة" Click="FullScreen_Click" Padding="13,6" Background="{StaticResource AppPrimaryBrush}" Foreground="White" BorderBrush="{StaticResource AppPrimaryBrush}"/>
   </WrapPanel>
@@ -56,15 +57,17 @@
 <Border Grid.Row="2" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="5">
 <DataGrid x:Name="gridRecords" MinColumnWidth="64" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" EnableRowVirtualization="True" EnableColumnVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
 <DataGrid.Columns>
-<DataGridTextColumn Header="رقم الفاتورة" Binding="{Binding Reference}" Width="1.05*"/>
+<DataGridTextColumn x:Name="colReference" Header="رقم الفاتورة" Binding="{Binding Reference}" Width="1.05*"/>
 <DataGridTextColumn Header="التاريخ" Binding="{Binding Date}" Width="0.8*"/><DataGridTextColumn Header="الوقت" Binding="{Binding Time}" Width="0.55*"/><DataGridTextColumn Header="النوع" Binding="{Binding Type}" Width="0.85*"/>
 <DataGridTextColumn Header="العميل / المورد" Binding="{Binding Name}" Width="1.6*"/>
 <DataGridTextColumn x:Name="colPaymentMethod" Header="الدفع" Binding="{Binding PaymentMethod}" Width="0.65*"/>
-<DataGridTextColumn Header="الأصناف" Binding="{Binding ItemCount}" Width="0.45*"/>
+<DataGridTextColumn x:Name="colItemCount" Header="الأصناف" Binding="{Binding ItemCount}" Width="0.45*"/>
 <DataGridTextColumn x:Name="colSubtotal" Header="قبل الخصم" Binding="{Binding Subtotal}" Width="0.85*"/>
 <DataGridTextColumn x:Name="colDiscount" Header="الخصم" Binding="{Binding Discount}" Width="0.65*"/>
 <DataGridTextColumn x:Name="colTax" Header="الضريبة" Binding="{Binding Tax}" Width="0.65*"/>
-<DataGridTextColumn Header="الصافي" Binding="{Binding Total}" Width="0.85*"/>
+<DataGridTextColumn x:Name="colTotal" Header="الصافي" Binding="{Binding Total}" Width="0.85*"/>
+<DataGridTextColumn x:Name="colOriginalInvoice" Header="الفاتورة الأصلية" Binding="{Binding InvoiceReference}" Width="1.0*" Visibility="Collapsed"/>
+<DataGridTextColumn x:Name="colReturnItems" Header="الأصناف المرتجعة" Binding="{Binding Details}" Width="2.0*" Visibility="Collapsed"/>
 <DataGridTextColumn x:Name="colPaid" Header="المدفوع" Binding="{Binding PaidAmount}" Width="0.85*"/>
 <DataGridTextColumn x:Name="colRemaining" Header="المتبقي" Binding="{Binding RemainingAmount}" Width="0.85*"/>
 <DataGridTextColumn Header="الحالة" Binding="{Binding Status}" Width="0.7*"/>

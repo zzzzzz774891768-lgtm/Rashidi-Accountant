@@ -1249,16 +1249,12 @@ namespace Rashidi.Accountant.Windows.Services
                 using (var json = new Newtonsoft.Json.JsonTextWriter(textWriter))
                 {
                     json.Formatting = Newtonsoft.Json.Formatting.Indented;
-                    json.WriteStartObject();
-                    json.WritePropertyName("projectId"); json.WriteValue(FirebasePaths.ProjectId);
-                    json.WritePropertyName("ownerRoomKey"); json.WriteValue(session.OwnerRoomKey);
-                    json.WritePropertyName("exportedAt"); json.WriteValue(FirebaseRestClient.TrustedServerNowMs());
-                    foreach (var collection in collections)
-                    {
-                        json.WritePropertyName(collection);
-                        _local.WriteCollectionJsonValue(json, collection);
-                    }
-                    json.WriteEndObject();
+                    var extras = ReadBackupExtras();
+                    // الوضع المحلي: احتفظ بمعرّف غرفة المحل الأصلية حتى تُقبل النسخة عند ربط الحساب.
+                    var sourceRoomKey = (string)extras["__roomKey"];
+                    var roomKey = session.IsLocal && !String.IsNullOrWhiteSpace(sourceRoomKey) ? sourceRoomKey : session.OwnerRoomKey;
+                    BackupFormat.Write(json, collections, _local.GetCollection, extras,
+                        FirebasePaths.ProjectId, roomKey, FirebaseRestClient.TrustedServerNowMs());
                     json.Flush();
                     textWriter.Flush();
                     stream.Flush(true);
@@ -1275,6 +1271,14 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 _syncLock.Release();
             }
+        }
+
+        private JObject ReadBackupExtras()
+        {
+            var raw = _local.GetMeta(BackupFormat.ExtrasMetaKey);
+            if (String.IsNullOrWhiteSpace(raw)) return new JObject();
+            using (var json = new Newtonsoft.Json.JsonTextReader(new System.IO.StringReader(raw)) { DateParseHandling = Newtonsoft.Json.DateParseHandling.None })
+                return JObject.Load(json);
         }
 
         /// <summary>
@@ -1326,6 +1330,8 @@ namespace Rashidi.Accountant.Windows.Services
             var projectId = String.Empty;
             var sourceRoom = String.Empty;
             var sawData = false;
+            var extras = new JObject();
+            var rootSections = new HashSet<string>(StringComparer.Ordinal);
             try
             {
                 // Stream one collection and one record at a time. Only the compact RawJson for
@@ -1354,6 +1360,19 @@ namespace Rashidi.Accountant.Windows.Services
                         if (String.Equals(propertyName, "ownerRoomKey", StringComparison.Ordinal))
                         {
                             sourceRoom = json.TokenType == Newtonsoft.Json.JsonToken.String ? Convert.ToString(json.Value, CultureInfo.InvariantCulture) : String.Empty;
+                            continue;
+                        }
+                        rootSections.Add(propertyName);
+                        if (BackupFormat.PreservedSections.Contains(propertyName))
+                        {
+                            extras[propertyName] = JToken.ReadFrom(json);
+                            continue;
+                        }
+                        if (String.Equals(propertyName, "annualClosings", StringComparison.Ordinal))
+                        {
+                            var annual = JToken.ReadFrom(json) as JArray;
+                            if (annual != null && annual.Count > 0 && canonicalMap.ContainsKey("store"))
+                                changes.Add(LocalMutation.Patch("store", "__root__", new JObject { ["annualClosings"] = annual }));
                             continue;
                         }
                         if (String.Equals(propertyName, "db", StringComparison.Ordinal) || String.Equals(propertyName, "data", StringComparison.Ordinal))
@@ -1385,12 +1404,26 @@ namespace Rashidi.Accountant.Windows.Services
             catch (System.IO.IOException ex) { throw new InvalidOperationException("تعذرت قراءة ملف النسخة الاحتياطية: " + ex.Message, ex); }
             catch (UnauthorizedAccessException ex) { throw new InvalidOperationException("لا توجد صلاحية لقراءة ملف النسخة الاحتياطية: " + ex.Message, ex); }
 
-            if (!String.Equals((projectId ?? String.Empty).Trim(), FirebasePaths.ProjectId, StringComparison.Ordinal))
+            // نسخة الأندرويد لا تكتب projectId/ownerRoomKey في الجذر؛ تُعرف ببنيتها ويُقرأ معرف الغرفة من داخلها.
+            var fromAndroid = String.IsNullOrWhiteSpace(projectId) && extras["meta"] is JObject &&
+                rootSections.Contains("store") && rootSections.Contains("accounts");
+            if (fromAndroid)
+            {
+                var storePatch = changes.FirstOrDefault(x => x.Collection == "store" && x.RawJson.IndexOf("cloudRoomId", StringComparison.Ordinal) >= 0);
+                var storeRoom = storePatch == null ? null : (string)JObject.Parse(storePatch.RawJson)["cloudRoomId"];
+                sourceRoom = BackupFormat.AndroidRoomKey((JObject)extras["meta"], storeRoom);
+            }
+            else if (!String.Equals((projectId ?? String.Empty).Trim(), FirebasePaths.ProjectId, StringComparison.Ordinal))
                 throw new InvalidOperationException("هذه النسخة لا تنتمي إلى مشروع Firebase نفسه أو تفتقد معرف المشروع.");
-            if (String.IsNullOrWhiteSpace(sourceRoom))
-                throw new InvalidOperationException("هذه النسخة تفتقد معرف الغرفة السحابية (ownerRoomKey)؛ تم رفض الاستيراد منعاً لخلط بيانات المحلات.");
-            if (!String.Equals(FirebasePaths.NormalizeRoomKey(sourceRoom), FirebasePaths.NormalizeRoomKey(session.OwnerRoomKey), StringComparison.Ordinal))
-                throw new InvalidOperationException("هذه النسخة تخص غرفة سحابية مختلفة؛ تم رفض الاستيراد منعاً لخلط بيانات المحلات.");
+            // الوضع المحلي قاعدة منفصلة لا تُزامن، فلا خلط فيها بين غرف المحلات.
+            if (!session.IsLocal)
+            {
+                if (String.IsNullOrWhiteSpace(sourceRoom))
+                    throw new InvalidOperationException("هذه النسخة تفتقد معرف الغرفة السحابية (ownerRoomKey)؛ تم رفض الاستيراد منعاً لخلط بيانات المحلات.");
+                if (!String.Equals(FirebasePaths.NormalizeRoomKey(sourceRoom), FirebasePaths.NormalizeRoomKey(session.OwnerRoomKey), StringComparison.Ordinal))
+                    throw new InvalidOperationException("هذه النسخة تخص غرفة سحابية مختلفة؛ تم رفض الاستيراد منعاً لخلط بيانات المحلات.");
+            }
+            if (!String.IsNullOrWhiteSpace(sourceRoom)) extras["__roomKey"] = sourceRoom;
             if (!sawData) throw new InvalidOperationException("لا توجد مجموعات بيانات صالحة للاستعادة في هذه النسخة.");
             if (changes.Count == 0) throw new InvalidOperationException("لا توجد سجلات صالحة للاستعادة في هذه النسخة.");
             // Parsing and validation happen without holding the global sync semaphore.
@@ -1402,6 +1435,9 @@ namespace Rashidi.Accountant.Windows.Services
                 if (!Object.ReferenceEquals(_activeSession, session))
                     throw new UnauthorizedAccessException("تغيّرت الجلسة أثناء تجهيز النسخة؛ أُوقف الاستيراد قبل كتابة أي بيانات.");
                 CommitBatch(changes);
+                var kept = ReadBackupExtras();
+                foreach (var property in extras.Properties()) kept[property.Name] = property.Value;
+                _local.SetMeta(BackupFormat.ExtrasMetaKey, kept.ToString(Newtonsoft.Json.Formatting.None));
                 return changes.Count;
             }
             finally { _syncLock.Release(); }

@@ -180,6 +180,7 @@ namespace Rashidi.Accountant.Windows.Domain
             var printing = (printingSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
             var dailyClosings = (dailyClosingSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
             var dailyJournalEntries = (dailyJournalSource ?? Enumerable.Empty<JObject>()).Where(Active).ToList();
+            var qtyAsOf = StockAsOf(movements, to);
             var accountsById = accounts.GroupBy(x => S(x, "id")).ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
             var allNonDeletedAccountsById = allAccountRows
                 .Where(x => !MoneyMath.B(x, "isDeleted") && !String.Equals(S(x, "status"), "deleted", StringComparison.OrdinalIgnoreCase) && !String.IsNullOrWhiteSpace(S(x, "id")))
@@ -258,27 +259,10 @@ namespace Rashidi.Accountant.Windows.Domain
                     // columns so a positive balance on a customer account is not misreported as an asset.
                     var liquidity = accounts.Where(x => new[] { "cashbox", "bank", "wallet" }.Contains(S(x, "category")))
                         .Sum(x => allBalances.ContainsKey(S(x, "id")) ? allBalances[S(x, "id")] : D(x, "openingBalance"));
-                    var laterQtyDeltaByProduct = new Dictionary<string, double>(StringComparer.Ordinal);
-                    if (to.Length == 10 && String.CompareOrdinal(to, "2099-01-01") < 0)
-                    {
-                        foreach (var mv in movements)
-                        {
-                            var mpId = S(mv, "productId");
-                            var md = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(mv, "date"));
-                            if (!String.IsNullOrWhiteSpace(mpId) && md.Length == 10 && String.CompareOrdinal(md, to) > 0)
-                            {
-                                double prev;
-                                laterQtyDeltaByProduct.TryGetValue(mpId, out prev);
-                                laterQtyDeltaByProduct[mpId] = prev + D(mv, "qtyChange");
-                            }
-                        }
-                    }
                     double inventoryCost = 0d, inventorySale = 0d;
                     foreach (var product in products.Where(x => !MoneyMath.B(x, "isComposite")))
                     {
-                        double laterDelta;
-                        laterQtyDeltaByProduct.TryGetValue(S(product, "id"), out laterDelta);
-                        var qty = Math.Max(0d, D(product, "currentQty") - laterDelta);
+                        var qty = qtyAsOf(product);
                         var unitCost = CompositeProductEngine.ResolveCost(product, products, store);
                         inventoryCost += qty * unitCost;
                         inventorySale += qty * D(product, "salePrice");
@@ -345,14 +329,12 @@ namespace Rashidi.Accountant.Windows.Domain
                     addPositionRow("position-supplier-credit", "مبالغ لنا لدى الموردين", supplierReceivables, 0d, "أرصدة مستحقة لنا لدى الموردين");
                     addPositionRow("position-supplier-debt", "مبالغ مستحقة علينا للموردين", 0d, supplierPayables, "عدد الموردين الذين لهم رصيد مستحق: " + creditorSuppliers);
                     addPositionRow("position-customer-credit", "أرصدة مستحقة للعملاء علينا", 0d, customerPayables, "دفعات مقدمة / مبالغ لهم لدى المنشأة");
-                    addPositionRow("position-tax", "الضرائب والالتزامات / ضريبة مدخلات مستردة", recoverableTaxAssets, taxLiabilities, "الأصول الضريبية المستردة والالتزامات الضريبية");
+                    addPositionRow("position-tax", "الضرائب والالتزامات المستحقة / ضريبة مدخلات مستردة", recoverableTaxAssets, taxLiabilities, "الأصول الضريبية المستردة والالتزامات الضريبية");
                     if (customAssets > 0.005d) addPositionRow("position-custom-assets", "مبالغ لنا ضمن الفئات المخصصة", customAssets, 0d, "أرصدة مستحقة لنا في الفئات المخصصة");
                     if (customLiabilities > 0.005d) addPositionRow("position-custom-liabilities", "مبالغ علينا ضمن الفئات المخصصة", 0d, customLiabilities, "أرصدة مستحقة للغير ضمن الفئات المخصصة");
                     addPositionRow("position-total", "إجمالي ما لنا / إجمالي ما علينا", assets, liabilities, "صافي المركز المالي = الأصول − الالتزامات");
                     addPositionRow("position-net", netPosition >= 0d ? "صافي المركز المالي (لنا)" : "صافي المركز المالي (علينا)", Math.Max(0d, netPosition), Math.Max(0d, -netPosition), "النتيجة الحالية وفق أرصدة القيود حتى " + to);
-                    var periodProfit = EstimateNetProfit(periodInvoices, operatingTransactions, allNonDeletedAccountsById, dailyClosings.Where(x => InRange(S(x, "date"), from, to)), invoices, transactions);
-                    rows.Add(Row("period-profit", "NET-PROFIT", from + " → " + to, "صافي ربح الفترة (إيضاح مستقل)", "نتيجة الفترة", periodProfit, "", "لا يضاف مرة ثانية إلى صافي المركز المالي الحالي."));
-                    return Result(rows, "تقرير رأس المال والمركز المالي: السيولة + المخزون بالتكلفة + المبالغ المستحقة لنا لدى العملاء والموردين + الضرائب المستردة + الأرصدة التي لنا ضمن الفئات المخصصة، مطروحاً منها المبالغ المستحقة علينا للموردين والعملاء والضرائب والأرصدة المستحقة للغير. يظهر ربح الفترة في سطر مستقل منعاً للازدواج مع الأرصدة الحالية.",
+                    return Result(rows, "تقرير رأس المال والمركز المالي: السيولة + المخزون بالتكلفة + المبالغ المستحقة لنا لدى العملاء والموردين + الضرائب المستردة + الأرصدة التي لنا ضمن الفئات المخصصة، مطروحاً منها المبالغ المستحقة علينا للموردين والعملاء والضرائب والأرصدة المستحقة للغير.",
                         Tuple.Create("إجمالي الأصول / ما لنا", assets), Tuple.Create("إجمالي الالتزامات / ما علينا", liabilities), Tuple.Create("صافي المركز المالي", netPosition), Tuple.Create("قيمة المخزون بسعر البيع", inventorySale));
                 }
                 case "profit_loss":
@@ -484,13 +466,12 @@ namespace Rashidi.Accountant.Windows.Domain
                 }
                 case "warehouse_statement_rep":
                 {
-                    // Android's inventory statement is a current stock snapshot, even when a
-                    // report date range is selected; use currentQty and product-level unit cost.
+                    // Stock as of the report end date, as Android shows it.
                     double totalCostValue = 0d;
                     double totalRetailValue = 0d;
                     var rows = products.Where(p => Active(p)).Select((product, index) =>
                     {
-                        var quantity = D(product, "currentQty"); // الأندرويد لا يصفّر الكمية السالبة
+                        var quantity = qtyAsOf(product);
                         var unitCost = CompositeProductEngine.ResolveCost(product, products, store);
                         var unitSale = Math.Max(0d, D(product, "salePrice"));
                         var costValue = quantity * unitCost;
@@ -527,19 +508,19 @@ namespace Rashidi.Accountant.Windows.Domain
                     foreach (var inv in periodInvoices.Where(x => includedKinds.Contains(S(x, "kind"))))
                     {
                         var items = (inv["items"] as JArray ?? new JArray()).OfType<JObject>()
-                            .Where(x => !IsServiceReportItem(x)).ToList();
-                        var qtyByProduct = items.GroupBy(x => S(x, "productId", S(x, "name")), StringComparer.Ordinal)
+                            .Where(x => key != "products_perf" || !IsServiceReportItem(x)).ToList();
+                        var qtyByProduct = items.GroupBy(ReportItemKey, StringComparer.Ordinal)
                             .ToDictionary(g => g.Key, g => g.Sum(x => Math.Max(0d, D(x, "qty"))), StringComparer.Ordinal);
                         var returned = inv["returnedQuantities"] as JObject;
                         var invoiceHasLinkedReturn = linkedReturnIds.Contains(S(inv, "id"));
                         var itemBase = items.Sum(EffectiveItemLineTotal);
                         var invoiceDiscount = Math.Max(0d, D(inv, "discount"));
                         var includedTax = MoneyMath.B(inv, "taxIncluded") ? Math.Max(0d, D(inv, "tax")) : 0d;
-                        var discountRatio = itemBase > 0.000001d ? Math.Max(0d, itemBase - invoiceDiscount - includedTax) / itemBase : 1d;
+                        var discountRatio = itemBase > 0.000001d ? Math.Max(0d, itemBase - invoiceDiscount - (key == "products_perf" ? includedTax : 0d)) / itemBase : 1d;
 
                         foreach (var item in items)
                         {
-                            var id = S(item, "productId", S(item, "name"));
+                            var id = ReportItemKey(item);
                             if (String.IsNullOrWhiteSpace(id)) continue;
                             double[] values;
                             if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
@@ -571,9 +552,9 @@ namespace Rashidi.Accountant.Windows.Domain
                         var returnSubtotal = EffectiveInvoiceSubtotal(returnInvoice);
                         var returnIncludedTax = MoneyMath.B(returnInvoice, "taxIncluded") ? Math.Max(0d, D(returnInvoice, "tax")) : 0d;
                         var returnNetRatio = returnSubtotal > 0.000001d ? Math.Max(0d, returnSubtotal - Math.Max(0d, D(returnInvoice, "discount")) - returnIncludedTax) / returnSubtotal : 1d;
-                        foreach (var item in (returnInvoice["items"] as JArray ?? new JArray()).OfType<JObject>().Where(x => !IsServiceReportItem(x)))
+                        foreach (var item in (returnInvoice["items"] as JArray ?? new JArray()).OfType<JObject>().Where(x => key != "products_perf" || !IsServiceReportItem(x)))
                         {
-                            var id = S(item, "productId", S(item, "name"));
+                            var id = ReportItemKey(item);
                             if (String.IsNullOrWhiteSpace(id)) continue;
                             double[] values; if (!map.TryGetValue(id, out values)) { values = new double[7]; map[id] = values; }
                             var qty = Math.Max(0d, D(item, "qty"));
@@ -669,11 +650,17 @@ namespace Rashidi.Accountant.Windows.Domain
                         }
                     }
 
+                    if (key == "products_perf")
+                    {
+                        foreach (var product in products.Where(x => Active(x) && !String.IsNullOrWhiteSpace(S(x, "id"))))
+                            if (!map.ContainsKey(S(product, "id"))) map[S(product, "id")] = new double[7];
+                    }
+
                     double grandProductTotal = 0d;
                     var rows = map.Select(kv =>
                     {
                         var product = products.FirstOrDefault(x => S(x, "id") == kv.Key);
-                        var name = product == null ? kv.Key : S(product, "name", kv.Key);
+                        var name = product == null ? ReportItemName(periodInvoices, kv.Key) : S(product, "name", kv.Key);
                         var value = key == "products_perf" ? kv.Value[1] - kv.Value[2] : kv.Value[1];
                         grandProductTotal += value;
                         var margin = kv.Value[1] > 0.000001d ? (value / kv.Value[1]) * 100d : 0d;
@@ -682,9 +669,9 @@ namespace Rashidi.Accountant.Windows.Domain
                         reportRow.UnitName = product == null ? "وحدة" : S(product, "unitName", S(product, "unit", "وحدة"));
                         reportRow.Subtotal = N(kv.Value[1]);
                         reportRow.Cost = N(kv.Value[2]);
-                        var currentQuantity = product == null ? 0d : D(product, "currentQty");
+                        var currentQuantity = product == null ? 0d : qtyAsOf(product);
                         var currentUnitCost = product == null ? 0d : CompositeProductEngine.ResolveCost(product, products, store);
-                        reportRow.InventoryValue = N(Math.Max(0d, currentQuantity) * Math.Max(0d, currentUnitCost));
+                        reportRow.InventoryValue = N(currentQuantity * Math.Max(0d, currentUnitCost));
                         reportRow.Quantity = N(kv.Value[0]) + " " + reportRow.UnitName;
                         reportRow.NetQuantity = N(kv.Value[0]);
                         reportRow.ReturnedQuantity = N(kv.Value[3]);
@@ -704,7 +691,7 @@ namespace Rashidi.Accountant.Windows.Domain
                     var rows = products.Where(p => p != null && !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived")).Select(p => new
                     {
                         Product = p,
-                        Available = CompositeProductEngine.AvailableQuantity(p, products, warehouseId),
+                        Available = MoneyMath.B(p, "isComposite") ? CompositeProductEngine.AvailableQuantity(p, products, warehouseId) : qtyAsOf(p),
                         Minimum = D(p, "minStock") > 0d ? D(p, "minStock") : defaultMin
                     }).Where(x => x.Available <= x.Minimum).Select(x =>
                     {
@@ -1045,9 +1032,11 @@ namespace Rashidi.Accountant.Windows.Domain
                     // The Android daily-summary report is transaction-ledger based. A consolidated
                     // programming/printing invoice therefore contributes through its single journal
                     // transaction, not once as an invoice and again as individual source records.
+                    // Same filter as Android: opening entries count unless an annual closing already carried them.
+                    var inactiveSummaryInvoiceIds = new HashSet<string>(invoices.Where(x => !Active(x)).Select(x => S(x, "id")), StringComparer.Ordinal);
                     var summaryTransactions = periodTransactions.Where(x =>
-                        S(x, "type") != "opening" && S(x, "type") != "opening_balance" &&
-                        String.IsNullOrWhiteSpace(S(x, "annualClosingId")))
+                        String.IsNullOrWhiteSpace(S(x, "annualClosingId")) && !IsOpeningCarriedForward(x, store) &&
+                        !inactiveSummaryInvoiceIds.Contains(S(x, "invoiceId")))
                         .OrderBy(x => ServiceDailyInvoiceEngine.NormalizeDate(S(x, "date")), StringComparer.Ordinal)
                         .ThenBy(x => S(x, "time"), StringComparer.Ordinal).ToList();
                     var rows = summaryTransactions.Select(x => new CloudRow
@@ -1416,6 +1405,47 @@ namespace Rashidi.Accountant.Windows.Domain
             { JObject a; if (!accounts.TryGetValue(S(line, "accountId"), out a)) continue; if (S(a, "category") == "expense" || S(a, "category") == "daily_expense") total += D(line, "debit") - D(line, "credit"); }
             return total;
         }
+        /// <summary>
+        /// Android computeProductQtyMapAsOfDate: an open-ended report uses the stored quantity
+        /// (negative stock included); a dated one rolls back later movements and never goes below zero.
+        /// </summary>
+        private static Func<JObject, double> StockAsOf(IEnumerable<JObject> movements, string to)
+        {
+            if (String.CompareOrdinal(to, "2099-01-01") >= 0) return product => D(product, "currentQty");
+            var later = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var movement in movements)
+            {
+                var id = S(movement, "productId");
+                var date = ServiceDailyInvoiceEngine.NormalizeDateStrict(S(movement, "date"));
+                if (String.IsNullOrWhiteSpace(id) || date.Length != 10 || String.CompareOrdinal(date, to) <= 0) continue;
+                double total;
+                later.TryGetValue(id, out total);
+                later[id] = total + D(movement, "qtyChange");
+            }
+            return product =>
+            {
+                double delta;
+                later.TryGetValue(S(product, "id"), out delta);
+                return Math.Max(0d, D(product, "currentQty") - delta);
+            };
+        }
+
+        private static string ReportItemKey(JObject item)
+        {
+            var id = S(item, "productId");
+            if (!String.IsNullOrWhiteSpace(id)) return id;
+            var name = S(item, "name").Trim();
+            return name.Length == 0 ? String.Empty : "name:" + name.ToLowerInvariant();
+        }
+
+        private static string ReportItemName(IEnumerable<JObject> invoices, string key)
+        {
+            var item = invoices.SelectMany(x => (x["items"] as JArray ?? new JArray()).OfType<JObject>())
+                .FirstOrDefault(x => ReportItemKey(x) == key);
+            var name = item == null ? String.Empty : S(item, "name");
+            return name.Length > 0 ? name : key;
+        }
+
         private static bool IsServiceReportItem(JObject item)
         {
             var sourceType = S(item, "sourceType");

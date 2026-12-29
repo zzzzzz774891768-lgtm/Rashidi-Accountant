@@ -233,6 +233,8 @@ namespace Rashidi.Accountant.Windows.Domain
                     double rawPayment = 0d;
                     foreach (var line in supplierLines)
                     {
+                        if (IsSupplierLineClaimed(store, S(line, "accountId"),
+                            D(line, "debit") - D(line, "credit") > Epsilon ? "alayh" : "lahu")) continue;
                         var blankCompound = String.IsNullOrWhiteSpace(S(tx, "partyId")) && lines.Count > 2;
                         var useTransactionMode = !blankCompound &&
                             (String.IsNullOrWhiteSpace(S(tx, "partyId")) || S(tx, "partyId") == S(line, "accountId"));
@@ -244,6 +246,27 @@ namespace Rashidi.Accountant.Windows.Domain
                     var usedPayment = Math.Min(rawPayment, remainingCashCap);
                     supplierPayments += usedPayment;
                     remainingCashCap = Math.Max(0d, remainingCashCap - usedPayment);
+                }
+                else if (supplierLines.Count > 0 && mainCashNet > Epsilon && remainingCashCap > Epsilon)
+                {
+                    // Supplier gave cash to the cashbox: cash IN, same as Android.
+                    double rawSupplierReceipt = 0d;
+                    foreach (var line in supplierLines)
+                    {
+                        var accountId = S(line, "accountId");
+                        var net = D(line, "debit") - D(line, "credit");
+                        if (IsSupplierLineClaimed(store, accountId, net > Epsilon ? "alayh" : "lahu")) continue;
+                        var blankCompound = String.IsNullOrWhiteSpace(S(tx, "partyId")) && lines.Count > 2;
+                        var useTransactionMode = !blankCompound &&
+                            (String.IsNullOrWhiteSpace(S(tx, "partyId")) || S(tx, "partyId") == accountId);
+                        var isReceiptLine = useTransactionMode && S(tx, "lahuAlayhMode") == "lahu"
+                            ? Math.Abs(net) > Epsilon
+                            : -net > Epsilon;
+                        if (isReceiptLine) rawSupplierReceipt += Math.Abs(net);
+                    }
+                    var usedSupplierReceipt = Math.Min(rawSupplierReceipt, remainingCashCap);
+                    customerReceipts += usedSupplierReceipt;
+                    remainingCashCap = Math.Max(0d, remainingCashCap - usedSupplierReceipt);
                 }
                 coreRemainingCashCapByTxId[txId] = Math.Max(0d, remainingCashCap);
             }
@@ -291,9 +314,13 @@ namespace Rashidi.Accountant.Windows.Domain
                 customFormulaImpact += (effect == "subtract" || effect == "minus" || effect == "negative") ? -amount : amount;
             }
 
+            double transfersIn, transfersOut;
+            ComputeCashLikeTransfers(cashboxId, accountMap, dayTransactions, countedInvoiceTransactionIds,
+                dayInvoiceById, out transfersIn, out transfersOut);
+
             var expectedCashMovement = cashSales + excessPurchaseReturn + customerReceipts +
-                excessGeneralRefund + excessDailyRefund -
-                (generalExpenses + dailyExpenses + netCashPurchases + cashCustomerDebts + cashSalesReturns + supplierPayments);
+                excessGeneralRefund + excessDailyRefund + transfersIn -
+                (generalExpenses + dailyExpenses + netCashPurchases + cashCustomerDebts + cashSalesReturns + supplierPayments + transfersOut);
 
             return new JObject
             {
@@ -316,8 +343,10 @@ namespace Rashidi.Accountant.Windows.Domain
                 // deducted from the settlement. Excess purchase returns and excess expense
                 // refunds remain outside the formula, matching Android's settlement delta.
                 ["customFieldsAutoValues"] = customAutoValues,
-                ["alreadyInMainCashbox"] = Round(cashSales + customerReceipts -
-                    (generalExpenses + dailyExpenses + netCashPurchases + cashCustomerDebts + cashSalesReturns + supplierPayments) + customFormulaImpact)
+                ["bankWalletTransfersIn"] = Round(transfersIn),
+                ["bankWalletTransfersOut"] = Round(transfersOut),
+                ["alreadyInMainCashbox"] = Round(cashSales + customerReceipts + transfersIn -
+                    (generalExpenses + dailyExpenses + netCashPurchases + cashCustomerDebts + cashSalesReturns + supplierPayments + transfersOut) + customFormulaImpact)
             };
         }
 
@@ -426,6 +455,68 @@ namespace Rashidi.Accountant.Windows.Domain
                 });
             }
             return result;
+        }
+
+        private static bool IsSupplierLineClaimed(JObject store, string accountId, string mode)
+        {
+            var definitions = store == null ? null : store["dailyClosingCustomFields"] as JArray;
+            if (definitions == null) return false;
+            foreach (var def in definitions.OfType<JObject>())
+            {
+                var targetType = S(def, "linkedTargetType");
+                var matches = (targetType == "category" && S(def, "linkedCategory") == "supplier") ||
+                    ((targetType == "account" || targetType == "none") && S(def, "linkedAccountId") == accountId);
+                var fieldMode = String.IsNullOrWhiteSpace(S(def, "linkedTxMode")) ? "alayh" : S(def, "linkedTxMode");
+                if (matches && (fieldMode == "both" || fieldMode == mode)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsCashLikeAccount(JObject account)
+        {
+            var category = S(account, "category");
+            return category == "cashbox" || category == "bank" || category == "wallet";
+        }
+
+        /// <summary>
+        /// Direct transfers between the selected cashbox and banks/wallets. Android includes them
+        /// so that the daily closing agrees with the official cashbox balance.
+        /// </summary>
+        private static void ComputeCashLikeTransfers(string cashboxId, IDictionary<string, JObject> accounts,
+            IEnumerable<JObject> dayTransactions, ICollection<string> invoiceTransactionIds,
+            IDictionary<string, JObject> dayInvoices, out double transfersIn, out double transfersOut)
+        {
+            transfersIn = 0d;
+            transfersOut = 0d;
+            var cash = AccountFor(accounts, cashboxId);
+            if (cash == null || !IsCashLikeAccount(cash)) return;
+            foreach (var tx in dayTransactions)
+            {
+                var type = S(tx, "type");
+                if (type == "sale_invoice" || type == "sale_return" || type == "sales_return" || type == "purchase_invoice" ||
+                    type == "purchase_return" || type == "opening" || type == "opening_balance") continue;
+                if (invoiceTransactionIds.Contains(S(tx, "id"))) continue;
+                JObject invoice;
+                if (dayInvoices.TryGetValue(S(tx, "invoiceId"), out invoice))
+                {
+                    var kind = NormalizeInvoiceKind(S(invoice, "kind"));
+                    if (kind == "sale_return" || kind == "purchase_return") continue;
+                }
+                var moving = (tx["lines"] as JArray ?? new JArray()).OfType<JObject>()
+                    .Where(x => Math.Abs(D(x, "debit") - D(x, "credit")) > Epsilon).ToList();
+                var selected = moving.Where(x => S(x, "accountId") == cashboxId).ToList();
+                var others = moving.Where(x => S(x, "accountId") != cashboxId).ToList();
+                if (selected.Count == 0 || others.Count == 0) continue;
+                if (!others.All(x =>
+                {
+                    var other = AccountFor(accounts, S(x, "accountId"));
+                    return other != null && IsCashLikeAccount(other) && IsActive(other);
+                })) continue;
+                var impact = selected.Sum(x => DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(cash, tx,
+                    D(x, "debit"), D(x, "credit"), false));
+                if (impact > Epsilon) transfersIn += impact;
+                else if (impact < -Epsilon) transfersOut -= impact;
+            }
         }
 
         private static bool IsCustomTargetMatch(string targetType, string accountId, string category, JObject account)

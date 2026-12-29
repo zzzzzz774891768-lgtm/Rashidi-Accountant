@@ -30,6 +30,8 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly double _book;
         private readonly double _alreadyInCashbox;
         private readonly bool _canManageAdditionalBalance;
+        private readonly double _transfersIn;
+        private readonly double _transfersOut;
 
         public double ActualBalance { get; private set; }
         public double ExtraBalance { get; private set; }
@@ -37,12 +39,16 @@ namespace Rashidi.Accountant.Windows.Views
         public JObject ClosingInput { get; private set; }
 
         public DailyCashClosingWindow(JObject preview, JObject store, IEnumerable<JObject> accounts, bool canManageAdditionalBalance,
-            IEnumerable<Tuple<string, string>> cashMovements = null)
+            IEnumerable<Tuple<string, string>> cashMovements = null, JObject existing = null)
         {
             if (preview == null) throw new ArgumentNullException("preview");
             _book = MoneyMath.D(preview, "bookBalance");
             _alreadyInCashbox = MoneyMath.D(preview, "alreadyInMainCashbox");
             _canManageAdditionalBalance = canManageAdditionalBalance;
+            _transfersIn = Math.Max(0d, MoneyMath.D(preview, "bankWalletTransfersIn"));
+            _transfersOut = Math.Max(0d, MoneyMath.D(preview, "bankWalletTransfersOut"));
+            // عند التعديل تظهر القيم المعتمدة في المحضر، لا القيم المحسوبة من جديد.
+            Func<string, string, double> initial = (key, previewKey) => existing == null ? MoneyMath.D(preview, previewKey) : MoneyMath.D(existing, key);
             var validAccounts = (accounts ?? Enumerable.Empty<JObject>()).Where(IsActiveCashLike).ToList();
             var definitions = store == null ? null : store["dailyClosingCustomFields"] as JArray;
             if (definitions != null)
@@ -50,7 +56,7 @@ namespace Rashidi.Accountant.Windows.Views
                     if (!String.IsNullOrWhiteSpace(S(item, "id")) && !String.IsNullOrWhiteSpace(S(item, "name")))
                         _customDefinitions.Add((JObject)item.DeepClone());
 
-            Title = "إغلاق اليومية وجرد الصندوق";
+            Title = existing == null ? "إغلاق اليومية وجرد الصندوق" : "تعديل الإغلاق اليومي";
             Width = 900; Height = 860; MinWidth = 700; MinHeight = 620;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI");
@@ -58,7 +64,7 @@ namespace Rashidi.Accountant.Windows.Views
             ResizeMode = ResizeMode.CanResize;
 
             var root = new DockPanel { Margin = new Thickness(18), LastChildFill = true };
-            var heading = new TextBlock { Text = "إغلاق يوم " + S(preview, "date"), FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Margin = new Thickness(0, 0, 0, 14) };
+            var heading = new TextBlock { Text = (existing == null ? "إغلاق يوم " : "تعديل إغلاق يوم ") + S(preview, "date"), FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Margin = new Thickness(0, 0, 0, 14) };
             DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
 
             var footer = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
@@ -67,7 +73,7 @@ namespace Rashidi.Accountant.Windows.Views
             _formulaSummary = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)) };
             footer.Children.Add(_formulaSummary);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
-            var save = new Button { Content = "اعتماد الإغلاق", Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(3), Background = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, FontWeight = FontWeights.Bold, IsDefault = true };
+            var save = new Button { Content = existing == null ? "اعتماد الإغلاق" : "حفظ التعديل", Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(3), Background = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, FontWeight = FontWeights.Bold, IsDefault = true };
             save.Click += Save_Click;
             var cancel = new Button { Content = "إلغاء", Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(3), IsCancel = true };
             buttons.Children.Add(save); buttons.Children.Add(cancel); footer.Children.Add(buttons);
@@ -95,18 +101,20 @@ namespace Rashidi.Accountant.Windows.Views
                 }
             }
             body.Children.Add(Section("تفاصيل الإغلاق المعتمدة وفق الصيغة المحاسبية"));
-            AddFormulaInput(body, "sales", "1. المبيعات النقدية (+)", MoneyMath.D(preview, "cashSalesTotal"));
-            AddFormulaInput(body, "generalExpenses", "2. المصروفات التشغيلية (-)", MoneyMath.D(preview, "operationalExpensesTotal"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyGeneralExpenses", MoneyMath.D(preview, "operationalExpensesTotal")));
-            AddFormulaInput(body, "dailyExpenses", "3. المصروفات اليومية (-)", MoneyMath.D(preview, "dailyExpensesTotal"));
-            AddFormulaInput(body, "cashPurchases", "4. المشتريات النقدية (-)", MoneyMath.D(preview, "cashPurchases"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCashPurchases", MoneyMath.D(preview, "cashPurchases")));
-            AddFormulaInput(body, "debts", "5. الديون المدفوعة نقداً (-)", MoneyMath.D(preview, "cashDebtsOut"));
-            AddFormulaInput(body, "customerPaymentsIn", "6. تسديدات العملاء (+)", MoneyMath.D(preview, "customerPaymentsIn"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCustomerPayments", MoneyMath.D(preview, "customerPaymentsIn")));
-            AddFormulaInput(body, "cashReturnsTotal", "7. مرتجعات المبيعات النقدية (-)", MoneyMath.D(preview, "cashReturnsTotal"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCashReturns", MoneyMath.D(preview, "cashReturnsTotal")));
-            AddFormulaInput(body, "supplierPaymentsTotal", "8. مدفوعات الموردين (-)", MoneyMath.D(preview, "supplierPaymentsTotal"));
+            AddFormulaInput(body, "sales", "1. المبيعات النقدية (+)", initial("sales", "cashSalesTotal"));
+            AddFormulaInput(body, "generalExpenses", "2. المصروفات التشغيلية (-)", initial("generalExpenses", "operationalExpensesTotal"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyGeneralExpenses", initial("generalExpenses", "operationalExpensesTotal")));
+            AddFormulaInput(body, "dailyExpenses", "3. المصروفات اليومية (-)", initial("dailyExpenses", "dailyExpensesTotal"));
+            AddFormulaInput(body, "cashPurchases", "4. المشتريات النقدية (-)", initial("cashPurchases", "cashPurchases"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCashPurchases", initial("cashPurchases", "cashPurchases")));
+            AddFormulaInput(body, "debts", "5. الديون المدفوعة نقداً (-)", initial("debts", "cashDebtsOut"));
+            AddFormulaInput(body, "customerPaymentsIn", "6. تسديدات العملاء (+)", initial("customerPaymentsIn", "customerPaymentsIn"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCustomerPayments", initial("customerPaymentsIn", "customerPaymentsIn")));
+            AddFormulaInput(body, "cashReturnsTotal", "7. مرتجعات المبيعات النقدية (-)", initial("cashReturnsTotal", "cashReturnsTotal"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCashReturns", initial("cashReturnsTotal", "cashReturnsTotal")));
+            AddFormulaInput(body, "supplierPaymentsTotal", "8. مدفوعات الموردين (-)", initial("supplierPaymentsTotal", "supplierPaymentsTotal"));
+            if (_transfersIn > 0.005d) body.Children.Add(Field("تحويلات واردة من البنوك والمحافظ (+)", F(_transfersIn)));
+            if (_transfersOut > 0.005d) body.Children.Add(Field("تحويلات صادرة إلى البنوك والمحافظ (-)", F(_transfersOut)));
 
             body.Children.Add(Section("الرصيد الإضافي"));
             _extraBalance = new TextBox { Text = F(MoneyMath.D(preview, "extraBalance")), FontSize = 15, Padding = new Thickness(9), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), IsReadOnly = !_canManageAdditionalBalance };
@@ -127,6 +135,8 @@ namespace Rashidi.Accountant.Windows.Views
                     var id = S(def, "id");
                     var auto = autoValues.OfType<JObject>().FirstOrDefault(x => S(x, "id") == id);
                     var initialValue = auto == null ? MoneyMath.D(def, "defaultAmount") : MoneyMath.D(auto, "amount");
+                    var saved = existing == null ? null : (existing["customFieldsValues"] as JArray)?.OfType<JObject>().FirstOrDefault(x => S(x, "id") == id);
+                    if (saved != null) initialValue = MoneyMath.D(saved, "amount");
                     AddCustomInput(body, id, S(def, "name"), initialValue);
                 }
             }
@@ -149,6 +159,18 @@ namespace Rashidi.Accountant.Windows.Views
             body.Children.Add(Label("ملاحظات الإغلاق (اختياري)"));
             _notes = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, Padding = new Thickness(8), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             body.Children.Add(_notes);
+
+            if (existing != null)
+            {
+                _actual.Text = F(existing["actualCashCounted"] != null ? MoneyMath.D(existing, "actualCashCounted") : MoneyMath.D(existing, "actualCashBalance"));
+                _notes.Text = S(existing, "notes");
+                var savedTarget = S(existing, "transferToAccountId");
+                if (MoneyMath.D(existing, "transferAmount") > 0d && _transferTarget.Items.OfType<AccountChoice>().Any(x => x.Id == savedTarget))
+                {
+                    _transferTarget.SelectedValue = savedTarget;
+                    _transferAmount.Text = F(MoneyMath.D(existing, "transferAmount"));
+                }
+            }
 
             root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             Content = root;
@@ -246,8 +268,8 @@ namespace Rashidi.Accountant.Windows.Views
                 if (amount >= 0) { if (subtract) customNegative += amount; else customPositive += amount; }
                 else { if (subtract) customPositive += Math.Abs(amount); else customNegative += Math.Abs(amount); }
             }
-            var additions = sales + extra + customPositive + Math.Max(0d, customers);
-            var deductions = general + daily + purchases + debts + customNegative + Math.Max(0d, returns) + Math.Max(0d, suppliers);
+            var additions = sales + extra + customPositive + Math.Max(0d, customers) + _transfersIn;
+            var deductions = general + daily + purchases + debts + customNegative + Math.Max(0d, returns) + Math.Max(0d, suppliers) + _transfersOut;
             if (!IsSafeAmount(additions) || !IsSafeAmount(deductions) || !IsSafeAmount(additions - deductions) || !IsSafeAmount(additions - deductions - _alreadyInCashbox))
             { _formulaSummary.Text = "تجاوز مجموع مبالغ الإغلاق الحد الآمن (1,000,000,000,000). راجع القيم المدخلة."; return; }
             var net = SafeRound(additions - deductions);

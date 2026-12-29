@@ -54,6 +54,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var button = sender as Button;
             if (button != null && button.Tag != null) NewRequested?.Invoke(button.Tag.ToString());
         }
+        private void DailyCustomers_Click(object sender, RoutedEventArgs e)
+        {
+            var main = Window.GetWindow(this) as MainWindow;
+            if (main != null) main.OpenDailyCustomers();
+        }
+
         private void DailyClosing_Click(object sender, RoutedEventArgs e) { DailyClosingRequested?.Invoke(); }
     }
 }

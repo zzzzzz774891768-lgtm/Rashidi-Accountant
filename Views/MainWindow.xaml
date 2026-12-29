@@ -140,7 +140,7 @@
                 <Button Content="فواتير البيع" Tag="sales" Padding="15,6" FontWeight="Bold" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" Click="Navigate_Click" />
                 <Button Content="فواتير الجملة" Tag="wholesale" Padding="15,6" Background="{StaticResource AppAccentSoftBrush}" Foreground="#7A5A05" BorderBrush="{StaticResource AppAccentLineBrush}" Click="Navigate_Click" />
                 <Button Content="فواتير الشراء" Tag="purchases" Padding="15,6" Background="#F2EDE1" Foreground="{StaticResource AppPrimaryBrush}" Click="Navigate_Click" />
-                <Button Content="مرتجعات البيع" Tag="returns" Padding="15,6" Background="#FDECEA" Foreground="#9B1C13" Click="Navigate_Click" />
+                <Button Content="المرتجعات المنفذة" Tag="returns" Padding="15,6" Background="#FDECEA" Foreground="#9B1C13" Click="Navigate_Click" />
                 <Button Content="عروض الأسعار" Tag="quotations" Padding="15,6" Background="#E6F5EE" Foreground="#0E6446" Click="Navigate_Click" />
             </StackPanel>
 
@@ -192,6 +192,7 @@
                             <Button x:Name="btnStockAdjust" Style="{StaticResource CompactButtonStyle}" Content="تسوية جرد" Background="{StaticResource AppAccentSoftBrush}" Foreground="#7A5A05" Click="StockAdjust_Click" Visibility="Collapsed" />
                             <Button x:Name="btnSettleJournal" Style="{StaticResource CompactButtonStyle}" Content="تسديد قيد اليومية" Background="#E6F5EE" Foreground="#0E6446" Click="SettleJournal_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnArchiveJournal" Style="{StaticResource CompactButtonStyle}" Content="أرشفة القيد" Click="ArchiveJournal_Click" Visibility="Collapsed" IsEnabled="False" />
+                            <Button x:Name="btnEditClosing" Style="{StaticResource CompactButtonStyle}" Content="تعديل الإقفال" Click="EditClosing_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnArchiveClosing" Style="{StaticResource CompactButtonStyle}" Content="أرشفة الإقفال" Click="ArchiveClosing_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnDeleteClosing" Style="{StaticResource DangerActionButtonStyle}" Content="حذف الإقفال نهائياً" Click="DeleteClosing_Click" Visibility="Collapsed" IsEnabled="False" />
                             <Button x:Name="btnKickDevice" Style="{StaticResource DangerActionButtonStyle}" Content="طرد الجهاز" Click="KickDevice_Click" Visibility="Collapsed" IsEnabled="False" />

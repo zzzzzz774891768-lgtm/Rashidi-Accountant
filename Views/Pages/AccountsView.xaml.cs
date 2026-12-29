@@ -50,6 +50,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private static readonly Dictionary<string, SolidColorBrush> CachedBrushes = new Dictionary<string, SolidColorBrush>(StringComparer.OrdinalIgnoreCase);
         private static readonly object CachedBrushesLock = new object();
 
+        private void OpenDailyCustomers_Click(object sender, RoutedEventArgs e)
+        {
+            var main = Window.GetWindow(this) as MainWindow;
+            if (main != null) main.OpenDailyCustomers();
+        }
+
         public AccountsView()
         {
             InitializeComponent();

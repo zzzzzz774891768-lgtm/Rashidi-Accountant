@@ -768,6 +768,8 @@ namespace Rashidi.Accountant.Windows.Services
             if (existingRecord != null && (MoneyMath.B(existingRecord, "isDeleted") || MoneyMath.B(existingRecord, "isArchived")))
                 throw new InvalidOperationException("هذه الحركة محذوفة أو مؤرشفة؛ لا يمكن إعادة إحيائها من محرر المعاملات.");
             var existing = existingRecord;
+            if (existing != null && DailyCustomersEngine.IsDailyCustomerTransaction(existing))
+                throw new InvalidOperationException("هذه الحركة تخص العملاء اليوميين؛ عدّلها من شاشة العملاء اليوميين.");
             var oldTxDate = existing != null ? ServiceDailyInvoiceEngine.NormalizeDate((string)existing["date"] ?? String.Empty) : null;
             if (existing != null) EnsureMutationDateAllowed((string)existing["date"] ?? String.Empty, "تعديل القيد", storeSnapshot);
             if (existing == null)
@@ -1664,8 +1666,8 @@ namespace Rashidi.Accountant.Windows.Services
                 var customerPaymentsIn = MoneyMath.D(autoMetrics, "customerPaymentsIn");
                 var cashReturns = MoneyMath.D(autoMetrics, "cashReturnsTotal");
                 var supplierPayments = MoneyMath.D(autoMetrics, "supplierPaymentsTotal");
-                var totalAdditions = sales + extraBalance + customPositive + customerPaymentsIn;
-                var totalDeductions = generalExpenses + dailyExpenses + cashPurchases + debts + customNegative + cashReturns + supplierPayments;
+                var totalAdditions = sales + extraBalance + customPositive + customerPaymentsIn + Math.Max(0d, MoneyMath.D(autoMetrics, "bankWalletTransfersIn"));
+                var totalDeductions = generalExpenses + dailyExpenses + cashPurchases + debts + customNegative + cashReturns + supplierPayments + Math.Max(0d, MoneyMath.D(autoMetrics, "bankWalletTransfersOut"));
                 var netAmount = (double)MoneyMath.Round((totalAdditions - totalDeductions));
                 var alreadyInCashbox = MoneyMath.D(autoMetrics, "alreadyInMainCashbox");
                 var settlementDelta = (double)MoneyMath.Round((netAmount - alreadyInCashbox));
@@ -2444,7 +2446,7 @@ namespace Rashidi.Accountant.Windows.Services
             return PreviewDailyCashClosing(date, previewWs.Collections, previewWs.Store);
         }
 
-        private JObject PreviewDailyCashClosing(string date, IDictionary<string, IList<JObject>> snapshot, JObject store)
+        private JObject PreviewDailyCashClosing(string date, IDictionary<string, IList<JObject>> snapshot, JObject store, JObject editing = null)
         {
             var normalizedDate = NormalizeRequiredMutationDate(date, "معاينة الإغلاق اليومي");
             DateTime parsed;
@@ -2453,8 +2455,23 @@ namespace Rashidi.Accountant.Windows.Services
             if (snapshot == null || store == null) { var fallbackWs = ReadWorkspaceSnapshot("accounts", "transactions", "invoices", "dailyClosings"); snapshot = snapshot ?? fallbackWs.Collections; store = store ?? fallbackWs.Store; }
             var allAccounts = snapshot["accounts"];
             var allTransactions = snapshot["transactions"];
+            var editingId = editing == null ? String.Empty : (string)editing["id"] ?? String.Empty;
+            if (editing != null)
+            {
+                // عند التعديل تُستبعد قيود المحضر نفسه حتى لا يُحتسب مرتين.
+                var ownIds = new[] { (string)editing["settlementTxId"], (string)editing["transferTxId"] };
+                allTransactions = allTransactions.Where(t => !String.Equals((string)t["dailyClosingId"], editingId, StringComparison.Ordinal) &&
+                    !ownIds.Contains((string)t["id"])).ToList();
+            }
             var accounts = allAccounts.Where(a => !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived") && (a["active"] == null || MoneyMath.B(a, "active"))).ToList();
             var preferredCashId = (string)store["defaultCashboxId"] ?? String.Empty;
+            var editingCashId = editing == null ? String.Empty : (string)editing["cashboxId"] ?? String.Empty;
+            if (editingCashId.Length > 0)
+            {
+                if (!accounts.Any(a => String.Equals((string)a["id"], editingCashId, StringComparison.Ordinal)))
+                    throw new InvalidOperationException("الحساب النقدي لهذا المحضر لم يعد نشطاً؛ فعّله أولاً ثم عدّل الإغلاق.");
+                preferredCashId = editingCashId;
+            }
             var cashLike = new HashSet<string>(new[] { "cashbox", "bank", "wallet" }, StringComparer.Ordinal);
             var cash = accounts.FirstOrDefault(a => String.Equals((string)a["id"], preferredCashId, StringComparison.Ordinal) && cashLike.Contains((string)a["category"] ?? String.Empty))
                 ?? accounts.FirstOrDefault(a => (string)a["category"] == "cashbox")
@@ -2486,7 +2503,7 @@ namespace Rashidi.Accountant.Windows.Services
                     if (delta >= 0) receipts += delta; else payments += Math.Abs(delta);
                 }
             }
-            var alreadyClosed = snapshot["dailyClosings"].Any(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && String.Equals((string)x["cashboxId"] ?? String.Empty, cashId, StringComparison.Ordinal) && ServiceDailyInvoiceEngine.NormalizeDate((string)x["date"]) == normalizedDate);
+            var alreadyClosed = snapshot["dailyClosings"].Any(x => (string)x["id"] != editingId && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") && String.Equals((string)x["cashboxId"] ?? String.Empty, cashId, StringComparison.Ordinal) && ServiceDailyInvoiceEngine.NormalizeDate((string)x["date"]) == normalizedDate);
             // The Android snapshot resolves historic party categories from the full account catalog,
             // even when a party account has since been archived or disabled.
             var autoMetrics = DailyClosingMetricsEngine.Calculate(normalizedDate, cashId, allAccounts,
@@ -2501,6 +2518,42 @@ namespace Rashidi.Accountant.Windows.Services
             };
             foreach (var property in autoMetrics.Properties()) preview[property.Name] = property.Value.DeepClone();
             return preview;
+        }
+
+        /// <summary>المحضر النشط لنفس تاريخ ومعاينة الإغلاق (إن وجد).</summary>
+        public JObject FindActiveDailyClosing(string date, string cashboxId)
+        {
+            var normalized = ServiceDailyInvoiceEngine.NormalizeDate(date);
+            return ReadCollection("dailyClosings").FirstOrDefault(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") &&
+                String.Equals((string)x["cashboxId"], cashboxId, StringComparison.Ordinal) &&
+                ServiceDailyInvoiceEngine.NormalizeDate((string)x["date"]) == normalized);
+        }
+
+        private static JObject RequireEditableClosing(IList<JObject> closings, string id)
+        {
+            var closing = closings.FirstOrDefault(x => String.Equals((string)x["id"], id, StringComparison.Ordinal));
+            if (closing == null || MoneyMath.B(closing, "isDeleted") || MoneyMath.B(closing, "isArchived"))
+                throw new InvalidOperationException("محضر الإغلاق غير موجود أو محذوف أو مؤرشف.");
+            if (!String.IsNullOrWhiteSpace((string)closing["annualClosingId"]))
+                throw new InvalidOperationException("المحضر تابع لسنة مالية مغلقة ولا يمكن تعديله.");
+            return closing;
+        }
+
+        public JObject PreviewDailyClosingEdit(string closingId, out JObject existing)
+        {
+            var ws = ReadWorkspaceSnapshot("accounts", "transactions", "invoices", "dailyClosings");
+            existing = RequireEditableClosing(ws.Collections["dailyClosings"], closingId);
+            EnsureMutationDateAllowed((string)existing["date"], "تعديل الإغلاق اليومي", ws.Store);
+            var preview = PreviewDailyCashClosing((string)existing["date"], ws.Collections, ws.Store, existing);
+            preview["extraBalance"] = MoneyMath.D(existing, "extraBalance");
+            return preview;
+        }
+
+        public Task<JObject> UpdateDailyCashboxAsync(string closingId, double actualBalance, string notes, string userName,
+            JObject closingInput, bool canManageAdditionalBalance)
+        {
+            var copy = closingInput == null ? new JObject() : (JObject)closingInput.DeepClone();
+            return RunLockedAsync(() => CloseDailyCashboxCore(null, actualBalance, notes, userName, copy, canManageAdditionalBalance, closingId));
         }
 
         public JObject CloseDailyCashbox(string date, double actualBalance, string notes, string userName, double extraBalance, bool canManageAdditionalBalance)
@@ -2533,7 +2586,7 @@ namespace Rashidi.Accountant.Windows.Services
             return WithWriteLock(() => CloseDailyCashboxCore(date, actualBalance, notes, userName, closingInput, canManageAdditionalBalance));
         }
 
-        private JObject CloseDailyCashboxCore(string date, double actualBalance, string notes, string userName, JObject closingInput, bool canManageAdditionalBalance)
+        private JObject CloseDailyCashboxCore(string date, double actualBalance, string notes, string userName, JObject closingInput, bool canManageAdditionalBalance, string editClosingId = null)
         {
             closingInput = closingInput == null ? new JObject() : (JObject)closingInput.DeepClone();
             // Preview and posting share one parsed view of the ledgers. A fresh closing-table
@@ -2541,7 +2594,10 @@ namespace Rashidi.Accountant.Windows.Services
             var closingWs = ReadWorkspaceSnapshot("accounts", "transactions", "invoices", "dailyClosings");
             var closingSnapshot = closingWs.Collections;
             var closingStore = closingWs.Store;
-            var preview = PreviewDailyCashClosing(date, closingSnapshot, closingStore);
+            var editing = editClosingId == null ? null : RequireEditableClosing(closingSnapshot["dailyClosings"], editClosingId);
+            if (editing != null) date = (string)editing["date"];
+            var preview = PreviewDailyCashClosing(date, closingSnapshot, closingStore, editing);
+            if (editing != null) preview["extraBalance"] = MoneyMath.D(editing, "extraBalance");
             if (MoneyMath.B(preview, "alreadyClosed")) throw new InvalidOperationException("تم إغلاق هذا اليوم مسبقاً.");
             EnsureMutationDateAllowed((string)preview["date"], "إغلاق اليومية", closingStore);
             if (Double.IsNaN(actualBalance) || Double.IsInfinity(actualBalance) || actualBalance < 0d)
@@ -2641,8 +2697,10 @@ namespace Rashidi.Accountant.Windows.Services
             }
 
             // Android V1.3.77 calculateDailyClosingNetFormulaV28.
-            var totalAdditions = sales + extraBalance + customPositive + customerPaymentsIn;
-            var totalDeductions = generalExpenses + dailyExpenses + cashPurchases + debts + customNegative + cashReturnsTotal + supplierPaymentsTotal;
+            var transfersIn = Math.Max(0d, MoneyMath.D(preview, "bankWalletTransfersIn"));
+            var transfersOut = Math.Max(0d, MoneyMath.D(preview, "bankWalletTransfersOut"));
+            var totalAdditions = sales + extraBalance + customPositive + customerPaymentsIn + transfersIn;
+            var totalDeductions = generalExpenses + dailyExpenses + cashPurchases + debts + customNegative + cashReturnsTotal + supplierPaymentsTotal + transfersOut;
             var netAmount = (double)MoneyMath.Round((totalAdditions - totalDeductions));
             var alreadyInCashbox = MoneyMath.D(preview, "alreadyInMainCashbox");
             var settlementDelta = (double)MoneyMath.Round((netAmount - alreadyInCashbox));
@@ -2675,9 +2733,10 @@ namespace Rashidi.Accountant.Windows.Services
             var deletedClosingIds = store["deletedClosingIdsV37"] as JArray ?? new JArray();
             var wasDeleted = deletedClosingIds.Any(x => String.Equals(x.ToString(), baseCloseId, StringComparison.Ordinal));
             if (existingBase != null || wasDeleted) closeId = baseCloseId + "-" + now.ToString(CultureInfo.InvariantCulture);
+            if (editing != null) closeId = editClosingId;
 
             // Recheck immediately before writing to prevent two clients creating the same active close.
-            if (ReadCollection("dailyClosings").Any(x => !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") &&
+            if (ReadCollection("dailyClosings").Any(x => (string)x["id"] != editClosingId && !MoneyMath.B(x, "isDeleted") && !MoneyMath.B(x, "isArchived") &&
                 String.Equals(ServiceDailyInvoiceEngine.NormalizeDate((string)x["date"]), normalizedDate, StringComparison.Ordinal) &&
                 String.Equals((string)x["cashboxId"], cashId, StringComparison.Ordinal)))
                 throw new InvalidOperationException("تم إنشاء إغلاق نشط لهذا التاريخ والحساب من جهاز آخر. حدّث البيانات ثم راجع المحضر الموجود.");
@@ -2687,7 +2746,10 @@ namespace Rashidi.Accountant.Windows.Services
             if (Math.Abs(settlementDelta) > 0.005d && closingAccount == null)
                 throw new InvalidOperationException("حساب تسوية الإغلاق اليومي 3105 غير موجود أو غير نشط؛ لم يتم حفظ الإغلاق.");
 
-            var settlementTxId = "TX-DC-" + closeId;
+            var settlementTxId = editing == null ? null : (string)editing["settlementTxId"];
+            if (String.IsNullOrWhiteSpace(settlementTxId)) settlementTxId = "TX-DC-" + closeId;
+            var oldTransferTxId = editing == null ? null : (string)editing["transferTxId"];
+            if (editing != null && String.IsNullOrWhiteSpace(oldTransferTxId)) oldTransferTxId = "TX-DC-TRF-" + closeId;
             var isBalancedVoucher = Math.Abs(settlementDelta) <= 0.005d;
             var settlementAmount = isBalancedVoucher ? 0d : Math.Abs(settlementDelta);
             var fromAccountId = isBalancedVoucher ? settlementAccountId : (settlementDelta >= 0d ? settlementAccountId : cashId);
@@ -2715,12 +2777,13 @@ namespace Rashidi.Accountant.Windows.Services
                 ["syncStatus"] = "pending", ["lines"] = settlementLines, ["isDeleted"] = false,
                 ["isArchived"] = false, ["updatedAt"] = now
             };
+            if (editing != null) KeepOriginalStamp(settlementTx, closingSnapshot["transactions"]);
             mutations.Add(LocalMutation.Upsert("transactions", settlementTxId, settlementTx));
 
             string transferTxId = null;
             if (transferTarget != null && transferAmount > 0.005d)
             {
-                transferTxId = "TX-DC-TRF-" + closeId;
+                transferTxId = oldTransferTxId ?? "TX-DC-TRF-" + closeId;
                 var transferMemo = "سند ترحيل الإغلاق اليومي ليوم " + normalizedDate + " إلى " + ((string)transferTarget["name"] ?? transferTargetId);
                 var transferLines = new JArray
                 {
@@ -2739,7 +2802,18 @@ namespace Rashidi.Accountant.Windows.Services
                     ["syncStatus"] = "pending", ["lines"] = transferLines, ["isDeleted"] = false,
                     ["isArchived"] = false, ["updatedAt"] = now
                 };
+                if (editing != null) KeepOriginalStamp(transferTx, closingSnapshot["transactions"]);
                 mutations.Add(LocalMutation.Upsert("transactions", transferTxId, transferTx));
+            }
+            else if (editing != null)
+            {
+                var oldTransfer = closingSnapshot["transactions"].FirstOrDefault(x => (string)x["id"] == oldTransferTxId && !MoneyMath.B(x, "isDeleted"));
+                if (oldTransfer != null)
+                {
+                    var removed = (JObject)oldTransfer.DeepClone();
+                    removed["isDeleted"] = true; removed["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("transactions", oldTransferTxId, removed));
+                }
             }
 
             var difference = (double)MoneyMath.Round((actualBalance - MoneyMath.D(preview, "bookBalance")));
@@ -2782,9 +2856,25 @@ namespace Rashidi.Accountant.Windows.Services
                 ["closedAt"] = now, ["createdAtTimestamp"] = now,
                 ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now
             };
+            if (editing != null)
+            {
+                foreach (var key in new[] { "number", "time", "cashboxName", "createdBy", "closedAt", "createdAtTimestamp" })
+                    if (editing[key] != null && editing[key].Type != JTokenType.Null) close[key] = editing[key].DeepClone();
+                var merged = (JObject)editing.DeepClone();
+                foreach (var property in close.Properties()) merged[property.Name] = property.Value.DeepClone();
+                close = merged;
+            }
             mutations.Add(LocalMutation.Upsert("dailyClosings", closeId, close));
             _sync.CommitBatch(mutations);
             return close;
+        }
+
+        private static void KeepOriginalStamp(JObject tx, IList<JObject> transactions)
+        {
+            var previous = transactions.FirstOrDefault(x => (string)x["id"] == (string)tx["id"]);
+            if (previous == null) return;
+            foreach (var key in new[] { "time", "timestamp", "user", "createdBy", "createdByUid" })
+                if (previous[key] != null && previous[key].Type != JTokenType.Null) tx[key] = previous[key].DeepClone();
         }
 
         public void ArchiveDailyClosing(string id)
@@ -3295,6 +3385,7 @@ namespace Rashidi.Accountant.Windows.Services
             if (!String.IsNullOrWhiteSpace((string)transaction["dailyClosingId"])) throw new InvalidOperationException("قيد إغلاق اليومية محمي؛ افتح محضر الإغلاق لمراجعته.");
             if (!String.IsNullOrWhiteSpace((string)transaction["annualClosingId"])) throw new InvalidOperationException("قيد تابع لسنة مالية مغلقة ولا يمكن حذفه.");
             if (!String.IsNullOrWhiteSpace((string)transaction["djEntryId"])) throw new InvalidOperationException("هذه الحركة مرتبطة بدفتر اليومية؛ احذفها أو عدّلها من دفتر اليومية.");
+            if (DailyCustomersEngine.IsDailyCustomerTransaction(transaction)) throw new InvalidOperationException("هذه الحركة تخص العملاء اليوميين؛ احذفها من شاشة العملاء اليوميين.");
             var type = (string)transaction["type"] ?? "";
             if (type == "opening" || type == "opening_balance") throw new InvalidOperationException("قيد الرصيد الافتتاحي محمي. استخدم قيد تسوية متوازناً بدلاً من حذفه.");
             if (!String.Equals(type, "manual_journal", StringComparison.OrdinalIgnoreCase) && !IsEditablePartyVoucherType(type))
@@ -3694,6 +3785,306 @@ namespace Rashidi.Accountant.Windows.Services
             bool canManageEntity, bool isOwner, string userName)
         {
             return RunLockedAsync(() => HardDeleteArchivedEntityCore(entityType, id, canManageTrashArchive, canManageEntity, isOwner, userName));
+        }
+
+        private AccountingWorkspaceReadSnapshot ReadDailyCustomerSnapshot()
+        {
+            return ReadWorkspaceSnapshot("accounts", "transactions", "invoices", "dailyClosings", "products", "stockMovements");
+        }
+
+        private static long DcNow() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+
+        private static string DcId(string prefix, long now)
+        {
+            return prefix + now.ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant();
+        }
+
+        private static JObject FindDailyTransaction(AccountingWorkspaceReadSnapshot ws, string id)
+        {
+            var tx = ws.Collections["transactions"].FirstOrDefault(x => (string)x["id"] == id);
+            if (tx == null || !DailyCustomersEngine.IsDailyCustomerTransaction(tx) || MoneyMath.B(tx, "isDeleted") || MoneyMath.B(tx, "isArchived"))
+                throw new InvalidOperationException("المعاملة غير موجودة أو محذوفة أو مؤرشفة.");
+            return tx;
+        }
+
+        private static void EnsureDailyCustomersAccount(AccountingWorkspaceReadSnapshot ws, IList<LocalMutation> mutations, long now)
+        {
+            var existing = ws.Collections["accounts"].FirstOrDefault(x => (string)x["id"] == DailyCustomersEngine.AccountId);
+            if (existing != null && !MoneyMath.B(existing, "isDeleted") && !MoneyMath.B(existing, "isArchived") &&
+                (existing["active"] == null || MoneyMath.B(existing, "active"))) return;
+            var account = existing != null ? (JObject)existing.DeepClone() : new JObject
+            {
+                ["id"] = DailyCustomersEngine.AccountId, ["code"] = DailyCustomersEngine.AccountCode,
+                ["name"] = DailyCustomersEngine.AccountName,
+                ["createdAt"] = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["notes"] = "حساب تجميعي للعملاء اليوميين المؤقتين"
+            };
+            account["category"] = "customer"; account["nature"] = "debit"; account["active"] = true;
+            account["isDeleted"] = false; account["isArchived"] = false; account["updatedAt"] = now;
+            mutations.Add(LocalMutation.Upsert("accounts", DailyCustomersEngine.AccountId, account));
+        }
+
+        private void CommitDailyCustomers(AccountingWorkspaceReadSnapshot ws, List<LocalMutation> mutations, IEnumerable<string> dates, long now)
+        {
+            foreach (var date in dates.Where(x => !String.IsNullOrWhiteSpace(x)).Distinct().ToList())
+                mutations.AddRange(BuildDailyClosingRefreshMutationsAfterBatch(date, mutations, now, ws.Collections, ws.Store));
+            _sync.CommitBatch(mutations);
+        }
+
+        private static JObject NewDailyTransaction(string id, string date, long now, string userName, decimal amount)
+        {
+            return new JObject
+            {
+                ["id"] = id, ["date"] = date, ["time"] = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture),
+                ["timestamp"] = now, ["partyId"] = DailyCustomersEngine.AccountId, ["amount"] = (double)amount,
+                ["user"] = String.IsNullOrWhiteSpace(userName) ? "المدير" : userName,
+                ["syncStatus"] = "pending", ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now
+            };
+        }
+
+        private static void ApplyCashEntry(JObject tx, string description, decimal amount, string mode, bool isOpening)
+        {
+            var lahu = mode == "lahu";
+            var counter = isOpening ? DailyCustomersEngine.CapitalAccountId : DailyCustomersEngine.CashAccountId;
+            var from = lahu ? DailyCustomersEngine.AccountId : counter;
+            var to = lahu ? counter : DailyCustomersEngine.AccountId;
+            tx["type"] = isOpening ? "opening" : lahu ? "customer_payment" : "add_debt";
+            tx["typeLabel"] = isOpening ? (lahu ? "عميل يومي (افتتاحي له)" : "عميل يومي (افتتاحي عليه)")
+                : (lahu ? "عميل يومي (له)" : "عميل يومي (عليه)");
+            tx["fromAccountId"] = from; tx["toAccountId"] = to; tx["counterAccountId"] = counter;
+            tx["amount"] = (double)amount; tx["description"] = description; tx["lahuAlayhMode"] = lahu ? "lahu" : "alayh";
+            tx["lines"] = DailyCustomersEngine.Lines(to, from, amount, description);
+        }
+
+        private static decimal RequirePositive(decimal amount)
+        {
+            var rounded = MoneyMath.Round(amount);
+            if (rounded <= 0m) throw new InvalidOperationException("أدخل مبلغاً صحيحاً أكبر من صفر.");
+            return rounded;
+        }
+
+        /// <summary>إضافة معاملة جديدة (entryId فارغ) أو تعديل معاملة نقدية/افتتاحية قائمة.</summary>
+        public void SaveDailyCustomerEntry(string entryId, string name, string details, decimal amount, string mode,
+            string date, bool isOpening, string userName)
+        {
+            WithWriteLock(() =>
+            {
+                var value = RequirePositive(amount);
+                if (String.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("اسم العميل مطلوب.");
+                var ws = ReadDailyCustomerSnapshot();
+                EnsureMutationDateAllowed(date, "حفظ معاملة العميل اليومي", ws.Store);
+                var now = DcNow();
+                var mutations = new List<LocalMutation>();
+                var dates = new List<string> { date };
+                JObject tx;
+                if (String.IsNullOrWhiteSpace(entryId))
+                {
+                    EnsureDailyCustomersAccount(ws, mutations, now);
+                    tx = NewDailyTransaction(DcId("TX-DCUST-", now), date, now, userName, value);
+                    tx["docRef"] = DailyCustomersEngine.EntryDocRef;
+                }
+                else
+                {
+                    var existing = FindDailyTransaction(ws, entryId);
+                    if ((string)existing["counterAccountId"] == DailyCustomersEngine.SalesAccountId)
+                        throw new InvalidOperationException("معاملة بيع الصنف لا تُعدّل؛ احذفها ثم أعد البيع حتى يبقى المخزون صحيحاً.");
+                    EnsureMutationDateAllowed((string)existing["date"], "تعديل معاملة العميل اليومي", ws.Store);
+                    dates.Add((string)existing["date"]);
+                    tx = (JObject)existing.DeepClone();
+                    tx["date"] = date; tx["updatedAt"] = now; tx["syncStatus"] = "pending";
+                }
+                ApplyCashEntry(tx, DailyCustomersEngine.EntryDescription(name, details), value, mode, isOpening);
+                mutations.Add(LocalMutation.Upsert("transactions", (string)tx["id"], tx));
+                CommitDailyCustomers(ws, mutations, dates, now);
+            });
+        }
+
+        /// <summary>سداد (lahu) أو إضافة دين (alayh) على معاملة قائمة، أو تعديل دفعة سابقة.</summary>
+        public void SaveDailyCustomerPayment(string entryId, string paymentId, decimal amount, string mode,
+            string date, string note, string userName)
+        {
+            WithWriteLock(() =>
+            {
+                var value = RequirePositive(amount);
+                var ws = ReadDailyCustomerSnapshot();
+                EnsureMutationDateAllowed(date, "حفظ دفعة العميل اليومي", ws.Store);
+                var root = FindDailyTransaction(ws, entryId);
+                string name, details;
+                DailyCustomersEngine.ParseDescription((string)root["description"], out name, out details);
+                var now = DcNow();
+                var mutations = new List<LocalMutation>();
+                var dates = new List<string> { date };
+                JObject tx;
+                if (String.IsNullOrWhiteSpace(paymentId))
+                {
+                    EnsureDailyCustomersAccount(ws, mutations, now);
+                    tx = NewDailyTransaction(DcId("TX-DCPAY-", now), date, now, userName, value);
+                    tx["docRef"] = DailyCustomersEngine.PayDocRefPrefix + entryId;
+                }
+                else
+                {
+                    var existing = FindDailyTransaction(ws, paymentId);
+                    if ((string)existing["counterAccountId"] == DailyCustomersEngine.SalesAccountId)
+                        throw new InvalidOperationException("حركة بيع الصنف لا تُعدّل؛ احذفها ثم أعد البيع حتى يبقى المخزون صحيحاً.");
+                    EnsureMutationDateAllowed((string)existing["date"], "تعديل دفعة العميل اليومي", ws.Store);
+                    dates.Add((string)existing["date"]);
+                    mode = (string)existing["lahuAlayhMode"];
+                    tx = (JObject)existing.DeepClone();
+                    tx["date"] = date; tx["updatedAt"] = now; tx["syncStatus"] = "pending";
+                }
+                var description = DailyCustomersEngine.PaymentDescription(name, note, mode);
+                ApplyCashEntry(tx, description, value, mode, false);
+                mutations.Add(LocalMutation.Upsert("transactions", (string)tx["id"], tx));
+                CommitDailyCustomers(ws, mutations, dates, now);
+            });
+        }
+
+        /// <summary>بيع صنف على الحساب: يخصم المخزون ولا يمس الصندوق حتى السداد.</summary>
+        public void SellToDailyCustomer(string parentEntryId, string name, string note, string productId,
+            decimal quantity, decimal unitPrice, string date, string userName)
+        {
+            WithWriteLock(() =>
+            {
+                var qty = MoneyMath.Round(quantity, 4);
+                if (qty <= 0m || unitPrice < 0m) throw new InvalidOperationException("أدخل كمية وسعر بيع صحيحين.");
+                var total = RequirePositive(qty * MoneyMath.Round(unitPrice));
+                var ws = ReadDailyCustomerSnapshot();
+                EnsureMutationDateAllowed(date, "بيع صنف لعميل يومي", ws.Store);
+                var store = ws.Store;
+                var products = ws.Collections["products"];
+                var product = products.FirstOrDefault(x => (string)x["id"] == productId && !MoneyMath.B(x, "isDeleted") &&
+                    !MoneyMath.B(x, "isArchived") && (x["active"] == null || MoneyMath.B(x, "active")));
+                if (product == null) throw new InvalidOperationException("الصنف غير موجود أو غير نشط.");
+                if (store["allowSellBelowCost"] != null && !MoneyMath.B(store, "allowSellBelowCost"))
+                {
+                    var composite = product["compositeComponents"] as JArray;
+                    var cost = MoneyMath.B(product, "isComposite") && composite != null
+                        ? composite.OfType<JObject>().Sum(c =>
+                        {
+                            var p = products.FirstOrDefault(x => (string)x["id"] == (string)c["productId"]);
+                            return p == null ? 0d : MoneyMath.D(c, "quantity") * DoubleEntryAndBalanceEngine.ResolveProductUnitCost(p, store);
+                        })
+                        : DoubleEntryAndBalanceEngine.ResolveProductUnitCost(product, store);
+                    if (cost > 0.005 && (double)unitPrice + 0.005 < cost)
+                        throw new InvalidOperationException("غير مسموح بالبيع بأقل من التكلفة.");
+                }
+
+                var requirements = new Dictionary<string, decimal>(StringComparer.Ordinal);
+                var components = product["compositeComponents"] as JArray;
+                if (MoneyMath.B(product, "isComposite") && components != null && components.Count > 0)
+                    foreach (var c in components.OfType<JObject>())
+                    {
+                        var id = (string)c["productId"] ?? "";
+                        decimal previous; requirements.TryGetValue(id, out previous);
+                        requirements[id] = previous + MoneyMath.Round(MoneyMath.D(c, "quantity") * (double)qty, 4);
+                    }
+                else requirements[productId] = qty;
+
+                JObject root = null;
+                string customer = (name ?? "").Trim(), rootDetails;
+                if (!String.IsNullOrWhiteSpace(parentEntryId))
+                {
+                    root = FindDailyTransaction(ws, parentEntryId);
+                    DailyCustomersEngine.ParseDescription((string)root["description"], out customer, out rootDetails);
+                }
+                if (customer.Length == 0) throw new InvalidOperationException("اسم العميل مطلوب.");
+
+                var now = DcNow();
+                var mutations = new List<LocalMutation>();
+                EnsureDailyCustomersAccount(ws, mutations, now);
+                var txId = DcId(root == null ? "TX-DCUST-" : "TX-DCPAY-", now);
+                var allowNegative = MoneyMath.B(store, "allowNegativeStock");
+
+                foreach (var pair in requirements)
+                {
+                    var item = products.FirstOrDefault(x => (string)x["id"] == pair.Key);
+                    if (item == null) throw new InvalidOperationException("أحد مكونات الصنف غير موجود.");
+                    var updated = (JObject)item.DeepClone();
+                    var map = updated["warehouseQty"] as JObject;
+                    if (map == null || !map.HasValues) map = new JObject { ["WH-MAIN"] = MoneyMath.D(updated, "currentQty") };
+                    var available = MoneyMath.Round(MoneyMath.D(map, "WH-MAIN"), 4);
+                    if (!allowNegative && available < pair.Value)
+                        throw new InvalidOperationException("الكمية غير كافية للصنف " + (string)item["name"] + ": المطلوب " +
+                            pair.Value.ToString("0.####", CultureInfo.InvariantCulture) + " والمتوفر " + available.ToString("0.####", CultureInfo.InvariantCulture) + ".");
+                    map["WH-MAIN"] = (double)(available - pair.Value);
+                    var newQty = MoneyMath.Round(MoneyMath.D(updated, "currentQty"), 4) - pair.Value;
+                    updated["warehouseQty"] = map; updated["currentQty"] = (double)newQty; updated["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("products", pair.Key, updated));
+                    var movementId = DcId("MOV-DCUST-", now);
+                    mutations.Add(LocalMutation.Upsert("stockMovements", movementId, new JObject
+                    {
+                        ["id"] = movementId, ["date"] = date, ["time"] = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture),
+                        ["productId"] = pair.Key, ["type"] = "بيع", ["qtyChange"] = (double)(-pair.Value),
+                        ["balanceAfter"] = (double)newQty, ["warehouseId"] = "WH-MAIN",
+                        ["docRef"] = DailyCustomersEngine.SaleDocRefPrefix + txId,
+                        ["notes"] = "بيع عميل يومي: " + customer + " — " + (string)item["name"],
+                        ["isDeleted"] = false, ["isArchived"] = false, ["updatedAt"] = now
+                    }));
+                }
+
+                var itemText = (string)product["name"] + " × " + qty.ToString("0.####", CultureInfo.InvariantCulture);
+                if (!String.IsNullOrWhiteSpace(note)) itemText += " (" + note.Trim() + ")";
+                var description = root == null ? DailyCustomersEngine.EntryDescription(customer, itemText) : "بيع صنف: " + itemText;
+                var tx = NewDailyTransaction(txId, date, now, userName, total);
+                tx["type"] = "add_debt"; tx["typeLabel"] = "بيع صنف عميل يومي (عليه)";
+                tx["fromAccountId"] = DailyCustomersEngine.SalesAccountId; tx["toAccountId"] = DailyCustomersEngine.AccountId;
+                tx["counterAccountId"] = DailyCustomersEngine.SalesAccountId; tx["lahuAlayhMode"] = "alayh";
+                tx["description"] = description;
+                tx["docRef"] = root == null ? DailyCustomersEngine.EntryDocRef : DailyCustomersEngine.PayDocRefPrefix + parentEntryId;
+                tx["lines"] = DailyCustomersEngine.Lines(DailyCustomersEngine.AccountId, DailyCustomersEngine.SalesAccountId, total, description);
+                mutations.Add(LocalMutation.Upsert("transactions", txId, tx));
+                CommitDailyCustomers(ws, mutations, new[] { date }, now);
+            });
+        }
+
+        /// <summary>حذف دفعة، أو معاملة أصلية مع كل دفعاتها، مع إرجاع المخزون المبيع.</summary>
+        public void DeleteDailyCustomerTransaction(string id)
+        {
+            WithWriteLock(() =>
+            {
+                var ws = ReadDailyCustomerSnapshot();
+                var target = FindDailyTransaction(ws, id);
+                var targets = new List<JObject> { target };
+                if ((string)target["docRef"] == DailyCustomersEngine.EntryDocRef)
+                    targets.AddRange(ws.Collections["transactions"].Where(x =>
+                        (string)x["docRef"] == DailyCustomersEngine.PayDocRefPrefix + id && !MoneyMath.B(x, "isDeleted")));
+                foreach (var tx in targets) EnsureMutationDateAllowed((string)tx["date"], "حذف معاملة العميل اليومي", ws.Store);
+
+                var now = DcNow();
+                var mutations = new List<LocalMutation>();
+                var saleRefs = new HashSet<string>(targets.Select(x => DailyCustomersEngine.SaleDocRefPrefix + (string)x["id"]), StringComparer.Ordinal);
+                var restore = new Dictionary<string, decimal>(StringComparer.Ordinal);
+                foreach (var movement in ws.Collections["stockMovements"].Where(x => saleRefs.Contains((string)x["docRef"] ?? "") && !MoneyMath.B(x, "isDeleted")))
+                {
+                    var key = ((string)movement["productId"] ?? "") + "\n" + ((string)movement["warehouseId"] ?? "WH-MAIN");
+                    decimal previous; restore.TryGetValue(key, out previous);
+                    restore[key] = previous - MoneyMath.Round(MoneyMath.D(movement, "qtyChange"), 4);
+                    var deleted = (JObject)movement.DeepClone(); deleted["isDeleted"] = true; deleted["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("stockMovements", (string)movement["id"], deleted));
+                }
+                foreach (var group in restore.GroupBy(x => x.Key.Split('\n')[0]))
+                {
+                    var item = ws.Collections["products"].FirstOrDefault(x => (string)x["id"] == group.Key);
+                    if (item == null) continue;
+                    var updated = (JObject)item.DeepClone();
+                    var map = updated["warehouseQty"] as JObject;
+                    if (map == null || !map.HasValues) map = new JObject { ["WH-MAIN"] = MoneyMath.D(updated, "currentQty") };
+                    foreach (var pair in group)
+                    {
+                        var warehouse = pair.Key.Split('\n')[1];
+                        map[warehouse] = (double)(MoneyMath.Round(MoneyMath.D(map, warehouse), 4) + pair.Value);
+                        updated["currentQty"] = (double)(MoneyMath.Round(MoneyMath.D(updated, "currentQty"), 4) + pair.Value);
+                    }
+                    updated["warehouseQty"] = map; updated["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("products", group.Key, updated));
+                }
+                foreach (var tx in targets)
+                {
+                    var deleted = (JObject)tx.DeepClone(); deleted["isDeleted"] = true; deleted["updatedAt"] = now;
+                    mutations.Add(LocalMutation.Upsert("transactions", (string)tx["id"], deleted));
+                }
+                CommitDailyCustomers(ws, mutations, targets.Select(x => (string)x["date"]), now);
+            });
         }
     }
 

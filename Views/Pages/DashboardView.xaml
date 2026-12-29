@@ -212,6 +212,7 @@
       <TextBlock x:Name="txtDailyClosingMetric" Text="حالة إغلاق اليوم: —" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" Margin="0,9,0,6" TextWrapping="Wrap"/>
       <TextBlock Text="جرد الصندوق واعتماد فرق العجز أو الزيادة." Foreground="#8A96A5" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
       <WrapPanel>
+       <Button Content="العملاء اليوميين" Click="DailyCustomers_Click" Style="{StaticResource CardAction}"/>
        <Button x:Name="btnCloseToday" Content="إغلاق اليوم" Click="DailyClosing_Click" Style="{StaticResource CardAction}"/>
        <Button x:Name="btnDailyClosings" Content="سجل الإغلاقات" Tag="dailyClosings" Click="Navigate_Click" Style="{StaticResource CardPrimaryAction}"/>
       </WrapPanel>

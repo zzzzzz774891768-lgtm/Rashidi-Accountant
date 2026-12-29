@@ -90,6 +90,7 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <Button x:Name="btnOpenAccount" Content="فتح الكشف" Click="OpenSelected_Click" Visibility="Collapsed" IsEnabled="False" ToolTip="حدد حساباً ثم افتح كشفه التفصيلي"/>
+                    <Button Content="العملاء اليوميين" Padding="12,5" Click="OpenDailyCustomers_Click" FontWeight="Bold"/>
                     <Button x:Name="btnCreateAccount" Content="＋ حساب جديد" Padding="12,5" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" Click="CreateAccount_Click" ToolTip="إنشاء حساب جديد في التصنيف المحدد (أو من قائمة الفأرة الأيمن)"/>
                     <Button x:Name="btnCreateCustomCategory" Content="＋ تصنيف" Padding="10,5" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59" Click="CreateCustomCategory_Click" ToolTip="إنشاء تصنيف مخصص (أو من قائمة الفأرة الأيمن)"/>
                 </StackPanel>

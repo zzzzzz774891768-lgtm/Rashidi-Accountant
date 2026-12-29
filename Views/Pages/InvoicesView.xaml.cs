@@ -23,7 +23,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (txtEmpty != null)
             {
                 txtEmpty.Text = _invoiceRows.Count == 0
-                    ? "لا توجد فواتير مطابقة للفلاتر الحالية. ألغِ التصفية أو أنشئ فاتورة جديدة."
+                    ? (_executedReturnsMode ? "لا توجد مرتجعات منفذة مطابقة للفترة أو البحث المحدد."
+                        : _returnableInvoicesMode ? "لا توجد فواتير بيع أو شراء متبقية قابلة للإرجاع."
+                        : "لا توجد فواتير مطابقة للفلاتر الحالية. ألغِ التصفية أو أنشئ فاتورة جديدة.")
                     : String.Empty;
                 txtEmpty.Visibility = _invoiceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -38,6 +40,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private bool _isReady;
         private System.Collections.ObjectModel.ObservableCollection<CloudRow> _invoiceRows = new System.Collections.ObjectModel.ObservableCollection<CloudRow>();
         private bool _quotationMode;
+        private bool _executedReturnsMode;
+        private bool _returnableInvoicesMode;
         private bool _focusMode;
         public string FromDate { get { return dpFrom.SelectedDate.HasValue ? dpFrom.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
         public string ToDate { get { return dpTo.SelectedDate.HasValue ? dpTo.SelectedDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : String.Empty; } }
@@ -56,6 +60,33 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             colTax.Visibility = visibility;
             colPaid.Visibility = visibility;
             colRemaining.Visibility = visibility;
+        }
+        public void SetReturnDisplayMode(bool executedReturnsMode, bool returnableInvoicesMode)
+        {
+            _executedReturnsMode = executedReturnsMode;
+            _returnableInvoicesMode = returnableInvoicesMode;
+            var isReturns = executedReturnsMode;
+            if (txtViewTitle != null) txtViewTitle.Text = isReturns ? "المرتجعات المنفذة" : returnableInvoicesMode ? "الفواتير القابلة للإرجاع" : _quotationMode ? "عروض الأسعار" : "الفواتير";
+            if (txtFilterHint != null) txtFilterHint.Text = isReturns
+                ? "يعرض هذا السجل عمليات المرتجع المرحلة فعلياً؛ انقر مرتين على العملية لعرض تفاصيل الأصناف والقيد المحاسبي."
+                : returnableInvoicesMode ? "حدد فاتورة بيع أو شراء متبقية لتنفيذ مرتجع جزئي أو كامل؛ لا تُحذف الفاتورة الأصلية."
+                : "استخدم مربع البحث العام للرقم أو العميل أو الصنف، أو اضغط تبويباً أعلاه للتصفية.";
+            var standardVisibility = isReturns || _quotationMode ? Visibility.Collapsed : Visibility.Visible;
+            cmbPaymentFilter.Visibility = isReturns || _quotationMode ? Visibility.Collapsed : Visibility.Visible;
+            txtPaymentFilterLabel.Visibility = cmbPaymentFilter.Visibility;
+            cmbStatusFilter.Visibility = isReturns || _quotationMode ? Visibility.Collapsed : Visibility.Visible;
+            txtStatusFilterLabel.Visibility = cmbStatusFilter.Visibility;
+            colPaymentMethod.Visibility = standardVisibility;
+            colSubtotal.Visibility = standardVisibility;
+            colDiscount.Visibility = standardVisibility;
+            colTax.Visibility = standardVisibility;
+            colPaid.Visibility = standardVisibility;
+            colRemaining.Visibility = standardVisibility;
+            colOriginalInvoice.Visibility = isReturns ? Visibility.Visible : Visibility.Collapsed;
+            colReturnItems.Visibility = isReturns ? Visibility.Visible : Visibility.Collapsed;
+            colItemCount.Visibility = Visibility.Visible;
+            colReference.Header = isReturns ? "مرجع المرتجع" : "رقم الفاتورة";
+            colTotal.Header = isReturns ? "قيمة المرتجع" : "الصافي";
         }
         public void SetPaymentFilter(string filter)
         {
@@ -81,6 +112,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (_quotationMode)
                 txtSummary.Text = "عدد عروض الأسعار: " + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
                     " • إجمالي قيمتها: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + " • لا تؤثر مالياً قبل التحويل";
+            else if (_executedReturnsMode)
+                txtSummary.Text = "عدد المرتجعات المنفذة: " + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
+                    " • إجمالي قيمة المرتجعات: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
             else
                 txtSummary.Text = "عدد الفواتير: " + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
                     " • الإجمالي: " + total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) +
@@ -141,6 +175,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             SetTabVisual(btnTabWholesale, active == "wholesale");
             SetTabVisual(btnTabPurchases, active == "purchases");
             SetTabVisual(btnTabReturns, active == "returns");
+            SetTabVisual(btnTabReturnable, active == "returnable");
             SetTabVisual(btnTabQuotations, active == "quotations");
         }
 

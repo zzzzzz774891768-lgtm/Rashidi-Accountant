@@ -84,6 +84,7 @@
     <Compile Include="Models\CloudRow.cs" />
     <Compile Include="Models\BulkObservableCollection.cs" />
     <Compile Include="Services\SessionService.cs" />
+    <Compile Include="Services\BackupFormat.cs" />
     <Compile Include="Services\CloudSyncService.cs" />
     <Compile Include="Services\DatePickerHelper.cs" />
     <!-- أدوات توصيل الهاتف والبرمجة: موجودة في ملفات المستودع، فتجب إضافتها صراحةً للبناء -->
@@ -103,6 +104,8 @@
     <Compile Include="Domain\ServiceDailyInvoiceEngine.cs" />
     <Compile Include="Domain\ReportsEngine.cs" />
     <Compile Include="Domain\ProductCatalogEngine.cs" />
+    <Compile Include="Domain\DailyCustomersEngine.cs" />
+    <Compile Include="Views\DailyCustomersWindow.cs" />
     <Compile Include="Views\ProductCatalogManagerWindows.cs" />
     <Compile Include="Views\CompositeProductEditorWindow.cs" />
     <Compile Include="Domain\LocalAssistantEngine.cs" />
