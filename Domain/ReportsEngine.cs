@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -314,6 +314,11 @@ namespace Rashidi.Accountant.Windows.Domain
                     var assets = liquidity + inventoryCost + customerReceivables + supplierReceivables + recoverableTaxAssets + customAssets;
                     var liabilities = supplierPayables + customerPayables + taxLiabilities + customLiabilities;
                     var netPosition = assets - liabilities;
+                    // Disclosure only: period profit is not a balance-sheet asset or liability.
+                    // The underlying account balances may already include the posted result, so
+                    // adding it to netPosition here would count it twice.
+                    var periodProfit = EstimateNetProfit(periodInvoices, operatingTransactions, accountsById,
+                        dailyClosings.Where(x => InRange(S(x, "date"), from, to)), invoices, transactions);
                     var rows = new List<CloudRow>();
                     Action<string, string, double, double, string> addPositionRow = (id, name, assetValue, liabilityValue, details) =>
                     {
@@ -334,6 +339,8 @@ namespace Rashidi.Accountant.Windows.Domain
                     if (customLiabilities > 0.005d) addPositionRow("position-custom-liabilities", "مبالغ علينا ضمن الفئات المخصصة", 0d, customLiabilities, "أرصدة مستحقة للغير ضمن الفئات المخصصة");
                     addPositionRow("position-total", "إجمالي ما لنا / إجمالي ما علينا", assets, liabilities, "صافي المركز المالي = الأصول − الالتزامات");
                     addPositionRow("position-net", netPosition >= 0d ? "صافي المركز المالي (لنا)" : "صافي المركز المالي (علينا)", Math.Max(0d, netPosition), Math.Max(0d, -netPosition), "النتيجة الحالية وفق أرصدة القيود حتى " + to);
+                    rows.Add(Row("position-period-profit", "INFO", from + " → " + to,
+                        "صافي ربح الفترة (إيضاح مستقل)", "إيضاح مستقل", periodProfit, "", "لا يضاف مرة ثانية إلى إجمالي الأصول أو صافي المركز المالي."));
                     return Result(rows, "تقرير رأس المال والمركز المالي: السيولة + المخزون بالتكلفة + المبالغ المستحقة لنا لدى العملاء والموردين + الضرائب المستردة + الأرصدة التي لنا ضمن الفئات المخصصة، مطروحاً منها المبالغ المستحقة علينا للموردين والعملاء والضرائب والأرصدة المستحقة للغير.",
                         Tuple.Create("إجمالي الأصول / ما لنا", assets), Tuple.Create("إجمالي الالتزامات / ما علينا", liabilities), Tuple.Create("صافي المركز المالي", netPosition), Tuple.Create("قيمة المخزون بسعر البيع", inventorySale));
                 }

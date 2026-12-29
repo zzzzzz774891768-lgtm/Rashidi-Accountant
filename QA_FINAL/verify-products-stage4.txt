@@ -63,8 +63,8 @@ PASS: Product codes are generated sequentially from existing P- codes
 PASS: A dedicated EAN-13 internal barcode generator exists
 PASS: EAN-13 known vector 4006381333931 validates
 PASS: Generated internal barcode is 13 numeric digits and checksum-valid
-PASS: Name/code/barcode uniqueness includes archived and deleted rows
-PASS: Product price/minStock validation rejects negative/non-finite values
+PASS: Android 1.3.80 permits shared barcodes while product names and internal codes remain protected
+PASS: Product validation parses raw numeric tokens, rejects NaN/Infinity, caps extreme values and rejects negative prices
 PASS: Warehouse transfer requires two distinct active warehouses
 PASS: Warehouse transfer cannot create stock from nothing even with negative sales enabled
 PASS: Warehouse transfer updates per-warehouse map and total quantity
@@ -91,8 +91,8 @@ PASS: Composite item cannot be used as its own component or another composite co
 PASS: Stock adjustment validates non-negative actual quantities and a live product/warehouse
 PASS: Stock adjustment creates balanced inventory/variance journal and stock movement
 PASS: ProductsView performs live search/category/warehouse/stock filters and sorting
-PASS: Selected warehouse filter reads warehouseQty rather than hiding secondary-warehouse stock
-PASS: Composite item available quantity is recalculated from components
+PASS: Selected warehouse filter uses the cached warehouseQty map without repeated JSON parsing
+PASS: Composite item availability uses O(1) component lookup and the floor-of-component-ratio rule
 PASS: Archive view includes both archived and logically deleted products
 PASS: Archive view can restore logical deletes and archived rows
 PASS: Product category and warehouse buttons are permission-gated

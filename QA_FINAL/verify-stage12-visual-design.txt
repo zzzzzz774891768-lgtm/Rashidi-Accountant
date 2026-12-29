@@ -116,10 +116,10 @@ PASS: Shared background surface: Views/StockAdjustmentWindow.xaml
 PASS: RTL root: Views/UsersPermissionsWindow.xaml
 PASS: Shared background surface: Views/UsersPermissionsWindow.xaml
 PASS: Local button, input and table styles inherit shared application styles
-PASS: All 18 data tables retain bounded layouts and native grid scrolling
+PASS: All 19 data tables retain bounded layouts and native grid scrolling
 PASS: Statistics view gives its DataGrid a star-sized row instead of StackPanel expansion
 PASS: Printing/copying grid is placed in a star-sized row, not an unbounded StackPanel
-PASS: Main navigation matches Android with five equally allocated destinations
+PASS: Main navigation exposes the seven desktop destinations on equally allocated tabs
 PASS: Dashboard has an independently vertically scrollable card workspace
 PASS: Account categories retain a dedicated scroll area
 PASS: Settings navigation and settings fields remain independently scrollable

@@ -1,0 +1,37 @@
+PASS: Account balance computation accepts invoice/store/annual-close context
+PASS: Single-pass balances exclude transactions linked to deleted or archived invoices
+PASS: Account statement snapshot filters the same deleted/annual/opening carry-forward records
+PASS: Statistics and notification balances pass invoice/store/annual-close context
+PASS: Annual close carries active balance-sheet and configured custom categories
+PASS: Sales return revenue uses debit from contra-revenue lines and falls back to transaction amount
+PASS: Sales return COGS uses COGS credit and falls back to inventory debit
+PASS: Purchase returns use inventory credit and fall back to transaction amount
+PASS: Return transactions take date-range priority and legacy returnedQuantities fallback is used only without linked returns
+PASS: Deleted/archived invoices and transactions are excluded from KPI inputs
+PASS: Customer and supplier KPIs accept singular and plural legacy category labels
+PASS: Regular bank/wallet vouchers allow any other active counter-account and forbid self-posting
+PASS: Bank/wallet lahu/alayh inversion is applied to voucher mode
+PASS: Purchase return is capped by weighted-average stock cost value
+PASS: Invoice edits consider later stock adjustments and historical product snapshots
+PASS: Invoice save uses a single consistent SQLite workspace snapshot including store and stock adjustments
+PASS: Low-stock report includes composite virtual availability across all warehouses
+PASS: Shared barcode collisions are disambiguated with a product picker in invoice editor and quick sale
+PASS: Composite product cost is recomputed from component costs on component save
+PASS: Daily service invoice records use printing record amount once, not per-page multiplication
+PASS: Service order delivered transition stamps deliveredDate with the current date
+PASS: Daily close preview uses active cashbox and invoice-aware balance context
+PASS: Optional zero-value close fields obey the corresponding store settings
+PASS: Additional balance is read-only and service-side guarded without the grant
+PASS: Bank/wallet movement setting gates display in read detail, PDF and create/edit window
+PASS: Bank/wallet movement display derives signed impact from the selected account nature
+PASS: Daily bank/wallet movement rows are display-only and do not feed the closing formula
+PASS: Annual closing screen and service authorize owner or perform_annual_closing permission
+PASS: Notification activation carries direct/group conversation destination to TeamChatView
+PASS: Team chat enforces Android-compatible 4000-character message limit
+PASS: Gemini model listing paginates with pageToken and strips models prefix from requested model names
+PASS: Groq provider filters non-chat models and does not retry over quota HTTP 429
+PASS: OpenRouter sends HTTP-Referer and X-Title headers
+PASS: PDF page content is vector/searchable; fallback rasterization is limited to optional logo
+PASS: PDF export entry points enforce export_share_pdf permission
+RESULT: 35/35 passed, 0 failed
+LIMITATION: static parity checks only; no C# compilation, WPF runtime, Firebase or actual Windows 7 x86 test was executed.

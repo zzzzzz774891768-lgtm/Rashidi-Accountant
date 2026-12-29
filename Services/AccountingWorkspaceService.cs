@@ -1942,6 +1942,30 @@ namespace Rashidi.Accountant.Windows.Services
             _sync.CommitBatch(mutations);
         }
 
+        public void AdjustStockBatch(bool isSurplus, string warehouseId, IList<Tuple<string, double, double>> items,
+            string reason, bool canManageAccounts, string userName)
+        {
+            WithWriteLock(() => AdjustStockBatchCore(isSurplus, warehouseId, items, reason, canManageAccounts, userName));
+        }
+
+        private void AdjustStockBatchCore(bool isSurplus, string warehouseId, IList<Tuple<string, double, double>> items,
+            string reason, bool canManageAccounts, string userName)
+        {
+            var workspaceSnapshot = ReadWorkspaceSnapshot("products", "warehouses", "accounts", "transactions", "invoices", "dailyClosings");
+            var storeSnapshot = workspaceSnapshot.Store;
+            var date = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            EnsureMutationDateAllowed(date, "تسوية الجرد الجماعية", storeSnapshot);
+            var snapshot = workspaceSnapshot.Collections;
+            var mutations = StockAdjustmentEngine.BuildBatch(isSurplus, warehouseId, items, reason,
+                snapshot["products"], snapshot["warehouses"], snapshot["accounts"], storeSnapshot, canManageAccounts, userName);
+            // Android refreshes the current daily-close record after posting the batch journal.
+            // Keep the refreshed close in this same SQLite/outbox commit to avoid a stale close.
+            if (mutations.Any(x => x != null && x.Collection == "transactions" && x.Operation == "UPSERT"))
+                mutations.AddRange(BuildDailyClosingRefreshMutationsAfterBatch(date, mutations,
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), snapshot, storeSnapshot));
+            _sync.CommitBatch(mutations);
+        }
+
         public JObject SaveDailyJournalEntry(string id, string name, double amount, string date, string time, string details)
         {
             return WithWriteLock(() => SaveDailyJournalEntryCore(id, name, amount, date, time, details));
@@ -3616,6 +3640,13 @@ namespace Rashidi.Accountant.Windows.Services
             bool canManageAccounts, string userName)
         {
             return RunLockedAsync(() => AdjustStockCore(productId, warehouseId, newQty, reason, canManageAccounts, userName));
+        }
+
+        public Task AdjustStockBatchAsync(bool isSurplus, string warehouseId, IList<Tuple<string, double, double>> items,
+            string reason, bool canManageAccounts, string userName)
+        {
+            var itemCopy = (items ?? new List<Tuple<string, double, double>>()).ToList();
+            return RunLockedAsync(() => AdjustStockBatchCore(isSurplus, warehouseId, itemCopy, reason, canManageAccounts, userName));
         }
 
         public Task CommitInvoiceReturnAsync(JObject invoice, IDictionary<string, double> requestedQuantities, string userName)
