@@ -41,6 +41,7 @@ namespace Rashidi.Accountant.Windows.Views
             _exportPdf = exportPdf;
             _defaultFileName = SafeFileName(defaultFileName);
             _document = BuildDocument(title, subtitle, summary, headers, rows, storeSettings);
+            System.Windows.Media.NumberSubstitution.SetSubstitution(_document, System.Windows.Media.NumberSubstitutionMethod.European);
 
             var root = new Grid { Margin = new Thickness(14) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

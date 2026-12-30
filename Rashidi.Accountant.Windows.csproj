@@ -105,6 +105,7 @@
     <Compile Include="Domain\ReportsEngine.cs" />
     <Compile Include="Domain\ProductCatalogEngine.cs" />
     <Compile Include="Domain\DailyCustomersEngine.cs" />
+    <Resource Include="Assets\rashidi_logo.png" />
     <Compile Include="Domain\SmartRecapDeck.cs" />
     <Compile Include="Views\SmartRecapWindow.cs" />
     <Compile Include="Views\DebtReminderWindow.cs" />

@@ -536,7 +536,7 @@ namespace Rashidi.Accountant.Windows.Services
         private static void WriteGeometryPath(Geometry geometry, StringBuilder output)
         {
             if (geometry == null) return;
-            var flattened = geometry.GetFlattenedPathGeometry(0.45, ToleranceType.Absolute);
+            var flattened = geometry.GetFlattenedPathGeometry(0.01, ToleranceType.Absolute); // دقة عالية: المنحنيات ناعمة حتى مع التكبير
             var path = flattened as PathGeometry;
             if (path == null) return;
             foreach (var figure in path.Figures)

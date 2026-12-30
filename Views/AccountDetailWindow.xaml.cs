@@ -794,12 +794,18 @@ namespace Rashidi.Accountant.Windows.Views
                 var summary = showBalanceOnPrint
                     ? txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text
                     : periodLabel;
+                // تُنسخ نصوص الشاشة هنا: الحفظ يعمل على خيط آخر ولا يُسمح له بقراءة عناصر الواجهة.
+                var accountMeta = txtAccountMeta.Text;
+                var previousBalance = txtPreviousBalance.Text;
+                var currentBalance = txtCurrentBalance.Text;
+                var balanceStatus = txtBalanceStatus.Text;
+                var userName = _session.Name;
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, txtAccountMeta.Text, summary, headers, previewRows,
                     safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                     {
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
-                            accountName, accountCategory, txtAccountMeta.Text, periodLabel, txtPreviousBalance.Text, txtCurrentBalance.Text,
-                            txtBalanceStatus.Text, currency, _session.Name, pdfRows, store);
+                            accountName, accountCategory, accountMeta, periodLabel, previousBalance, currentBalance,
+                            balanceStatus, currency, userName, pdfRows, store);
                     }, store);
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة كشف الحساب", ex, "تعذر تجهيز معاينة كشف الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }

@@ -35,15 +35,9 @@ namespace Rashidi.Accountant.Windows.Services
         private const int MaxReportRowsX86 = 12000;
         private const int MaxReportPagesX86 = 500;
 
-        private static CultureInfo ResolveArabicCulture()
-        {
-            foreach (var name in new[] { "ar-YE", "ar-SA", "ar" })
-                try { return CultureInfo.GetCultureInfo(name); } catch (CultureNotFoundException cultureError) { System.Diagnostics.Trace.TraceInformation("Unsupported culture ignored while resolving PDF culture: " + cultureError.Message); }
-            return CultureInfo.InvariantCulture;
-        }
-        private static readonly CultureInfo ArabicCulture = ResolveArabicCulture();
+        private static readonly CultureInfo ArabicCulture = CultureInfo.InvariantCulture; // أرقام 0-9 كما في أندرويد
         private static readonly FontFamily ArabicFontFamily = new FontFamily("Tahoma, Arial, Segoe UI, Microsoft Sans Serif");
-        private static readonly Typeface RegularTypeface = new Typeface(ArabicFontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        private static readonly Typeface RegularTypeface = new Typeface(ArabicFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         private static readonly Typeface BoldTypeface = new Typeface(ArabicFontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         [ThreadStatic]
         private static List<VectorPdfDocumentWriter.TextFragment> _activeTextFragments;
@@ -154,7 +148,7 @@ namespace Rashidi.Accountant.Windows.Services
             var rowsPerPage = MaxRowsPerPage;
             var dataPageCount = Math.Max(1, (int)Math.Ceiling(Math.Max(1, safeRows.Count) / (double)rowsPerPage));
             if (dataPageCount > MaxReportPagesX86) throw new InvalidOperationException("عدد صفحات التقرير يتجاوز الحد الآمن على نظام 32-bit.");
-            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString()) ?? CreateFallbackLogo();
+            var logo = DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString()) ?? LoadBundledLogo() ?? CreateFallbackLogo();
             var footerNote = storeSettings == null ? String.Empty : (storeSettings["invoiceFooterNote"]?.ToString() ?? String.Empty).Trim();
             var showSignatures = ReadStoreBool(storeSettings, "showPdfSignatures", true);
             var finalSummary = String.IsNullOrWhiteSpace(footerNote) ? (summary ?? String.Empty) :
@@ -259,7 +253,7 @@ namespace Rashidi.Accountant.Windows.Services
             // Three balanced lanes mirror Android: report data on the left, a protected
             // 208 px logo lane in the centre, and store metadata on the right.
             var headerRect = new Rect(Margin, HeaderTop, PageWidth - Margin * 2, HeaderCardHeight);
-            dc.DrawRectangle(Brushes.White, FrozenPen(Colors.Black, 1.15), headerRect);
+            dc.DrawRoundedRectangle(Brushes.White, FrozenPen(Colors.Black, 1.4), headerRect, 10, 10);
             var centerX = PageWidth / 2.0;
             var logoLane = 138.67;
             var leftRect = new Rect(headerRect.X + 8, headerRect.Y + 9, centerX - logoLane / 2.0 - headerRect.X - 14, headerRect.Height - 18);
@@ -267,33 +261,33 @@ namespace Rashidi.Accountant.Windows.Services
                 headerRect.Right - (centerX + logoLane / 2.0 + 6) - 8, headerRect.Height - 18);
 
             DrawText(dc, String.IsNullOrWhiteSpace(title) ? "التقرير" : title,
-                new Rect(leftRect.X, leftRect.Y, leftRect.Width, 23), 12.3, true,
+                new Rect(leftRect.X, leftRect.Y, leftRect.Width, 23), 14.5, true,
                 Color.FromRgb(17, 24, 39), TextAlignment.Center, 1);
             var sectionUnderline = FrozenPen(Color.FromRgb(32, 32, 32), 1.15);
             sectionUnderline.Freeze();
             dc.DrawLine(sectionUnderline, new Point(leftRect.X, leftRect.Y + 23.5), new Point(leftRect.Right, leftRect.Y + 23.5));
             DrawText(dc, String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle,
-                new Rect(leftRect.X, leftRect.Y + 26, leftRect.Width, 25), 9.2, false,
+                new Rect(leftRect.X, leftRect.Y + 26, leftRect.Width, 25), 11.5, false,
                 Color.FromRgb(51, 65, 85), TextAlignment.Center, 2);
             DrawText(dc, "تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                new Rect(leftRect.X, leftRect.Bottom - 36, leftRect.Width, 15), 8.7, false,
+                new Rect(leftRect.X, leftRect.Bottom - 36, leftRect.Width, 15), 11.0, false,
                 Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
             DrawText(dc, "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
-                new Rect(leftRect.X, leftRect.Bottom - 18, leftRect.Width, 15), 8.7, true,
+                new Rect(leftRect.X, leftRect.Bottom - 18, leftRect.Width, 15), 11.0, true,
                 Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
 
             var name = String.IsNullOrWhiteSpace(storeName) ? "مكتبة واتصالات الراشدي" : storeName;
-            DrawText(dc, name, new Rect(rightRect.X, rightRect.Y, rightRect.Width, 23), 12.0, true,
+            DrawText(dc, name, new Rect(rightRect.X, rightRect.Y, rightRect.Width, 23), 14.5, true,
                 Color.FromRgb(17, 24, 39), TextAlignment.Right, 1);
             dc.DrawLine(sectionUnderline, new Point(rightRect.X, rightRect.Y + 23.5), new Point(rightRect.Right, rightRect.Y + 23.5));
             DrawText(dc, "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress),
-                new Rect(rightRect.X, rightRect.Y + 26, rightRect.Width, 22), 9.1, false,
+                new Rect(rightRect.X, rightRect.Y + 26, rightRect.Width, 22), 11.5, false,
                 Color.FromRgb(51, 65, 85), TextAlignment.Right, 2);
             DrawText(dc, "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone),
-                new Rect(rightRect.X, rightRect.Y + 52, rightRect.Width, 18), 9.1, false,
+                new Rect(rightRect.X, rightRect.Y + 52, rightRect.Width, 18), 11.5, false,
                 Color.FromRgb(51, 65, 85), TextAlignment.Right, 1);
             DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
-                new Rect(rightRect.X, rightRect.Bottom - 18, rightRect.Width, 15), 8.7, true,
+                new Rect(rightRect.X, rightRect.Bottom - 18, rightRect.Width, 15), 11.0, true,
                 Color.FromRgb(71, 85, 105), TextAlignment.Right, 1);
 
             if (logo != null)
@@ -411,7 +405,7 @@ namespace Rashidi.Accountant.Windows.Services
                         var value = column < row.Count ? (row[column] ?? String.Empty) : String.Empty;
                         var alignment = IsCenterAlignedCell(headers[column], value) ? TextAlignment.Center : TextAlignment.Right;
                         DrawCellText(dc, value, cellRect, BodyFontSize(headers.Count), isFinal || isSubtotal,
-                            Color.FromRgb(17, 24, 39), alignment, 2);
+                            Colors.Black, alignment, 2);
                     }
                     bodyY += rowHeight;
                 }
@@ -539,6 +533,7 @@ namespace Rashidi.Accountant.Windows.Services
             bool bold, Color color, TextAlignment alignment, int maxLines)
         {
             if (String.IsNullOrWhiteSpace(value)) return;
+            value = System.Text.RegularExpressions.Regex.Replace(value, @"(?<=\d)\.00(?!\d)", "");
             var brush = Brush(color);
             var formatted = new FormattedText(value, ArabicCulture, FlowDirection.RightToLeft,
                 bold ? BoldTypeface : RegularTypeface, size, brush);
@@ -600,6 +595,21 @@ namespace Rashidi.Accountant.Windows.Services
                 System.Diagnostics.Debug.WriteLine("PDF logo decode warning: " + ex.GetType().Name + ": " + ex.Message);
                 return null;
             }
+        }
+
+        private static BitmapSource LoadBundledLogo()
+        {
+            try
+            {
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.UriSource = new Uri("pack://application:,,,/Assets/rashidi_logo.png", UriKind.Absolute);
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Bundled logo: " + ex); return null; }
         }
 
         private static BitmapSource CreateFallbackLogo()
