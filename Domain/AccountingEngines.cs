@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
@@ -52,6 +52,12 @@ namespace Rashidi.Accountant.Windows.Domain
             catch (Exception) { result = 0m; return false; }
         }
         public static double D(JObject o, string key) { return o == null ? 0d : Safe(o[key]); }
+        // Decimal-backed addition mirrors Android MoneyMath.add and avoids binary
+        // floating-point drift accumulating across long account ledgers.
+        public static double Add(double left, double right)
+        {
+            return (double)(ToDecimalSafe(left) + ToDecimalSafe(right));
+        }
         public static bool B(JObject o, string key) { return o != null && o[key] != null && (o[key].Type == JTokenType.Boolean ? o[key].Value<bool>() : String.Equals(o[key].ToString(), "true", StringComparison.OrdinalIgnoreCase)); }
 
         /// <summary>Normalizes Arabic/Persian numerals and decimal separators before invariant parsing.</summary>

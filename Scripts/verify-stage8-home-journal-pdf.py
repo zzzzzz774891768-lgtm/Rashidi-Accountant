@@ -85,7 +85,7 @@ check("Account statement table has full horizontal and vertical grid lines", 'Gr
 check("Account statement has a dedicated PDF export button", 'x:Name="btnExportPdf"' in account_xaml and 'Click="ExportPdf_Click"' in account_xaml)
 check("PDF export enforces the export permission", 'Can("export_share_pdf")' in account_cs and 'btnExportPdf.IsEnabled = _session.Can("export_share_pdf")' in account_cs)
 check("PDF export opens the shared preview before any save dialog", "ShowLedgerDocumentPreview" in account_cs and "PdfDocumentPreviewWindow.ShowPreview" in account_cs)
-check("PDF export calls the dedicated PDF service with filtered ledger rows", "PdfExportService.ExportAccountStatement" in account_cs and "_rows.Select" in account_cs and "periodLabel" in account_cs)
+check("PDF export calls the dedicated PDF service with filtered ledger rows", "PdfExportService.ExportAccountStatement" in account_cs and "statementRows.Select" in account_cs and "periodText" in account_cs)
 check("PDF output is checked for a valid PDF 1.5 signature in the shared preview", "%PDF-1.5" in (ROOT / "Views/PdfDocumentPreviewWindow.cs").read_text(encoding="utf-8-sig"))
 check("PDF service uses WPF text shaping and RTL Tahoma rendering", "FormattedText" in pdf_cs and "FlowDirection.RightToLeft" in pdf_cs and "new FontFamily(\"Tahoma" in pdf_cs)
 check("PDF statement uses the shared Android-style full-grid table with alternating rows and a repeated header", "DrawFullGridTable(dc, headers, rows, widths" in pdf_cs and "DrawReportHeader(dc, storeName" in pdf_cs and "DrawLine(borderPen" in pdf_cs and "zebraFill" in pdf_cs)

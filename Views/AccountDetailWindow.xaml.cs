@@ -29,6 +29,10 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly Action<JObject, Window> _createInvoice;
         private readonly Action<string, Window> _openInvoice;
         private List<LedgerRow> _rows = new List<LedgerRow>();
+        private double _periodOpeningBalance;
+        private double _periodClosingBalance;
+        private double _statementLahuTotal;
+        private double _statementAlayhTotal;
         private IDictionary<string, JObject> _transactionsById = new Dictionary<string, JObject>(StringComparer.Ordinal);
         private IDictionary<string, JObject> _accountsById = new Dictionary<string, JObject>(StringComparer.Ordinal);
         private int _statementGeneration;
@@ -190,7 +194,12 @@ namespace Rashidi.Accountant.Windows.Views
                     JObject invoice;
                     return !invoiceStatus.TryGetValue(invoiceId, out invoice) || (!MoneyMath.B(invoice, "isDeleted") && !String.Equals((string)invoice["status"], "deleted", StringComparison.OrdinalIgnoreCase) && (MoneyMath.B(accountSnapshot, "isArchived") || !MoneyMath.B(invoice, "isArchived")));
                 })
-                .OrderBy(TransactionSortKey).ToList();
+                // Match Android's ledger order exactly: normalized ISO date, then time, then a
+                // normalized timestamp tie-breaker. Never compare raw seconds with milliseconds.
+                .OrderBy(TransactionSortKey)
+                .ThenBy(TransactionTimeSortKey, StringComparer.Ordinal)
+                .ThenBy(TransactionTimestampSortKey)
+                .ToList();
             cancellationToken.ThrowIfCancellationRequested();
             var id = (string)accountSnapshot["id"] ?? "";
             var explicitOpening = transactions.Any(tx => IsOpeningForAccount(tx, id));
@@ -201,6 +210,19 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 var swap = fromDate; fromDate = toDate; toDate = swap;
             }
+            var latestRelevantAnnualClose = (annualClosings ?? new JArray()).OfType<JObject>()
+                .Where(close =>
+                {
+                    var closeEnd = ServiceDailyInvoiceEngine.NormalizeDate((string)close["dateTo"]);
+                    var explicitlyHistoricalRangeBeforeClose = fromDate.Length > 0 && fromDate != "2000-01-01" &&
+                        toDate.Length > 0 && closeEnd.Length > 0 && String.CompareOrdinal(toDate, closeEnd) <= 0;
+                    return closeEnd.Length > 0 && !explicitlyHistoricalRangeBeforeClose;
+                })
+                .OrderBy(close => ServiceDailyInvoiceEngine.NormalizeDate((string)close["dateTo"]), StringComparer.Ordinal)
+                .LastOrDefault();
+            var hasAnnualCloseRecords = annualClosings != null && annualClosings.Count > 0;
+            var carriedForwardOpening = !explicitOpening && Math.Abs(MoneyMath.D(accountSnapshot, "openingBalance")) > 0.005d &&
+                (!hasAnnualCloseRecords || latestRelevantAnnualClose != null);
             var periodOpening = running;
             var visibleRows = new List<LedgerRow>();
             double lahuTotal = 0d, alayhTotal = 0d;
@@ -216,16 +238,19 @@ namespace Rashidi.Accountant.Windows.Views
                 }
                 var lines = (tx["lines"] as JArray ?? new JArray()).OfType<JObject>().Where(line => String.Equals((string)line["accountId"], id, StringComparison.Ordinal)).ToList();
                 if (lines.Count == 0) continue;
-                var inverted = DoubleEntryAndBalanceEngine.IsInvertedDebitPartyTransaction(tx, accountsById);
-                var delta = lines.Sum(line => DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(accountSnapshot, tx, MoneyMath.D(line, "debit"), MoneyMath.D(line, "credit"), inverted));
+                var inverted = IsInvertedDebitPartyTransactionForSnapshot(tx, accountsById, storeSnapshot);
+                var debitPartyAccount = IsDebitPartyAccountForSnapshot(accountSnapshot, storeSnapshot);
+                var delta = lines.Aggregate(0d, (sum, line) => MoneyMath.Add(sum,
+                    DoubleEntryAndBalanceEngine.ComputeSignedLineDelta(
+                        accountSnapshot, tx, MoneyMath.D(line, "debit"), MoneyMath.D(line, "credit"), inverted, debitPartyAccount)));
                 if (fromDate.Length > 0 && String.CompareOrdinal(date, fromDate) < 0)
                 {
-                    running += delta;
+                    running = MoneyMath.Add(running, delta);
                     periodOpening = running;
                     continue;
                 }
                 if (toDate.Length > 0 && String.CompareOrdinal(date, toDate) > 0) continue;
-                running += delta;
+                running = MoneyMath.Add(running, delta);
                 var txType = First(tx, "type", "typeLabel");
                 var txReference = First(tx, "docRef", "reference", "id");
                 var description = First(tx, "description", "notes");
@@ -248,8 +273,8 @@ namespace Rashidi.Accountant.Windows.Views
                 var invertColumns = acctCat == "bank" || acctCat == "wallet" || acctCat == "expense" || acctCat == "daily_expense";
                 var lahuVal = invertColumns ? Math.Max(0d, -delta) : Math.Max(0d, delta);
                 var alayhVal = invertColumns ? Math.Max(0d, delta) : Math.Max(0d, -delta);
-                lahuTotal += lahuVal;
-                alayhTotal += alayhVal;
+                lahuTotal = MoneyMath.Add(lahuTotal, lahuVal);
+                alayhTotal = MoneyMath.Add(alayhTotal, alayhVal);
                 visibleRows.Add(new LedgerRow
                 {
                     Id = (string)tx["id"] ?? "",
@@ -261,8 +286,10 @@ namespace Rashidi.Accountant.Windows.Views
                     Description = description,
                     Counterpart = String.IsNullOrWhiteSpace(counterpartNames) ? "—" : counterpartNames,
                     UserName = userName,
-                    Lahu = Format(lahuVal), Alayh = Format(alayhVal), Balance = Format(running),
-                    BalanceValue = running, BalanceStatus = AccountBalanceStatus(accountSnapshot, running),
+                    Lahu = Format(lahuVal), Alayh = Format(alayhVal),
+                    LahuValue = lahuVal, AlayhValue = alayhVal,
+                    Balance = Format(running), BalanceValue = running,
+                    BalanceStatus = AccountBalanceStatus(accountSnapshot, running),
                     SortValue = TransactionSortKey(tx)
                 });
             }
@@ -272,9 +299,39 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 resultRows.Add(new LedgerRow { Id = "__previous__", Date = "قبل " + fromDate, Reference = "—", Type = "رصيد سابق / منقول", Description = "الرصيد المرحّل من جميع الحركات السابقة للفترة", Lahu = "—", Alayh = "—", Balance = Format(periodOpening), BalanceValue = periodOpening, BalanceStatus = AccountBalanceStatus(accountSnapshot, periodOpening), SortValue = 0 });
             }
-            else if (!explicitOpening && Math.Abs(MoneyMath.D(accountSnapshot, "openingBalance")) > 0.005d)
+            else if (carriedForwardOpening)
             {
-                resultRows.Add(new LedgerRow { Id = "__opening__", Date = "—", Reference = "OPENING", Type = "رصيد افتتاحي", Description = "الرصيد الافتتاحي المسجل على الحساب", Lahu = "—", Alayh = "—", Balance = Format(periodOpening), BalanceValue = periodOpening, BalanceStatus = AccountBalanceStatus(accountSnapshot, periodOpening), SortValue = 0 });
+                // Mirror Android's carried-forward opening row and include its value in
+                // the statement totals exactly once.
+                var openingBalance = MoneyMath.D(accountSnapshot, "openingBalance");
+                var openingCategory = ((string)accountSnapshot["category"] ?? String.Empty).Trim().ToLowerInvariant();
+                var openingIsAssetOrExpense = openingCategory == "bank" || openingCategory == "wallet" ||
+                    openingCategory == "expense" || openingCategory == "daily_expense";
+                var openingLahu = openingIsAssetOrExpense
+                    ? (openingBalance < -0.005d ? Math.Abs(openingBalance) : 0d)
+                    : (openingBalance > 0.005d ? openingBalance : 0d);
+                var openingAlayh = openingIsAssetOrExpense
+                    ? (openingBalance > 0.005d ? openingBalance : 0d)
+                    : (openingBalance < -0.005d ? Math.Abs(openingBalance) : 0d);
+                lahuTotal = MoneyMath.Add(lahuTotal, openingLahu);
+                alayhTotal = MoneyMath.Add(alayhTotal, openingAlayh);
+                var closeYear = latestRelevantAnnualClose == null ? String.Empty : (string)latestRelevantAnnualClose["year"];
+                var openingDescription = latestRelevantAnnualClose == null
+                    ? "الرصيد السابق (رصيد افتتاحي مرحّل)"
+                    : "الرصيد السابق (مرحل من الإغلاق السنوي" + (String.IsNullOrWhiteSpace(closeYear) ? String.Empty : " " + closeYear) + ")";
+                var openingDate = latestRelevantAnnualClose == null
+                    ? (fromDate.Length == 0 ? "2000-01-01" : fromDate)
+                    : ServiceDailyInvoiceEngine.NormalizeDate((string)latestRelevantAnnualClose["dateTo"]);
+                resultRows.Add(new LedgerRow
+                {
+                    Id = "__opening__", Date = openingDate, Reference = "OPENING", Type = "رصيد افتتاحي",
+                    Description = openingDescription,
+                    Lahu = openingLahu > 0.005d ? Format(openingLahu) : "—",
+                    Alayh = openingAlayh > 0.005d ? Format(openingAlayh) : "—",
+                    LahuValue = openingLahu, AlayhValue = openingAlayh,
+                    Balance = Format(periodOpening), BalanceValue = periodOpening,
+                    BalanceStatus = AccountBalanceStatus(accountSnapshot, periodOpening), SortValue = 0
+                });
             }
             resultRows.AddRange(visibleRows);
             var currentBalances = DoubleEntryAndBalanceEngine.ComputeAccountBalances(accounts, transactions,
@@ -286,7 +343,8 @@ namespace Rashidi.Accountant.Windows.Views
             return new LedgerLoadResult
             {
                 Rows = resultRows, VisibleCount = visibleRows.Count, LahuTotal = lahuTotal, AlayhTotal = alayhTotal,
-                PeriodOpening = periodOpening, FullBalance = fullBalance, FullBalanceStatus = fullBalanceStatus,
+                PeriodOpening = periodOpening, PeriodClosingBalance = running,
+                FullBalance = fullBalance, FullBalanceStatus = fullBalanceStatus,
                 TransactionsById = transactions.Where(t => !String.IsNullOrWhiteSpace((string)t["id"]))
                     .GroupBy(t => (string)t["id"], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal),
                 AccountsById = accountsById
@@ -297,6 +355,10 @@ namespace Rashidi.Accountant.Windows.Views
         {
             if (result == null) return;
             _rows = result.Rows ?? new List<LedgerRow>();
+            _periodOpeningBalance = result.PeriodOpening;
+            _periodClosingBalance = result.PeriodClosingBalance;
+            _statementLahuTotal = result.LahuTotal;
+            _statementAlayhTotal = result.AlayhTotal;
             _transactionsById = result.TransactionsById ?? new Dictionary<string, JObject>(StringComparer.Ordinal);
             _accountsById = result.AccountsById ?? new Dictionary<string, JObject>(StringComparer.Ordinal);
             gridLedger.ItemsSource = _rows;
@@ -339,7 +401,9 @@ namespace Rashidi.Accountant.Windows.Views
             if (exceededCreditLimit) txtCreditWarning.Text = "تنبيه: المبلغ المستحق لنا على العميل " + Format(customerDebt) + " تجاوز حد التعامل المحدد " + Format(creditLimit) + " بمقدار " + Format(customerDebt - creditLimit) + ".";
             txtPreviousBalance.Text = "الرصيد السابق: " + Format(result.PeriodOpening);
             if (txtRowCount != null) txtRowCount.Text = result.VisibleCount.ToString("N0", CultureInfo.InvariantCulture) + " حركة";
-            var endingBalance = result.Rows.Count > 0 ? result.Rows[result.Rows.Count - 1].BalanceValue : result.PeriodOpening;
+            // Period closing balance is advanced through every transaction in range,
+            // including rows hidden by the type/search filter, like Android's ledger.
+            var endingBalance = result.PeriodClosingBalance;
             txtPeriodSummary.Text = "الحركات: " + result.VisibleCount.ToString("N0", CultureInfo.InvariantCulture) + " • له: " + Format(result.LahuTotal) + " • عليه: " + Format(result.AlayhTotal) + " • الرصيد الختامي: " + Format(endingBalance);
             var isArchived = MoneyMath.B(_account, "isArchived");
             btnArchiveAccount.Visibility = isArchived ? Visibility.Collapsed : Visibility.Visible;
@@ -376,6 +440,7 @@ namespace Rashidi.Accountant.Windows.Views
             public double LahuTotal;
             public double AlayhTotal;
             public double PeriodOpening;
+            public double PeriodClosingBalance;
             public double FullBalance;
             public string FullBalanceStatus;
             public IDictionary<string, JObject> TransactionsById;
@@ -637,16 +702,64 @@ namespace Rashidi.Accountant.Windows.Views
             return _session.Can("manage_accounts") || ((category == "cashbox" || category == "bank" || category == "wallet") && _session.Can("manage_cashboxes"));
         }
 
+
+        // Android's V41 debit-party predicate also recognizes IDs registered in
+        // customAccountCategories, even when their IDs do not start with custom_.
+        private static bool IsDebitPartyAccountForSnapshot(JObject account, JObject store)
+        {
+            if (DoubleEntryAndBalanceEngine.IsDebitPartyAccount(account)) return true;
+            if (account == null) return false;
+            var category = ((string)account["category"] ?? String.Empty).Trim();
+            var nature = ((string)account["nature"] ?? "debit").Trim();
+            if (!String.Equals(nature, "debit", StringComparison.OrdinalIgnoreCase) || category.Length == 0) return false;
+            return (store == null ? new JArray() : (store["customAccountCategories"] as JArray ?? new JArray()))
+                .OfType<JObject>().Any(item => String.Equals((string)item["id"], category, StringComparison.Ordinal));
+        }
+
+        // Preserve Android's DCUST exceptions and transaction-party resolution while
+        // extending the same rule to explicitly configured custom debit-party types.
+        private static bool IsInvertedDebitPartyTransactionForSnapshot(JObject transaction,
+            IDictionary<string, JObject> accountsById, JObject store)
+        {
+            if (DoubleEntryAndBalanceEngine.IsInvertedDebitPartyTransaction(transaction, accountsById)) return true;
+            if (transaction == null) return false;
+            var docRef = (string)transaction["docRef"] ?? String.Empty;
+            if (String.Equals(docRef, "DCUST_ENTRY", StringComparison.Ordinal) || docRef.StartsWith("DCUST_PAY:", StringComparison.Ordinal)) return false;
+            var mode = transaction["lahuAlayhMode"];
+            if (mode == null || mode.Type == JTokenType.Null) return false;
+            var partyId = (string)transaction["partyId"] ?? String.Empty;
+            JObject party;
+            if (partyId.Length > 0 && accountsById != null && accountsById.TryGetValue(partyId, out party))
+                return IsDebitPartyAccountForSnapshot(party, store);
+            return (transaction["lines"] as JArray ?? new JArray()).OfType<JObject>().Any(line =>
+            {
+                var lineAccountId = (string)line["accountId"] ?? String.Empty;
+                JObject lineAccount;
+                return lineAccountId.Length > 0 && accountsById != null && accountsById.TryGetValue(lineAccountId, out lineAccount) &&
+                    IsDebitPartyAccountForSnapshot(lineAccount, store);
+            });
+        }
+
+        // Mirror Android's exact ordering tuple: normalized date, raw time string,
+        // then the stored timestamp. The former Windows key mixed raw Unix seconds
+        // and milliseconds, which moved dated opening entries behind later records.
         private static long TransactionSortKey(JObject tx)
         {
-            var stamp = tx["timestamp"] == null ? 0L : MoneyMath.Safe(tx["timestamp"]);
-            if (stamp > 0) return (long)stamp;
-            DateTime parsed;
-            var dateText = tx["date"] == null ? "" : tx["date"].ToString();
-            var timeText = tx["time"] == null ? "00:00:00" : tx["time"].ToString();
-            if (DateTime.TryParse(dateText + " " + timeText, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
-                return new DateTimeOffset(parsed).ToUnixTimeMilliseconds();
-            return 0L;
+            var dateText = tx == null || tx["date"] == null ? String.Empty : tx["date"].ToString();
+            var normalizedDate = ServiceDailyInvoiceEngine.NormalizeDate(dateText);
+            DateTime date;
+            return DateTime.TryParseExact(normalizedDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out date) ? date.Date.Ticks : DateTime.MinValue.Ticks;
+        }
+
+        private static string TransactionTimeSortKey(JObject tx)
+        {
+            return tx == null || tx["time"] == null ? String.Empty : tx["time"].ToString();
+        }
+
+        private static long TransactionTimestampSortKey(JObject tx)
+        {
+            return tx == null || tx["timestamp"] == null ? 0L : (long)MoneyMath.Safe(tx["timestamp"]);
         }
         private static string First(JObject o, params string[] names)
         {
@@ -756,59 +869,132 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 var store = _workspace.ReadStore() ?? new JObject();
                 var storeName = First(store, "name", "storeName");
-                if (String.IsNullOrWhiteSpace(storeName)) storeName = "محاسب الراشدي";
+                if (String.IsNullOrWhiteSpace(storeName)) storeName = "مكتبة واتصالات الراشدي";
                 var accountName = (string)_account["name"] ?? "حساب";
                 var invalid = Path.GetInvalidFileNameChars();
                 var safeName = new string(("كشف_حساب_" + accountName).Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
                 if (safeName.Length > 90) safeName = safeName.Substring(0, 90);
                 var accountCategory = (string)_account["category"] ?? String.Empty;
+                // Android treats bank/wallet as asset statements; all other categories,
+                // including expense ledgers, use the party-style (+)/(-) headings.
                 var isBankWallet = String.Equals(accountCategory, "bank", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(accountCategory, "wallet", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(accountCategory, "expense", StringComparison.OrdinalIgnoreCase) ||
-                    String.Equals(accountCategory, "daily_expense", StringComparison.OrdinalIgnoreCase);
-                var pdfRows = _rows.Select((row, index) => new PdfExportService.StatementRow
+                    String.Equals(accountCategory, "wallet", StringComparison.OrdinalIgnoreCase);
+                var showBalanceOnPrint = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
+                var currency = First(store, "currency", "currencySymbol", "currencyCode");
+                if (String.IsNullOrWhiteSpace(currency) || currency == "—") currency = "ر.ي";
+
+                // Android's PDF uses only actual ledger entries. The Windows-only
+                // synthetic "previous balance" display row belongs in the live grid,
+                // while the carried amount is already represented in the footer.
+                var statementRows = _rows.Where(row => row != null && row.Id != "__previous__").ToList();
+                var pdfRows = statementRows.Select((row, index) => new PdfExportService.StatementRow
                 {
                     Number = (index + 1).ToString(CultureInfo.InvariantCulture),
-                    Date = row.Date, Reference = row.Reference, Type = row.Type, Description = row.Description,
-                    Counterpart = row.Counterpart, UserName = row.UserName, Lahu = row.Lahu, Alayh = row.Alayh,
-                    Balance = Format(Math.Abs(row.BalanceValue)), BalanceStatus = row.BalanceStatus
+                    Date = StatementDisplayDate(row.Date),
+                    Reference = row.Reference,
+                    Type = row.Type,
+                    Description = String.IsNullOrWhiteSpace(row.Description) || row.Description == "—" ? "-" : row.Description,
+                    Counterpart = row.Counterpart,
+                    UserName = row.UserName,
+                    Lahu = row.LahuValue > 0.005d ? FormatStatementMoney(row.LahuValue, store, currency) : "-",
+                    Alayh = row.AlayhValue > 0.005d ? FormatStatementMoney(row.AlayhValue, store, currency) : "-",
+                    Balance = showBalanceOnPrint ? FormatStatementMoney(Math.Abs(row.BalanceValue), store, currency) : String.Empty,
+                    BalanceStatus = row.BalanceStatus
                 }).ToList();
-                var headers = new List<string> { "م", "التاريخ", "البيان / التفاصيل", isBankWallet ? "لـه (-)" : "لـه (+)", isBankWallet ? "عليـه (+)" : "عليـه (-)", "الرصيد" };
-                var previewRows = pdfRows.Select(row => (IList<string>)new List<string>
+
+                var headers = new List<string>
                 {
-                    row.Number, row.Date, row.Description, row.Lahu, row.Alayh,
-                    row.Balance + (String.IsNullOrWhiteSpace(row.BalanceStatus) ? String.Empty : " (" + row.BalanceStatus + ")")
+                    "م", "التاريخ", "البيان / التفاصيل",
+                    isBankWallet ? "لـه (-)" : "لـه (+)",
+                    isBankWallet ? "عليـه (+)" : "عليـه (-)"
+                };
+                if (showBalanceOnPrint) headers.Add("الرصيد");
+
+                var previewRows = pdfRows.Select(row =>
+                {
+                    var values = new List<string>
+                    {
+                        row.Number, row.Date, row.Description, row.Lahu, row.Alayh
+                    };
+                    if (showBalanceOnPrint)
+                        values.Add(row.Balance + (String.IsNullOrWhiteSpace(row.BalanceStatus) ? String.Empty : " (" + row.BalanceStatus + ")"));
+                    return (IList<string>)values;
                 }).ToList();
-                var currency = First(store, "currencySymbol", "currency", "currencyCode");
-                if (String.IsNullOrWhiteSpace(currency)) currency = "ر.ي";
-                var periodFrom = dpFromDate == null || dpFromDate.SelectedDate == null ? "البداية" : dpFromDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                var periodTo = dpToDate == null || dpToDate.SelectedDate == null ? "حتى الآن" : dpToDate.SelectedDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                var showBalanceOnPrint = store["showRemainingBalanceOnPrint"] == null || MoneyMath.B(store, "showRemainingBalanceOnPrint");
-                var safeSummaryText = txtPeriodSummary.Text ?? String.Empty;
-                if (!showBalanceOnPrint)
+
+                var fromDate = SelectedDateFilter(dpFromDate);
+                var toDate = SelectedDateFilter(dpToDate);
+                var today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var periodText = String.IsNullOrWhiteSpace(fromDate) && String.IsNullOrWhiteSpace(toDate)
+                    ? "الفترة: كل الفترات (" + today + ")"
+                    : "الفترة: " + (String.IsNullOrWhiteSpace(fromDate) ? "البداية" : fromDate) +
+                        " إلى " + (String.IsNullOrWhiteSpace(toDate) ? "حتى الآن" : toDate);
+
+                var summaryParts = new List<string>();
+                if (showBalanceOnPrint)
                 {
-                    var cut = safeSummaryText.IndexOf(" • الرصيد الختامي:", StringComparison.Ordinal);
-                    if (cut >= 0) safeSummaryText = safeSummaryText.Substring(0, cut);
+                    // PeriodOpening is the balance carried into the selected date range.
+                    var periodOpening = String.Empty;
+                    var periodOpeningValue = _periodOpeningBalance;
+                    periodOpening = FormatStatementMoney(Math.Abs(periodOpeningValue), store, currency) +
+                        " (" + AccountBalanceStatus(_account, periodOpeningValue) + ")";
+                    summaryParts.Add("رصيد بداية النطاق: " + periodOpening);
                 }
-                var periodLabel = "الفترة: من " + periodFrom + " إلى " + periodTo + " • " + safeSummaryText;
-                var summary = showBalanceOnPrint
-                    ? txtPreviousBalance.Text + " • " + periodLabel + " • الرصيد الحالي: " + txtCurrentBalance.Text + " " + currency + " • " + txtBalanceStatus.Text
-                    : periodLabel;
-                // تُنسخ نصوص الشاشة هنا: الحفظ يعمل على خيط آخر ولا يُسمح له بقراءة عناصر الواجهة.
-                var accountMeta = txtAccountMeta.Text;
-                var previousBalance = txtPreviousBalance.Text;
-                var currentBalance = txtCurrentBalance.Text;
-                var balanceStatus = txtBalanceStatus.Text;
+
+                var periodSummaryText = "إجمالي له: " + FormatStatementMoney(_statementLahuTotal, store, currency) +
+                    "   |   إجمالي عليه: " + FormatStatementMoney(_statementAlayhTotal, store, currency);
+                summaryParts.Add(periodSummaryText);
+                if (showBalanceOnPrint)
+                {
+                    var periodClosing = _periodClosingBalance;
+                    var closingStatus = AccountBalanceStatus(_account, periodClosing);
+                    summaryParts.Add(FormatRemainingBalanceForStatement(periodClosing, closingStatus, store, currency));
+                }
+                var statementSummary = String.Join("   |   ", summaryParts);
+
                 var userName = _session.Name;
-                PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, txtAccountMeta.Text, summary, headers, previewRows,
+                PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, periodText, statementSummary, headers, previewRows,
                     safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                     {
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
-                            accountName, accountCategory, accountMeta, periodLabel, previousBalance, currentBalance,
-                            balanceStatus, currency, userName, pdfRows, store);
+                            accountName, accountCategory, periodText, statementSummary, currency, userName, pdfRows, store);
                     }, store);
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تجهيز معاينة كشف الحساب", ex, "تعذر تجهيز معاينة كشف الحساب. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+        }
+
+        private static string StatementDisplayDate(string value)
+        {
+            if (String.IsNullOrWhiteSpace(value)) return "-";
+            var clean = value.Trim();
+            // The live ledger shows the time, but Android's PDF intentionally prints
+            // only the ISO calendar date. Strip it before passing data to either renderer.
+            if (clean.Length >= 10)
+            {
+                var datePart = ServiceDailyInvoiceEngine.NormalizeDate(clean.Substring(0, 10));
+                if (!String.IsNullOrWhiteSpace(datePart)) return datePart;
+            }
+            var normalized = ServiceDailyInvoiceEngine.NormalizeDate(clean);
+            return String.IsNullOrWhiteSpace(normalized) ? clean : normalized;
+        }
+
+        private static string FormatStatementMoney(double value, JObject store, string currency)
+        {
+            var decimals = (int)Math.Max(0, Math.Min(4, MoneyMath.D(store, "decimals")));
+            var amount = (Double.IsNaN(value) || Double.IsInfinity(value) ? 0d : value)
+                .ToString("N" + decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            return amount + " " + (String.IsNullOrWhiteSpace(currency) ? "ر.ي" : currency.Trim());
+        }
+
+        private static string FormatRemainingBalanceForStatement(double balance, string status, JObject store, string currency)
+        {
+            if (Math.Abs(balance) < 0.005d || String.Equals(status, "متزن", StringComparison.Ordinal))
+                return "الرصيد المتبقي: متزن (0)";
+            var amount = FormatStatementMoney(Math.Abs(balance), store, currency);
+            if (status == "عليه") return "الرصيد المتبقي عليكم: " + amount;
+            if (status == "له") return "الرصيد المتبقي لكم: " + amount;
+            if (status == "رصيد متاح") return "الرصيد المتبقي (متاح): " + amount;
+            if (status == "رصيد سالب") return "الرصيد المتبقي (سالب): " + amount;
+            return balance < 0d ? "الرصيد المتبقي عليكم: " + amount : "الرصيد المتبقي لكم: " + amount;
         }
 
         private static void AddPrintRow(TableRowGroup group, string[] values, bool header)
@@ -903,6 +1089,8 @@ namespace Rashidi.Accountant.Windows.Views
             public string UserName { get; set; }
             public string Lahu { get; set; }
             public string Alayh { get; set; }
+            public double LahuValue { get; set; }
+            public double AlayhValue { get; set; }
             public string Balance { get; set; }
             public double BalanceValue { get; set; }
             public string BalanceStatus { get; set; }

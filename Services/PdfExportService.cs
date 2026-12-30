@@ -90,40 +90,54 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         public static void ExportAccountStatement(string filePath, string storeName, string storeAddress, string storePhone,
-            string accountName, string accountCategory, string accountMeta, string periodSummary, string previousBalance, string currentBalance,
-            string balanceStatus, string currency, string userName, IList<StatementRow> rows, JObject storeSettings = null)
+            string accountName, string accountCategory, string periodText, string statementSummary,
+            string currency, string userName, IList<StatementRow> rows, JObject storeSettings = null)
         {
             var safeRows = rows ?? new List<StatementRow>();
+            // Android flips the labels only for bank and wallet asset accounts.
             var isBankWalletStatement = String.Equals(accountCategory, "bank", StringComparison.OrdinalIgnoreCase) ||
-                String.Equals(accountCategory, "wallet", StringComparison.OrdinalIgnoreCase) ||
-                String.Equals(accountCategory, "expense", StringComparison.OrdinalIgnoreCase) ||
-                String.Equals(accountCategory, "daily_expense", StringComparison.OrdinalIgnoreCase);
-            // Same six-column account-statement layout as Android: number, date, details,
-            // money in, money out and running balance. Extra internal reference/user fields
-            // remain available in the live Windows ledger but do not squeeze the A4 PDF.
+                String.Equals(accountCategory, "wallet", StringComparison.OrdinalIgnoreCase);
+            var showBalance = ReadStoreBool(storeSettings, "showRemainingBalanceOnPrint", true);
             var headers = new List<string>
             {
-                "م", "التاريخ", "البيان / التفاصيل", isBankWalletStatement ? "لـه (-)" : "لـه (+)",
-                isBankWalletStatement ? "عليـه (+)" : "عليـه (-)", "الرصيد"
+                "م", "التاريخ", "البيان / التفاصيل",
+                isBankWalletStatement ? "لـه (-)" : "لـه (+)",
+                isBankWalletStatement ? "عليـه (+)" : "عليـه (-)"
             };
-            var gridRows = safeRows.Select((row, index) => (IList<string>)new List<string>
+            if (showBalance) headers.Add("الرصيد");
+
+            var gridRows = safeRows.Select((row, index) =>
             {
-                row == null || String.IsNullOrWhiteSpace(row.Number) ? (index + 1).ToString(CultureInfo.InvariantCulture) : row.Number,
-                row == null ? "-" : row.Date ?? "-",
-                row == null ? "-" : row.Description ?? "-",
-                row == null ? "-" : row.Lahu ?? "-",
-                row == null ? "-" : row.Alayh ?? "-",
-                row == null ? "-" : ((row.Balance ?? "-") + (String.IsNullOrWhiteSpace(row.BalanceStatus) ? String.Empty : " (" + row.BalanceStatus + ")"))
+                var values = new List<string>
+                {
+                    row == null || String.IsNullOrWhiteSpace(row.Number) ? (index + 1).ToString(CultureInfo.InvariantCulture) : row.Number,
+                    row == null ? "-" : (String.IsNullOrWhiteSpace(row.Date) ? "-" : row.Date),
+                    row == null || String.IsNullOrWhiteSpace(row.Description) ? "-" : row.Description,
+                    row == null ? "-" : (String.IsNullOrWhiteSpace(row.Lahu) ? "-" : row.Lahu),
+                    row == null ? "-" : (String.IsNullOrWhiteSpace(row.Alayh) ? "-" : row.Alayh)
+                };
+                if (showBalance)
+                    values.Add(row == null ? "-" : ((row.Balance ?? "-") + (String.IsNullOrWhiteSpace(row.BalanceStatus) ? String.Empty : " (" + row.BalanceStatus + ")")));
+                return (IList<string>)values;
             }).ToList();
-            var showBalance = ReadStoreBool(storeSettings, "showRemainingBalanceOnPrint", true);
-            var summaryParts = new List<string>();
-            if (showBalance && !String.IsNullOrWhiteSpace(previousBalance)) summaryParts.Add(previousBalance);
-            if (!String.IsNullOrWhiteSpace(periodSummary)) summaryParts.Add(periodSummary);
-            if (showBalance) summaryParts.Add("الرصيد الحالي: " + (currentBalance ?? "0") + " " + (currency ?? "ر.ي") + " • " + (balanceStatus ?? String.Empty));
-            var summary = String.Join("    •    ", summaryParts);
+
+            var summary = statementSummary ?? String.Empty;
+            if (String.IsNullOrWhiteSpace(summary)) summary = "اكتمل عرض جميع السجلات.";
             ExportGridReport(filePath, storeName, storeAddress, storePhone,
-                "كشف حساب: " + (accountName ?? "حساب"), accountMeta ?? String.Empty,
+                "كشف حساب: " + (accountName ?? "حساب"),
+                String.IsNullOrWhiteSpace(periodText) ? "كل الفترات" : periodText,
                 summary, userName, headers, gridRows, storeSettings);
+        }
+
+        /// <summary>
+        /// Returns the same store/bundled/fallback logo chain used by the PDF exporter.
+        /// Preview used to decode only logoDataUrl, so it silently hid the bundled logo.
+        /// </summary>
+        public static BitmapSource ResolveLogoForPreview(JObject storeSettings)
+        {
+            return DecodeLogo(storeSettings == null ? null : storeSettings["logoDataUrl"]?.ToString())
+                ?? LoadBundledLogo()
+                ?? CreateFallbackLogo();
         }
 
         /// <summary>
@@ -163,6 +177,7 @@ namespace Rashidi.Accountant.Windows.Services
             var generatedAt = DateTime.Now;
             var safeTitle = String.IsNullOrWhiteSpace(title) ? "التقرير" : title;
             var safeSubtitle = String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle;
+            var isAccountStatement = safeTitle.StartsWith("كشف حساب:", StringComparison.Ordinal);
             var safeStoreName = String.IsNullOrWhiteSpace(storeName) ? "مكتبة واتصالات الراشدي" : storeName;
             var safeAddress = String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress;
             var safePhone = String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone;
@@ -179,7 +194,7 @@ namespace Rashidi.Accountant.Windows.Services
                     safeUser, safeHeaders, pageRows, safeRows.Count, pageIndex + 1, pageCount,
                     rowHeight, headerHeight, pageRows.Count == 0 && safeRows.Count == 0,
                     logo, String.Empty, showSignatures && showSummary, showSummary, summaryOnlyPage,
-                    summaryOnlyPage ? 260.0 : summaryY, summaryHeight, generatedAt);
+                    summaryOnlyPage ? 260.0 : summaryY, summaryHeight, generatedAt, isAccountStatement);
             }, allText, safeTitle);
         }
 
@@ -198,8 +213,9 @@ namespace Rashidi.Accountant.Windows.Services
                 "صفحة المعاينة", "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
                 "عدد السجلات: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
                 "لا توجد بيانات مسجلة في هذه الفترة", "اكتمل عرض جميع السجلات.",
-                "المحاسب", "المستلم", "الاعتماد", "تم إنشاء المستند من محاسب الراشدي",
-                "الراشدي", "ملاحظة: " + summary
+                "المحاسب", "المستلم", "الاعتماد", "الختم والاعتماد:", "توقيع المحاسب / الإدارة:",
+                "— يتبع في الصفحة رقم —", "التاريخ: " + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                "تم إنشاء المستند من محاسب الراشدي", "الراشدي", "ملاحظة: " + summary
             });
             if (logoMissing) values.Add("الراشدي");
             for (var page = 1; page <= pageCount; page++)
@@ -216,7 +232,8 @@ namespace Rashidi.Accountant.Windows.Services
             string title, string subtitle, string summary, string userName, IList<string> headers,
             IList<IList<string>> rows, int totalRows, int pageNumber, int pageCount,
             double rowHeight, double headerHeight, bool showEmptyMessage, BitmapSource logo, string footerNote,
-            bool showSignatures, bool showSummary, bool summaryOnlyPage, double summaryY, double summaryHeight, DateTime generatedAt)
+            bool showSignatures, bool showSummary, bool summaryOnlyPage, double summaryY, double summaryHeight,
+            DateTime generatedAt, bool isAccountStatement)
         {
             var drawing = new DrawingGroup();
             var textFragments = new List<VectorPdfDocumentWriter.TextFragment>();
@@ -226,7 +243,7 @@ namespace Rashidi.Accountant.Windows.Services
                 using (var dc = drawing.Open())
                 {
                     dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, PageWidth, PageHeight));
-                    DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows, logo, generatedAt);
+                    DrawReportHeader(dc, storeName, storeAddress, storePhone, title, subtitle, summary, pageNumber, pageCount, totalRows, logo, generatedAt, isAccountStatement);
 
                     if (!summaryOnlyPage)
                     {
@@ -237,10 +254,17 @@ namespace Rashidi.Accountant.Windows.Services
                     if (showSummary)
                     {
                         DrawSummaryPanel(dc, summary, summaryY, summaryHeight);
-                        if (showSignatures) DrawSignaturePanel(dc, summaryY + summaryHeight + 5.0);
+                        if (showSignatures) DrawSignaturePanel(dc, summaryY + summaryHeight + 5.0, isAccountStatement);
                     }
 
-                    DrawFooter(dc, userName, pageNumber, pageCount, totalRows, generatedAt);
+                    if (isAccountStatement)
+                    {
+                        if (pageNumber < pageCount) DrawStatementContinuation(dc, pageNumber + 1, pageCount);
+                    }
+                    else
+                    {
+                        DrawFooter(dc, userName, pageNumber, pageCount, totalRows, generatedAt);
+                    }
                 }
             }
             finally { _activeTextFragments = null; }
@@ -248,7 +272,8 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         private static void DrawReportHeader(DrawingContext dc, string storeName, string storeAddress,
-            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows, BitmapSource logo, DateTime generatedAt)
+            string storePhone, string title, string subtitle, string summary, int pageNumber, int pageCount, int totalRows,
+            BitmapSource logo, DateTime generatedAt, bool isAccountStatement)
         {
             // Three balanced lanes mirror Android: report data on the left, a protected
             // 208 px logo lane in the centre, and store metadata on the right.
@@ -269,7 +294,7 @@ namespace Rashidi.Accountant.Windows.Services
             DrawText(dc, String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle,
                 new Rect(leftRect.X, leftRect.Y + 26, leftRect.Width, 25), 11.5, false,
                 Color.FromRgb(51, 65, 85), TextAlignment.Center, 2);
-            DrawText(dc, "تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            DrawText(dc, (isAccountStatement ? "التاريخ: " : "تاريخ الإصدار: ") + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 new Rect(leftRect.X, leftRect.Bottom - 36, leftRect.Width, 15), 11.0, false,
                 Color.FromRgb(71, 85, 105), TextAlignment.Center, 1);
             DrawText(dc, "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
@@ -456,18 +481,40 @@ namespace Rashidi.Accountant.Windows.Services
                 Color.FromRgb(17, 24, 39), TextAlignment.Right, 18);
         }
 
-        private static void DrawSignaturePanel(DrawingContext dc, double y)
+        private static void DrawSignaturePanel(DrawingContext dc, double y, bool isAccountStatement)
         {
-            var labels = new[] { "المحاسب", "المستلم", "الاعتماد" };
-            var width = (PageWidth - Margin * 2) / 3.0;
-            for (var i = 0; i < labels.Length; i++)
+            if (isAccountStatement)
             {
-                var x = Margin + i * width;
+                var labels = new[]
+                {
+                    "الختم والاعتماد: ............................",
+                    "توقيع المحاسب / الإدارة: ............................"
+                };
+                var width = (PageWidth - Margin * 2) / 2.0;
+                for (var i = 0; i < labels.Length; i++)
+                    DrawText(dc, labels[i], new Rect(Margin + i * width + 7, y + 31, width - 14, 18),
+                        9.0, false, Color.FromRgb(17, 24, 39), TextAlignment.Center, 1);
+                return;
+            }
+
+            var generalLabels = new[] { "المحاسب", "المستلم", "الاعتماد" };
+            var generalWidth = (PageWidth - Margin * 2) / 3.0;
+            for (var i = 0; i < generalLabels.Length; i++)
+            {
+                var x = Margin + i * generalWidth;
                 var lineY = y + 31;
-                dc.DrawLine(FrozenPen(Color.FromRgb(15, 23, 42), 0.9), new Point(x + 18, lineY), new Point(x + width - 18, lineY));
-                DrawText(dc, labels[i], new Rect(x + 10, y + 38, width - 20, 15), 8.5, true,
+                dc.DrawLine(FrozenPen(Color.FromRgb(15, 23, 42), 0.9), new Point(x + 18, lineY), new Point(x + generalWidth - 18, lineY));
+                DrawText(dc, generalLabels[i], new Rect(x + 10, y + 38, generalWidth - 20, 15), 8.5, true,
                     Color.FromRgb(51, 65, 85), TextAlignment.Center, 1);
             }
+        }
+
+        private static void DrawStatementContinuation(DrawingContext dc, int nextPage, int pageCount)
+        {
+            var text = "— يتبع في الصفحة رقم " + nextPage.ToString(CultureInfo.InvariantCulture) +
+                " من " + pageCount.ToString(CultureInfo.InvariantCulture) + " —";
+            DrawText(dc, text, new Rect(Margin, FooterY, PageWidth - Margin * 2, 20), 10.0,
+                true, Color.FromRgb(17, 24, 39), TextAlignment.Center, 1);
         }
 
         private static void DrawFooter(DrawingContext dc, string userName, int pageNumber, int pageCount, int totalRows, DateTime generatedAt)
@@ -521,12 +568,12 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static double HeaderFontSize(int count)
         {
-            return count >= 13 ? 10.2 : count >= 9 ? 11.0 : 12.0;
+            return count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5;
         }
 
         private static double BodyFontSize(int count)
         {
-            return count >= 13 ? 9.8 : count >= 9 ? 10.7 : 11.6;
+            return count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0;
         }
 
         private static void DrawCellText(DrawingContext dc, string value, Rect bounds, double size,

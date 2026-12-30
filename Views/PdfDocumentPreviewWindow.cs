@@ -133,6 +133,7 @@ namespace Rashidi.Accountant.Windows.Views
 
             var safeTitle = String.IsNullOrWhiteSpace(title) ? "التقرير" : title.Trim();
             var safeSubtitle = String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle.Trim();
+            var isAccountStatement = safeTitle.StartsWith("كشف حساب:", StringComparison.Ordinal);
             var safeHeaders = headers == null || headers.Count == 0 ? new List<string> { "البيان" } : headers.Select(x => x ?? String.Empty).ToList();
             var safeRows = rows == null ? new List<IList<string>>() : rows.Where(x => x != null)
                 .Select(x => (IList<string>)x.Select(v => v ?? String.Empty).ToList()).ToList();
@@ -149,7 +150,9 @@ namespace Rashidi.Accountant.Windows.Views
             if (String.IsNullOrWhiteSpace(storeName)) storeName = "مكتبة واتصالات الراشدي";
             var storeAddress = First(storeSettings, "address");
             var storePhone = First(storeSettings, "phone");
-            var logo = DecodeLogo(storeSettings == null || storeSettings["logoDataUrl"] == null ? null : storeSettings["logoDataUrl"].ToString());
+            // Reuse the exporter's exact logo fallback chain so the preview never
+            // shows a blank/text-only logo when the bundled store logo is available.
+            var logo = Rashidi.Accountant.Windows.Services.PdfExportService.ResolveLogoForPreview(storeSettings);
             var footerNote = First(storeSettings, "invoiceFooterNote");
             var finalSummary = String.IsNullOrWhiteSpace(footerNote)
                 ? (summary ?? String.Empty)
@@ -176,14 +179,17 @@ namespace Rashidi.Accountant.Windows.Views
                 { Margin = new Thickness(0) });
                 document.Blocks.Add(CreatePreviewTable(safeHeaders, chunks[pageIndex], contentWidth));
 
-                if (pageIndex < chunks.Count - 1)
+                if (pageIndex < chunks.Count - 1 || (isAccountStatement && summaryNeedsOwnPage))
                 {
-                    document.Blocks.Add(CreatePageFooter("— يتبع في الصفحة رقم " + (pageIndex + 2).ToString() + " من " + pageCount.ToString() + " —    •    عدد السجلات: " + safeRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)));
+                    var continuation = "— يتبع في الصفحة رقم " + (pageIndex + 2).ToString() + " من " + pageCount.ToString() + " —";
+                    var pageNote = isAccountStatement ? continuation : continuation + "    •    عدد السجلات: " + safeRows.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                    document.Blocks.Add(CreatePageFooter(pageNote));
                 }
                 else if (!summaryNeedsOwnPage)
                 {
-                    AddSummaryAndSignatures(document, finalSummary, showSignatures, contentWidth);
-                    document.Blocks.Add(CreatePageFooter("صفحة " + (pageIndex + 1).ToString() + " من " + pageCount.ToString() + "    •    تاريخ المعاينة: " + generatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
+                    AddSummaryAndSignatures(document, finalSummary, showSignatures, contentWidth, isAccountStatement);
+                    if (!isAccountStatement)
+                        document.Blocks.Add(CreatePageFooter("صفحة " + (pageIndex + 1).ToString() + " من " + pageCount.ToString() + "    •    تاريخ المعاينة: " + generatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
                 }
             }
 
@@ -193,8 +199,9 @@ namespace Rashidi.Accountant.Windows.Views
                 document.Blocks.Add(new BlockUIContainer(CreateLetterhead(safeTitle, safeSubtitle,
                     storeName, storeAddress, storePhone, logo, safeRows.Count, pageCount, pageCount, generatedAt))
                 { Margin = new Thickness(0) });
-                AddSummaryAndSignatures(document, finalSummary, showSignatures, contentWidth);
-                document.Blocks.Add(CreatePageFooter("صفحة " + pageCount.ToString() + " من " + pageCount.ToString() + "    •    تاريخ المعاينة: " + generatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
+                AddSummaryAndSignatures(document, finalSummary, showSignatures, contentWidth, isAccountStatement);
+                if (!isAccountStatement)
+                    document.Blocks.Add(CreatePageFooter("صفحة " + pageCount.ToString() + " من " + pageCount.ToString() + "    •    تاريخ المعاينة: " + generatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
             }
             return document;
         }
@@ -230,7 +237,8 @@ namespace Rashidi.Accountant.Windows.Views
             reportStack.Children.Add(new TextBlock { Text = title, FontSize = 12.3, FontWeight = FontWeights.Bold, Foreground = Brush("#111827"), TextWrapping = TextWrapping.Wrap, MaxHeight = 28 });
             reportStack.Children.Add(new Border { Height = 1.3, Background = Brushes.Black, Margin = new Thickness(0, 2, 0, 1) });
             reportStack.Children.Add(new TextBlock { Text = subtitle, FontSize = 9.2, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), MaxHeight = 38 });
-            reportStack.Children.Add(new TextBlock { Text = "تاريخ الإصدار: " + generatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FontSize = 8.7, Foreground = Brush("#475569"), Margin = new Thickness(0, 3, 0, 0) });
+            var dateLabel = (title ?? String.Empty).StartsWith("كشف حساب:", StringComparison.Ordinal) ? "التاريخ: " : "تاريخ الإصدار: ";
+            reportStack.Children.Add(new TextBlock { Text = dateLabel + generatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FontSize = 8.7, Foreground = Brush("#475569"), Margin = new Thickness(0, 3, 0, 0) });
             reportStack.Children.Add(new TextBlock { Text = "عدد البنود: " + totalRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "    •    صفحة " + pageNumber.ToString() + " من " + pageCount.ToString(), FontSize = 8.4, FontWeight = FontWeights.Bold, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(reportStack, 0);
             letterheadGrid.Children.Add(reportStack);
@@ -308,7 +316,8 @@ namespace Rashidi.Accountant.Windows.Views
             return row;
         }
 
-        private static void AddSummaryAndSignatures(FlowDocument document, string summary, bool showSignatures, double contentWidth)
+        private static void AddSummaryAndSignatures(FlowDocument document, string summary, bool showSignatures,
+            double contentWidth, bool isAccountStatement)
         {
             var summaryCard = new Border
             {
@@ -324,13 +333,25 @@ namespace Rashidi.Accountant.Windows.Views
             if (!showSignatures) return;
 
             var signatureGrid = new Grid { Width = contentWidth, Margin = new Thickness(0, 12, 0, 8), FlowDirection = FlowDirection.RightToLeft };
-            for (var i = 0; i < 3; i++) signatureGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var signatureLabels = new[] { "المحاسب", "المستلم", "الاعتماد" };
+            var signatureLabels = isAccountStatement
+                ? new[] { "توقيع المحاسب / الإدارة: ............................", "الختم والاعتماد: ............................" }
+                : new[] { "المحاسب", "المستلم", "الاعتماد" };
+            for (var i = 0; i < signatureLabels.Length; i++)
+                signatureGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             for (var i = 0; i < signatureLabels.Length; i++)
             {
                 var signatureStack = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
-                signatureStack.Children.Add(new Border { BorderBrush = Brush("#0F172A"), BorderThickness = new Thickness(0, 0, 0, 0.8), Height = 24 });
-                signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = Brush("#334155"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+                if (isAccountStatement)
+                {
+                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 9.0,
+                        FontWeight = FontWeights.Normal, Foreground = Brush("#111827"),
+                        TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+                }
+                else
+                {
+                    signatureStack.Children.Add(new Border { BorderBrush = Brush("#0F172A"), BorderThickness = new Thickness(0, 0, 0, 0.8), Height = 24 });
+                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = Brush("#334155"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+                }
                 Grid.SetColumn(signatureStack, i);
                 signatureGrid.Children.Add(signatureStack);
             }
@@ -447,11 +468,11 @@ namespace Rashidi.Accountant.Windows.Views
                 FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal
             };
             var count = Math.Max(1, columnCount);
-            var fontSize = header ? (count >= 13 ? 10.2 : count >= 9 ? 11.0 : 12.0) : (count >= 13 ? 9.8 : count >= 9 ? 10.7 : 11.6);
+            var fontSize = header ? (count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5) : (count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0);
             // Match the PDF renderer's fixed Android-style page grid: 30.67 DIP header
             // and 29.33 DIP body rows. Long cell values may wrap to two lines but may
             // never enlarge a row and silently push a record to an unheaded extra page.
-            var textHeight = header ? 26.8 : 25.5;
+            var textHeight = header ? 27.0 : 26.2;
             for (var i = 0; i < columnCount; i++)
             {
                 var text = values != null && i < values.Count ? values[i] ?? String.Empty : String.Empty;
@@ -468,7 +489,7 @@ namespace Rashidi.Accountant.Windows.Views
                     FlowDirection = FlowDirection.RightToLeft,
                     Foreground = Brushes.Black,
                     TextWrapping = TextWrapping.Wrap,
-                    TextTrimming = TextTrimming.None,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
                     Height = textHeight,
                     MaxHeight = textHeight,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -478,7 +499,7 @@ namespace Rashidi.Accountant.Windows.Views
                 var paragraph = new BlockUIContainer(textBlock) { Margin = new Thickness(0) };
                 row.Cells.Add(new TableCell(paragraph)
                 {
-                    Padding = new Thickness(3, 0.6, 3, 0.6),
+                    Padding = new Thickness(1.6, 0.35, 1.6, 0.35),
                     BorderBrush = Brushes.Black,
                     BorderThickness = new Thickness(1.25),
                     Background = background
