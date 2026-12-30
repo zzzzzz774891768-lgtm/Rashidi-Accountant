@@ -14,6 +14,12 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             InitializeComponent();
             txtWelcomeDate.Text = DateTime.Today.ToString("dddd، dd MMMM yyyy", CultureInfo.GetCultureInfo("ar-YE"));
         }
+        public void SetMainCash(string text)
+        {
+            txtMainCash.Text = text ?? String.Empty;
+            txtMainCash.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         public void SetMetrics(string accounts, string sales, string purchases, string products, string journal, string transactions, string closing)
         {
             txtAccountMetric.Text = accounts ?? String.Empty;

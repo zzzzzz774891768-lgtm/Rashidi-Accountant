@@ -155,6 +155,10 @@
       "titleAr": "تقرير حركة وأرباح الأصناف"
     },
     {
+      "id": "stock_movement_rep",
+      "titleAr": "تقرير حركة الصنف"
+    },
+    {
       "id": "sales_by_product_rep",
       "titleAr": "تقرير المبيعات حسب الصنف"
     },

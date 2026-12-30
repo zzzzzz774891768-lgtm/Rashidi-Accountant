@@ -63,6 +63,7 @@
                     </StackPanel>
                     <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center">
                         <Button Content="معاينة / PDF" Padding="16,7" Click="Export_Click" Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold"/>
+                        <ComboBox x:Name="cmbMovementProduct" Width="220" Margin="4,0" DisplayMemberPath="Value" SelectedValuePath="Key" Visibility="Collapsed" ToolTip="اختر صنفاً ثم اضغط تحديث التقرير"/>
                         <Button Content="تحديث التقرير" Padding="16,7" Click="Run_Click" Background="#2A3542" Foreground="White" BorderBrush="#3E4A59"/>
                     </WrapPanel>
                 </DockPanel>
@@ -107,16 +108,17 @@
                             <Button Content="06  •  مستحقات الموردين" Tag="suppliers" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
                             <Button Content="07  •  جرد المخازن والأصناف" Tag="warehouse_statement_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
                             <Button Content="08  •  حركة وأرباح الأصناف" Tag="products_perf" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="09  •  المبيعات حسب الصنف" Tag="sales_by_product_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="10  •  المشتريات حسب الصنف" Tag="purchases_by_product_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="11  •  نواقص المخزون" Tag="low_stock" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="12  •  الصناديق والبنوك والمحافظ" Tag="cashboxes_banks_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="13  •  تقرير المصروفات التشغيلية" Tag="expenses_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="14  •  دفتر اليومية والتسديدات" Tag="daily_journal_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="15  •  التدفق النقدي (الداخل والخارج)" Tag="cashflow_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="16  •  الديون المتأخرة على العملاء" Tag="debt_aging" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="17  •  ملخص العمليات الشامل" Tag="daily_summary_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
-                            <Button Content="18  •  ميزان المراجعة الشامل للحسابات" Tag="balance_sheet" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="09  •  حركة الصنف" Tag="stock_movement_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="10  •  المبيعات حسب الصنف" Tag="sales_by_product_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="11  •  المشتريات حسب الصنف" Tag="purchases_by_product_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="12  •  نواقص المخزون" Tag="low_stock" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="13  •  الصناديق والبنوك والمحافظ" Tag="cashboxes_banks_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="14  •  تقرير المصروفات التشغيلية" Tag="expenses_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="15  •  دفتر اليومية والتسديدات" Tag="daily_journal_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="16  •  التدفق النقدي (الداخل والخارج)" Tag="cashflow_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="17  •  الديون المتأخرة على العملاء" Tag="debt_aging" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="18  •  ملخص العمليات الشامل" Tag="daily_summary_rep" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
+                            <Button Content="19  •  ميزان المراجعة الشامل للحسابات" Tag="balance_sheet" Click="Report_Click" HorizontalContentAlignment="Right" Background="#2B3644" Foreground="White"/>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

@@ -18,7 +18,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (estimate == null) throw new ArgumentNullException("estimate");
             Title = "معاينة الإغلاق السنوي"; Width = 560; Height = 620; MinWidth = 520; MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; ResizeMode = ResizeMode.CanResize;
-            FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI"); Background = new SolidColorBrush(Color.FromRgb(244, 246, 249));
+            FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI"); Background = new SolidColorBrush(Color.FromRgb(255, 246, 214));
             var root = new DockPanel { Margin = new Thickness(18), LastChildFill = true };
             var title = new TextBlock { Text = "إقفال السنة المالية " + estimate.Year.ToString(CultureInfo.InvariantCulture), FontSize = 23, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Margin = new Thickness(0, 0, 0, 14) };
             DockPanel.SetDock(title, Dock.Top); root.Children.Add(title);

@@ -20,7 +20,7 @@ csproj = (ROOT / 'Rashidi.Accountant.Windows.csproj').read_text(encoding='utf-8'
 
 expected = [
     'capital_net_rep','profit_loss','sales_rep','purchases_rep','customers','suppliers',
-    'warehouse_statement_rep','products_perf','sales_by_product_rep','purchases_by_product_rep',
+    'warehouse_statement_rep','products_perf','stock_movement_rep','sales_by_product_rep','purchases_by_product_rep',
     'low_stock','cashboxes_banks_rep','expenses_rep','daily_journal_rep','cashflow_rep',
     'debt_aging','daily_summary_rep','balance_sheet'
 ]
@@ -41,10 +41,10 @@ ui_keys = re.findall(r'Tag="([a-z0-9_]+)"\s+Click="Report_Click"', xaml)
 manifest_path = ROOT / 'Docs' / 'ANDROID_V1.3.77_PARITY_MANIFEST.json'
 manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
 android_keys = [item.get('id') for item in manifest.get('reports', [])]
-check(android_keys == expected, 'Android V1.3.77 manifest defines the exact 18 report IDs')
-check(engine_keys == expected, 'ReportsEngine implements the exact 18 report IDs in expected order')
-check(ui_keys == expected, 'WPF report list exposes the same exact 18 unique report IDs')
-check(len(set(ui_keys)) == 18, 'No duplicate report buttons or missing report buttons')
+check(android_keys == expected, 'Android V1.3.77 manifest defines the exact 19 report IDs')
+check(engine_keys == expected, 'ReportsEngine implements the exact 19 report IDs in expected order')
+check(ui_keys == expected, 'WPF report list exposes the same exact 19 unique report IDs')
+check(len(set(ui_keys)) == 19, 'No duplicate report buttons or missing report buttons')
 check(('V1.3.77' in manifest.get('source', '') and 'CatalogsAndDefaults.kt' in manifest.get('source', '')), 'Pinned Android V1.3.77 report manifest is present')
 
 # Source data dependencies and report formulas.

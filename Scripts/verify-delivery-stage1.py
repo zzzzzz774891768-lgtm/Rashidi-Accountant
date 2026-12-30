@@ -31,13 +31,13 @@ check(props.get('PlatformTarget') == 'x86' and props.get('Prefer32Bit') == 'fals
 
 # ReportsEngine also contains small nested switches (for example payment-method
 # labels); only the first 18 case labels belong to the main report dispatcher.
-reports = sorted(set(re.findall(r'case\s+"([a-z0-9_]+)"\s*:', read('Domain/ReportsEngine.cs'))[:18]))
+reports = sorted(set(re.findall(r'case\s+"([a-z0-9_]+)"\s*:', read('Domain/ReportsEngine.cs'))[:19]))
 expected_reports = sorted([
     'capital_net_rep','profit_loss','sales_rep','purchases_rep','customers','suppliers',
-    'warehouse_statement_rep','products_perf','sales_by_product_rep','purchases_by_product_rep',
+    'warehouse_statement_rep','products_perf','stock_movement_rep','sales_by_product_rep','purchases_by_product_rep',
     'low_stock','cashboxes_banks_rep','expenses_rep','daily_journal_rep','cashflow_rep',
     'debt_aging','daily_summary_rep','balance_sheet'])
-check(reports == expected_reports, '18 report calculation keys are present')
+check(reports == expected_reports, '19 report calculation keys are present')
 
 settings_text = read('Views/Pages/SettingsView.xaml.cs')
 section_block = settings_text.split('private readonly Dictionary<string, string> _titles',1)[1].split('};',1)[0]

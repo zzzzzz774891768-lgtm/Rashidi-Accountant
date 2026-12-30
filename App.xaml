@@ -15,28 +15,28 @@
              كل لون هنا مصدر واحد للحقيقة: تغييره يغيّر التطبيق كله.
             ═══════════════════════════════════════════════════════════════════
         -->
-        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F7F3EA" />
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFF6D6" />
         <SolidColorBrush x:Key="AppSurfaceBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FCF9F3" />
-        <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#F2EDE1" />
-        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#1C2430" />
-        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#2B3644" />
-        <SolidColorBrush x:Key="AppAccentBrush" Color="#D6A22A" />
-        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#9C6F06" />
-        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FBF0D6" />
-        <SolidColorBrush x:Key="AppAccentLineBrush" Color="#E8C877" />
+        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FFFBEB" />
+        <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#FDEDB8" />
+        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#0B1224" />
+        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#15223D" />
+        <SolidColorBrush x:Key="AppAccentBrush" Color="#FBBF24" />
+        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#B45309" />
+        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FEF3C7" />
+        <SolidColorBrush x:Key="AppAccentLineBrush" Color="#FCD34D" />
         <SolidColorBrush x:Key="AppTextBrush" Color="#1A222C" />
         <SolidColorBrush x:Key="AppMutedBrush" Color="#6B7885" />
-        <SolidColorBrush x:Key="AppBorderBrush" Color="#E6DCC8" />
-        <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#D5C7AC" />
-        <SolidColorBrush x:Key="AppGridLineBrush" Color="#F0E9DA" />
+        <SolidColorBrush x:Key="AppBorderBrush" Color="#F2DFA0" />
+        <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#E5C766" />
+        <SolidColorBrush x:Key="AppGridLineBrush" Color="#F8ECC2" />
         <SolidColorBrush x:Key="AppFocusBrush" Color="#C08F13" />
         <SolidColorBrush x:Key="AppSuccessBrush" Color="#0E7A54" />
         <SolidColorBrush x:Key="AppDangerBrush" Color="#AE2118" />
 
         <!-- Compatibility aliases used by existing screens and code. -->
-        <SolidColorBrush x:Key="NavyBrush" Color="#1C2430" />
-        <SolidColorBrush x:Key="AmberBrush" Color="#D6A22A" />
+        <SolidColorBrush x:Key="NavyBrush" Color="#0B1224" />
+        <SolidColorBrush x:Key="AmberBrush" Color="#FBBF24" />
         <SolidColorBrush x:Key="GreenBrush" Color="#0E7A54" />
         <SolidColorBrush x:Key="RedBrush" Color="#AE2118" />
         <SolidColorBrush x:Key="PageBrush" Color="#F7F3EA" />

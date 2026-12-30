@@ -54,7 +54,7 @@ project = read("Rashidi.Accountant.Windows.csproj")
 # Reference manifest itself is derived from the exact uploaded Android archive.
 check("Pinned reference explicitly identifies Android V1.3.77", ("V1.3.80" in android.get("source", "") and "CatalogsAndDefaults.kt" in android.get("source", "")))
 check("Manifest records exactly 17 Android settings categories", len(android.get("settingsCategories", [])) == 17)
-check("Manifest records exactly 18 Android reports", len(android.get("reports", [])) == 18)
+check("Manifest records exactly 19 Android reports", len(android.get("reports", [])) == 19)
 check("Manifest records exactly 58 Android granular permission keys", len(android.get("permissions", [])) == 58)
 
 # app_updates has no Windows screen yet (tracked as a pending parity item).
@@ -115,11 +115,11 @@ windows_report_ids = list(re.findall(r'\{\s*"([a-z0-9_]+)"\s*,\s*"', reports_cs.
 engine_report_ids = re.findall(r'case\s+"([a-z0-9_]+)"\s*:', reports_engine)
 xaml_report_ids = re.findall(r'Tag="([a-z0-9_]+)"\s+Click="Report_Click"', reports_xaml)
 check("Windows report catalog IDs and order equal Android V1.3.77", windows_report_ids == expected_reports)
-check("Windows report engine implements all 18 Android report IDs in order", engine_report_ids[:len(expected_reports)] == expected_reports and all(key in engine_report_ids for key in expected_reports))
-check("Windows reports navigation exposes exactly the same 18 IDs", xaml_report_ids == expected_reports)
+check("Windows report engine implements all 19 Android report IDs in order", engine_report_ids[:len(expected_reports)] == expected_reports and all(key in engine_report_ids for key in expected_reports))
+check("Windows reports navigation exposes exactly the same 19 IDs", xaml_report_ids == expected_reports)
 windows_report_titles = dict(re.findall(r'\{\s*"([a-z0-9_]+)"\s*,\s*"([^"]+)"\s*\}', reports_cs.split("ReportTitles", 1)[1].split("};", 1)[0]))
 android_report_titles = {item["id"]: item["titleAr"] for item in android.get("reports", [])}
-check("All 18 Arabic report titles match Android V1.3.77 exactly", windows_report_titles == android_report_titles)
+check("All 19 Arabic report titles match Android V1.3.77 exactly", windows_report_titles == android_report_titles)
 
 expected_permissions = {item["id"] for item in android.get("permissions", [])}
 windows_permissions = set(re.findall(r'new PermissionDefinition\("([a-z0-9_]+)"', permissions_cs))

@@ -105,6 +105,10 @@
     <Compile Include="Domain\ReportsEngine.cs" />
     <Compile Include="Domain\ProductCatalogEngine.cs" />
     <Compile Include="Domain\DailyCustomersEngine.cs" />
+    <Compile Include="Domain\SmartRecapDeck.cs" />
+    <Compile Include="Views\SmartRecapWindow.cs" />
+    <Compile Include="Views\DebtReminderWindow.cs" />
+    <Compile Include="Views\MainWindow.Recap.cs" />
     <Compile Include="Views\DailyCustomersWindow.cs" />
     <Compile Include="Views\ProductCatalogManagerWindows.cs" />
     <Compile Include="Views\CompositeProductEditorWindow.cs" />

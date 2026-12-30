@@ -158,7 +158,7 @@ namespace Rashidi.Accountant.Windows.Domain
             IEnumerable<JObject> transactionSource, IEnumerable<JObject> invoiceSource, IEnumerable<JObject> productSource,
             IEnumerable<JObject> stockMovementSource, IEnumerable<JObject> serviceOrderSource,
             IEnumerable<JObject> printingSource, JObject store, IEnumerable<JObject> dailyClosingSource = null,
-            IEnumerable<JObject> dailyJournalSource = null)
+            IEnumerable<JObject> dailyJournalSource = null, string movementProductId = null)
         {
             var from = ServiceDailyInvoiceEngine.NormalizeDateStrict(fromDate);
             var to = ServiceDailyInvoiceEngine.NormalizeDateStrict(toDate);
@@ -500,6 +500,36 @@ namespace Rashidi.Accountant.Windows.Domain
                         Tuple.Create("عدد الأصناف", (double)rows.Count), Tuple.Create("إجمالي قيمة الشراء", totalCostValue), Tuple.Create("إجمالي قيمة البيع", totalRetailValue));
                 }
                 case "products_perf":
+                case "stock_movement_rep":
+                {
+                    var itemMoves = (stockMovementSource ?? Enumerable.Empty<JObject>()).Where(x => x != null && Active(x)).ToLookup(x => S(x, "productId"));
+                    double sumOpen = 0d, sumIn = 0d, sumOut = 0d, sumBalance = 0d;
+                    var list = new List<CloudRow>();
+                    foreach (var product in (productSource ?? Enumerable.Empty<JObject>()).Where(x => x != null && Active(x) &&
+                        (String.IsNullOrEmpty(movementProductId) || S(x, "id") == movementProductId)).OrderBy(x => S(x, "name")))
+                    {
+                        double open = MoneyMath.D(product, "openingQty"), incoming = 0d, outgoing = 0d, later = 0d;
+                        foreach (var movement in itemMoves[S(product, "id")])
+                        {
+                            var date = ServiceDailyInvoiceEngine.NormalizeDate(S(movement, "date"));
+                            var quantity = MoneyMath.D(movement, "qtyChange");
+                            if (String.CompareOrdinal(date, from) < 0) open += quantity;
+                            else if (String.CompareOrdinal(date, to) > 0) later += quantity;
+                            else if (quantity > 0d) incoming += quantity;
+                            else outgoing -= quantity;
+                        }
+                        // كما في أندرويد: حتى اليوم يعتمد الرصيد الحالي، ولتاريخ سابق تُعكس الحركات اللاحقة.
+                        var balance = MoneyMath.D(product, "currentQty") - later;
+                        sumOpen += open; sumIn += incoming; sumOut += outgoing; sumBalance += balance;
+                        var row = Row(S(product, "id"), S(product, "code"), to, S(product, "name"), "حركة صنف", balance, balance.ToString("0.##", CultureInfo.InvariantCulture));
+                        row.MinStock = open.ToString("0.##", CultureInfo.InvariantCulture);
+                        row.NetQuantity = incoming.ToString("0.##", CultureInfo.InvariantCulture);
+                        row.ReturnedQuantity = outgoing.ToString("0.##", CultureInfo.InvariantCulture);
+                        list.Add(row);
+                    }
+                    return Result(list, "الرصيد الافتتاحي والوارد والمنصرف والرصيد لكل صنف خلال الفترة.",
+                        Tuple.Create("الرصيد", sumBalance), Tuple.Create("الافتتاحي", sumOpen), Tuple.Create("الوارد", sumIn), Tuple.Create("المنصرف", sumOut));
+                }
                 case "sales_by_product_rep":
                 case "purchases_by_product_rep":
                 {

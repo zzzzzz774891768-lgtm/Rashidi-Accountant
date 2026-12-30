@@ -766,6 +766,41 @@ namespace Rashidi.Accountant.Windows.Views
         }
 
 
+        private bool _debtReminderChecked;
+
+        /// <summary>موعد تذكير العملاء (أسبوعي / نهاية الشهر / تاريخ محدد) مرة واحدة يومياً.</summary>
+        private void CheckScheduledDebtReminder()
+        {
+            if (_debtReminderChecked || !HasPermission("send_whatsapp") || !HasPermission("view_customers")) return;
+            _debtReminderChecked = true;
+            try
+            {
+                var store = ReadStore() ?? new JObject();
+                var schedule = ((string)store["whatsappDebtReminderScheduleV60"] ?? "").Trim().ToLowerInvariant();
+                var today = DateTime.Today;
+                var iso = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var due = schedule == "specific_date" ? ((string)store["whatsappDebtReminderSpecificDateV60"] ?? "").Trim() == iso
+                    : schedule == "weekly" ? (int)today.DayOfWeek + 1 == (int)MoneyMath.D(store, "whatsappDebtReminderWeekdayV60")
+                    : schedule == "end_of_month" && today.Day == DateTime.DaysInMonth(today.Year, today.Month);
+                if (!due || _local.GetMeta("debtReminderShown") == iso) return;
+                _local.SetMeta("debtReminderShown", iso);
+                if (MessageBox.Show("اليوم موعد تذكير العملاء بالمبالغ المستحقة. هل تريد فتح القائمة؟", "تذكير المستحقات",
+                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes) OpenDebtReminders();
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Debt reminder check: " + ex); }
+        }
+
+        public void OpenDebtReminders()
+        {
+            if (!HasPermission("send_whatsapp") || !HasPermission("view_customers"))
+            {
+                MessageBox.Show("يلزم صلاحية عرض العملاء والإرسال عبر واتساب.", "تذكير المستحقات", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try { new DebtReminderWindow(_workspace) { Owner = this }.ShowDialog(); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تذكير المستحقات", ex, "تعذر فتح قائمة المستحقات. لم يتغيّر أي شيء في بياناتك."); }
+        }
+
         private static readonly string[] DailyCustomerViewPermissions = { "view_daily_customers", "add_daily_customers", "edit_daily_customers", "delete_daily_customers", "add_payments", "manage_customers", "manage_accounts", "view_customers", "create_sales" };
 
         public void OpenDailyCustomers()
@@ -2172,6 +2207,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (stats != null)
             {
                 stats.OpenReportsRequested += (s, e) => Navigate("reports");
+                stats.SmartRecapRequested += (s, e) => OpenSmartRecap();
                 stats.DateRangeChanged += (from, to) => SafeFireAndForget(LoadStatisticsAsync(), "تحديث الإحصائيات");
             }
             var accountsView = page as AccountsView;
@@ -3256,6 +3292,8 @@ namespace Rashidi.Accountant.Windows.Views
                     "تذكيرات اليومية اليوم: " + result.DailyJournalCount,
                     "الحركات المالية اليوم: " + result.TodayTransactions,
                     result.TodayClosing ? "تم إغلاق صندوق اليوم" : "لم يتم إغلاق صندوق اليوم بعد");
+                Dispatcher.BeginInvoke(new Action(CheckScheduledDebtReminder), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                ShowMainCashBalance(dashboard);
                 dashboard.SetClosingAvailable(!result.TodayClosing, canManageClosing);
                 dashboard.SetTodayProfit(result.TodayNetProfit, result.ShowTodayProfit, canViewProfit);
             }
@@ -3332,6 +3370,8 @@ namespace Rashidi.Accountant.Windows.Views
                 statsView.SetMetrics(result.Sales, result.TodayProfit, result.Purchases, result.Expenses, result.Liquidity, result.InventoryValue,
                     "مبالغ لنا لدى العملاء " + result.CustomerDebt + " • مبالغ علينا للموردين " + result.SupplierDue + " • سيولة " + result.Liquidity + " • تكلفة المخزون " + result.InventoryValue + (canViewSmartRecap ? " • " + result.RecapText : ""));
                 statsView.RecordsGrid.ItemsSource = result.RecordRows;
+                statsView.SetFinancials(result.NSales, result.NCost, result.NGross, result.NExpenses, result.NNet, result.NMainCash,
+                    HasPermission("view_report_profit") && HasPermission("view_product_cost"), HasPermission("manage_cashboxes"));
             }
             catch (OperationCanceledException cancelError) { System.Diagnostics.Trace.TraceInformation("Background operation cancelled: " + cancelError.Message); }
             catch (Exception ex)
@@ -3527,6 +3567,12 @@ namespace Rashidi.Accountant.Windows.Views
             var recapText = "الفترة: " + recap.From.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + " إلى " + recap.To.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + " • المبيعات " + F(recap.Sales) + " • المشتريات " + F(recap.Purchases) + " • هامش المبيعات قبل المصاريف " + F(recap.GrossMargin) + " • عدد الفواتير " + recap.InvoiceCount + ". ملخص مبسط وليس بديلاً عن الملخص الذكي الأسبوعي/الشهري المرجعي.";
             return new StatisticsLoadResult
             {
+                NSales = sales, NCost = Math.Max(0d, grossCogs - salesReturnCogs), NGross = grossProfitMargin, NExpenses = expenses, NNet = profit,
+                NLiquidity = liquidity, NMainCash = balances.ContainsKey("ACC-CASH-MAIN") ? balances["ACC-CASH-MAIN"] : 0d,
+                NCashboxes = sumCategory("cashbox"), NBanks = sumCategory("bank"), NWallets = sumCategory("wallet"),
+                NInventory = inventory, NCustomerDebt = customerDebt, NSupplierDue = supplierDue,
+                NSupplierAdvances = accounts.Where(a => a["category"]?.ToString() == "supplier" && !MoneyMath.B(a, "isDeleted") && !MoneyMath.B(a, "isArchived"))
+                    .Sum(a => { double v; balances.TryGetValue(a["id"]?.ToString() ?? "", out v); return Math.Max(0d, -v); }),
                 Sales = F(sales), TodayProfit = F(profit), Purchases = F(purchases), Expenses = F(expenses), Liquidity = F(liquidity), InventoryValue = F(inventory), CustomerDebt = F(customerDebt), SupplierDue = F(supplierDue), RecapText = recapText,
                 Metrics = new List<MetricItem> {
                     new MetricItem("النقدية والبنوك والمحافظ", F(liquidity), "الأرصدة الحالية للصناديق والبنوك والمحافظ"),
@@ -3575,6 +3621,12 @@ namespace Rashidi.Accountant.Windows.Views
             var runToken = ++_reportRunToken;
             _lastReportFromDate = from;
             _lastReportToDate = to;
+            var movementReport = reportKey == "stock_movement_rep";
+            view.ShowMovementPicker(movementReport);
+            if (movementReport)
+                view.SetMovementProducts(ReadObjects("products").Where(p => !MoneyMath.B(p, "isDeleted") && !MoneyMath.B(p, "isArchived"))
+                    .OrderBy(p => (string)p["name"]).Select(p => new KeyValuePair<string, string>((string)p["id"] ?? "", (string)p["name"] ?? "")).ToList());
+            var movementProductId = movementReport ? view.MovementProductId : null;
             view.SetReportResult(view.SelectedReportTitle, "جارٍ احتساب التقرير من بيانات قاعدة البيانات المحلية...", new[] { "الحالة" }, new[] { "جارٍ الحساب" });
             try
             {
@@ -3594,7 +3646,7 @@ namespace Rashidi.Accountant.Windows.Views
                     token.ThrowIfCancellationRequested();
                     var store = ReadStore();
                     return ReportsEngine.Build(reportKey, from, to, accountRows, transactionRows, invoiceRows, productRows, movementRows,
-                        serviceRows, printingRows, store, closingRows, dailyJournalRows);
+                        serviceRows, printingRows, store, closingRows, dailyJournalRows, movementProductId);
                 }, token);
 
                 if (runToken != _reportRunToken || PageHost.Content != view || view.SelectedReportKey != reportKey) return;
@@ -3712,6 +3764,9 @@ namespace Rashidi.Accountant.Windows.Views
                 case "products_perf":
                     build(new[] { "م", "الصنف", "الكمية المباعة", "قيمة المبيعات", "صافي الربح", "قيمة المخزون" },
                         (r, i) => new List<string> { number(r, i), clean(r.Name), clean(r.NetQuantity), clean(r.Subtotal), clean(r.Total), clean(r.InventoryValue) }); break;
+                case "stock_movement_rep":
+                    build(new[] { "الصنف", "الافتتاحي", "الوارد", "المنصرف", "الرصيد" },
+                        (r, i) => new List<string> { clean(r.Name), clean(r.MinStock), clean(r.NetQuantity), clean(r.ReturnedQuantity), clean(r.Quantity) }); break;
                 case "sales_by_product_rep": case "purchases_by_product_rep":
                     build(new[] { "م", "الصنف", "الوحدة", "الكمية الصافية", reportKey == "sales_by_product_rep" ? "قيمة المبيعات" : "قيمة المشتريات", "المرتجع", "قيمة المرتجع" },
                         (r, i) => new List<string> { number(r, i), clean(r.Name), clean(r.UnitName), clean(r.NetQuantity), clean(r.Subtotal), clean(r.ReturnedQuantity), clean(r.ReturnedAmount) }); break;
@@ -7176,6 +7231,7 @@ namespace Rashidi.Accountant.Windows.Views
         {
             public string Sales; public string TodayProfit; public string Purchases; public string Expenses; public string Liquidity; public string InventoryValue;
             public string CustomerDebt; public string SupplierDue; public string RecapText;
+            public double NSales, NCost, NGross, NExpenses, NNet, NLiquidity, NMainCash, NCashboxes, NBanks, NWallets, NInventory, NCustomerDebt, NSupplierDue, NSupplierAdvances;
             public List<MetricItem> Metrics; public List<CloudRow> RecordRows;
         }
 

@@ -9,6 +9,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         private bool _settingDates;
         public DataGrid RecordsGrid { get { return gridRecords; } }
         public event EventHandler OpenReportsRequested;
+        public event EventHandler SmartRecapRequested;
         public event Action<string, string> DateRangeChanged;
         public string FromDate { get { return FormatDate(dpFrom.SelectedDate); } }
         public string ToDate { get { return FormatDate(dpTo.SelectedDate); } }
@@ -64,6 +65,48 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var handler = OpenReportsRequested;
             if (handler != null) handler(this, EventArgs.Empty);
         }
+        private void SmartRecap_Click(object sender, RoutedEventArgs e)
+        {
+            var handler = SmartRecapRequested;
+            if (_accessAllowed && handler != null) handler(this, EventArgs.Empty);
+        }
+
+        /// <summary>مجمل الربح ورصيد الصندوق الرئيسي ورسم المقارنة المالية.</summary>
+        public void SetFinancials(double sales, double cost, double gross, double expenses, double net, double mainCash,
+            bool canViewProfit, bool canViewCash)
+        {
+            pnlFinancials.Visibility = canViewProfit || canViewCash ? Visibility.Visible : Visibility.Collapsed;
+            var parts = new System.Collections.Generic.List<string>();
+            if (canViewProfit) parts.Add("مجمل الربح: " + gross.ToString("#,##0.##", CultureInfo.InvariantCulture));
+            if (canViewCash) parts.Add("رصيد الصندوق الرئيسي: " + mainCash.ToString("#,##0.##", CultureInfo.InvariantCulture));
+            txtFinancialHeadline.Text = String.Join("    |    ", parts);
+            pnlComparisonBars.Children.Clear();
+            if (!canViewProfit) return;
+            var maximum = Math.Max(1d, Math.Max(Math.Max(sales, cost), Math.Max(expenses, Math.Abs(net))));
+            AddBar("المبيعات", sales, maximum, "#059669");
+            AddBar("التكلفة", cost, maximum, "#2563EB");
+            AddBar("المصروفات", expenses, maximum, "#E11D48");
+            AddBar(net < 0d ? "صافي الخسارة" : "صافي الربح", net, maximum, net < 0d ? "#E11D48" : "#F59E0B");
+        }
+
+        private void AddBar(string label, double value, double maximum, string color)
+        {
+            var ratio = Math.Max(0.005d, Math.Min(1d, Math.Abs(value) / maximum));
+            var row = new Grid { Margin = new Thickness(0, 1, 0, 1) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            var bar = new Grid { Height = 10 };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ratio, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1d - ratio, GridUnitType.Star) });
+            bar.Children.Add(new Border { Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(color), CornerRadius = new CornerRadius(4) });
+            var name = new TextBlock { Text = label, FontSize = 11 };
+            var amount = new TextBlock { Text = value.ToString("#,##0.##", CultureInfo.InvariantCulture), FontSize = 11, Margin = new Thickness(6, 0, 0, 0) };
+            Grid.SetColumn(bar, 1); Grid.SetColumn(amount, 2);
+            row.Children.Add(name); row.Children.Add(bar); row.Children.Add(amount);
+            pnlComparisonBars.Children.Add(row);
+        }
+
         public void SetAccessAllowed(bool allowed)
         {
             _accessAllowed = allowed;
@@ -73,6 +116,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             if (!allowed)
             {
                 gridRecords.ItemsSource = null;
+                pnlFinancials.Visibility = Visibility.Collapsed;
                 SetMetrics("—", "—", "—", "—", "—", "—", "تم سحب صلاحية عرض الإحصائيات.");
             }
         }

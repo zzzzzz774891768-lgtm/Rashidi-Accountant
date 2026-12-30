@@ -60,7 +60,7 @@ namespace Rashidi.Accountant.Windows.Views
             Width = 900; Height = 860; MinWidth = 700; MinHeight = 620;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI");
-            Background = new SolidColorBrush(Color.FromRgb(244, 246, 249));
+            Background = new SolidColorBrush(Color.FromRgb(255, 246, 214));
             ResizeMode = ResizeMode.CanResize;
 
             var root = new DockPanel { Margin = new Thickness(18), LastChildFill = true };

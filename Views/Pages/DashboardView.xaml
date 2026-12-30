@@ -209,6 +209,7 @@
        </Border>
        <TextBlock Text="الإغلاق اليومي" FontSize="15.5" FontWeight="Bold" Foreground="#92400E" VerticalAlignment="Center"/>
       </DockPanel>
+      <TextBlock x:Name="txtMainCash" FontWeight="Bold" FontSize="14" Foreground="{StaticResource AppAccentDeepBrush}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
       <TextBlock x:Name="txtDailyClosingMetric" Text="حالة إغلاق اليوم: —" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" Margin="0,9,0,6" TextWrapping="Wrap"/>
       <TextBlock Text="جرد الصندوق واعتماد فرق العجز أو الزيادة." Foreground="#8A96A5" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
       <WrapPanel>

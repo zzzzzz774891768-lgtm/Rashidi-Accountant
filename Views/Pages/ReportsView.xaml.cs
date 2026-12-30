@@ -32,6 +32,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             { "suppliers", "تقرير حسابات ومستحقات الموردين" },
             { "warehouse_statement_rep", "تقرير جرد المخازن والأصناف" },
             { "products_perf", "تقرير حركة وأرباح الأصناف" },
+            { "stock_movement_rep", "تقرير حركة الصنف" },
             { "sales_by_product_rep", "تقرير المبيعات حسب الصنف" },
             { "purchases_by_product_rep", "تقرير المشتريات حسب الصنف" },
             { "low_stock", "تقرير نواقص المخزون والأصناف المنتهية" },
@@ -112,6 +113,20 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             }
         }
 
+        public string MovementProductId { get { return cmbMovementProduct.SelectedValue as string ?? String.Empty; } }
+
+        public void ShowMovementPicker(bool visible) { cmbMovementProduct.Visibility = visible ? Visibility.Visible : Visibility.Collapsed; }
+
+        public void SetMovementProducts(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, string>> products)
+        {
+            var selected = MovementProductId;
+            var items = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>> {
+                new System.Collections.Generic.KeyValuePair<string, string>("", "جميع الأصناف") };
+            items.AddRange(products);
+            cmbMovementProduct.ItemsSource = items;
+            cmbMovementProduct.SelectedValue = selected;
+        }
+
         public bool IsReportAllowed(string key)
         {
             if (String.IsNullOrWhiteSpace(key)) return false;
@@ -167,6 +182,8 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     add("م", "RowNumber", 0.55); add("رقم الفاتورة", "Reference", 1.1); add("التاريخ", "Date", 1.0); add(SelectedReportKey == "sales_rep" ? "العميل" : "المورد", "Name", 1.7); add("الدفع", "PaymentMethod", 0.9); add("الإجمالي", "GrossAmount", 1.15); add("المرتجع", "ReturnedAmount", 1.0); add("الصافي", "Total", 1.0); add("المدفوع", "PaidAmount", 1.0); add("المتبقي آجل", "RemainingAmount", 1.0); break;
                 case "customers": case "suppliers":
                     add("م", "RowNumber", 0.55); add("الاسم", "Name", 2.0); add("الهاتف", "Phone", 1.2); add("إجمالي الفواتير", "GrossAmount", 1.2); add("المسدد", "PaidAmount", 1.1); add("الرصيد الصافي", "Total", 1.2); break;
+                case "stock_movement_rep":
+                    add("الصنف", "Name", 2.2); add("الافتتاحي", "MinStock", 1.0); add("الوارد", "NetQuantity", 1.0); add("المنصرف", "ReturnedQuantity", 1.0); add("الرصيد", "Quantity", 1.0); break;
                 case "warehouse_statement_rep":
                     add("م", "RowNumber", 0.5); add("الكود", "Code", 0.9); add("الصنف", "Name", 2.0); add("الكمية", "Quantity", 1.0); add("التكلفة", "Cost", 1.0); add("قيمة الشراء", "Subtotal", 1.2); add("قيمة البيع", "PaidAmount", 1.2); break;
                 case "products_perf":

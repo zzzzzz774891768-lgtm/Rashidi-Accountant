@@ -16,8 +16,9 @@
         </Style>
     </UserControl.Resources>
     <Grid Margin="9">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
         <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,5">
+            <Button DockPanel.Dock="Right" Content="✨ الملخص الذكي" Click="SmartRecap_Click"/>
             <Button DockPanel.Dock="Right" Content="فتح التقارير التفصيلية" Click="OpenReports_Click" Background="{StaticResource AppAccentBrush}" Foreground="#20170A" FontWeight="Bold"/>
             <StackPanel>
                 <TextBlock Text="الإحصائيات" FontSize="18" FontWeight="Bold" Foreground="{StaticResource AppPrimaryBrush}"/>
@@ -48,7 +49,13 @@
             <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="12,9" Margin="4" CornerRadius="11"><StackPanel><TextBlock Text="السيولة الحالية" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5"/><TextBlock x:Name="txtLiquidityMetric" Text="—" FontSize="21" FontWeight="Bold" Margin="0,2,0,0" Foreground="#0F766E"/></StackPanel></Border>
             <Border Background="White" BorderBrush="#DCE5EF" BorderThickness="1" Padding="12,9" Margin="4" CornerRadius="11"><StackPanel><TextBlock Text="قيمة المخزون" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5"/><TextBlock x:Name="txtInventoryMetric" Text="—" FontSize="21" FontWeight="Bold" Margin="0,2,0,0" Foreground="#6D28D9"/></StackPanel></Border>
         </UniformGrid>
-        <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="6">
+        <Border x:Name="pnlFinancials" Grid.Row="3" Visibility="Collapsed" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8" Margin="0,0,0,6">
+            <StackPanel>
+                <TextBlock x:Name="txtFinancialHeadline" FontWeight="Bold" FontSize="12" TextWrapping="Wrap" Foreground="#142B45"/>
+                <StackPanel x:Name="pnlComparisonBars" Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+        <Border Grid.Row="4" Background="White" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="6">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <TextBlock Text="تحليل الفترة" FontSize="13" FontWeight="Bold" Foreground="#4A3708" Margin="1,1,1,2"/>

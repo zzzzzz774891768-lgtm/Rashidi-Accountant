@@ -49,7 +49,7 @@ namespace Rashidi.Accountant.Windows.Views
             MinWidth = 620;
             MinHeight = 480;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FlowDirection = FlowDirection.RightToLeft;
+            FlowDirection = FlowDirection.RightToLeft; Background = new SolidColorBrush(Color.FromRgb(255, 246, 214));
             Background = Brush("#F1F5F9");
             FontFamily = new FontFamily("Segoe UI");
             ResizeMode = ResizeMode.CanResize;
