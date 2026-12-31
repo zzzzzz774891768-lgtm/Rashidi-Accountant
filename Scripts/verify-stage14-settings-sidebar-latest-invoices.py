@@ -115,7 +115,7 @@ check("Settings action buttons are wired to actual application operations", all(
 # Sidebar routes, search and permission visibility.
 drawer_markup = main_xaml.split('<StackPanel x:Name="drawerNavigation"', 1)[1].split('</StackPanel>', 1)[0]
 drawer_tags = set(re.findall(r'<Button[^>]*Tag="([A-Za-z0-9_]+)"[^>]*Click="Navigate_Click"', drawer_markup))
-expected_drawer = {"signIn", "notifications", "aiAssistant", "teamChat", "archiveManager", "syncNow", "settings", "infoCenter"}
+expected_drawer = {"signIn", "notifications", "aiAssistant", "teamChat", "stockAdjustment", "archiveManager", "syncNow", "settings", "infoCenter"}
 check("Sidebar holds every secondary destination exactly once", drawer_tags == expected_drawer)
 # منع التكرار: أي قسم موجود في شريط التنقل أو القائمة المنسدلة لا يتكرر في القائمة الجانبية.
 primary_destinations = {"dashboard", "accounts", "invoices", "sales", "statistics", "dailyTransactions", "serviceOrders", "printingCopyRecordsV31", "products", "reports", "dailyClosings"}

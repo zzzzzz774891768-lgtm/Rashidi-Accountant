@@ -32,7 +32,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+        <ScrollViewer Grid.Row="0" MaxHeight="245" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Margin="0,0,0,10">
+            <StackPanel>
             <DockPanel Margin="0,0,0,10">
                 <StackPanel>
                     <TextBlock Text="الجرد والتسوية المخزنية" FontSize="22" FontWeight="Bold" Foreground="#1C2430" />
@@ -105,7 +107,8 @@
                     </Grid>
                 </StackPanel>
             </Border>
-        </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- SINGLE MODE BODY -->
         <Grid x:Name="panelSingleBody" Grid.Row="1">
