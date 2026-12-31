@@ -56,9 +56,9 @@
                 <!-- الشعار -->
                 <Button Grid.Column="0" Style="{StaticResource IdentityBarButtonStyle}" Click="ToggleDrawer_Click" ToolTip="القائمة الجانبية لكل الأقسام">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="32" Height="32" CornerRadius="9" Background="{StaticResource AppAccentBrush}" VerticalAlignment="Center">
-                            <TextBlock Text="م" FontSize="17" FontWeight="Bold" Foreground="#1C1408" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Image Source="pack://application:,,,/Assets/rashidi_logo.png"
+                               Width="36" Height="36" Stretch="Uniform" VerticalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
                         <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="محاسب الراشدي" FontSize="13" FontWeight="Bold" Foreground="White" />
                             <TextBlock x:Name="txtStoreName" Text="متجر الهواتف" FontSize="10" Foreground="#C9BFA9" />

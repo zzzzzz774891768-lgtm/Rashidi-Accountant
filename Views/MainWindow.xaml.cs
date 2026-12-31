@@ -222,7 +222,7 @@ namespace Rashidi.Accountant.Windows.Views
                 trayMenu.Items.Add(exitItem);
                 _trayIcon = new Forms.NotifyIcon
                 {
-                    Icon = Drawing.SystemIcons.Application,
+                    Icon = LoadTrayIcon(),
                     Text = "محاسب الراشدي - المزامنة والتنبيهات",
                     ContextMenuStrip = trayMenu,
                     Visible = true
@@ -234,6 +234,17 @@ namespace Rashidi.Accountant.Windows.Views
                 // Tray support is optional: failure must not prevent normal app startup.
                 try { ErrorReporter.ReportOperational("تهيئة أيقونة منطقة الإعلام", ex, "سيعمل البرنامج دون الإخفاء إلى منطقة الإعلام."); } catch (Exception reportEx) { System.Diagnostics.Trace.WriteLine(reportEx); }
             }
+        }
+
+        private static Drawing.Icon LoadTrayIcon()
+        {
+            try
+            {
+                var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "app.ico");
+                if (File.Exists(path)) return new Drawing.Icon(path);
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+            return Drawing.SystemIcons.Application;
         }
 
         internal void RestoreFromTray()

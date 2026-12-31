@@ -33,10 +33,10 @@
                         </LinearGradientBrush>
                     </Border.Background>
                     <StackPanel VerticalAlignment="Center" Margin="26,30">
-                        <Border Width="58" Height="58" CornerRadius="16" Background="{StaticResource AppAccentBrush}" HorizontalAlignment="Right">
-                            <TextBlock Text="م" FontSize="30" FontWeight="Bold" Foreground="#1C1408"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+                        <Image Source="pack://application:,,,/Assets/rashidi_logo.png"
+                               Width="92" Height="92" Stretch="Uniform"
+                               HorizontalAlignment="Right"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
                         <TextBlock Text="محاسب الراشدي" Foreground="White" FontSize="27" FontWeight="Bold" Margin="0,16,0,0" />
                         <TextBlock Text="محاسبة المحل — حسابات، فواتير، مخزون ويومية" Foreground="#B9C4D2" FontSize="12.5"
                                    TextWrapping="Wrap" Margin="0,6,0,0" />
