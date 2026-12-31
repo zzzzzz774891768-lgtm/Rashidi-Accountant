@@ -21,6 +21,7 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
 MinVersion=6.1sp1
+ChangesAssociations=yes
 CloseApplications=yes
 RestartApplications=yes
 AppMutex=Local\Rashidi.Accountant.Windows.SingleInstance

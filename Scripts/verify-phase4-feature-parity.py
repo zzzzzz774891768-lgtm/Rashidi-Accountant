@@ -76,7 +76,7 @@ check('for (var rowLine = 0; rowLine <= rows.Count' in pdf and 'dc.DrawLine(bord
       'PDF draws horizontal and vertical grid lines after row fills and retains alternating rows')
 check('DrawReportHeader(dc, storeName' in pdf and 'DrawFullGridTable(dc, headers, rows, widths' in pdf and 'MaxRowsPerPage = 24' in pdf,
       'PDF repeats the report header and table header on A4 pages with 24 data rows')
-check('new Thickness(1.25)' in preview and 'new Thickness(1.6)' in preview and 'IsFindEnabled = true' in preview,
+check('new Thickness(0.8)' in preview and 'new Thickness(1.4)' in preview and 'IsFindEnabled = true' in preview,
       'PDF preview uses black full-cell borders, stronger outer frame and find support')
 check('PdfDocumentPreviewWindow.ShowPreview' in main and 'PdfExportService.ExportGridReport' in main,
       'Report PDF flow opens the shared preview before export')

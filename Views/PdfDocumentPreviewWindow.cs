@@ -130,6 +130,8 @@ namespace Rashidi.Accountant.Windows.Views
                 FlowDirection = FlowDirection.RightToLeft,
                 FontFamily = new FontFamily("Tahoma"),
                 FontSize = 10.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.Black,
                 PageWidth = 793.70,
                 PageHeight = 1122.52,
                 PagePadding = new Thickness(26.67, 24, 26.67, 36),
@@ -241,12 +243,11 @@ namespace Rashidi.Accountant.Windows.Views
             letterheadGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             var reportStack = new StackPanel { Margin = new Thickness(8, 8, 6, 8), FlowDirection = FlowDirection.RightToLeft };
-            reportStack.Children.Add(new TextBlock { Text = title, FontSize = 12.3, FontWeight = FontWeights.Bold, Foreground = Brush("#111827"), TextWrapping = TextWrapping.Wrap, MaxHeight = 28 });
-            reportStack.Children.Add(new Border { Height = 1.3, Background = Brushes.Black, Margin = new Thickness(0, 2, 0, 1) });
-            reportStack.Children.Add(new TextBlock { Text = subtitle, FontSize = 9.2, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), MaxHeight = 38 });
+            reportStack.Children.Add(new TextBlock { Text = title, FontSize = 14.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap, MaxHeight = 28 });
+            reportStack.Children.Add(new TextBlock { Text = subtitle, FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), MaxHeight = 38 });
             var dateLabel = (title ?? String.Empty).StartsWith("كشف حساب:", StringComparison.Ordinal) ? "التاريخ: " : "تاريخ الإصدار: ";
-            reportStack.Children.Add(new TextBlock { Text = dateLabel + generatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FontSize = 8.7, Foreground = Brush("#475569"), Margin = new Thickness(0, 3, 0, 0) });
-            reportStack.Children.Add(new TextBlock { Text = "عدد البنود: " + totalRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "    •    صفحة " + pageNumber.ToString() + " من " + pageCount.ToString(), FontSize = 8.4, FontWeight = FontWeights.Bold, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap });
+            reportStack.Children.Add(new TextBlock { Text = dateLabel + generatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, Margin = new Thickness(0, 3, 0, 0) });
+            reportStack.Children.Add(new TextBlock { Text = "عدد البنود: " + totalRows.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "    •    صفحة " + pageNumber.ToString() + " من " + pageCount.ToString(), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(reportStack, 0);
             letterheadGrid.Children.Add(reportStack);
 
@@ -259,10 +260,9 @@ namespace Rashidi.Accountant.Windows.Views
             letterheadGrid.Children.Add(logoHost);
 
             var storeStack = new StackPanel { Margin = new Thickness(6, 8, 8, 8), FlowDirection = FlowDirection.RightToLeft };
-            storeStack.Children.Add(new TextBlock { Text = storeName, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brush("#111827"), TextWrapping = TextWrapping.Wrap, MaxHeight = 28 });
-            storeStack.Children.Add(new Border { Height = 1.3, Background = Brushes.Black, Margin = new Thickness(0, 2, 0, 1) });
-            storeStack.Children.Add(new TextBlock { Text = "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress), FontSize = 9.1, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0), MaxHeight = 37 });
-            storeStack.Children.Add(new TextBlock { Text = "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone), FontSize = 9.1, Foreground = Brush("#334155"), Margin = new Thickness(0, 3, 0, 0) });
+            storeStack.Children.Add(new TextBlock { Text = storeName, FontSize = 14.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap, MaxHeight = 28 });
+            storeStack.Children.Add(new TextBlock { Text = "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 0), MaxHeight = 37 });
+            storeStack.Children.Add(new TextBlock { Text = "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, Margin = new Thickness(0, 3, 0, 0) });
             Grid.SetColumn(storeStack, 2);
             letterheadGrid.Children.Add(storeStack);
 
@@ -271,7 +271,7 @@ namespace Rashidi.Accountant.Windows.Views
                 Width = 737.70,
                 Height = 129.33,
                 BorderBrush = Brushes.Black,
-                BorderThickness = new Thickness(1.1),
+                BorderThickness = new Thickness(1.7),
                 Background = Brushes.White,
                 Child = letterheadGrid,
                 Margin = new Thickness(0, 0, 0, 8)
@@ -286,7 +286,7 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 CellSpacing = 0,
                 BorderBrush = Brush("#000000"),
-                BorderThickness = new Thickness(1.6),
+                BorderThickness = new Thickness(1.4),
                 FlowDirection = FlowDirection.RightToLeft
             };
             for (var i = 0; i < headers.Count; i++)
@@ -317,7 +317,7 @@ namespace Rashidi.Accountant.Windows.Views
                 ColumnSpan = Math.Max(1, columnCount),
                 Padding = new Thickness(5),
                 BorderBrush = Brushes.Black,
-                BorderThickness = new Thickness(0.9),
+                BorderThickness = new Thickness(0.8),
                 Background = Brushes.White
             });
             return row;
@@ -350,14 +350,14 @@ namespace Rashidi.Accountant.Windows.Views
                 var signatureStack = new StackPanel { Margin = new Thickness(8, 0, 8, 0) };
                 if (isAccountStatement)
                 {
-                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 9.0,
-                        FontWeight = FontWeights.Normal, Foreground = Brush("#111827"),
+                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 10.0,
+                        FontWeight = FontWeights.Bold, Foreground = Brushes.Black,
                         TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
                 }
                 else
                 {
                     signatureStack.Children.Add(new Border { BorderBrush = Brush("#0F172A"), BorderThickness = new Thickness(0, 0, 0, 0.8), Height = 24 });
-                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = Brush("#334155"), TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+                    signatureStack.Children.Add(new TextBlock { Text = signatureLabels[i], FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
                 }
                 Grid.SetColumn(signatureStack, i);
                 signatureGrid.Children.Add(signatureStack);
@@ -374,7 +374,7 @@ namespace Rashidi.Accountant.Windows.Views
                 BorderThickness = new Thickness(0, 0.9, 0, 0),
                 Padding = new Thickness(2, 4, 2, 2),
                 Margin = new Thickness(0, 8, 0, 0),
-                Child = new TextBlock { Text = text ?? String.Empty, FontSize = 8, Foreground = Brush("#64748B"), TextAlignment = TextAlignment.Center, FlowDirection = FlowDirection.RightToLeft }
+                Child = new TextBlock { Text = text ?? String.Empty, FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Brushes.Black, TextAlignment = TextAlignment.Center, FlowDirection = FlowDirection.RightToLeft }
             }) { Margin = new Thickness(0) };
         }
 
@@ -472,7 +472,7 @@ namespace Rashidi.Accountant.Windows.Views
             var row = new TableRow
             {
                 Background = background,
-                FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal
+                FontWeight = FontWeights.Bold
             };
             var count = Math.Max(1, columnCount);
             var fontSize = header ? (count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5) : (count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0);
@@ -491,7 +491,7 @@ namespace Rashidi.Accountant.Windows.Views
                     FontSize = fontSize,
                     LineHeight = fontSize + 1.1,
                     LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                    FontWeight = header || isTotal || isFinal ? FontWeights.Bold : FontWeights.Normal,
+                    FontWeight = FontWeights.Bold,
                     TextAlignment = alignment,
                     FlowDirection = FlowDirection.RightToLeft,
                     Foreground = Brushes.Black,
@@ -508,7 +508,7 @@ namespace Rashidi.Accountant.Windows.Views
                 {
                     Padding = new Thickness(1.6, 0.35, 1.6, 0.35),
                     BorderBrush = Brushes.Black,
-                    BorderThickness = new Thickness(1.25),
+                    BorderThickness = new Thickness(0.8),
                     Background = background
                 });
             }

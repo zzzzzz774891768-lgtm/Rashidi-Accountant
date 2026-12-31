@@ -143,6 +143,7 @@
     <Compile Include="Views\CustomAccountCategoryEditorWindow.xaml.cs"><DependentUpon>CustomAccountCategoryEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\AccountDetailWindow.xaml.cs"><DependentUpon>AccountDetailWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\OwnerSecurityWindow.xaml.cs"><DependentUpon>OwnerSecurityWindow.xaml</DependentUpon></Compile>
+    <Compile Include="Views\StockAdjustmentEditWindow.cs" />
     <Compile Include="Views\StockAdjustmentWindow.xaml.cs"><DependentUpon>StockAdjustmentWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\DailyJournalEditorWindow.xaml.cs"><DependentUpon>DailyJournalEditorWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\PinLockWindow.xaml.cs"><DependentUpon>PinLockWindow.xaml</DependentUpon></Compile>

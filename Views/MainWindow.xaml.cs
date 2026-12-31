@@ -2206,6 +2206,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             var adjustment = page as StockAdjustmentView;
             if (adjustment != null) adjustment.NewAdjustmentRequested += (s, e) => StockAdjust_Click(this, new RoutedEventArgs());
+            if (adjustment != null) adjustment.EditAdjustmentRequested += (s, e) => OpenStockAdjustmentEdit(adjustment.RecordsGrid.SelectedItem as CloudRow);
             var report = page as ReportsView;
             if (report != null)
             {
@@ -6577,6 +6578,18 @@ namespace Rashidi.Accountant.Windows.Views
                 if (editor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
             }
             catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر فتح التسوية المخزنية", ex, "تعذر فتح التسوية المخزنية. لم يتغيّر أي شيء في بياناتك — جرّب مرة أخرى."); }
+        }
+        private async void OpenStockAdjustmentEdit(CloudRow selected)
+        {
+            if (!HasPermission("stock_adjustment")) { MessageBox.Show("لا تملك صلاحية الجرد والتسوية المخزنية."); return; }
+            if (selected == null) { MessageBox.Show("حدد سطراً من التسوية المراد تعديلها أولاً."); return; }
+            try
+            {
+                var editor = new StockAdjustmentEditWindow(_workspace, selected.Id, HasPermission("manage_accounts") || HasPermission("manage_cashboxes"), _session.Name) { Owner = this };
+                if (editor.ShowDialog() == true) { LoadRows(); await TrySyncAsync(false); }
+            }
+            catch (InvalidOperationException ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تعذر تعديل هذا السطر", ex, "لا يمكن تعديل هذا السطر. حدد سطراً من التسوية الأصلية (وليس سطر «تصحيح تسوية»)."); }
+            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذر فتح تعديل التسوية", ex, "تعذر فتح تعديل التسوية. لم يتغيّر أي شيء في بياناتك."); }
         }
         private async void DailyClosing_Click(object sender, RoutedEventArgs e)
         {

@@ -483,7 +483,15 @@ namespace Rashidi.Accountant.Windows.Views
             try
             {
                 if (surplusBatch.Count > 0)
+                {
                     await _workspace.AdjustStockBatchAsync(true, warehouseId, surplusBatch, noteBase + " (زيادة)", _canManageAccounts, _userName);
+                    // الزيادة حُفظت: امسح مدخلاتها حتى لا تتكرر إن فشل حفظ العجز وأعاد المستخدم المحاولة.
+                    foreach (var saved in _fullAllRows.Where(x => surplusBatch.Any(item => item.Item1 == x.ProductId)).ToList())
+                    {
+                        saved.BookQuantity += saved.Diff;
+                        saved.ActualQuantityInput = String.Empty;
+                    }
+                }
                 if (deficitBatch.Count > 0)
                     await _workspace.AdjustStockBatchAsync(false, warehouseId, deficitBatch, noteBase + " (عجز)", _canManageAccounts, _userName);
                 if (_closed || !IsLoaded) return;

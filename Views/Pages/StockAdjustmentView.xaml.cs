@@ -9,6 +9,9 @@ namespace Rashidi.Accountant.Windows.Views.Pages
         public event EventHandler NewAdjustmentRequested;
         private void NewAdjustment_Click(object sender, RoutedEventArgs e) { NewAdjustmentRequested?.Invoke(this, EventArgs.Empty); }
 
+        public event EventHandler EditAdjustmentRequested;
+        private void EditAdjustment_Click(object sender, RoutedEventArgs e) { EditAdjustmentRequested?.Invoke(this, EventArgs.Empty); }
+
         public StockAdjustmentView() { InitializeComponent(); }
     }
 }
