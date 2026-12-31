@@ -16,8 +16,11 @@ namespace Rashidi.Accountant.Windows
 {
     public partial class App : Application
     {
+        private const string ShowInstanceEventName = @"Local\Rashidi.Accountant.Windows.ShowInstance";
         private static System.Threading.Mutex _instanceMutex;
         private static bool _ownsInstanceMutex;
+        private static System.Threading.EventWaitHandle _showInstanceEvent;
+        private static System.Threading.RegisteredWaitHandle _showInstanceRegistration;
         private static readonly object CrashLogLock = new object();
 
         public App()
@@ -35,12 +38,18 @@ namespace Rashidi.Accountant.Windows
             {
                 _instanceMutex.Dispose();
                 _instanceMutex = null;
-                if (!ActivateRunningInstance())
-                    MessageBox.Show("محاسب الراشدي ما زال يفتح، انتظر قليلاً.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (!SignalRunningInstanceToShow() && !ActivateRunningInstance())
+                {
+                    // If the first instance is still initializing its window, wait briefly and try once more.
+                    System.Threading.Thread.Sleep(900);
+                    if (!SignalRunningInstanceToShow() && !ActivateRunningInstance())
+                        MessageBox.Show("محاسب الراشدي يعمل في الخلفية الآن. افتحه من أيقونة البرنامج بجوار الساعة أو أغلقَه من مدير المهام ثم أعد فتحه.", "تنبيه", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
                 Shutdown();
                 return;
             }
             _ownsInstanceMutex = true;
+            RegisterShowInstanceListener();
             ConfigureDisplay();
             // Windows 7 SP1 may not negotiate TLS 1.2 by default. Preserve newer system defaults (e.g. TLS 1.3).
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -65,6 +74,74 @@ namespace Rashidi.Accountant.Windows
 
         [DllImport("user32.dll")]
         private static extern bool IsIconic(IntPtr window);
+
+        private void RegisterShowInstanceListener()
+        {
+            try
+            {
+                bool createdEvent;
+                _showInstanceEvent = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowInstanceEventName, out createdEvent);
+                _showInstanceRegistration = System.Threading.ThreadPool.RegisterWaitForSingleObject(
+                    _showInstanceEvent,
+                    (state, timedOut) =>
+                    {
+                        if (timedOut) return;
+                        var dispatcher = Current == null ? null : Current.Dispatcher;
+                        if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) return;
+                        try
+                        {
+                            dispatcher.BeginInvoke(new Action(RestoreAnyWindowToFront), DispatcherPriority.Normal);
+                        }
+                        catch (InvalidOperationException ex) { Trace.WriteLine(ex); }
+                    },
+                    null,
+                    -1,
+                    false);
+            }
+            catch (Exception ex) { Trace.WriteLine("Show-instance listener could not be registered: " + ex.Message); }
+        }
+
+        private static bool SignalRunningInstanceToShow()
+        {
+            try
+            {
+                System.Threading.EventWaitHandle existing;
+                if (System.Threading.EventWaitHandle.TryOpenExisting(ShowInstanceEventName, out existing))
+                {
+                    using (existing)
+                    {
+                        return existing.Set();
+                    }
+                }
+            }
+            catch (Exception ex) { Trace.WriteLine("SignalRunningInstanceToShow failed: " + ex.Message); }
+            return false;
+        }
+
+        private static void RestoreAnyWindowToFront()
+        {
+            try
+            {
+                var app = Current;
+                if (app == null) return;
+                Window target = app.MainWindow;
+                if (target == null)
+                {
+                    foreach (Window win in app.Windows)
+                    {
+                        if (win != null) { target = win; break; }
+                    }
+                }
+                if (target == null) return;
+                if (!target.IsVisible) target.Show();
+                if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
+                target.Activate();
+                target.Topmost = true;
+                target.Topmost = false;
+                target.Focus();
+            }
+            catch (Exception ex) { Trace.WriteLine("RestoreAnyWindowToFront failed: " + ex.Message); }
+        }
 
         /// <summary>يُظهر نافذة النسخة المفتوحة بدل الاكتفاء برسالة "قيد التشغيل".</summary>
         private static bool ActivateRunningInstance()
@@ -198,6 +275,16 @@ namespace Rashidi.Accountant.Windows
         {
             try
             {
+                if (_showInstanceRegistration != null)
+                {
+                    try { _showInstanceRegistration.Unregister(null); } catch (Exception ex) { Trace.WriteLine(ex); }
+                    _showInstanceRegistration = null;
+                }
+                if (_showInstanceEvent != null)
+                {
+                    try { _showInstanceEvent.Dispose(); } catch (Exception ex) { Trace.WriteLine(ex); }
+                    _showInstanceEvent = null;
+                }
                 if (_instanceMutex != null)
                 {
                     if (_ownsInstanceMutex) { try { _instanceMutex.ReleaseMutex(); } catch (ApplicationException releaseError) { System.Diagnostics.Trace.WriteLine("Instance mutex was already released or not owned: " + releaseError.Message); } _ownsInstanceMutex = false; }

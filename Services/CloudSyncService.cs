@@ -686,9 +686,9 @@ namespace Rashidi.Accountant.Windows.Services
                 }
                 else if (remoteOutboxToken == null || remoteOutboxToken.Type == JTokenType.Null)
                 {
-                    // A null/hidden optional response is not proof that the user's local
-                    // notification cache is empty. Preserve it on partial reads or rule changes.
-                    SyncWarning?.Invoke("لم تُرجع Firebase مجموعة الإشعارات؛ احتُفظ بالذاكرة المحلية دون مسح.");
+                    // Empty/missing optional notification node on Firebase is normal.
+                    // Preserve local cache silently without showing a sync error banner.
+                    System.Diagnostics.Trace.TraceInformation("Firebase returned empty notifications_outbox; keeping local cache.");
                 }
                 var remoteReadStateToken = await _db.GetAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "notificationsReadState"), token).ConfigureAwait(false);
                 var remoteReadState = remoteReadStateToken as JObject;
@@ -708,7 +708,9 @@ namespace Rashidi.Accountant.Windows.Services
                 }
                 else if (remoteReadStateToken == null || remoteReadStateToken.Type == JTokenType.Null)
                 {
-                    SyncWarning?.Invoke("لم تُرجع Firebase حالة قراءة الإشعارات؛ احتُفظ بالحالة المحلية دون مسح.");
+                    // Empty/missing optional read-state node on Firebase is normal.
+                    // Preserve local state silently without showing a sync error banner.
+                    System.Diagnostics.Trace.TraceInformation("Firebase returned empty notificationsReadState; keeping local state.");
                 }
             }
             finally
@@ -1086,7 +1088,7 @@ namespace Rashidi.Accountant.Windows.Services
                 {
                     if (collection == "notifications_outbox" || collection == "notificationsReadState")
                     {
-                        SyncWarning?.Invoke("لم تُرجع Firebase المجموعة الاختيارية " + collection + "؛ احتُفظ بالكاش المحلي.");
+                        System.Diagnostics.Trace.TraceInformation("Firebase returned empty optional collection " + collection + "; keeping local cache.");
                         continue;
                     }
                     _local.ClearCollectionNodes(collection);
@@ -1109,6 +1111,30 @@ namespace Rashidi.Accountant.Windows.Services
                             catch (Exception ex) { throw new InvalidOperationException("تعذر تحليل سجل سحابي في المجموعة " + collection + " والمعرّف " + p.Name + "; أُوقف السحب لمنع حذف النسخة المحلية الصحيحة.", ex); }
                         }
                         else throw new InvalidOperationException("نوع سجل سحابي غير متوقع في المجموعة " + collection + " والمعرّف " + p.Name + "; أُوقف السحب قبل مزامنة حذفية.");
+                    }
+                    if (collection == "user_devices" && incoming.Type == JTokenType.Boolean)
+                    {
+                        var isActive = incoming.Value<bool>();
+                        incoming = new JObject
+                        {
+                            ["id"] = p.Name,
+                            ["deviceId"] = p.Name,
+                            ["firebaseUid"] = session.Uid,
+                            ["online"] = isActive,
+                            ["active"] = isActive
+                        };
+                    }
+                    else if (collection == "user_devices" && incoming.Type == JTokenType.Integer)
+                    {
+                        incoming = new JObject
+                        {
+                            ["id"] = p.Name,
+                            ["deviceId"] = p.Name,
+                            ["firebaseUid"] = session.Uid,
+                            ["online"] = incoming.Value<long>() > 0L,
+                            ["active"] = incoming.Value<long>() > 0L,
+                            ["lastSeen"] = incoming.Value<long>()
+                        };
                     }
                     if (incoming.Type != JTokenType.Object && incoming.Type != JTokenType.Array)
                         throw new InvalidOperationException("بنية سجل سحابي غير صالحة في المجموعة " + collection + " والمعرّف " + p.Name + "; أُوقف السحب لمنع إسقاط سجل محلي.");
