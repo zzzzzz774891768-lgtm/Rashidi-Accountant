@@ -133,6 +133,12 @@ namespace Rashidi.Accountant.Windows
                     }
                 }
                 if (target == null) return;
+                var mainWin = target as Views.MainWindow;
+                if (mainWin != null)
+                {
+                    mainWin.RestoreFromTray();
+                    return;
+                }
                 if (!target.IsVisible) target.Show();
                 if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
                 target.Activate();

@@ -77,6 +77,7 @@ namespace Rashidi.Accountant.Windows.Views
         private Action<FirebaseSession> _permissionsChangedHandler;
         private bool _workspaceFocusMode;
         private bool _showingPinDialog;
+        private bool _lockedInBackground;
         private DateTime _lastUserInputUtc = DateTime.UtcNow;
         private DateTime _lastManualSyncClickUtc = DateTime.MinValue;
         private bool _darkTheme;
@@ -235,14 +236,24 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
-        private void RestoreFromTray()
+        internal void RestoreFromTray()
         {
+            var mustRequirePin = _lockedInBackground && PinLockWindow.IsPinEnabled(_local);
+            _lockedInBackground = false;
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
             Topmost = true;
             Topmost = false;
             Focus();
+            if (mustRequirePin && !_closing && !_showingPinDialog)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_closing && !_showingPinDialog && PinLockWindow.IsPinEnabled(_local))
+                        ShowMandatoryPinLock();
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
         }
 
         private void ExitFromTray()
@@ -324,6 +335,7 @@ namespace Rashidi.Accountant.Windows.Views
             if (!_closing && !_exitRequested && _session != null && !_session.IsLocal && _trayIcon != null)
             {
                 e.Cancel = true;
+                _lockedInBackground = true;
                 Hide();
                 ShowTrayNotification("محاسب الراشدي يعمل في الخلفية", "المزامنة والتنبيهات مستمرة. انقر نقراً مزدوجاً على الأيقونة لفتح البرنامج، أو استخدم قائمة الأيقونة للخروج النهائي.");
                 return;
