@@ -923,7 +923,8 @@ namespace Rashidi.Accountant.Windows.Views
 
                 var fromDate = SelectedDateFilter(dpFromDate);
                 var toDate = SelectedDateFilter(dpToDate);
-                var today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var reportDate = PdfExportService.ResolveReportDate(DateTime.Now, headers, previewRows);
+                var today = reportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 var periodText = String.IsNullOrWhiteSpace(fromDate) && String.IsNullOrWhiteSpace(toDate)
                     ? "الفترة: كل الفترات (" + today + ")"
                     : "الفترة: " + (String.IsNullOrWhiteSpace(fromDate) ? "البداية" : fromDate) +
@@ -953,7 +954,7 @@ namespace Rashidi.Accountant.Windows.Views
 
                 var userName = _session.Name;
                 PdfDocumentPreviewWindow.ShowPreview(this, "كشف حساب: " + accountName, periodText, statementSummary, headers, previewRows,
-                    safeName + "_" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
+                    safeName + "_" + reportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".pdf", path =>
                     {
                         PdfExportService.ExportAccountStatement(path, storeName, First(store, "address"), First(store, "phone"),
                             accountName, accountCategory, periodText, statementSummary, currency, userName, pdfRows, store);

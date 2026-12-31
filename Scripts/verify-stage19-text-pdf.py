@@ -59,7 +59,7 @@ check("Account directory preview uses the filtered visible account list and the 
 check("The 18 report definitions continue through preview-first PDF workflow", "BuildReportPdfTable" in main and "PdfDocumentPreviewWindow.ShowPreview" in main and "PdfExportService.ExportGridReport" in main and "GetVisibleRows()" in main and "ExportActiveReportPdf" in main and "ExportRequested" in reports)
 
 # Preview and printing: native WPF text document, not screenshot, with full borders.
-check("Preview displays a searchable native WPF FlowDocument and enables Find", "FlowDocumentReader" in preview and "IsFindEnabled = true" in preview and "FlowDocumentReaderViewingMode.Page" in preview)
+check("Preview opens in continuous scroll mode while retaining native WPF Find", "FlowDocumentReader" in preview and "IsFindEnabled = true" in preview and "FlowDocumentReaderViewingMode.Scroll" in preview)
 check("Preview divides long documents into 24-row pages and repeats the letterhead", "const int rowsPerPage = 24" in preview and "AddPageBreak(document)" in preview and "CreateLetterhead(safeTitle" in preview)
 check("Every preview page recreates a golden table header row", "var headerGroup = new TableRowGroup();" in preview and "headerGroup.Rows.Add(CreateRow(headers, headers, true" in preview)
 check("Preview cells are fully bordered in black with zebra rows", 'BorderBrush = Brush("#000000")' in preview and "BorderThickness = new Thickness(1.25)" in preview and 'Brush("#F8FAFC")' in preview and 'Brush("#FDE68A")' in preview)

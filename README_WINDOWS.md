@@ -23,3 +23,7 @@ GitHub Actions ينفذ الخطوات نفسها ثم يفحص ملف EXE وSQL
 ## نتائج البيئة الحالية
 
 اجتازت 20 سكربت Python و981 assertion وفحوص XML/XAML/JSON/YAML. لم تتوفر أدوات PowerShell/MSBuild/.NET في مضيف Linux، لذلك لا توجد شهادة بناء Release x86 فعلية. كما أن فروق الأرشيف المركزي والمحادثة واتصال مزودي AI وأتمتة WhatsApp وRaster PDF موثقة في `FINAL_STATUS_AR.md`.
+
+## أحدث دفعة — Part 11
+
+تتضمن هذه الدفعة إصلاح استعادة النسخ الاحتياطية عند عدم تفعيل PIN، تأكيدين منفصلين قبل الدمج، معاينة PDF بالتمرير المستمر وتكبير ابتدائي 110%، ومعالجة تاريخ التقرير عند فساد ساعة النظام، وإعادة توحيد ألوان الواجهة والإعدادات مع Android. راجع `RESTORE_PREVIEW_ANDROID_STYLE_REPAIR_AR.md` و`QA_FINAL/RESTORE_PREVIEW_THEME_FINAL_RESULTS.txt` للنتائج والحدود.

@@ -570,7 +570,7 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
 
                 AttachDirtyTracking(control);
-                var card = new Border { Background = DarkTheme ? Brush(spec.Kind == "bool" ? "#33415A" : "#26364A") : Brush(spec.Kind == "bool" ? "#FDF3D9" : "#FFFFFF"), BorderBrush = Brush(DarkTheme ? "#4A5768" : (spec.Kind == "bool" ? "#EBCB7A" : "#EDE3D0")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(11, 8, 11, 9), Margin = new Thickness(0, 0, 0, 6) };
+                var card = new Border { Background = DarkTheme ? Brush(spec.Kind == "bool" ? "#24314F" : "#1B2742") : Brush(spec.Kind == "bool" ? "#FFF8E1" : "#FFFFFF"), BorderBrush = Brush(DarkTheme ? "#334155" : (spec.Kind == "bool" ? "#EEC643" : "#EDE4CC")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(12, 9, 12, 10), Margin = new Thickness(0, 0, 0, 7) };
                 if (spec.Kind == "bool" || spec.Kind == "info") card.Child = control;
                 else
                 {
@@ -841,10 +841,10 @@ namespace Rashidi.Accountant.Windows.Views.Pages
                     title.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
                 button.Visibility = IsSectionAllowed(key) && matches ? Visibility.Visible : Visibility.Collapsed;
                 var active = String.Equals(key, _section, StringComparison.Ordinal);
-                button.Background = active ? Brush("#3A2E12") : Brush("#001B2430");
-                button.Foreground = active ? Brush("#F2C557") : Brush("#E7DFCF");
-                button.BorderBrush = active ? Brush("#D9A420") : Brush("#001B2430");
-                button.BorderThickness = active ? new Thickness(1) : new Thickness(1);
+                button.Background = active ? Brush(DarkTheme ? "#33415F" : "#FFF3C4") : Brush("#00FFFFFF");
+                button.Foreground = active ? Brush(DarkTheme ? "#FFD54F" : "#090F1D") : Brush(DarkTheme ? "#CBD5E1" : "#475569");
+                button.BorderBrush = active ? Brush("#EEC643") : Brush("#00FFFFFF");
+                button.BorderThickness = new Thickness(1);
                 button.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
             }
             var children = settingsNavigation.Children;
@@ -879,52 +879,61 @@ namespace Rashidi.Accountant.Windows.Views.Pages
             var dark = DarkTheme;
             foreach (var card in sectionFieldsHost.Children.OfType<Border>())
             {
-                card.Background = Brush(dark ? (card.Child is CheckBox ? "#334155" : "#26364A") :
-                    (card.Child is CheckBox ? "#FFF9E9" : "#F8FAFC"));
-                card.BorderBrush = Brush(dark ? "#475569" : "#E1E8F0");
+                card.Background = Brush(dark ? (card.Child is CheckBox ? "#24314F" : "#1B2742") :
+                    (card.Child is CheckBox ? "#FFF8E1" : "#FFFFFF"));
+                card.BorderBrush = Brush(dark ? "#334155" : (card.Child is CheckBox ? "#EEC643" : "#EDE4CC"));
                 var check = card.Child as CheckBox;
-                if (check != null) check.Foreground = Brush(dark ? "#F1F5F9" : "#243B53");
+                if (check != null) check.Foreground = Brush(dark ? "#F8FAFC" : "#1F2937");
                 var stack = card.Child as StackPanel;
                 if (stack != null)
-                    foreach (var label in stack.Children.OfType<TextBlock>()) label.Foreground = Brush(dark ? "#F1F5F9" : "#243B53");
+                    foreach (var label in stack.Children.OfType<TextBlock>()) label.Foreground = Brush(dark ? "#F8FAFC" : "#1F2937");
                 var info = card.Child as TextBlock;
                 if (info != null)
                 {
                     info.Foreground = Brush(dark ? "#CBD5E1" : "#475569");
-                    info.Background = Brush(dark ? "#17263A" : "#F1F6FC");
+                    info.Background = Brush(dark ? "#111A2E" : "#F4F6FA");
                 }
             }
             if (settingsSectionHeaderBorder != null)
             {
-                settingsSectionHeaderBorder.Background = Brush(dark ? "#26364A" : "#FBF0D6");
-                settingsSectionHeaderBorder.BorderBrush = Brush(dark ? "#475569" : "#D8C9A8");
+                settingsSectionHeaderBorder.Background = Brush(dark ? "#1B2742" : "#FFF8E1");
+                settingsSectionHeaderBorder.BorderBrush = Brush(dark ? "#334155" : "#EDE4CC");
             }
-            if (txtSettingsSectionLabel != null) txtSettingsSectionLabel.Foreground = Brush(dark ? "#FDE68A" : "#805A00");
-            if (txtSettingsPageTitle != null) txtSettingsPageTitle.Foreground = Brush(dark ? "#F8FAFC" : "#142B45");
-            if (txtSettingsSectionDescription != null) txtSettingsSectionDescription.Foreground = Brush(dark ? "#CBD5E1" : "#475569");
+            if (txtSettingsSectionLabel != null) txtSettingsSectionLabel.Foreground = Brush(dark ? "#FFD54F" : "#B8860B");
+            if (txtSettingsPageTitle != null) txtSettingsPageTitle.Foreground = Brush(dark ? "#F8FAFC" : "#090F1D");
+            if (txtSettingsSectionDescription != null) txtSettingsSectionDescription.Foreground = Brush(dark ? "#CBD5E1" : "#64748B");
             if (txtSettingsHeaderTitle != null) txtSettingsHeaderTitle.Foreground = Brush("#F8FAFC");
             if (txtSettingsHeaderSubtitle != null) txtSettingsHeaderSubtitle.Foreground = Brush("#CBD5E1");
+            if (settingsNavigationBorder != null)
+            {
+                settingsNavigationBorder.Background = Brush(dark ? "#111A2E" : "#FFFFFF");
+                settingsNavigationBorder.BorderBrush = Brush(dark ? "#334155" : "#EDE4CC");
+            }
+            if (txtSettingsSearch != null)
+            {
+                txtSettingsSearch.Background = Brush(dark ? "#1B2742" : "#F4F6FA");
+                txtSettingsSearch.Foreground = Brush(dark ? "#F8FAFC" : "#090F1D");
+                txtSettingsSearch.BorderBrush = Brush(dark ? "#334155" : "#E2E8F0");
+                txtSettingsSearch.CaretBrush = Brush(dark ? "#F8FAFC" : "#090F1D");
+            }
+            if (txtSettingsFooter != null) txtSettingsFooter.Foreground = Brush(dark ? "#CBD5E1" : "#64748B");
             if (settingsContentBorder != null)
             {
-                settingsContentBorder.Background = Brush(dark ? "#1E293B" : "#FFFFFF");
-                settingsContentBorder.BorderBrush = Brush(dark ? "#4A5768" : "#E9DFCC");
+                settingsContentBorder.Background = Brush(dark ? "#111A2E" : "#FFFFFF");
+                settingsContentBorder.BorderBrush = Brush(dark ? "#334155" : "#EDE4CC");
             }
             if (settingsHeaderBorder != null)
             {
-                if (dark) settingsHeaderBorder.Background = Brush("#10171F");
-                else
-                {
-                    var headerGradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-                    headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#141C26"), 0d));
-                    headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#26323F"), 1d));
-                    settingsHeaderBorder.Background = headerGradient;
-                }
-                settingsHeaderBorder.BorderBrush = Brush("#D9A420");
+                var headerGradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+                headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(dark ? "#090F1D" : "#0B1224"), 0d));
+                headerGradient.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString("#1B2742"), 1d));
+                settingsHeaderBorder.Background = headerGradient;
+                settingsHeaderBorder.BorderBrush = Brush("#F5B800");
             }
             if (settingsFooterBorder != null)
             {
-                settingsFooterBorder.Background = Brush(dark ? "#26364A" : "#FDF9F2");
-                settingsFooterBorder.BorderBrush = Brush(dark ? "#4A5768" : "#E9DFCC");
+                settingsFooterBorder.Background = Brush(dark ? "#1B2742" : "#F8FAFC");
+                settingsFooterBorder.BorderBrush = Brush(dark ? "#334155" : "#EDE4CC");
             }
         }
         private static string DisplayOption(string key, string option)

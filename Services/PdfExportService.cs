@@ -42,6 +42,52 @@ namespace Rashidi.Accountant.Windows.Services
         [ThreadStatic]
         private static List<VectorPdfDocumentWriter.TextFragment> _activeTextFragments;
 
+        /// <summary>
+        /// Uses the machine clock when it is plausible. On PCs with a reset CMOS clock
+        /// (for example 2007-01-01), use the latest valid transaction date in the report
+        /// instead of printing an obviously unrelated issue date on the statement.
+        /// This is a display fallback only; it does not alter transaction dates.
+        /// </summary>
+        public static DateTime ResolveReportDate(DateTime systemDate, IList<string> headers, IList<IList<string>> rows)
+        {
+            if (systemDate.Year >= 2020 && systemDate.Year <= 2099) return systemDate;
+            if (headers == null || rows == null) return systemDate;
+
+            var dateColumn = -1;
+            for (var i = 0; i < headers.Count; i++)
+            {
+                var header = (headers[i] ?? String.Empty).Trim();
+                if (header == "التاريخ" || header.IndexOf("التاريخ", StringComparison.Ordinal) >= 0 ||
+                    header.Equals("date", StringComparison.OrdinalIgnoreCase))
+                { dateColumn = i; break; }
+            }
+            if (dateColumn < 0) return systemDate;
+
+            var formats = new[]
+            {
+                "yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss",
+                "yyyy/MM/dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy",
+                "yyyyMMdd"
+            };
+            DateTime latest = DateTime.MinValue;
+            foreach (var row in rows)
+            {
+                if (row == null || dateColumn >= row.Count) continue;
+                var raw = (row[dateColumn] ?? String.Empty).Trim();
+                if (raw.Length > 10 && raw.Length >= 10) raw = raw.Substring(0, 10);
+                DateTime parsed;
+                if (!DateTime.TryParseExact(raw, formats, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AllowWhiteSpaces, out parsed))
+                {
+                    if (!DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out parsed))
+                        continue;
+                }
+                if (parsed.Year < 2020 || parsed.Year > 2099) continue;
+                if (parsed > latest) latest = parsed;
+            }
+            return latest == DateTime.MinValue ? systemDate : latest;
+        }
+
         public sealed class StatementRow
         {
             public string Number { get; set; }
@@ -174,7 +220,7 @@ namespace Rashidi.Accountant.Windows.Services
             var signatureBottom = summaryY + summaryHeight + (showSignatures ? 57.0 : 0.0);
             var summaryOnExtraPage = signatureBottom > FooterLineY - 8.0;
             var pageCount = dataPageCount + (summaryOnExtraPage ? 1 : 0);
-            var generatedAt = DateTime.Now;
+            var generatedAt = ResolveReportDate(DateTime.Now, safeHeaders, safeRows);
             var safeTitle = String.IsNullOrWhiteSpace(title) ? "التقرير" : title;
             var safeSubtitle = String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle;
             var isAccountStatement = safeTitle.StartsWith("كشف حساب:", StringComparison.Ordinal);

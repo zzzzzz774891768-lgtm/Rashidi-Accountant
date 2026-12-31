@@ -6974,23 +6974,51 @@ namespace Rashidi.Accountant.Windows.Views
         private async Task RestoreBackupCoreAsync()
         {
             if (_session == null) return;
-            if (!RequireSensitiveActionPin("استعادة نسخة احتياطية")) return;
-            var dlg = new OpenFileDialog { Filter = "Rashidi JSON backup (*.json)|*.json|JSON (*.json)|*.json", CheckFileExists = true };
+
+            // لا نطلب إعداد PIN جديداً أثناء الاستعادة؛ نتحقق فقط إذا كان PIN موجوداً ومفعلاً بالفعل.
+            if (PinLockWindow.IsPinEnabled(_local) && !RequireSensitiveActionPin("استعادة نسخة احتياطية")) return;
+
+            var dlg = new OpenFileDialog
+            {
+                Filter = "Rashidi JSON backup (*.json)|*.json|JSON (*.json)|*.json",
+                CheckFileExists = true,
+                Multiselect = false,
+                Title = "اختر ملف النسخة الاحتياطية المراد استعادته"
+            };
             if (dlg.ShowDialog() != true) return;
+
             string summary;
             try
             {
                 var summaryPath = dlg.FileName;
                 summary = await Task.Run(() => BackupFormat.Summarize(summaryPath));
             }
-            catch (Exception ex) { Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذرت قراءة النسخة", ex, "الملف المختار ليس نسخة احتياطية صالحة."); return; }
-            if (MessageBox.Show(summary + "\n\nستُدمج هذه السجلات مع البيانات الحالية. ما ليس في النسخة لا يُحذف، والمحذوفات الحالية لا تُسترجع. يُنصح بأخذ نسخة احتياطية أولاً. هل تريد المتابعة؟", "استعادة نسخة احتياطية", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.Report("تعذرت قراءة النسخة", ex, "الملف المختار ليس نسخة احتياطية صالحة.");
+                return;
+            }
+
+            var firstConfirmation = MessageBox.Show(
+                "التأكيد الأول من اثنين\n\n" + summary +
+                "\n\nستُدمج السجلات الموجودة في النسخة مع بيانات المحل الحالية. السجلات غير الموجودة في النسخة لن تُحذف، والمحذوفات الحالية لن تُسترجع. يوصى بأخذ نسخة احتياطية حديثة قبل المتابعة.\n\nهل تؤكد الانتقال إلى التأكيد النهائي؟",
+                "مراجعة النسخة الاحتياطية — 1/2", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (firstConfirmation != MessageBoxResult.Yes) return;
+
+            var secondConfirmation = MessageBox.Show(
+                "التأكيد النهائي — 2 من 2\n\nسيبدأ الآن دمج بيانات الملف المحدد مع بيانات هذا المحل. تحقق من اسم الملف ومحتوياته، ولا تغلق البرنامج أثناء الاستعادة.\n\nهل توافق نهائياً على تنفيذ الاستعادة؟",
+                "تأكيد نهائي لاستعادة النسخة", MessageBoxButton.YesNo, MessageBoxImage.Stop);
+            if (secondConfirmation != MessageBoxResult.Yes) return;
+
             try
             {
                 var backupPath = dlg.FileName;
                 var restoreSession = _session;
                 var count = await Task.Run(() => _sync.ImportBackup(restoreSession, backupPath));
-                MessageBox.Show(restoreSession.IsLocal ? "تمت استعادة " + count + " سجلاً على هذا الكمبيوتر." : "تم وضع " + count + " سجلاً في قاعدة SQLite وطابور المزامنة. ستُرفع التغييرات بعد التحقق من صلاحية الجهاز والغرفة.", "تم الاستيراد", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(restoreSession.IsLocal
+                    ? "تمت استعادة " + count + " سجلاً على هذا الكمبيوتر."
+                    : "تم وضع " + count + " سجلاً في قاعدة SQLite وطابور المزامنة. ستُرفع التغييرات بعد التحقق من صلاحية الجهاز والغرفة.",
+                    "تم الاستيراد", MessageBoxButton.OK, MessageBoxImage.Information);
                 await TrySyncAsync(false);
                 Navigate("dashboard");
             }

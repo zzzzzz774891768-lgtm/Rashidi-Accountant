@@ -15,33 +15,33 @@
              كل لون هنا مصدر واحد للحقيقة: تغييره يغيّر التطبيق كله.
             ═══════════════════════════════════════════════════════════════════
         -->
-        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFF6D6" />
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFFAF6EC" />
         <SolidColorBrush x:Key="AppSurfaceBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FFFBEB" />
-        <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#FDEDB8" />
-        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#0B1224" />
-        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#15223D" />
-        <SolidColorBrush x:Key="AppAccentBrush" Color="#FBBF24" />
-        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#B45309" />
-        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FEF3C7" />
-        <SolidColorBrush x:Key="AppAccentLineBrush" Color="#FCD34D" />
-        <SolidColorBrush x:Key="AppTextBrush" Color="#1A222C" />
-        <SolidColorBrush x:Key="AppMutedBrush" Color="#6B7885" />
-        <SolidColorBrush x:Key="AppBorderBrush" Color="#F2DFA0" />
-        <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#E5C766" />
-        <SolidColorBrush x:Key="AppGridLineBrush" Color="#F8ECC2" />
-        <SolidColorBrush x:Key="AppFocusBrush" Color="#C08F13" />
-        <SolidColorBrush x:Key="AppSuccessBrush" Color="#0E7A54" />
-        <SolidColorBrush x:Key="AppDangerBrush" Color="#AE2118" />
+        <SolidColorBrush x:Key="AppSurfaceAltBrush" Color="#FFFFF8E1" />
+        <SolidColorBrush x:Key="AppSurfaceSunkenBrush" Color="#FFF1E8D2" />
+        <SolidColorBrush x:Key="AppPrimaryBrush" Color="#FF090F1D" />
+        <SolidColorBrush x:Key="AppPrimaryHoverBrush" Color="#FF1B2742" />
+        <SolidColorBrush x:Key="AppAccentBrush" Color="#FFF5B800" />
+        <SolidColorBrush x:Key="AppAccentDeepBrush" Color="#FFD99A00" />
+        <SolidColorBrush x:Key="AppAccentSoftBrush" Color="#FFFFF3C4" />
+        <SolidColorBrush x:Key="AppAccentLineBrush" Color="#FFEEC643" />
+        <SolidColorBrush x:Key="AppTextBrush" Color="#FF090F1D" />
+        <SolidColorBrush x:Key="AppMutedBrush" Color="#FF64748B" />
+        <SolidColorBrush x:Key="AppBorderBrush" Color="#FFEDE4CC" />
+        <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#FFD6C79E" />
+        <SolidColorBrush x:Key="AppGridLineBrush" Color="#FFEDE4CC" />
+        <SolidColorBrush x:Key="AppFocusBrush" Color="#FFD99A00" />
+        <SolidColorBrush x:Key="AppSuccessBrush" Color="#FF059669" />
+        <SolidColorBrush x:Key="AppDangerBrush" Color="#FFE11D48" />
 
         <!-- Compatibility aliases used by existing screens and code. -->
-        <SolidColorBrush x:Key="NavyBrush" Color="#0B1224" />
-        <SolidColorBrush x:Key="AmberBrush" Color="#FBBF24" />
-        <SolidColorBrush x:Key="GreenBrush" Color="#0E7A54" />
-        <SolidColorBrush x:Key="RedBrush" Color="#AE2118" />
-        <SolidColorBrush x:Key="PageBrush" Color="#F7F3EA" />
-        <SolidColorBrush x:Key="TextBrush" Color="#1A222C" />
-        <SolidColorBrush x:Key="BorderBrushSoft" Color="#E6DCC8" />
+        <SolidColorBrush x:Key="NavyBrush" Color="#FF090F1D" />
+        <SolidColorBrush x:Key="AmberBrush" Color="#FFF5B800" />
+        <SolidColorBrush x:Key="GreenBrush" Color="#FF059669" />
+        <SolidColorBrush x:Key="RedBrush" Color="#FFE11D48" />
+        <SolidColorBrush x:Key="PageBrush" Color="#FFFAF6EC" />
+        <SolidColorBrush x:Key="TextBrush" Color="#FF090F1D" />
+        <SolidColorBrush x:Key="BorderBrushSoft" Color="#FFEDE4CC" />
 
         <Style x:Key="AppWindowStyle" TargetType="Window">
             <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
@@ -95,7 +95,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="9" SnapsToDevicePixels="True">
+                                CornerRadius="12" SnapsToDevicePixels="True">
                             <ContentPresenter Margin="{TemplateBinding Padding}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"

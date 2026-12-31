@@ -55,7 +55,7 @@ for key in [
 for tag in ['Window', 'UserControl', 'TextBlock', 'Button', 'TextBox', 'ComboBox', 'PasswordBox', 'DatePicker', 'CheckBox', 'RadioButton', 'DataGrid', 'DataGridCell', 'DataGridColumnHeader', 'DataGridRow', 'ListView', 'ListViewItem', 'ScrollViewer']:
     found = any(local_name(e) == 'Style' and e.attrib.get('TargetType', '').endswith(tag) for e in app_root.iter()) if app_root is not None else False
     check('Global implicit style is defined for ' + tag, found)
-check('Buttons share one reusable rounded interaction template', 'x:Key="AppButtonStyle"' in app_text and 'CornerRadius="9"' in app_text and 'IsMouseOver' in app_text and 'IsPressed' in app_text)
+check('Buttons share one reusable rounded Android-style interaction template', 'x:Key="AppButtonStyle"' in app_text and 'CornerRadius="12"' in app_text and 'IsMouseOver' in app_text and 'IsPressed' in app_text)
 textblock_style = next((e for e in app_root.iter() if local_name(e) == 'Style' and e.attrib.get(X_NS + 'Key') == 'AppTextBlockStyle'), None) if app_root is not None else None
 textblock_forces_foreground = any(local_name(e) == 'Setter' and e.attrib.get('Property') == 'Foreground' for e in textblock_style.iter()) if textblock_style is not None else True
 check('TextBlock foreground inherits from its parent to preserve contrast inside colored controls', textblock_style is not None and not textblock_forces_foreground)

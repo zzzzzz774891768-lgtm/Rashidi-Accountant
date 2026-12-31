@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -77,10 +77,17 @@ namespace Rashidi.Accountant.Windows.Views
             Grid.SetRow(actions, 1);
             root.Children.Add(actions);
 
+            // Scroll mode renders the A4 document at a readable native size and allows
+            // continuous vertical reading. Keep FlowDocumentReader so Find and the
+            // existing print/zoom toolbar remain available to the user.
             var viewer = new FlowDocumentReader
             {
                 Document = _document,
-                ViewingMode = FlowDocumentReaderViewingMode.Page,
+                ViewingMode = FlowDocumentReaderViewingMode.Scroll,
+                Zoom = 110,
+                MinZoom = 70,
+                MaxZoom = 200,
+                ZoomIncrement = 10,
                 IsFindEnabled = true,
                 IsPrintEnabled = false,
                 IsPageViewEnabled = true,
@@ -159,7 +166,7 @@ namespace Rashidi.Accountant.Windows.Views
                 : ((summary ?? String.Empty).Trim() + (String.IsNullOrWhiteSpace(summary) ? String.Empty : "    •    ") + "ملاحظة: " + footerNote);
             if (String.IsNullOrWhiteSpace(finalSummary)) finalSummary = "اكتمل عرض جميع السجلات.";
             var showSignatures = ReadStoreBool(storeSettings, "showPdfSignatures", true);
-            var generatedAt = DateTime.Now;
+            var generatedAt = Rashidi.Accountant.Windows.Services.PdfExportService.ResolveReportDate(DateTime.Now, safeHeaders, safeRows);
 
             // Match Android's 24-row A4 chunks and decide before rendering whether the
             // summary/signature block needs a dedicated final page.
