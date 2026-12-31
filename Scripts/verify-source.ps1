@@ -69,14 +69,18 @@ foreach ($relative in $xmlFiles) {
     if ($relative -notlike '*.iss') { try { [xml](Get-Content -Raw $path) | Out-Null } catch { throw "Invalid XML in $relative : $_" } }
 }
 
-# Verify public Firebase project coordinates without embedding a client API key in source.
+# Verify the Firebase client configuration is the same project as the Android reference.
 $firebasePath = Join-Path $root 'Configuration/firebase.json'
+$googlePath = Join-Path $root 'Configuration/source-google-services.json'
 try { $firebase = Get-Content -Raw $firebasePath | ConvertFrom-Json } catch { throw "Invalid Firebase JSON: $_" }
+try { $google = Get-Content -Raw $googlePath | ConvertFrom-Json } catch { throw "Invalid bundled Google Services JSON: $_" }
 if ([string]::IsNullOrWhiteSpace($firebase.databaseUrl) -or $firebase.projectId -ne 'accountant-al-rashidi') { throw 'Firebase project coordinates do not match the inspected Android project.' }
-if ($firebase.PSObject.Properties.Name -contains 'apiKey') { throw 'Firebase API key must not be committed in Configuration/firebase.json.' }
-if ((Get-Content -Raw (Join-Path $root 'Rashidi.Accountant.Windows.csproj')) -match 'source-google-services') { throw 'Unused Android google-services reference must not be included in the Windows source package.' }
+if ($google.project_info.project_id -ne $firebase.projectId -or $google.project_info.firebase_url.TrimEnd('/') -ne $firebase.databaseUrl.TrimEnd('/')) { throw 'Bundled Google Services project coordinates do not match firebase.json.' }
+if ([string]::IsNullOrWhiteSpace($google.client[0].api_key[0].current_key)) { throw 'Bundled Google Services file has no Firebase client key.' }
+$projectText = Get-Content -Raw (Join-Path $root 'Rashidi.Accountant.Windows.csproj')
+if ($projectText -notmatch 'Configuration\\source-google-services\.json' -or $projectText -notmatch 'CopyToOutputDirectory>PreserveNewest') { throw 'Firebase Google Services client config must be copied beside the executable.' }
 $firebaseConfig = Get-Content (Join-Path $root 'Infrastructure/FirebaseConfig.cs') -Raw
-if ($firebaseConfig -notmatch 'RASHIDI_FIREBASE_API_KEY' -or $firebaseConfig -notmatch 'firebase\.local\.json') { throw 'Firebase key must come from deployment environment or a per-machine local override.' }
+if ($firebaseConfig -notmatch 'RASHIDI_FIREBASE_API_KEY' -or $firebaseConfig -notmatch 'firebase\.local\.json' -or $firebaseConfig -notmatch 'source-google-services\.json') { throw 'Firebase runtime key resolution must support bundled, environment and local sources.' }
 
 $paths = Get-Content (Join-Path $root 'Infrastructure/FirebasePaths.cs') -Raw
 foreach ($name in @('rashidi_cloud_','rashidi_user_directory','invitation_codes','rashidi_deleted_rooms_guard','deleted_items','kicked_devices','accounts','products','warehouses','invoices','transactions','stockMovements','stockAdjustments','dailyJournalEntries','dailyRepaymentSchedules','dailyClosings','serviceOrders','printingCopyRecordsV31','quotations','auditLogs','users','devices')) {

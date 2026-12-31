@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static regression verification for Phase 25 parity, security, concurrency & performance fixes."""
 import os, sys
 
@@ -48,7 +48,7 @@ sa_win = read("Views/StockAdjustmentWindow.xaml.cs")
 # Config / CI / Security
 check("FirebaseConfig wraps JSON parse error cleanly", "ex is JsonException" in fb_cfg and "InvalidOperationException" in fb_cfg)
 check("csproj conditionally copies firebase.local.json", "Configuration\\firebase.local.json" in csproj and "Exists(" in csproj)
-check("CI stages Firebase API key & verifies SHA-256", "RASHIDI_FIREBASE_API_KEY" in wf and "Assert-Sha256" in wf and "LIBIMOBILEDEVICE_WINDOWS_TAG" in wf)
+check("CI validates bundled Firebase project key and project/database parity", "Validate bundled Firebase client configuration" in wf and "current_key" in wf and "Firebase projectId mismatch" in wf and "Firebase database URL mismatch" in wf)
 check("AiProviderService safely extracts string/object/raw error", "ExtractErrorMessage(" in ai)
 check("ErrorReporter.Sanitize redacts secrets and is used in App.xaml.cs", "public static string Sanitize(" in err and "ErrorReporter.Sanitize(" in app)
 

@@ -181,13 +181,24 @@ if firebase.get("projectId") != "accountant-al-rashidi":
     fail("Firebase Project ID does not match the inspected Android project")
 if firebase.get("databaseUrl", "").rstrip("/") != "https://accountant-al-rashidi-default-rtdb.firebaseio.com":
     fail("Firebase databaseUrl does not match the inspected Android project")
-if "apiKey" in firebase:
-    fail("Firebase API key must not be embedded in the Windows source config")
-if "source-google-services" in (ROOT / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig"):
-    fail("unused Android google-services reference must not be shipped in Windows source")
+google_services_path = ROOT / "Configuration/source-google-services.json"
+try:
+    google_services = json.loads(google_services_path.read_text(encoding="utf-8-sig"))
+    google_project = google_services.get("project_info", {}).get("project_id")
+    google_database = google_services.get("project_info", {}).get("firebase_url", "").rstrip("/")
+    google_key = google_services.get("client", [])[0].get("api_key", [])[0].get("current_key")
+except Exception as exc:
+    fail(f"invalid bundled Google Services config: {exc}")
+if google_project != firebase.get("projectId") or google_database != firebase.get("databaseUrl", "").rstrip("/"):
+    fail("bundled Google Services config does not match the Windows Firebase project")
+if not google_key:
+    fail("bundled Google Services config has no Firebase client API key")
+csproj_text = (ROOT / "Rashidi.Accountant.Windows.csproj").read_text(encoding="utf-8-sig")
+if 'Configuration\\source-google-services.json' not in csproj_text or 'CopyToOutputDirectory>PreserveNewest' not in csproj_text:
+    fail("Firebase Google Services client config is not copied to the runtime output")
 firebase_config_cs = (ROOT / "Infrastructure/FirebaseConfig.cs").read_text(encoding="utf-8-sig")
-if "RASHIDI_FIREBASE_API_KEY" not in firebase_config_cs or "firebase.local.json" not in firebase_config_cs:
-    fail("Firebase API key must be injected through deployment configuration")
+if "RASHIDI_FIREBASE_API_KEY" not in firebase_config_cs or "source-google-services.json" not in firebase_config_cs or "projectId" not in firebase_config_cs:
+    fail("Firebase runtime config does not resolve and verify its bundled client key")
 
 paths = (ROOT / "Infrastructure/FirebasePaths.cs").read_text(encoding="utf-8-sig")
 for token in [

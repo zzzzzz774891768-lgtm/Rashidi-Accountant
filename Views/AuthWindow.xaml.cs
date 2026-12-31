@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,7 +27,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (InvalidOperationException ex)
             {
-                SetStatusMessage("إعداد Firebase غير مكتمل. اضبط متغير البيئة RASHIDI_FIREBASE_API_KEY أو أنشئ الملف Configuration/firebase.local.json ثم أعد تشغيل البرنامج. يمكنك الآن استخدام زر \"وضع التجربة المحلي\".");
+                SetStatusMessage("تعذر تحميل إعداد Firebase. تأكد من وجود الملفين Configuration/firebase.json و Configuration/source-google-services.json بجانب البرنامج، أو استخدم إعداد RASHIDI_FIREBASE_API_KEY. يمكنك استخدام وضع التجربة المحلي عند عدم توفر الإنترنت.");
                 Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("إعداد Firebase", ex, txtError.Text);
                 btnSubmit.IsEnabled = false;
                 btnForgot.IsEnabled = false;
@@ -36,7 +36,7 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (System.IO.FileNotFoundException ex)
             {
-                SetStatusMessage("ملف إعداد Firebase غير موجود. تأكد من وجود Configuration/firebase.json أو اضبط RASHIDI_FIREBASE_API_KEY وملف Configuration/firebase.local.json ثم أعد تشغيل البرنامج. يمكنك الآن استخدام زر \"وضع التجربة المحلي\".");
+                SetStatusMessage("ملفات إعداد Firebase غير مكتملة. أعد تثبيت نسخة البرنامج الكاملة التي تحتوي مجلد Configuration، أو استخدم إعداد الجهاز المحلي. يمكنك استخدام وضع التجربة المحلي عند عدم توفر الاتصال.");
                 Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("إعداد Firebase", ex, txtError.Text);
                 btnSubmit.IsEnabled = false;
                 btnForgot.IsEnabled = false;

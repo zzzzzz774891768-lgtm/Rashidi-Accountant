@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -42,7 +42,6 @@ namespace Rashidi.Accountant.Windows
             }
             _ownsInstanceMutex = true;
             ConfigureDisplay();
-            WarnIfDeviceDateIsWrong();
             // Windows 7 SP1 may not negotiate TLS 1.2 by default. Preserve newer system defaults (e.g. TLS 1.3).
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             ServicePointManager.Expect100Continue = false;
@@ -118,14 +117,6 @@ namespace Rashidi.Accountant.Windows
             }), DispatcherPriority.Background);
         }
 
-        private static void WarnIfDeviceDateIsWrong()
-        {
-            // لا يمكن أن يكون تاريخ الجهاز أقدم من تاريخ هذا الإصدار.
-            if (DateTime.Today >= new DateTime(2026, 12, 1)) return;
-            MessageBox.Show("تاريخ الجهاز غير صحيح: " + DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) +
-                "\n\nصحّح التاريخ من ساعة ويندوز قبل تسجيل أي فاتورة، وإلا حُفظت بتاريخ خاطئ.",
-                "تنبيه التاريخ", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
 
         /// <summary>رموز المستوى الإضافي (الإيموجي) لا يعرضها ويندوز 7؛ تُستبدل عند العرض فقط دون تغيير البيانات.</summary>
         internal static string SafeGlyph(string glyph)
