@@ -1510,7 +1510,7 @@ namespace Rashidi.Accountant.Windows.Views
                 case "invoices": _collection = "invoices"; _sectionTitle("الفواتير", "البيع والجملة والشراء والمرتجعات والعروض"); break;
                 case "accounts": _collection = "accounts"; _sectionTitle("الحسابات المالية", "الفئات المالية والأرصدة من القيود"); break;
                 case "products": _collection = "products"; _productsArchivedMode = false; _sectionTitle("المنتجات والمخزون", "الأصناف والفئات والمخازن والباركود والكميات والأسعار"); break;
-                case "stockAdjustment": _collection = "products"; _sectionTitle("التسوية الجردية", "التسويات المخزنية السابقة والجديدة"); break;
+                case "stockAdjustment": _collection = "stockAdjustments"; _sectionTitle("التسوية الجردية", "التسويات المخزنية السابقة والجديدة"); break;
                 case "transactions": _collection = "transactions"; _sectionTitle("القيود المحاسبية", "القيود المزدوجة اليدوية والسندات القابلة للتحرير"); break;
                 case "dailyTransactions": _collection = "transactions"; _sectionTitle("المعاملات اليومية", "سجل موحّد للعمليات المالية الفعلية خلال الفترة المحددة"); break;
                 case "dailyJournalEntries": _collection = "dailyJournalEntries"; _sectionTitle("دفتر اليومية", "تذكيرات والتزامات يومية مستقلة عن القيود المالية"); break;
@@ -4126,6 +4126,20 @@ namespace Rashidi.Accountant.Windows.Views
                 if (request.Collection == "invoices" && request.InvoiceStatusFilter == "unpaid" && MoneyMath.D(o, "remainingAmount") <= 0.005d) continue;
                 if (request.Collection == "invoices" && request.InvoiceStatusFilter == "paid" && MoneyMath.D(o, "remainingAmount") > 0.005d) continue;
                 var row = new CloudRow { Id = kv.Key, Reference = First(o, "number", "invoiceNumber", "docRef", "code"), Name = First(o, "partyName", "customerName", "supplierName", "name", "title", "description", "custName", "storeName", "email"), Date = First(o, "date", "createdAt"), Type = First(o, "kind", "type", "category", "roleLabel"), Quantity = First(o, "currentQty", "qty", "quantity", "paperCount"), Total = First(o, "total", "amount", "price", "salePrice"), Status = First(o, "status", "active", "conditionStatus"), Barcode = First(o, "barcode", "barCode"), Phone = First(o, "phone", "whatsapp", "custPhone"), RawJson = kv.Value };
+                if (request.Collection == "stockAdjustments")
+                {
+                    var diffQty = MoneyMath.D(o, "diffQty");
+                    var impactVal = MoneyMath.D(o, "totalImpact");
+                    var reasonText = First(o, "reason", "notes");
+                    var kindText = diffQty > 0.000001d ? "زيادة جرد" : diffQty < -0.000001d ? "تالف / عجز" : "تسوية";
+                    row.Name = First(o, "productName", "name", "productId");
+                    row.Reference = First(o, "warehouseName", "warehouseId");
+                    row.Date = First(o, "date", "createdAt");
+                    row.Type = String.IsNullOrWhiteSpace(reasonText) ? kindText : (kindText + " • " + reasonText);
+                    row.Quantity = (diffQty > 0 ? "+" : "") + diffQty.ToString("0.###", CultureInfo.InvariantCulture);
+                    row.Total = F(impactVal);
+                    row.Status = diffQty > 0.000001d ? "زيادة" : "خصم";
+                }
                 if (request.Collection == "devices")
                 {
                     var deviceId = (string)o["deviceId"] ?? (string)o["id"] ?? kv.Key;

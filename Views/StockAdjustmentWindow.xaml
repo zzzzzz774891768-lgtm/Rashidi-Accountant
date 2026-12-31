@@ -1,8 +1,8 @@
 <Window x:Class="Rashidi.Accountant.Windows.Views.StockAdjustmentWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="الجرد والتسوية المخزنية الجماعية"
-        Width="980" Height="690" MinWidth="820" MinHeight="580"
+        Title="الجرد والتسوية المخزنية"
+        Width="1040" Height="730" MinWidth="860" MinHeight="600"
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft"
         Background="{StaticResource AppBackgroundBrush}" FontFamily="Segoe UI"
         ResizeMode="CanResize">
@@ -25,60 +25,90 @@
         </Style>
     </Window.Resources>
 
-    <Grid Margin="20">
+    <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer Grid.Row="0" MaxHeight="245" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled" CanContentScroll="False" Margin="0,0,0,10">
-            <StackPanel>
-                <StackPanel Margin="0,0,0,12">
-                    <TextBlock Text="سند جرد وتسوية عدة أصناف" FontSize="23" FontWeight="Bold" Foreground="#1C2430" />
-                    <TextBlock Text="أضف الأصناف في دفعة واحدة؛ تُحفظ حركات كل صنف مع قيد محاسبي إجمالي واحد." Foreground="#6B7885" Margin="0,5,0,0" />
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <DockPanel Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="الجرد والتسوية المخزنية" FontSize="22" FontWeight="Bold" Foreground="#1C2430" />
+                    <TextBlock x:Name="txtHeaderSubtitle" Text="اختر بين إضافة أصناف محددة (عجز/زيادة) أو التسوية الكاملة لجميع أصناف المخزن." Foreground="#6B7885" Margin="0,3,0,0" />
                 </StackPanel>
+                <Border DockPanel.Dock="Left" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="8,5" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="rbModeSingle" Content="إضافة صنف (عجز أو زيادة)" IsChecked="True"
+                                     VerticalAlignment="Center" Margin="6,0,12,0" FontWeight="SemiBold" Checked="EntryMode_Changed" />
+                        <RadioButton x:Name="rbModeFull" Content="تسوية كاملة (كل الأصناف)"
+                                     VerticalAlignment="Center" Margin="4,0,6,0" FontWeight="Bold" Foreground="#7A5A05" Checked="EntryMode_Changed" />
+                    </StackPanel>
+                </Border>
+            </DockPanel>
 
-                <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
-                        BorderThickness="1" CornerRadius="12" Padding="12">
+            <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="11">
+                <StackPanel>
+                    <!-- Warehouse row shared by both modes -->
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.25*" />
-                            <ColumnDefinition Width="1.6*" />
-                            <ColumnDefinition Width="1.1*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Text="المخزن" VerticalAlignment="Center" FontWeight="SemiBold" />
-                        <ComboBox x:Name="cmbWarehouse" Grid.Column="1" Height="34" Margin="8,0,14,0"
+                        <TextBlock Text="المخزن:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                        <ComboBox x:Name="cmbWarehouse" Grid.Column="1" Height="34" Margin="0,0,14,0"
                                   DisplayMemberPath="Display" SelectedValuePath="Id" IsEnabled="False" />
-                        <StackPanel Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+
+                        <!-- Single-mode direction radios -->
+                        <StackPanel x:Name="panelSingleDirection" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <RadioButton x:Name="rbDeficit" Content="تالف / عجز — خصم" IsChecked="True"
-                                         VerticalAlignment="Center" Margin="4,0,14,0" Checked="Mode_Changed" />
+                                         VerticalAlignment="Center" Margin="4,0,16,0" Checked="Mode_Changed" />
                             <RadioButton x:Name="rbSurplus" Content="زيادة — إضافة" VerticalAlignment="Center"
                                          Margin="4,0,4,0" Checked="Mode_Changed" />
                         </StackPanel>
 
-                        <TextBlock Grid.Row="1" Text="ابحث عن صنف" VerticalAlignment="Center" Margin="0,12,0,0" />
-                        <TextBox x:Name="txtProductSearch" Grid.Row="1" Grid.Column="1" Height="34" Margin="8,12,14,0"
+                        <!-- Full-mode filter & sort controls -->
+                        <StackPanel x:Name="panelFullControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="تصفية:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold" />
+                            <TextBox x:Name="txtFullFilter" Width="210" Height="34" Margin="0,0,12,0"
+                                     VerticalContentAlignment="Center" TextChanged="FullFilter_TextChanged"
+                                     ToolTip="ابحث باسم الصنف أو الفئة أو الباركود" />
+                            <TextBlock Text="ترتيب:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold" />
+                            <ComboBox x:Name="cmbFullSort" Width="135" Height="34" SelectedIndex="0" SelectionChanged="FullSort_SelectionChanged">
+                                <ComboBoxItem Content="بالاسم" Tag="name" />
+                                <ComboBoxItem Content="بالفئة" Tag="category" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Single-mode product picker row -->
+                    <Grid x:Name="panelSinglePicker" Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="1.4*" />
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="ابحث عن صنف:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="txtProductSearch" Grid.Column="1" Height="34" Margin="0,0,10,0"
                                  VerticalContentAlignment="Center" IsEnabled="False" TextChanged="ProductSearch_TextChanged"
                                  ToolTip="اكتب اسم الصنف أو الكود أو الباركود" />
-                        <ComboBox x:Name="cmbProduct" Grid.Row="1" Grid.Column="2" Height="34" Margin="4,12,4,0"
+                        <ComboBox x:Name="cmbProduct" Grid.Column="2" Height="34" Margin="0,0,8,0"
                                   DisplayMemberPath="Display" SelectedValuePath="Id" IsEnabled="False" />
-                        <Button x:Name="btnAddProduct" Grid.Row="1" Grid.Column="3" Content="＋ إضافة الصنف"
-                                Margin="8,12,0,0" IsEnabled="False" Click="AddProduct_Click"
+                        <Button x:Name="btnAddProduct" Grid.Column="3" Content="＋ إضافة الصنف"
+                                IsEnabled="False" Click="AddProduct_Click"
                                 Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" />
                     </Grid>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
-        <Grid Grid.Row="1">
+        <!-- SINGLE MODE BODY -->
+        <Grid x:Name="panelSingleBody" Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -88,7 +118,7 @@
                 <TextBlock x:Name="txtQuantityMode" Text="الكمية المراد خصمها من كل صنف" FontWeight="Bold" Foreground="#1C2430" />
                 <TextBlock x:Name="txtTotalCount" DockPanel.Dock="Left" Text="عدد الأصناف: 0" Foreground="#6B7885" />
             </DockPanel>
-            <DataGrid x:Name="gridDraft" Grid.Row="1" Height="320" MaxHeight="420" IsReadOnly="False" SelectionUnit="CellOrRowHeader"
+            <DataGrid x:Name="gridDraft" Grid.Row="1" IsReadOnly="False" SelectionUnit="CellOrRowHeader"
                       CanUserSortColumns="False" CanUserReorderColumns="False" Margin="0,0,0,8">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="الصنف" Binding="{Binding ProductName}" IsReadOnly="True" Width="2*" />
@@ -111,6 +141,34 @@
             </DataGrid>
             <Border Grid.Row="2" Background="#FEF3C7" CornerRadius="8" Padding="9">
                 <TextBlock Text="لا يُسمح بتكرار الصنف في أكثر من سطر؛ إعادة إضافته تزيد كميته في السطر نفسه. عند العجز، يتحقق النظام من كفاية الرصيد قبل حفظ الدفعة كاملة." Foreground="#78350F" TextWrapping="Wrap" />
+            </Border>
+        </Grid>
+
+        <!-- FULL AUDIT MODE BODY (Android Parity) -->
+        <Grid x:Name="panelFullBody" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="2,0,2,7">
+                <TextBlock Text="اكتب العدد الفعلي الموجود في المحل أمام الأصناف التي تغيّرت فقط؛ البقية تبقى كما هي." FontWeight="Bold" Foreground="#1C2430" />
+                <TextBlock x:Name="txtFullSummaryCounts" DockPanel.Dock="Left" Text="الأصناف المعروضة: 0" Foreground="#6B7885" />
+            </DockPanel>
+            <DataGrid x:Name="gridFull" Grid.Row="1" IsReadOnly="False" SelectionUnit="CellOrRowHeader"
+                      CanUserSortColumns="False" CanUserReorderColumns="False" Margin="0,0,0,8">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="الصنف" Binding="{Binding ProductName}" IsReadOnly="True" Width="2.1*" />
+                    <DataGridTextColumn Header="الفئة" Binding="{Binding Category}" IsReadOnly="True" Width="1.1*" />
+                    <DataGridTextColumn Header="الرصيد الدفتري" Binding="{Binding BookQuantityDisplay}" IsReadOnly="True" Width="0.95*" />
+                    <DataGridTextColumn Header="العدد الفعلي"
+                                        Binding="{Binding ActualQuantityInput, UpdateSourceTrigger=PropertyChanged}" Width="1.05*" />
+                    <DataGridTextColumn Header="الفرق (+/-)" Binding="{Binding DiffDisplay}" IsReadOnly="True" Width="0.95*" />
+                    <DataGridTextColumn Header="الأثر المالي" Binding="{Binding ImpactDisplay}" IsReadOnly="True" Width="1.15*" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <Border Grid.Row="2" Background="#FEF3C7" CornerRadius="8" Padding="9">
+                <TextBlock Text="في وضع التسوية الكاملة، اترك خانة «العدد الفعلي» فارغة لأي صنف لم يتغير. عند الحفظ، تُرحّل أصناف الزيادة كدفعة زيادة وأصناف العجز كدفعة عجز تلقائياً مع قيد محاسبي لكل منهما." Foreground="#78350F" TextWrapping="Wrap" />
             </Border>
         </Grid>
 

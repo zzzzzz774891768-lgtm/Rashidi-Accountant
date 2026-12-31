@@ -303,6 +303,7 @@
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="مركز الإشعارات" Tag="notifications" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المساعد الذكي" Tag="aiAssistant" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="محادثات الفريق" Tag="teamChat" Click="Navigate_Click" ToolTip="محادثات الفريق السحابية المتوافقة مع أندرويد" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="التسوية الجردية" Tag="stockAdjustment" Click="Navigate_Click" ToolTip="سجل التسويات الجردية السابقة وسند جرد وتسوية عدة أصناف" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="مدير الأرشيف" Tag="archiveManager" Click="Navigate_Click" ToolTip="إدارة واستعادة السجلات المؤرشفة بأمان" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المزامنة" Tag="syncNow" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإعدادات" Tag="settings" Click="Navigate_Click" />
