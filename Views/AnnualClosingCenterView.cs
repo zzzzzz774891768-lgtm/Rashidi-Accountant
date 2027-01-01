@@ -606,8 +606,8 @@ namespace Rashidi.Accountant.Windows.Views
             ledgerGrid.Columns.Add(TextColumn("م", "Number", 45));
             ledgerGrid.Columns.Add(TextColumn("التاريخ", "Date", 125));
             ledgerGrid.Columns.Add(TextColumn("البيان", "Description", new DataGridLength(2, DataGridLengthUnitType.Star)));
-            ledgerGrid.Columns.Add(TextColumn("مدين / عليه", "Alayh", 110));
-            ledgerGrid.Columns.Add(TextColumn("دائن / له", "Lahu", 110));
+            ledgerGrid.Columns.Add(TextColumn("عليه", "Alayh", 110));
+            ledgerGrid.Columns.Add(TextColumn("له", "Lahu", 110));
             ledgerGrid.Columns.Add(TextColumn("الرصيد الجاري", "Balance", 125));
             ledgerGrid.Columns.Add(TextColumn("الحالة", "Status", 95));
             tabs.Items.Add(new TabItem { Header = "الكل", Content = allGrid });
