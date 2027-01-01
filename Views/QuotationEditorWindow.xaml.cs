@@ -153,8 +153,8 @@ namespace Rashidi.Accountant.Windows.Views
             var result = new System.Text.StringBuilder(text.Length);
             foreach (var ch in text)
             {
-                if (ch >= '\u0660' && ch <= '\u0669') result.Append((char)('0' + ch - '\u0660));
-                else if (ch >= '\u06F0' && ch <= '\u06F9') result.Append((char)('0' + ch - '\u06F0));
+                if (ch >= '\u0660' && ch <= '\u0669') result.Append((char)('0' + ch - '\u0660'));
+                else if (ch >= '\u06F0' && ch <= '\u06F9') result.Append((char)('0' + ch - '\u06F0'));
                 else if (ch == '\u0640' || ch == '\u200B' || ch == '\u200C' || ch == '\u200D' || ch == '\u2060' || ch == '\uFEFF') continue;
                 else result.Append(Char.ToLowerInvariant(ch));
             }
