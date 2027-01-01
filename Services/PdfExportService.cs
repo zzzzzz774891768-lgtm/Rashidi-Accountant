@@ -25,8 +25,8 @@ namespace Rashidi.Accountant.Windows.Services
         // Proportions are scaled from Android's 1190 x 1684 A4 canvas (0.667 DIP per px).
         private const double Margin = 26.67;
         private const double HeaderTop = 24.0;
-        private const double HeaderCardHeight = 129.33;
-        private const double TableTop = 165.33;
+        private const double HeaderCardHeight = 137.33;
+        private const double TableTop = 173.33;
         private const double TableHeaderHeight = 30.67;
         private const double FooterLineY = 1080.0;
         private const double FooterY = 1084.0;
@@ -332,29 +332,29 @@ namespace Rashidi.Accountant.Windows.Services
                 headerRect.Right - (centerX + logoLane / 2.0 + 6) - 8, headerRect.Height - 18);
 
             DrawText(dc, String.IsNullOrWhiteSpace(title) ? "التقرير" : title,
-                new Rect(leftRect.X, leftRect.Y, leftRect.Width, 23), 14.7, true,
+                new Rect(leftRect.X, leftRect.Y, leftRect.Width, 25), 16.0, true,
                 Colors.Black, TextAlignment.Center, 1);
             DrawText(dc, String.IsNullOrWhiteSpace(subtitle) ? "كل الفترات" : subtitle,
-                new Rect(leftRect.X, leftRect.Y + 26, leftRect.Width, 25), 11.7, true,
+                new Rect(leftRect.X, leftRect.Y + 28, leftRect.Width, 25), 13.0, true,
                 Colors.Black, TextAlignment.Center, 2);
             DrawText(dc, (isAccountStatement ? "التاريخ: " : "تاريخ الإصدار: ") + generatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                new Rect(leftRect.X, leftRect.Bottom - 36, leftRect.Width, 15), 11.7, true,
+                new Rect(leftRect.X, leftRect.Bottom - 38, leftRect.Width, 17), 12.5, true,
                 Colors.Black, TextAlignment.Center, 1);
             DrawText(dc, "عدد البنود: " + totalRows.ToString("N0", CultureInfo.InvariantCulture),
-                new Rect(leftRect.X, leftRect.Bottom - 18, leftRect.Width, 15), 11.7, true,
+                new Rect(leftRect.X, leftRect.Bottom - 18, leftRect.Width, 17), 12.5, true,
                 Colors.Black, TextAlignment.Center, 1);
 
             var name = String.IsNullOrWhiteSpace(storeName) ? "مكتبة واتصالات الراشدي" : storeName;
-            DrawText(dc, name, new Rect(rightRect.X, rightRect.Y, rightRect.Width, 23), 14.7, true,
+            DrawText(dc, name, new Rect(rightRect.X, rightRect.Y, rightRect.Width, 25), 16.0, true,
                 Colors.Black, TextAlignment.Right, 1);
             DrawText(dc, "العنوان: " + (String.IsNullOrWhiteSpace(storeAddress) ? "—" : storeAddress),
-                new Rect(rightRect.X, rightRect.Y + 28, rightRect.Width, 22), 11.7, true,
+                new Rect(rightRect.X, rightRect.Y + 29, rightRect.Width, 32), 12.8, true,
                 Colors.Black, TextAlignment.Right, 2);
             DrawText(dc, "الهاتف: " + (String.IsNullOrWhiteSpace(storePhone) ? "—" : storePhone),
-                new Rect(rightRect.X, rightRect.Y + 54, rightRect.Width, 18), 11.7, true,
+                new Rect(rightRect.X, rightRect.Y + 65, rightRect.Width, 20), 12.8, true,
                 Colors.Black, TextAlignment.Right, 1);
             DrawText(dc, "صفحة " + pageNumber.ToString(CultureInfo.InvariantCulture) + " من " + pageCount.ToString(CultureInfo.InvariantCulture),
-                new Rect(rightRect.X, rightRect.Bottom - 18, rightRect.Width, 15), 11.7, true,
+                new Rect(rightRect.X, rightRect.Bottom - 18, rightRect.Width, 17), 12.5, true,
                 Colors.Black, TextAlignment.Right, 1);
 
             if (logo != null)
@@ -610,12 +610,12 @@ namespace Rashidi.Accountant.Windows.Services
 
         private static double HeaderFontSize(int count)
         {
-            return count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5;
+            return count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5;
         }
 
         private static double BodyFontSize(int count)
         {
-            return count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0;
+            return count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0;
         }
 
         private static void DrawCellText(DrawingContext dc, string value, Rect bounds, double size,

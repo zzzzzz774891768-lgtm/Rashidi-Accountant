@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -207,7 +207,27 @@ namespace Rashidi.Accountant.Windows.Domain
             var activityDates = activeTransactions.Select(x => NormalizeDate(S(x, "date"))).Concat(activeInvoices.Select(x => NormalizeDate(S(x, "date")))).Where(x => x.Length > 0).Distinct().ToList();
             var closedDays = Active(dailyClosings).Where(x => IsUnclosed(x) && InRange(S(x, "date"), dateFrom, dateTo)).Select(x => NormalizeDate(S(x, "date"))).ToList();
             var missingDays = activityDates.Except(closedDays).Count();
-            result.Warning = missingDays > 0 ? "يوجد نشاط في " + missingDays + " يوم/أيام دون إغلاق يومي مسجل؛ راجعها قبل الاعتماد." : "تم احتساب القيود والمرتجعات وفصل فاتورة الخدمات المجمعة مرة واحدة.";
+
+            // Android parity: show earlier unclosed fiscal years and negative inventory before
+            // confirmation. These are warnings, not silent edits or automatic blocking rules.
+            var closedBoundary = NormalizeDateStrict(S(store, "closedUpToDate"));
+            var priorUnclosedYears = Active(invoices).Where(IsUnclosed)
+                .Concat(Active(transactions).Where(x => IsUnclosed(x) && S(x, "type") != "opening" && S(x, "type") != "opening_balance"))
+                .Select(x => NormalizeDate(S(x, "date")))
+                .Where(date => date.Length == 10 && String.CompareOrdinal(date, dateFrom) < 0 &&
+                    (closedBoundary.Length == 0 || String.CompareOrdinal(date, closedBoundary) > 0))
+                .Select(date => date.Substring(0, 4)).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            var negativeProducts = NonDeleted(products).Count(x => MoneyMath.D(x, "currentQty") < -0.0001d);
+            var warningParts = new List<string>();
+            if (priorUnclosedYears.Count > 0)
+                warningParts.Add("توجد بيانات غير موسومة بإغلاق سنوي في السنوات السابقة: " + String.Join("، ", priorUnclosedYears) + ". راجعها قبل الاعتماد؛ إغلاق السنة الحالية سيقفل التعديل على الفترات السابقة أيضاً.");
+            if (missingDays > 0)
+                warningParts.Add("يوجد نشاط في " + missingDays + " يوم/أيام دون إغلاق يومي مسجل؛ راجعها قبل الاعتماد.");
+            if (negativeProducts > 0)
+                warningParts.Add("يوجد " + negativeProducts + " صنفاً برصيد مخزني سالب.");
+            if (warningParts.Count == 0)
+                warningParts.Add("تم احتساب القيود والمرتجعات وفصل فاتورة الخدمات المجمعة مرة واحدة.");
+            result.Warning = String.Join(" ", warningParts);
             if (inventoryCostApproximateAtCutoff || inventoryOpeningCostApproximate)
                 result.Warning += " تنبيه: بعض حركات المخزون التاريخية القديمة لا تحتوي تكلفة وحدة محفوظة؛ قُدّرت تكلفة تلك الحركات بمتوسط التكلفة المتاح. الحركات الجديدة تحفظ تكلفة تاريخية صريحة.";
             result.CanClose = String.IsNullOrWhiteSpace(result.BlockReason);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -475,11 +475,11 @@ namespace Rashidi.Accountant.Windows.Views
                 FontWeight = FontWeights.Bold
             };
             var count = Math.Max(1, columnCount);
-            var fontSize = header ? (count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5) : (count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0);
+            var fontSize = header ? (count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5) : (count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0);
             // Match the PDF renderer's fixed Android-style page grid: 30.67 DIP header
             // and 29.33 DIP body rows. Long cell values may wrap to two lines but may
             // never enlarge a row and silently push a record to an unheaded extra page.
-            var textHeight = header ? 27.0 : 26.2;
+            var textHeight = header ? 28.3 : 27.2;
             for (var i = 0; i < columnCount; i++)
             {
                 var text = values != null && i < values.Count ? values[i] ?? String.Empty : String.Empty;
@@ -489,7 +489,7 @@ namespace Rashidi.Accountant.Windows.Views
                     Text = text,
                     FontFamily = new System.Windows.Media.FontFamily("Tahoma"),
                     FontSize = fontSize,
-                    LineHeight = fontSize + 1.1,
+                    LineHeight = fontSize + 0.5,
                     LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
                     FontWeight = FontWeights.Bold,
                     TextAlignment = alignment,

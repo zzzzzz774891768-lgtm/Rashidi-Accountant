@@ -189,7 +189,17 @@ namespace Rashidi.Accountant.Windows.Views
                 };
                 _sessions.PermissionsChanged += _permissionsChangedHandler;
             }
-            if (_session.IsLocal) { txtCloudStatus.Text = "● وضع محلي"; txtCloudStatus.Foreground = Brushes.DarkGoldenrod; btnSyncNow.Visibility = Visibility.Collapsed; }
+            if (_session.IsLocal)
+            {
+                txtCloudStatus.Text = "● وضع محلي"; txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
+                btnSyncNow.Visibility = Visibility.Collapsed;
+            }
+            else if (_session.IsOfflineSession)
+            {
+                txtCloudStatus.Text = "● جلسة محفوظة محلياً";
+                txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
+                txtPending.Text = "دخول دون إنترنت؛ ستُعاد مراجعة صلاحية الحساب عند عودة الاتصال.";
+            }
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
             _timer.Tick += async (s, e) => await TrySyncAsync(false);
             // A dedicated watcher closes the gap between 30-second sync cycles. It polls the
@@ -668,9 +678,23 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
-                txtCloudStatus.Text = "● غير متصل"; txtCloudStatus.Foreground = BrushFromColor(Color.FromRgb(225, 29, 72));
-                txtPending.Text = "محلي • معلّق " + _sync.PendingCount;
-                ShowSyncError(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
+                if (_session.IsOfflineSession)
+                {
+                    // The local trust lease keeps the existing workspace available. Cloud writes
+                    // remain queued and must wait until token refresh + remote authorization succeed.
+                    txtCloudStatus.Text = "● جلسة محفوظة محلياً";
+                    txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
+                    txtPending.Text = "دون اتصال • محفوظ محلياً • معلق: " + _sync.PendingCount +
+                        " • ستُراجع الصلاحيات عند عودة الإنترنت.";
+                    txtSyncError.Text = "أنت داخل الجلسة المحفوظة محلياً. لم تُرسل أي تغييرات إلى السحابة أثناء انقطاع الاتصال.";
+                    syncErrorBanner.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    txtCloudStatus.Text = "● غير متصل"; txtCloudStatus.Foreground = BrushFromColor(Color.FromRgb(225, 29, 72));
+                    txtPending.Text = "محلي • معلّق " + _sync.PendingCount;
+                    ShowSyncError(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
+                }
                 if (showErrors) txtSectionSubtitle.Text = "تعذر الاتصال بالسحابة: " + ex.Message;
             }
             finally { _syncing = false; }
@@ -2421,8 +2445,7 @@ namespace Rashidi.Accountant.Windows.Views
                 status.SyncRequested += async (s, e) => await TrySyncAsync(true);
                 status.PinRequested += (s, e) => ChangePin_Click();
                 status.LockRequested += (s, e) => LockApp_Click(this, new RoutedEventArgs());
-                status.ShowAnnualClose(_section == "annualClosings" &&
-                    ((_session != null && _session.IsOwner && !_session.IsSubUser) || HasPermission("perform_annual_closing")));
+                status.ShowAnnualClose((_session != null && _session.IsOwner && !_session.IsSubUser) || HasPermission("perform_annual_closing"));
                 status.AnnualCloseRequested += async (s, e) => await PerformAnnualClosingAsync();
             }
             var dashboard = page as DashboardView;

@@ -1,0 +1,599 @@
+===== Scripts/verify-source.py =====
+PASS: 93 C# files, 37 XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.
+NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.
+===== Scripts/verify-phase23-accounting-services.py =====
+PASS: SaveInvoice reuses one store snapshot for annual lock, posting, and category changes
+PASS: Floating quick sale validates the same store snapshot used for its posting engine
+PASS: Invoice return re-reads the live invoice in a multi-collection snapshot
+PASS: Invoice return uses the same store snapshot for both date locks and posting
+PASS: Manual journal save validates date and existing record using snapshots
+PASS: Service order save reads settings once and reuses them for each impacted day
+PASS: Service order delete reuses settings and the original parsed collections
+PASS: Printing/copy save shares one settings snapshot across old and new daily invoices
+PASS: Printing/copy delete shares one settings snapshot with daily invoice rebuild
+PASS: Hard archive delete builds one dependency snapshot before checking references
+PASS: Hard delete of archived daily closing reuses the already-read archive snapshot
+PASS: Daily closing deletion preserves 24-hour policy, annual lock, transaction deletion, and tombstone
+PASS: Default warehouse update reads the warehouse collection once
+PASS: Daily journal settlement reuses one journal and settings snapshot
+PASS: Daily journal archive reuses one journal and settings snapshot
+PASS: No self-referential local declarations remain in accounting services
+PASS: USB/HID barcode support remains unchanged and camera scanning is not introduced
+PASS: XAML XML parse App.xaml
+PASS: XAML XML parse Views/MainWindow.xaml
+PASS: XAML XML parse Views/Pages/ProductsView.xaml
+PASS: XAML XML parse Views/Pages/InvoicesView.xaml
+PASS: Framework and 32-bit target remain compatible with requested Windows baseline
+RESULT: PHASE 23 ACCOUNTING SERVICE STATIC CHECKS PASSED
+LIMITATION: static/source validation only; this script does not compile C#, exercise SQLite transactions, Firebase sync, or profile a Windows 7 x86 machine.
+===== Scripts/verify-phase24-parity-fixes.py =====
+PASS: P0-1 balanced voucher skips validator in BuildDailyClosingRefreshMutations
+PASS: P0-1 balanced voucher always lists cashboxId first
+PASS: P0-1 SaveDailyClosing balanced voucher lists cashboxId first
+PASS: P0-1 soft-deleted previousSettlement does not throw
+PASS: P0-2 zero notificationsV16 in MainWindow.xaml.cs
+PASS: P0-2 notifications_outbox used in MainWindow.xaml.cs
+PASS: P0-2 IsNotificationMutationAllowed matches Android rules
+PASS: P0-3 AuthWindow passes roomSessions = _sessions.ForLocalStore(roomLocal)
+PASS: P0-4 DailyClosingSurplus uses surplusAmount -> difference -> differenceAmount fallback
+PASS: P0-6 IsAllowedSubUserStorePatch restricted to closedUpToDate/annualClosings
+PASS: P1-1 AiProviderService uses TLS 1.2 only
+PASS: P1-3 PushPendingAsync unifies permission checks and P2-3 parses JSON before permission
+PASS: P1-4 FirebasePaths OwnerCollections includes store/meta/roomWipeMeta/deleted_items
+PASS: AnnualClosingEngine uses the canonical profit-loss report and cutoff-filtered active accounts
+PASS: P1-6 ArchiveDailyJournalEntry uses 3-way link & refreshes dailyClosings
+PASS: P1-8 ToDictionary guarded in all 4 locations
+PASS: P1-12 AccountDetailWindow CloseOrBack handles _embedded
+PASS: P2-1 tombstone check is case-insensitive
+PASS: P2-2 safe bool helpers used in CloudSyncService and SessionService
+PASS: P2-7 Escape guards during save in InvoiceEditorWindow & QuickSaleWindow
+PASS: P2-7 QuotationEditorWindow IsLoaded/modal guard
+PASS: P3 QuotationEditorWindow removes unused WholesalePrice
+
+Summary: 22/22 passed
+===== Scripts/verify-phase25-parity-fixes.py =====
+PASS: FirebaseConfig wraps JSON parse error cleanly
+PASS: csproj conditionally copies firebase.local.json
+PASS: CI validates bundled Firebase project key and project/database parity
+PASS: AiProviderService safely extracts string/object/raw error
+PASS: ErrorReporter.Sanitize redacts secrets and is used in App.xaml.cs
+PASS: LocalStore has outbox retry_count/last_error & PatchLocalOnly
+PASS: FirebasePaths uses RoomUserDevicesForUser and auditLogs->view_reports
+PASS: SessionService exposes WipeCollections, LocalWipeCollections, RemoveSavedAccount
+PASS: CloudSyncService exposes IsOwnerSession/HasPermission and unifies validation
+PASS: CloudSyncService has retry cap 5 & direct notifications_outbox delete
+PASS: CloudSyncService checks revocation fail-closed
+PASS: AnnualClosingEngine uses NonDeleted accounts and fallback rows
+PASS: InvoiceReturnEngine resolves product unit cost with store
+PASS: InvoicePostingEngine accepts canManageProducts & isOwner
+PASS: ReportsEngine pre-groups debt_aging & balance_sheet (O(A+T))
+PASS: ReportsEngine DailyClosingSurplus guards unsigned deficit
+PASS: ReportsEngine OtherRevenueTotal uses OrdinalIgnoreCase
+PASS: AccountingWorkspaceService wraps sync writes with WithWriteLock -> *Core
+PASS: AccountingWorkspaceService logs parse errors instead of silent catch
+PASS: AccountingWorkspaceService signed differenceAmount & annual closing omits storeUpdatedAt
+PASS: AccountingWorkspaceService sub-user store patches are local-only
+PASS: AccountingWorkspaceService SaveCompositeProduct clones input
+PASS: InvoiceEditorWindow enforces granular permissions & Closing guard
+PASS: QuickSaleWindow guards close while saving & passes warehouse
+PASS: ProductEditorWindow SetQuickSaleDefaults accepts preferredWarehouseId
+PASS: QuotationEditorWindow fills price, commits edits & guards after await
+PASS: MainWindow switches saved accounts with bound session store
+PASS: MainWindow stops all 4 timers in KickDevice & DeleteOwner_Click & ShowMandatoryPinLock
+PASS: MainWindow disables delete on converted quotations
+PASS: SettingsView hides btnManageArchive when section blocked
+PASS: AccountDetailWindow cancels statement load in Close_Click
+PASS: PdfDocumentPreviewWindow fixes double-subtracted summary width
+PASS: PdfExportService caches frozen pens & unifies maxLines=18
+PASS: WarehouseManagerWindow.Transfer guards re-entrancy & IsLoaded
+PASS: StockAdjustmentWindow disables btnSaveAdjustment during load
+Summary: 35/35 passed
+===== Scripts/verify-phase26-firebase-startup.py =====
+PASS: Android and Windows Firebase project IDs match
+PASS: Android and Windows Realtime Database URLs match
+PASS: Supplied Google Services file contains a client API key
+PASS: FirebaseConfig resolves bundled source-google-services
+PASS: FirebaseConfig keeps environment override support
+PASS: FirebaseConfig keeps per-machine override support
+PASS: FirebaseConfig fails closed on different Firebase project
+PASS: FirebaseConfig checks database URL mismatch
+PASS: Google Services config is copied beside executable
+PASS: CI verifies Firebase files are present after build
+PASS: CI verifies Firebase project ID parity
+PASS: CI verifies Firebase Realtime Database parity
+PASS: startup no longer invokes date warning modal
+PASS: date warning method removed
+PASS: authentication still initializes Firebase clients
+PASS: Firebase configuration error identifies the required bundled files
+PASS: obsolete local-only Firebase warning text is no longer shown
+Summary: 17/17 passed
+===== Scripts/verify-stage9-accounts-parity.py =====
+PASS: Views/Pages/AccountsView.xaml is valid XML/XAML
+PASS: Views/AccountDetailWindow.xaml is valid XML/XAML
+PASS: Views/MainWindow.xaml is valid XML/XAML
+PASS: Main toolbar has a named export control
+PASS: Account section has its dedicated PDF label
+PASS: All other workspace sections use PDF as the toolbar export format
+PASS: Account export routes to the PDF workflow
+PASS: Account PDF export enforces export_share_pdf permission
+PASS: Account PDF exports the currently filtered workspace rows
+PASS: Account PDF includes account name/category/phone/number/balance/status
+PASS: Account PDF opens shared preview before save
+PASS: Account PDF validates output length and PDF signature
+PASS: Non-account section export no longer offers JSON
+PASS: Independent JSON backup/restore remains separate from report exports
+PASS: PDF service exposes directory-row data structure
+PASS: PDF service exports account directory through paginated shared renderer and preserves filtered count
+PASS: Directory PDF repeats the Android-style full table header on every page
+PASS: Directory PDF draws full black cell borders and alternating rows
+PASS: Directory PDF uses Arabic RTL Tahoma shaping
+PASS: Directory PDF uses the shared text/vector PDF 1.5 writer and xref path
+PASS: Directory PDF carries page number and total account count in the text index and footer
+PASS: Account category collection has its own vertical scroll area
+PASS: Account list supports both scroll axes
+PASS: Account list is virtualized for large collections
+PASS: Account list and statement use full grid lines
+PASS: Account list uses compact row height and warm alternating row backgrounds
+PASS: Account statement list remains virtualized and vertically scrollable
+PASS: Account statement shows previous balance and full transaction columns
+PASS: Account list opens the account detail window and supports keyboard Enter
+PASS: Account-detail PDF remains wired to the statement exporter
+PASS: PDF service and account pages remain registered in the explicit csproj
+PASS: GitHub workflow runs Stage 09 verifier before NuGet restore
+RESULT: 32 passed, 0 failed
+LIMITATION: static source/XAML checks only; no C# compiler, MSBuild, WPF runtime or actual PDF rendering is available in this environment.
+===== Scripts/verify-stage10-pdf-daily-annual.py =====
+PASS: All XAML files parse as XML
+PASS: Main toolbar labels every section export as PDF
+PASS: Generic section export opens preview before PDF save and uses shared renderer
+PASS: Reports page exposes PDF rather than CSV
+PASS: Reports export uses filtered visible rows
+PASS: All former report CSV user-export entry points are gone
+PASS: No generic JSON export action remains in workspace UI
+PASS: JSON backup and restore workflows remain intact with background streamed restore
+PASS: Toolbar and Reports page both gate export with export_share_pdf
+PASS: Shared PDF engine has reusable RTL Arabic grid-report export
+PASS: PDF grid draws Android-style horizontal and vertical black cell rules
+PASS: PDF grid repeats headers on every paginated page and shows page counters
+PASS: PDF writer streams A4 vector pages one at a time and writes valid PDF 1.5 with Unicode text
+PASS: Daily preview uses active cashbox, invoice-aware balances and date-specific receipts/payments
+PASS: Daily close blocks duplicate day/cashbox closing and validates finite physical count and extra-balance grant
+PASS: Daily V28 settlement and optional transfer journals are balanced and saved atomically with the closing
+PASS: Windows close persists V28 additions, deductions, net and settlement while keeping physical count as audit data
+PASS: Daily detail distinguishes Android net movement from Windows ending book balance
+PASS: Daily history does not double-count service sales or subtract customer receipts
+PASS: Android daily expected movement is not treated as a physical closing balance
+PASS: Daily close screen scrolls and explains the formula settlement versus audit-only physical count
+PASS: Daily close detail and report export are separate PDF actions
+PASS: Daily and annual detail PDF buttons enforce export permission
+PASS: Annual estimate includes sales returns, discounts, costs, expenses and service revenue separation
+PASS: Annual financial position and net capital use Android formula
+PASS: Annual record persists net capital, counters and per-account carry-forward rows
+PASS: Annual close is owner-only and requires matching typed year
+PASS: Annual closing carries account opening balances and tags year transactions/invoices/closings
+PASS: Annual close commits carry-forward, archives and closed boundary in one batch
+PASS: Annual report includes net capital and carry-forward detail with legacy fallback
+PASS: Annual confirmation scrolls through all key liquidity, inventory, receivable and advance figures
+PASS: Annual archive opens full detail and offers PDF report
+PASS: PDF engine is registered in explicit .NET Framework project
+RESULT: 33 passed, 0 failed
+LIMITATION: static source/XML checks only; no MSBuild, C# compiler, WPF runtime, SQLite or real PDF render was available on this Linux host.
+===== Scripts/verify-stage12-visual-design.py =====
+PASS: Application resource dictionary parses as valid XML
+PASS: Shared visual resource exists: AppBackgroundBrush
+PASS: Shared visual resource exists: AppSurfaceBrush
+PASS: Shared visual resource exists: AppPrimaryBrush
+PASS: Shared visual resource exists: AppAccentBrush
+PASS: Shared visual resource exists: AppTextBrush
+PASS: Shared visual resource exists: AppMutedBrush
+PASS: Shared visual resource exists: AppBorderBrush
+PASS: Shared visual resource exists: AppFocusBrush
+PASS: Shared visual resource exists: AppButtonStyle
+PASS: Shared visual resource exists: AppTextBoxStyle
+PASS: Shared visual resource exists: AppComboBoxStyle
+PASS: Shared visual resource exists: AppPasswordBoxStyle
+PASS: Shared visual resource exists: AppDatePickerStyle
+PASS: Shared visual resource exists: AppCheckBoxStyle
+PASS: Shared visual resource exists: AppRadioButtonStyle
+PASS: Shared visual resource exists: AppDataGridStyle
+PASS: Shared visual resource exists: AppDataGridCellStyle
+PASS: Shared visual resource exists: AppDataGridHeaderStyle
+PASS: Shared visual resource exists: AppDataGridRowStyle
+PASS: Shared visual resource exists: AppListViewStyle
+PASS: Shared visual resource exists: AppListViewItemStyle
+PASS: Global implicit style is defined for Window
+PASS: Global implicit style is defined for UserControl
+PASS: Global implicit style is defined for TextBlock
+PASS: Global implicit style is defined for Button
+PASS: Global implicit style is defined for TextBox
+PASS: Global implicit style is defined for ComboBox
+PASS: Global implicit style is defined for PasswordBox
+PASS: Global implicit style is defined for DatePicker
+PASS: Global implicit style is defined for CheckBox
+PASS: Global implicit style is defined for RadioButton
+PASS: Global implicit style is defined for DataGrid
+PASS: Global implicit style is defined for DataGridCell
+PASS: Global implicit style is defined for DataGridColumnHeader
+PASS: Global implicit style is defined for DataGridRow
+PASS: Global implicit style is defined for ListView
+PASS: Global implicit style is defined for ListViewItem
+PASS: Global implicit style is defined for ScrollViewer
+PASS: Buttons share one reusable rounded Android-style interaction template
+PASS: TextBlock foreground inherits from its parent to preserve contrast inside colored controls
+PASS: Tables inherit virtualization and both scroll axes from the global style
+PASS: Default ScrollViewer behavior enables scrolling when content exceeds the viewport
+PASS: Table defaults use complete vertical and horizontal rules
+PASS: All WPF XAML files parse (37 files)
+PASS: RTL root: Views/AccountDetailWindow.xaml
+PASS: Shared background surface: Views/AccountDetailWindow.xaml
+PASS: RTL root: Views/AccountEditorWindow.xaml
+PASS: Shared background surface: Views/AccountEditorWindow.xaml
+PASS: RTL root: Views/AuthWindow.xaml
+PASS: Shared background surface: Views/AuthWindow.xaml
+PASS: RTL root: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: Shared background surface: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: RTL root: Views/DailyJournalEditorWindow.xaml
+PASS: Shared background surface: Views/DailyJournalEditorWindow.xaml
+PASS: RTL root: Views/InvoiceEditorWindow.xaml
+PASS: Shared background surface: Views/InvoiceEditorWindow.xaml
+PASS: RTL root: Views/InvoiceReturnWindow.xaml
+PASS: Shared background surface: Views/InvoiceReturnWindow.xaml
+PASS: RTL root: Views/JsonEditorWindow.xaml
+PASS: Shared background surface: Views/JsonEditorWindow.xaml
+PASS: RTL root: Views/MainWindow.xaml
+PASS: Shared background surface: Views/MainWindow.xaml
+PASS: RTL root: Views/ManualJournalWindow.xaml
+PASS: Shared background surface: Views/ManualJournalWindow.xaml
+PASS: RTL root: Views/NewSubUserWindow.xaml
+PASS: Shared background surface: Views/NewSubUserWindow.xaml
+PASS: RTL root: Views/OwnerSecurityWindow.xaml
+PASS: Shared background surface: Views/OwnerSecurityWindow.xaml
+PASS: RTL root: Views/Pages/AIHubView.xaml
+PASS: Shared background surface: Views/Pages/AIHubView.xaml
+PASS: RTL root: Views/Pages/AccountsView.xaml
+PASS: Shared background surface: Views/Pages/AccountsView.xaml
+PASS: RTL root: Views/Pages/DailyClosingsView.xaml
+PASS: Shared background surface: Views/Pages/DailyClosingsView.xaml
+PASS: RTL root: Views/Pages/DailyTransactionsView.xaml
+PASS: Shared background surface: Views/Pages/DailyTransactionsView.xaml
+PASS: RTL root: Views/Pages/DashboardView.xaml
+PASS: Shared background surface: Views/Pages/DashboardView.xaml
+PASS: RTL root: Views/Pages/InvoicesView.xaml
+PASS: Shared background surface: Views/Pages/InvoicesView.xaml
+PASS: RTL root: Views/Pages/JournalView.xaml
+PASS: Shared background surface: Views/Pages/JournalView.xaml
+PASS: RTL root: Views/Pages/PrintingCopyingView.xaml
+PASS: Shared background surface: Views/Pages/PrintingCopyingView.xaml
+PASS: RTL root: Views/Pages/ProductsView.xaml
+PASS: Shared background surface: Views/Pages/ProductsView.xaml
+PASS: RTL root: Views/Pages/ReportsView.xaml
+PASS: Shared background surface: Views/Pages/ReportsView.xaml
+PASS: RTL root: Views/Pages/ServiceOrdersView.xaml
+PASS: Shared background surface: Views/Pages/ServiceOrdersView.xaml
+PASS: RTL root: Views/Pages/SettingsView.xaml
+PASS: Shared background surface: Views/Pages/SettingsView.xaml
+PASS: RTL root: Views/Pages/StatisticsView.xaml
+PASS: Shared background surface: Views/Pages/StatisticsView.xaml
+PASS: RTL root: Views/Pages/StatusView.xaml
+PASS: Shared background surface: Views/Pages/StatusView.xaml
+PASS: RTL root: Views/Pages/StockAdjustmentView.xaml
+PASS: Shared background surface: Views/Pages/StockAdjustmentView.xaml
+PASS: RTL root: Views/PartyVoucherWindow.xaml
+PASS: Shared background surface: Views/PartyVoucherWindow.xaml
+PASS: RTL root: Views/PinLockWindow.xaml
+PASS: Secure PIN window retains its dark high-contrast surface
+PASS: RTL root: Views/PrintingRecordEditorWindow.xaml
+PASS: Shared background surface: Views/PrintingRecordEditorWindow.xaml
+PASS: RTL root: Views/ProductEditorWindow.xaml
+PASS: Shared background surface: Views/ProductEditorWindow.xaml
+PASS: RTL root: Views/ProductMovementWindow.xaml
+PASS: Shared background surface: Views/ProductMovementWindow.xaml
+PASS: RTL root: Views/QuotationEditorWindow.xaml
+PASS: Shared background surface: Views/QuotationEditorWindow.xaml
+PASS: RTL root: Views/ServiceOrderEditorWindow.xaml
+PASS: Shared background surface: Views/ServiceOrderEditorWindow.xaml
+PASS: RTL root: Views/StockAdjustmentWindow.xaml
+PASS: Shared background surface: Views/StockAdjustmentWindow.xaml
+PASS: RTL root: Views/UsersPermissionsWindow.xaml
+PASS: Shared background surface: Views/UsersPermissionsWindow.xaml
+PASS: Local button, input and table styles inherit shared application styles
+PASS: All 20 data tables retain bounded layouts and native grid scrolling
+PASS: Statistics view gives its DataGrid a star-sized row instead of StackPanel expansion
+PASS: Printing/copying grid is placed in a star-sized row, not an unbounded StackPanel
+PASS: Main navigation exposes the seven desktop destinations on equally allocated tabs
+PASS: Dashboard has an independently vertically scrollable card workspace
+PASS: Account categories retain a dedicated scroll area
+PASS: Settings navigation and settings fields remain independently scrollable
+PASS: Invoice and product list grids are explicitly virtualized and scroll both axes
+PASS: Long dialog content can scroll: Views/PartyVoucherWindow.xaml
+PASS: Long dialog content can scroll: Views/OwnerSecurityWindow.xaml
+PASS: Long dialog content can scroll: Views/CustomAccountCategoryEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/PrintingRecordEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/DailyJournalEditorWindow.xaml
+PASS: Long dialog content can scroll: Views/StockAdjustmentWindow.xaml
+PASS: All App* StaticResource references resolve to declared application resources
+PASS: Windows CI invokes Stage 12 design verifier before NuGet restore/build
+PASS: Windows CI retains the x86 Release rebuild after all source verifiers
+RESULT: 135 passed, 0 failed.
+LIMITATION: static XML/resource/layout checks only. This verifier does not compile C#, generate WPF BAML, launch Windows UI or prove printer/runtime behavior.
+===== Scripts/verify-stage13-pdf-android-parity.py =====
+PASS: Shared PDF engine contains ExportGridReport
+PASS: Shared PDF engine contains ExportAccountDirectory
+PASS: Shared PDF engine contains ExportAccountStatement
+PASS: Shared PDF engine contains RenderGridReportPage
+PASS: Shared PDF engine contains DrawFullGridTable
+PASS: Account directory uses the common Android-style table renderer
+PASS: Account statement uses the same shared PDF table renderer
+PASS: Grid reports use exactly 24 Android-sized body rows per data page
+PASS: PDF pages use A4 portrait media box and WPF-to-PDF coordinate transform
+PASS: PDF rendering uses A4 vector geometry and rasterizes only the optional fallback logo
+PASS: Old landscape media box and dimensions are removed
+PASS: PDF body text is raised for standard 1-8 column reports
+PASS: PDF header text is bold and larger than body text
+PASS: Cell text wraps Arabic lines and safely truncates overflow with an ellipsis
+PASS: Table header uses Android golden fill
+PASS: Rows use Android white/zebra fills
+PASS: Totals and final capital rows are highlighted
+PASS: Full black horizontal/vertical grid uses Android-scaled 1.60/2.20 DIP rules
+PASS: Every page redraws the full table heading before body rows
+PASS: Columns are weighted by Arabic header semantics and laid RTL
+PASS: Final page receives a framed Arabic summary panel and page footer
+PASS: Preview uses the same A4 portrait page dimensions as final PDF
+PASS: Preview repeats the Android-sized letterhead and table header on 24-row pages
+PASS: Preview uses full black cell borders and zebra/summary highlighting
+PASS: Preview typography adapts to column count and fixed row height matches PDF pagination
+PASS: Preview remains the mandatory step before PDF save and print
+PASS: PDF writer retains valid PDF 1.5 xref, trailer and Unicode mapping
+PASS: PDF writer produces searchable vector pages and rasterizes only the optional shop logo
+PASS: PDF engine, vector writer and preview are included in the explicit .NET Framework project
+PASS: Stage 13 verifier runs in GitHub Actions before NuGet restore and build
+PASS: All three PDF service entry points are wired from UI or shared wrappers
+PASS: Invoice, quote, report, product, closing and statement exports keep preview-first flow
+PASS: Preview source XAML/resource companion is valid when present
+PASS: Services/PdfExportService.cs has balanced C# braces and lexical blocks
+PASS: Views/PdfDocumentPreviewWindow.cs has balanced C# braces and lexical blocks
+PASS: Legacy .NET Framework project file remains valid XML
+RESULT: 36 passed, 0 failed
+LIMITATION: static source checks only; no C# compiler, MSBuild, Windows WPF rendering, real printer or PDF raster comparison ran on this Linux host.
+===== Scripts/verify-stage15-financial-display-redesign.py =====
+PASS: All 37 WPF XAML files parse as XML
+PASS: Project remains .NET Framework 4.8 x86
+PASS: PowerShell source verifier locates the self-closing DashboardPanel start tag
+PASS: Invoice view imports Models so CloudRow resolves
+PASS: WPF TableRowGroup uses its supported API without IsHeader
+PASS: Settings keeps independent navigation and content scrolling
+PASS: Sidebar navigation keeps search and scrollable grouped destinations
+PASS: Invoice list retains latest-first recency ordering
+PASS: Stage 14 regression verifier remains in the project
+PASS: Account statement signed-balance behavior: lahuVal = invertColumns ? Math.Max(0d, -delta) : Math.Max(0d, delta)
+PASS: Account statement signed-balance behavior: alayhVal = invertColumns ? Math.Max(0d, delta) : Math.Max(0d, -delta)
+PASS: Account statement signed-balance behavior: signedMovement < -0.005d
+PASS: Account statement signed-balance behavior: signedMovement > 0.005d
+PASS: Account statement balance status uses the immutable account snapshot in the worker
+PASS: Opening and previous-balance rows have the new Lahu/Alayh bindings
+PASS: Account statement grid labels only له / عليه
+PASS: Statement PDF follows Android six-column له / عليه layout for bank, wallet and other accounts
+PASS: Statement summaries and WhatsApp message use له / عليه
+PASS: Reports and account-balance surfaces avoid the requested legacy terminology
+PASS: All user-interface XAML and code-behind avoid the disallowed displayed labels
+PASS: Double-entry editor uses neutral first/counterpart wording
+PASS: Journal validations use the same neutral user-facing wording
+PASS: Capital-position report uses plain amounts owed to us / owed by us wording
+PASS: Aging report rows use party-facing amount wording
+PASS: Account directory balance filters use عليه / له tags
+PASS: Background account overview separates له / عليه balances from the trial-balance difference
+PASS: Background category overview uses the preserved trial-balance difference variable
+PASS: Account statement window is resizable and gives the ledger the remaining screen area
+PASS: Account statement grid supports horizontal and vertical scrolling
+PASS: Account statement inputs inherit application-wide control styles
+PASS: Reports catalogue scrolls independently while the result grid fills the workspace
+PASS: Reports search box inherits the shared application input style
+PASS: All 18 report keys and navigation entries remain intact
+PASS: Daily journal listing uses neutral side labels without changing its source fields
+PASS: Daily journal summary uses neutral side totals and preserves the balancing check
+PASS: Windows CI runs the Stage 15 verifier before NuGet restore
+PASS: Windows CI retains the required full Release x86 Rebuild command
+RESULT: 37 passed, 0 failed
+LIMITATION: static source/XML checks only. Run the Windows PowerShell source verifier and MSBuild Release x86 rebuild in Windows CI to confirm BAML compilation and runtime behavior.
+===== Scripts/verify-stage16-android-v1377-parity.py =====
+PASS: Pinned reference explicitly identifies Android V1.3.77
+PASS: Manifest records exactly 17 Android settings categories
+PASS: Manifest records exactly 19 Android reports
+PASS: Manifest records exactly 58 Android granular permission keys
+PASS: Windows settings catalog IDs and order equal Android V1.3.77
+PASS: Windows settings navigation IDs and order equal Android V1.3.77
+PASS: Legacy duplicate settings routes invoice_defaults/inventory/sync are absent
+PASS: All Android settings categories are permission-aware
+PASS: Android category ownership metadata is preserved in the reference manifest
+PASS: Windows settings categories follow Android owner/archive/system grants
+PASS: Arabic and English category names match Android catalog exactly
+PASS: Structured editors exist for product categories, currencies, service types and daily-closing custom fields
+PASS: Currency collection cannot be saved empty
+PASS: Backup controls honor the Android manage_backups exception in System Management
+PASS: System/archive use their dedicated Android permission grants
+PASS: PIN management action is scoped to the security settings category
+PASS: Main navigation keeps the five Android destinations first and in Android order
+PASS: Desktop adds only the two documented extra destinations after the Android five
+PASS: Android sales tab opens the unified invoice workspace for sales and purchases
+PASS: Primary tabs are hidden according to complete Android permission gates
+PASS: Drawer provides sign-in only when no account exists, before the sync shortcut
+PASS: Drawer provides the assistant, chat, settings and information center
+PASS: Drawer includes the sync shortcut and customization/security controls
+PASS: Sidebar uses a grouped shortcut label and the customization/security label
+PASS: Profile and sync drawer actions have real handlers and 800ms anti-repeat
+PASS: Daily operations tab opens the Windows daily-operations surface for Android operations
+PASS: Desktop tools are grouped under their navigation destinations
+PASS: Store legal-name validation runs on personal/store settings, not account profile
+PASS: Windows report catalog IDs and order equal Android V1.3.77
+PASS: Windows report engine implements all 19 Android report IDs in order
+PASS: Windows reports navigation exposes exactly the same 19 IDs
+PASS: All 19 Arabic report titles match Android V1.3.77 exactly
+PASS: Windows granular permission keys exactly equal all 45 Android V1.3.77 permission keys
+PASS: PowerShell verifier locates self-closing DashboardPanel XAML
+PASS: InvoicesView imports the CloudRow model namespace
+PASS: WPF TableRowGroup header no longer uses the unsupported IsHeader member
+PASS: Invoice and quotation lists sort newest first after filters
+PASS: Dashboard profit KPI is controlled by Android showTodayProfitOnDashboard and permission
+PASS: Financial statements and account statements use له / عليه wording
+PASS: PDF output is A4 portrait
+PASS: PDF uses RTL Arabic shaping and Tahoma text
+PASS: PDF tables use repeated header, full-grid rules and alternating rows
+PASS: PDF reads Android footer, signatures and remaining-balance settings
+PASS: PDF logo keeps its original aspect ratio
+PASS: Visible WPF labels do not expose مدين/دائن terms
+PASS: PDF export and printing route through shared preview window
+PASS: Preview-before-output source remains registered in project
+PASS: Stage 16 Android parity verifier runs before NuGet restore
+PASS: Stage 17 product cost/quantity parity verifier runs before NuGet restore
+PASS: Windows CI runs the Python verifiers and blocks on failure
+PASS: Windows CI executes PowerShell source validation before build
+PASS: Windows CI performs full Release x86 Rebuild
+PASS: Android product schema manifest contains 22 fields
+PASS: Android warehouse schema manifest contains 6 fields
+PASS: Android composite-component schema manifest contains productId and quantity
+PASS: All 133 Android store configuration contract keys are referenced in Windows source
+PASS: All Android product contract fields are referenced in Windows source
+PASS: All Android warehouse contract fields are referenced in Windows source
+PASS: Views/Pages/SettingsView.xaml parses as XML
+PASS: Views/Pages/ReportsView.xaml parses as XML
+PASS: Views/MainWindow.xaml parses as XML
+PASS: Rashidi.Accountant.Windows.csproj parses as XML
+RESULT: 62 passed, 0 failed
+LIMITATION: This is a static parity/source check. It is not a C# compiler, WPF BAML build, live PDF render, or Windows runtime test.
+===== Scripts/verify-stage17-product-cost-quantity-android-v1377.py =====
+PASS: SaveProduct receives separate stock-cost revaluation permission
+PASS: All product editor save routes pass stock_adjustment permission
+PASS: Existing on-hand stock cost cannot be changed without stock_adjustment
+PASS: Inventory quantity changes require stock_adjustment permission
+PASS: Old total stock includes all warehouse quantities
+PASS: Unit cost before and after edits uses configured weighted/last-purchase method
+PASS: Existing inventory value delta matches Android V1.3.77
+PASS: Quantity delta is posted using edited cost basis
+PASS: Combined cost and quantity edit retains calculated weighted average
+PASS: Cost revaluation creates a separate stock_adjustment transaction
+PASS: Positive cost delta debits inventory and credits other revenue
+PASS: Negative cost delta debits inventory adjustment expense and credits inventory
+PASS: Cost revaluation journal is validated as balanced before commit
+PASS: Missing inventory/adjustment accounts are guarded and require account permission to create
+PASS: Historical invoice item costs are not rewritten by product cost edit
+PASS: Composite products remain excluded from manual quantity/cost edit
+PASS: Negative on-hand quantity cannot be set through product editor
+PASS: Scenario: cost edit revalues existing stock by old quantity × cost delta
+PASS: Scenario: simultaneous stock increase uses new resolved unit cost
+PASS: Scenario: simultaneous stock decrease uses requested average cost
+PASS: Scenario: historical inventory revaluation plus quantity increase produces correct total value change
+RESULT: 21 passed, 0 failed
+LIMITATION: Source/static and formula regression only; the C# method requires Windows MSBuild and runtime tests.
+===== Scripts/verify-stage19-text-pdf.py =====
+PASS: PDF pages are composed from WPF vector geometry
+PASS: Full-page RenderTargetBitmap/JPEG conversion was removed from report renderer
+PASS: Only the optional store logo is encoded as a small JPEG image
+PASS: PDF has a Unicode ToUnicode CMap and an invisible searchable text layer
+PASS: Arabic visual-order glyph codes carry the original logical text through PDF ActualText
+PASS: LTR numbers, dates and Latin references keep their order inside RTL text
+PASS: PDF writer emits PDF 1.5 header, xref, trailer, startxref and EOF
+PASS: PDF page tree uses portrait A4 dimensions
+PASS: PDF is generated page-by-page to avoid retaining all rendered pages in memory
+PASS: PDF preview validates Unicode map, Type3 text font, A4 and cross-reference structure
+PASS: All report output uses one common paginated ExportGridReport renderer
+PASS: Account directory exports through shared renderer
+PASS: Account statements export through shared renderer
+PASS: Account statements use Android six-column layout for all account types
+PASS: Statement export includes serials, movement values and running-balance status
+PASS: Account detail preview uses the same six columns and same row snapshot as export
+PASS: Account directory preview uses the filtered visible account list and the exact PDF headers
+PASS: The 18 report definitions continue through preview-first PDF workflow
+PASS: Preview opens in continuous scroll mode while retaining native WPF Find
+PASS: Preview divides long documents into 24-row pages and repeats the letterhead
+PASS: Every preview page recreates a golden table header row
+PASS: Preview cells are fully bordered in black with zebra rows
+PASS: Preview rows are height-bounded to match PDF page splitting and limit long cells to two lines
+PASS: Preview includes summary, signature areas and page footers
+PASS: Print and PDF save remain accessible only after preview
+PASS: All PDFs are verified after save before success is shown
+PASS: Vector writer remains included in the .NET Framework project
+PASS: Stage 19 verifier runs in CI before restore/build
+PASS: Project file remains valid XML
+PASS: Services/PdfExportService.cs has balanced lexical braces
+PASS: Services/VectorPdfDocumentWriter.cs has balanced lexical braces
+PASS: Views/PdfDocumentPreviewWindow.cs has balanced lexical braces
+PASS: Views/AccountDetailWindow.xaml.cs has balanced lexical braces
+PASS: RTL text layer preserves original Arabic search phrase while keeping numeric runs ordered
+RESULT: 34 passed, 0 failed
+LIMITATION: Static source/XAML verification only. No MSBuild, C# compilation, Windows WPF rendering, printer test or real application PDF was executed.
+===== Scripts/verify-stage20-statement-pdf-parity.py =====
+PASS: Ledger sorts by normalized date, then raw time, then stored timestamp
+PASS: Sort key uses normalized ISO date only (never raw timestamp/millisecond mixing)
+PASS: Time tie-breaker preserves the Android raw time string
+PASS: Timestamp is only the third tie-breaker and is not rescaled
+PASS: Explicit opening transaction seeds the account ledger at zero before sorted rows
+PASS: Account line deltas use the complete transaction context and custom debit-party categories
+PASS: Ledger balances and totals use decimal-backed addition like Android MoneyMath.add
+PASS: Period closing balance is computed independently of visible/search-filtered rows
+PASS: Carried-forward opening row is inserted before real movements and included in totals once
+PASS: PDF omits only Windows UI previous-balance row, preserving real opening entry
+PASS: PDF dates are normalized to date-only ISO values
+PASS: Amounts use store-configured decimal precision and configured currency suffix
+PASS: Statement columns match Android bank/wallet vs party headers
+PASS: Account statement keeps Android page conventions in exported PDF
+PASS: Account statement uses its Android date label and suppresses generic footer
+PASS: Account statement final page has Android seal and accountant signature labels
+PASS: Preview applies the same statement-only date, continuation and signature conventions
+PASS: Statement footer includes opening balance, Lahu/Alayh totals and final balance status
+PASS: Same exact rows, headers and summary feed preview and export
+PASS: The Android-aligned statement exporter still uses the shared common report engine
+PASS: Preview logo follows saved logo, bundled brand image, then visible fallback chain
+PASS: Every preview page uses the exporter's logo resolver rather than data-URL-only decoding
+PASS: Bundled Rashidi logo is included as a WPF resource
+PASS: Shared PDF renderer uses larger body/header type for all report families
+PASS: Preview typography matches the shared renderer and does not exceed fixed table row height
+PASS: Stage 20 statement-PDF regression verifier is mandatory in the pre-build CI sweep
+PASS: Legacy .NET Framework project remains valid XML
+RESULT: 27 passed, 0 failed
+LIMITATION: static checks only; Windows MSBuild/WPF runtime and live PDF raster comparison must run in Windows CI.
+===== Scripts/verify-stage21-restore-preview-android-style.py =====
+PASS: Restore checks PIN only when an enabled PIN already exists
+PASS: Restore does not demand PIN setup when PIN is absent
+PASS: Restore shows two separate confirmations
+PASS: Both confirmations precede the actual import
+PASS: Restore is still cancelled immediately when either confirmation is declined
+PASS: PDF preview starts in continuous scroll mode
+PASS: PDF preview opens at readable 110% zoom with adjustable zoom limits
+PASS: PDF preview preserves native Find and WPF document rendering
+PASS: PDF preview keeps print disabled until explicit print action
+PASS: Preview and PDF export share the invalid-system-clock date fallback
+PASS: Fallback date uses the latest valid transaction date without changing ledger data
+PASS: Account statement period and file name use the resolved report date
+PASS: Settings navigation is redesigned as light Android-style card navigation
+PASS: Settings selection, cards and dark mode use the Android palette
+PASS: Global app palette matches the Android pearl/obsidian/gold visual tokens
+PASS: Main application window dimensions are preserved
+PASS: XML parses: App.xaml
+PASS: XML parses: Views/MainWindow.xaml
+PASS: XML parses: Views/Pages/SettingsView.xaml
+RESULT: 19 passed, 0 failed
+LIMITATION: Source/XAML regression only; run Windows MSBuild and actual WPF restore/PDF preview tests in GitHub Actions.
+===== Scripts/verify-phase27-offline-sync-annual-statement.py =====
+PASS: Session stores the timestamp of last successful online account/device validation
+PASS: Offline lease is bounded to seven days
+PASS: Offline mode requires uid, refresh token, id token, room and recognized account role
+PASS: Only transport errors can enter offline fallback; disk IO and authorization errors are not treated as network outages
+PASS: Startup refreshes token and resolves directory/device authorization before accepting online session
+PASS: Offline fallback is applied only after transient transport failure and valid lease
+PASS: Saved account switching follows the same bounded offline restore contract
+PASS: Old saved sessions retain a compatibility timestamp estimate from token expiry
+PASS: Offline UI tells user the account is cached and remote permissions must be rechecked
+PASS: Offline session keeps local workspace and explicitly warns that cloud writes are not sent
+PASS: Cloud pull starts only after outbox upload result is Completed
+PASS: Retryable local outbox failures block cloud pull
+PASS: Remote wipe found during push has a distinct stop result and updates local wipe epoch
+PASS: Outbox retries remain capped and failed items are quarantined rather than silently discarded
+PASS: Account ledger excludes records covered by an annual closing date range even without per-row closing id
+PASS: Account ledger still excludes individually tagged and already carried-forward opening entries
+PASS: Annual close shows prior unclosed years, unclosed activity days and negative stock warnings
+PASS: Annual-close button is visible in the status center and retains owner/permission gating
+PASS: PDF preview body typography fits fixed row bounds after enlargement
+PASS: New regression verifier is part of Windows CI
+PASS: Core WPF XAML and project XML parse
+RESULT: 21 passed, 0 failed
+LIMITATION: Source-level checks only. Run the Windows x86 MSBuild pipeline and live offline/revocation/PDF scenarios on Windows before production deployment.

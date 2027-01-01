@@ -628,7 +628,11 @@ namespace Rashidi.Accountant.Windows.Services
                 {
                     _local.ClearCollections(RemoteWipeLocalCollections(), currentWipeEpoch);
                 }
-                await PushPendingAsync(session, token, currentWipeEpoch, localKnownEpoch).ConfigureAwait(false);
+                var pushResult = await PushPendingAsync(session, token, currentWipeEpoch, localKnownEpoch).ConfigureAwait(false);
+                if (pushResult == PendingPushResult.RetryPending)
+                    throw new InvalidOperationException("توجد عمليات محلية لم يؤكد الخادم تنفيذها؛ أوقفنا سحب البيانات السحابية حتى لا تُستبدل تعديلات أحدث بنسخة قديمة. ستبقى العمليات محفوظة لإعادة المحاولة.");
+                if (pushResult == PendingPushResult.RemoteWipeApplied)
+                    throw new InvalidOperationException("اكتُشف مسح حديث للغرفة أثناء الرفع؛ أوقفنا بقية المزامنة ونظفنا البيانات المحلية القديمة. أعد المزامنة بعد مراجعة الجهاز الرئيسي.");
                 if (currentWipeEpoch > localKnownEpoch)
                     _local.SetMeta("roomWipeEpoch", currentWipeEpoch.ToString());
                 await PullCollectionsAsync(session, token).ConfigureAwait(false);
@@ -828,6 +832,13 @@ namespace Rashidi.Accountant.Windows.Services
 
         private const int MaxOutboxRetries = 5;
 
+        private enum PendingPushResult
+        {
+            Completed,
+            RetryPending,
+            RemoteWipeApplied
+        }
+
         private static string[] RemoteWipeLocalCollections()
         {
             return SessionService.WipeCollections()
@@ -835,7 +846,7 @@ namespace Rashidi.Accountant.Windows.Services
                 .Distinct(StringComparer.Ordinal).ToArray();
         }
 
-        private async Task PushPendingAsync(FirebaseSession session, string token, long serverWipeEpoch, long localKnownEpoch)
+        private async Task<PendingPushResult> PushPendingAsync(FirebaseSession session, string token, long serverWipeEpoch, long localKnownEpoch)
         {
             var basePath = FirebasePaths.BaseRoom(session.OwnerRoomKey);
             var completedBatches = 0;
@@ -844,7 +855,7 @@ namespace Rashidi.Accountant.Windows.Services
             while (completedBatches < 1000)
             {
                 var pending = _local.GetPending(300);
-                if (pending.Count == 0) return;
+                if (pending.Count == 0) return PendingPushResult.Completed;
                 var allUnquarantined = _local.GetAllUnquarantinedPending();
                 var batch = allUnquarantined.Select(x => new LocalMutation
                 {
@@ -894,8 +905,9 @@ namespace Rashidi.Accountant.Windows.Services
                         if (latestWipeEpoch > serverWipeEpoch)
                         {
                             _local.ClearCollections(RemoteWipeLocalCollections(), latestWipeEpoch);
+                            _local.SetMeta("roomWipeEpoch", latestWipeEpoch.ToString());
                             SyncWarning?.Invoke("تم اكتشاف مسح للغرفة السحابية أثناء رفع المزامنة؛ أُوقف الرفع وتم تنظيف النسخة المحلية.");
-                            return;
+                            return PendingPushResult.RemoteWipeApplied;
                         }
                     }
                     // Fail closed against V1.3.28+ room wipe epochs: a stale desktop outbox must never repopulate wiped data.
@@ -1037,8 +1049,12 @@ namespace Rashidi.Accountant.Windows.Services
                     if (batchRetryableFailure) break;
                 }
                 completedBatches++;
-                if (batchRetryableFailure) return;
+                if (batchRetryableFailure) return PendingPushResult.RetryPending;
             }
+            // Do not pull while a batch remains after the safety cap.
+            return _local.GetPending(1).Count == 0
+                ? PendingPushResult.Completed
+                : PendingPushResult.RetryPending;
         }
 
         private async Task PullCollectionsAsync(FirebaseSession session, string token)

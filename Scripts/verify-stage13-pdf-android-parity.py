@@ -41,8 +41,8 @@ check("PDF rendering uses A4 vector geometry and rasterizes only the optional fa
 check("Old landscape media box and dimensions are removed", "/MediaBox [0 0 842 595]" not in pdf and "PageWidth = 1122.52" not in pdf)
 
 # Android-like typography: body and header fonts no longer use tiny 5.9-8.1 sizes.
-check("PDF body text is raised for standard 1-8 column reports", "count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0" in pdf)
-check("PDF header text is bold and larger than body text", "count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5" in pdf and "HeaderFontSize(headers.Count)" in pdf)
+check("PDF body text is raised for standard 1-8 column reports", "count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0" in pdf)
+check("PDF header text is bold and larger than body text", "count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5" in pdf and "HeaderFontSize(headers.Count)" in pdf)
 check("Cell text wraps Arabic lines and safely truncates overflow with an ellipsis", "FlowDirection.RightToLeft" in pdf and "MaxLineCount" in pdf and "TextTrimming.CharacterEllipsis" in pdf and "dc.PushClip(new RectangleGeometry(bounds))" in pdf)
 
 # Android table palette and grid treatment.
@@ -58,7 +58,7 @@ check("Final page receives a framed Arabic summary panel and page footer", "Draw
 check("Preview uses the same A4 portrait page dimensions as final PDF", "PageWidth = 793.70" in preview and "PageHeight = 1122.52" in preview and "IsFindEnabled = true" in preview)
 check("Preview repeats the Android-sized letterhead and table header on 24-row pages", "var headerGroup = new TableRowGroup();" in preview and "headerGroup.Rows.Add(CreateRow(headers, headers, true" in preview and "CreateLetterhead(safeTitle" in preview and "rowsPerPage = 24" in preview and "AddPageBreak(document)" in preview and "138.67" in preview and "125.33" in preview)
 check("Preview uses full black cell borders and zebra/summary highlighting", 'BorderBrush = Brush("#000000")' in preview and 'BorderThickness = new Thickness(0.8)' in preview and 'Brush("#F8FAFC")' in preview and 'Brush("#FEF3C7")' in preview)
-check("Preview typography adapts to column count and fixed row height matches PDF pagination", "var fontSize = header ? (count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5) : (count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0)" in preview and "var textHeight = header ? 27.0 : 26.2" in preview and "Height = textHeight" in preview and "MaxHeight = textHeight" in preview)
+check("Preview typography adapts to column count and fixed row height matches PDF pagination", "var fontSize = header ? (count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5) : (count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0)" in preview and "var textHeight = header ? 28.3 : 27.2" in preview and "LineHeight = fontSize + 0.5" in preview and "Height = textHeight" in preview and "MaxHeight = textHeight" in preview)
 check("Preview remains the mandatory step before PDF save and print", "ShowDialog()" in preview and "new SaveFileDialog" in preview and "new PrintDialog" in preview)
 
 # PDF writer correctness and project/build integration.

@@ -16,7 +16,7 @@
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="Padding" Value="8,4"/>
             <Setter Property="Margin" Value="2"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -26,7 +26,7 @@
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="Padding" Value="7,3"/>
             <Setter Property="Margin" Value="2"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
             <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
@@ -39,15 +39,15 @@
             <Setter Property="HeadersVisibility" Value="Column"/>
             <Setter Property="GridLinesVisibility" Value="All"/>
             <!-- صفوف مضغوطة عمداً: أكبر عدد ممكن من الحركات على الشاشة دون فقدان الوضوح -->
-            <Setter Property="RowHeight" Value="24"/>
-            <Setter Property="MinRowHeight" Value="22"/>
-            <Setter Property="ColumnHeaderHeight" Value="29"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="MinRowHeight" Value="32"/>
+            <Setter Property="ColumnHeaderHeight" Value="36"/>
             <Setter Property="AlternatingRowBackground" Value="{StaticResource AppSurfaceAltBrush}"/>
             <Setter Property="RowBackground" Value="{StaticResource AppSurfaceBrush}"/>
             <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="EnableRowVirtualization" Value="True"/>
             <Setter Property="EnableColumnVirtualization" Value="True"/>
             <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
@@ -99,13 +99,13 @@
                 <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="3.5" CornerRadius="2" Background="{StaticResource AppAccentBrush}" Margin="0,1,8,1"/>
-                        <TextBlock Text="كشف الحساب" Foreground="{StaticResource AppAccentBrush}" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock Text="كشف الحساب" Foreground="{StaticResource AppAccentBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
                         <Border Background="#1F2A36" CornerRadius="5" Padding="7,1" Margin="8,0,0,0" BorderBrush="#3A4756" BorderThickness="1">
-                            <TextBlock x:Name="txtAccountStatusPill" Text="حساب نشط" Foreground="#B9C4D2" FontSize="9.5" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="txtAccountStatusPill" Text="حساب نشط" Foreground="#B9C4D2" FontSize="10.8" FontWeight="SemiBold"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock x:Name="txtAccountName" Text="الحساب" Foreground="White" FontSize="14.5" FontWeight="Bold" Margin="0,2,0,0"/>
-                    <TextBlock x:Name="txtAccountMeta" Text="الفئة • الكود • الهاتف" Foreground="#B9C4D2" FontSize="9.8" Margin="0,1,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="txtAccountName" Text="الحساب" Foreground="White" FontSize="18" FontWeight="Bold" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="txtAccountMeta" Text="الفئة • الكود • الهاتف" Foreground="#B9C4D2" FontSize="12" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
                 <!-- الرصيد الحالي: كبسولة متوسطة -->
@@ -113,12 +113,12 @@
                         CornerRadius="9" Padding="11,4" MinWidth="170" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="الرصيد الحالي" Foreground="#9FAAB8" FontSize="9"/>
-                            <TextBlock x:Name="txtCurrentBalance" Text="0.00" FontSize="15" FontWeight="Bold" Foreground="White" Margin="0,0,0,0"/>
+                            <TextBlock Text="الرصيد الحالي" Foreground="#9FAAB8" FontSize="11.5"/>
+                            <TextBlock x:Name="txtCurrentBalance" Text="0.00" FontSize="17.5" FontWeight="Bold" Foreground="White" Margin="0,0,0,0"/>
                         </StackPanel>
                         <Border Background="#26323F" CornerRadius="20" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center"
                                 BorderBrush="#3A4756" BorderThickness="1">
-                            <TextBlock x:Name="txtBalanceStatus" Text="متزن" Foreground="#5FD3A6" FontSize="10.5" FontWeight="Bold"/>
+                            <TextBlock x:Name="txtBalanceStatus" Text="متزن" Foreground="#5FD3A6" FontSize="11.5" FontWeight="Bold"/>
                         </Border>
                     </StackPanel>
                 </Border>
@@ -198,10 +198,10 @@
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
                         <Border Style="{StaticResource MetricTileStyle}" Background="{StaticResource AppSurfaceAltBrush}" Padding="8,4">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="من" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock Text="من" Foreground="{StaticResource AppMutedBrush}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
                                 <DatePicker x:Name="dpFromDate" Width="128" Height="29" FontSize="11.5" FlowDirection="RightToLeft"
                                             SelectedDateChanged="DateFilter_Changed" ToolTip="اختر تاريخ بداية الفترة من التقويم"/>
-                                <TextBlock Text="إلى" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="7,0,5,0"/>
+                                <TextBlock Text="إلى" Foreground="{StaticResource AppMutedBrush}" FontSize="12.5" VerticalAlignment="Center" Margin="7,0,5,0"/>
                                 <DatePicker x:Name="dpToDate" Width="128" Height="29" FontSize="11.5" FlowDirection="RightToLeft"
                                             SelectedDateChanged="DateFilter_Changed" ToolTip="اختر تاريخ نهاية الفترة من التقويم"/>
                             </StackPanel>
@@ -222,7 +222,7 @@
                         </WrapPanel>
                     </ScrollViewer>
                     <TextBlock DockPanel.Dock="Left" x:Name="txtFilterHint" VerticalAlignment="Center" Margin="8,0,0,0"
-                               Text="اختر الفترة أو نوع الحركة ثم اضغط تطبيق" Foreground="{StaticResource AppMutedBrush}" FontSize="10.5"/>
+                               Text="اختر الفترة أو نوع الحركة ثم اضغط تطبيق" Foreground="{StaticResource AppMutedBrush}" FontSize="11.5"/>
                 </DockPanel>
             </Grid>
         </Border>
@@ -246,17 +246,17 @@
                     </DockPanel>
                 </Border>
                 <DataGrid x:Name="gridLedger" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                          AlternatingRowBackground="{StaticResource AppSurfaceAltBrush}" RowBackground="{StaticResource AppSurfaceBrush}" RowHeight="32" MinRowHeight="30"
+                          AlternatingRowBackground="{StaticResource AppSurfaceAltBrush}" RowBackground="{StaticResource AppSurfaceBrush}" RowHeight="36" MinRowHeight="34"
                           HeadersVisibility="Column" GridLinesVisibility="All" ScrollViewer.VerticalScrollBarVisibility="Auto"
                           ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.IsDeferredScrollingEnabled="False"
-                          BorderThickness="0" Background="{StaticResource AppSurfaceBrush}" FontSize="13"
+                          BorderThickness="0" Background="{StaticResource AppSurfaceBrush}" FontSize="14"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                           PreviewMouseRightButtonDown="GridLedger_PreviewMouseRightButtonDown" MouseDoubleClick="GridLedger_MouseDoubleClick">
                     <DataGrid.Resources>
                         <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource AppDataGridHeaderStyle}">
                             <Setter Property="Background" Value="{StaticResource AppSurfaceSunkenBrush}"/><Setter Property="Foreground" Value="{StaticResource AppAccentDeepBrush}"/>
-                            <Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="12.5"/>
+                            <Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="13.5"/>
                             <Setter Property="Padding" Value="8,5"/><Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
                             <Setter Property="BorderThickness" Value="0,0,1,1"/>
                         </Style>
@@ -268,12 +268,12 @@
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="التاريخ والوقت" Width="1.15*">
                             <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                <TextBlock Text="{Binding Date}" Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center" FontSize="12.5"/>
+                                <TextBlock Text="{Binding Date}" Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center" FontSize="13.5"/>
                             </DataTemplate></DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="رقم المرجع" Width="1.05*">
                             <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                <TextBlock Text="{Binding Reference}" Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center" FontSize="12.5"/>
+                                <TextBlock Text="{Binding Reference}" Foreground="{StaticResource AppTextBrush}" VerticalAlignment="Center" FontSize="13.5"/>
                             </DataTemplate></DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="نوع الحركة" Width="1.05*">
@@ -294,7 +294,7 @@
                         </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="المستخدم" Width=".85*">
                             <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                                <TextBlock Text="{Binding UserName}" Foreground="{StaticResource AppMutedBrush}" VerticalAlignment="Center" FontSize="12"/>
+                                <TextBlock Text="{Binding UserName}" Foreground="{StaticResource AppMutedBrush}" VerticalAlignment="Center" FontSize="13"/>
                             </DataTemplate></DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="له" Width=".95*">
@@ -336,13 +336,13 @@
                 <Border Grid.Column="0" Background="#FDF1EF" BorderBrush="#F2C9C4" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="3,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="عليه:" Foreground="#8E2B22" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                        <TextBlock x:Name="txtPeriodCredit" Text="0.00" Foreground="#AE2118" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="txtPeriodCredit" Text="0.00" Foreground="#AE2118" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Background="#EFF8F2" BorderBrush="#C6E5D3" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="3,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="له:" Foreground="#0B6344" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                        <TextBlock x:Name="txtPeriodDebit" Text="0.00" Foreground="#0E7A54" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="txtPeriodDebit" Text="0.00" Foreground="#0E7A54" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="4" Background="{StaticResource AppAccentSoftBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="3,0">
@@ -352,12 +352,12 @@
                         </Border>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="الصافي:" Foreground="{StaticResource AppAccentDeepBrush}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="txtPeriodNet" Text="0.00" Foreground="#4A3708" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="txtPeriodNet" Text="0.00" Foreground="#4A3708" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
                 <TextBlock Grid.Column="5" x:Name="txtPeriodSummary" Text="الحركات: 0" Foreground="{StaticResource AppMutedBrush}"
-                           FontSize="11.5" VerticalAlignment="Center" Margin="10,0,4,0" TextWrapping="Wrap" MaxWidth="280"/>
+                           FontSize="12.5" VerticalAlignment="Center" Margin="10,0,4,0" TextWrapping="Wrap" MaxWidth="280"/>
                 <TextBlock Grid.Column="1" x:Name="txtPreviousBalance" Text="الرصيد السابق: 0.00" Foreground="{StaticResource AppMutedBrush}"
                            FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0" HorizontalAlignment="Center"/>
                 <Border Grid.Column="3" VerticalAlignment="Center" Margin="8,0" HorizontalAlignment="Center">

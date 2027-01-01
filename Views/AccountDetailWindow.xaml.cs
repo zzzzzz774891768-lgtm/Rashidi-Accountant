@@ -167,6 +167,22 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
+        private static bool IsClosedByAnnualClosing(JObject transaction, JArray annualClosings)
+        {
+            if (transaction == null) return false;
+            if (!String.IsNullOrWhiteSpace((string)transaction["annualClosingId"])) return true;
+            if (annualClosings == null || annualClosings.Count == 0) return false;
+            var date = ServiceDailyInvoiceEngine.NormalizeDate((string)transaction["date"]);
+            if (date.Length == 0) return false;
+            return annualClosings.OfType<JObject>().Any(close =>
+            {
+                var from = ServiceDailyInvoiceEngine.NormalizeDate((string)close["dateFrom"]);
+                var to = ServiceDailyInvoiceEngine.NormalizeDate((string)close["dateTo"]);
+                return from.Length == 10 && to.Length == 10 &&
+                    String.CompareOrdinal(date, from) >= 0 && String.CompareOrdinal(date, to) <= 0;
+            });
+        }
+
         private LedgerLoadResult BuildStatementSnapshot(LedgerLoadRequest request, System.Threading.CancellationToken cancellationToken)
         {
             var accountSnapshot = request.AccountSnapshot;
@@ -185,7 +201,7 @@ namespace Rashidi.Accountant.Windows.Views
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
             var transactions = workspaceSnapshot.Collections["transactions"]
                 .Where(t => !MoneyMath.B(t, "isDeleted") && (MoneyMath.B(accountSnapshot, "isArchived") || !MoneyMath.B(t, "isArchived")) &&
-                    String.IsNullOrWhiteSpace((string)t["annualClosingId"]) && !MoneyMath.B(t, "openingBalanceAlreadyCarriedForward") &&
+                    !IsClosedByAnnualClosing(t, annualClosings) && !MoneyMath.B(t, "openingBalanceAlreadyCarriedForward") &&
                     !DoubleEntryAndBalanceEngine.IsOpeningBalanceAlreadyCarriedForward(t, storeSnapshot, annualClosings?.OfType<JObject>()))
                 .Where(t =>
                 {

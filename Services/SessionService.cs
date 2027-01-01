@@ -157,6 +157,8 @@ namespace Rashidi.Accountant.Windows.Services
                 session.Permissions = ReadPermissions(permissions);
                 await EnsureDeviceAuthorizationAsync(session).ConfigureAwait(false);
                 await RegisterDeviceAsync(session).ConfigureAwait(false);
+                session.LastOnlineValidatedUtc = DateTime.UtcNow;
+                session.IsOfflineSession = false;
                 if (persistSession) await PersistSessionAsync(session).ConfigureAwait(false);
                 return session;
             }
@@ -172,6 +174,8 @@ namespace Rashidi.Accountant.Windows.Services
             await _db.PatchAsync(FirebasePaths.RoomNode(session.OwnerRoomKey, "store"), session.IdToken, new JObject { ["ownerUid"] = session.Uid, ["cloudRoomId"] = session.OwnerRoomKey }).ConfigureAwait(false);
             await _db.PatchAsync(FirebasePaths.UserDirectory(email), session.IdToken, new JObject { ["firebaseUid"] = session.Uid, ["ownerUid"] = session.Uid, ["ownerRoomKey"] = session.OwnerRoomKey, ["email"] = email, ["name"] = session.Name, ["isOwner"] = true, ["isSubUser"] = false, ["updatedAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }).ConfigureAwait(false);
             await RegisterDeviceAsync(session, true).ConfigureAwait(false);
+            session.LastOnlineValidatedUtc = DateTime.UtcNow;
+            session.IsOfflineSession = false;
             if (persistSession) await PersistSessionAsync(session).ConfigureAwait(false);
             return session;
         }
@@ -187,6 +191,14 @@ namespace Rashidi.Accountant.Windows.Services
             if (session == null || session.IsLocal) return;
             await GetFreshTokenAsync(session).ConfigureAwait(false);
             await EnsureDeviceAuthorizationAsync(session, true).ConfigureAwait(false);
+            var validatedAt = DateTime.UtcNow;
+            if (session.IsOfflineSession || session.LastOnlineValidatedUtc == DateTime.MinValue ||
+                (validatedAt - session.LastOnlineValidatedUtc).TotalMinutes >= 5d)
+            {
+                session.LastOnlineValidatedUtc = validatedAt;
+                session.IsOfflineSession = false;
+                await PersistSessionAsync(session).ConfigureAwait(false);
+            }
         }
 
         private async Task EnsureDeviceAuthorizationAsync(FirebaseSession session, bool requireRegisteredDevice = false)
@@ -406,20 +418,79 @@ namespace Rashidi.Accountant.Windows.Services
             }
             return null;
         }
+        private static readonly TimeSpan OfflineSessionMaximumAge = TimeSpan.FromDays(7);
+
+        private static bool IsTransientNetworkFailure(Exception exception)
+        {
+            // Walk every inner exception because HttpClient, WPF startup and SQLite wrappers may
+            // surface the transport exception several levels below the outer operation error.
+            for (var current = exception; current != null; current = current.InnerException)
+            {
+                if (current is System.Net.Http.HttpRequestException ||
+                    current is TaskCanceledException ||
+                    current is TimeoutException ||
+                    current is System.Net.Sockets.SocketException ||
+                    current is System.Net.WebException)
+                    return true;
+            }
+            return false;
+        }
+
+        private static DateTime GetLastOnlineValidation(FirebaseSession session)
+        {
+            if (session.LastOnlineValidatedUtc != DateTime.MinValue)
+                return DateTime.SpecifyKind(session.LastOnlineValidatedUtc, DateTimeKind.Utc);
+
+            // Compatibility for sessions written by versions that pre-date this field.
+            // Firebase ID tokens are about one hour long; this client stores expiry with a
+            // one-minute safety margin, so expiry minus 59 minutes approximates last login.
+            if (session.ExpiresAtUtc != DateTime.MinValue)
+                return DateTime.SpecifyKind(session.ExpiresAtUtc, DateTimeKind.Utc).AddMinutes(-59d);
+            return DateTime.MinValue;
+        }
+
+        private static bool CanUseOfflineSession(FirebaseSession session, DateTime nowUtc)
+        {
+            if (session == null || String.IsNullOrWhiteSpace(session.Uid) ||
+                String.IsNullOrWhiteSpace(session.RefreshToken) || String.IsNullOrWhiteSpace(session.OwnerRoomKey) ||
+                String.IsNullOrWhiteSpace(session.OwnerUid) || (!session.IsOwner && !session.IsSubUser) ||
+                String.IsNullOrWhiteSpace(session.IdToken)) return false;
+
+            var lastValidated = GetLastOnlineValidation(session);
+            if (lastValidated == DateTime.MinValue || lastValidated > nowUtc.AddMinutes(5d)) return false;
+            return nowUtc - lastValidated <= OfflineSessionMaximumAge;
+        }
+
         public async Task<FirebaseSession> RestoreSessionAsync()
         {
-            var raw = _local.LoadProtectedSession(); if (raw == null) return null;
-            var s = DeserializeSession(raw); if (s == null || String.IsNullOrWhiteSpace(s.RefreshToken)) return null;
-            try { await _auth.RefreshAsync(s).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException)
+            var raw = _local.LoadProtectedSession();
+            if (raw == null) return null;
+            var session = DeserializeSession(raw);
+            if (session == null || String.IsNullOrWhiteSpace(session.RefreshToken)) return null;
+
+            try
             {
-                // Offline re-entry is allowed only while the previously issued Firebase ID token is still unexpired.
-                if (!String.IsNullOrWhiteSpace(s.IdToken) && s.ExpiresAtUtc > DateTime.UtcNow) return s;
-                throw;
+                // A still-valid ID token may skip the refresh HTTP call. Directory and device
+                // authorization must still be checked online before trusting the session.
+                await _auth.RefreshAsync(session).ConfigureAwait(false);
+                var resolved = await ResolveDirectorySessionAsync(session).ConfigureAwait(false);
+                resolved.LastOnlineValidatedUtc = DateTime.UtcNow;
+                resolved.IsOfflineSession = false;
+                await PersistSessionAsync(resolved).ConfigureAwait(false);
+                return resolved;
             }
-            // Once refresh succeeds, re-resolve the directory and security flags exactly as a fresh login.
-            // Directory lookup failures must not silently downgrade the user to a cached owner session.
-            return await ResolveDirectorySessionAsync(s).ConfigureAwait(false);
+            catch (Exception ex)
+            {
+                // Only a transport outage may use the local trust lease. Invalid refresh tokens,
+                // disabled accounts, permission denial and remote revocation remain hard failures.
+                if (!IsTransientNetworkFailure(ex) || !CanUseOfflineSession(session, DateTime.UtcNow))
+                    throw;
+
+                session.LastOnlineValidatedUtc = GetLastOnlineValidation(session);
+                session.IsOfflineSession = true;
+                System.Diagnostics.Trace.TraceWarning("Restored previously verified account in offline mode; remote revocation will be checked after reconnect.");
+                return session;
+            }
         }
         public async Task<string> GetFreshTokenAsync(FirebaseSession session)
         {
@@ -478,7 +549,8 @@ namespace Rashidi.Accountant.Windows.Services
             {
                 Uid = session.Uid, Email = session.Email, Name = session.Name,
                 IdToken = session.IdToken, RefreshToken = session.RefreshToken,
-                ExpiresAtUtc = session.ExpiresAtUtc, OwnerUid = session.OwnerUid,
+                ExpiresAtUtc = session.ExpiresAtUtc, LastOnlineValidatedUtc = session.LastOnlineValidatedUtc,
+                IsOfflineSession = session.IsOfflineSession, OwnerUid = session.OwnerUid,
                 OwnerRoomKey = session.OwnerRoomKey, IsOwner = session.IsOwner,
                 IsSubUser = session.IsSubUser, IsLocal = session.IsLocal,
                 RoleLabel = session.RoleLabel, Permissions = session.Permissions
@@ -787,8 +859,24 @@ namespace Rashidi.Accountant.Windows.Services
             var session = DeserializeSession(raw);
             if (session == null || String.IsNullOrWhiteSpace(session.RefreshToken))
                 throw new InvalidOperationException("بيانات الجلسة المحفوظة غير صالحة؛ يرجى تسجيل الدخول مجدداً.");
-            await _auth.RefreshAsync(session).ConfigureAwait(false);
-            return await ResolveDirectorySessionAsync(session, false).ConfigureAwait(false);
+            try
+            {
+                await _auth.RefreshAsync(session).ConfigureAwait(false);
+                var resolved = await ResolveDirectorySessionAsync(session, false).ConfigureAwait(false);
+                resolved.LastOnlineValidatedUtc = DateTime.UtcNow;
+                resolved.IsOfflineSession = false;
+                await PersistSessionAsync(resolved).ConfigureAwait(false);
+                return resolved;
+            }
+            catch (Exception ex)
+            {
+                if (!IsTransientNetworkFailure(ex) || !CanUseOfflineSession(session, DateTime.UtcNow))
+                    throw;
+                session.LastOnlineValidatedUtc = GetLastOnlineValidation(session);
+                session.IsOfflineSession = true;
+                System.Diagnostics.Trace.TraceWarning("Restored a previously verified saved account in offline mode; remote revocation will be checked after reconnect.");
+                return session;
+            }
         }
 
         private void PersistSession(FirebaseSession session)
@@ -934,7 +1022,7 @@ namespace Rashidi.Accountant.Windows.Services
         private static JObject SerializeSession(FirebaseSession s)
         {
             var perms = new JObject(); foreach (var p in s.Permissions ?? new Dictionary<string, bool>()) perms[p.Key] = p.Value;
-            return new JObject { ["uid"] = s.Uid, ["email"] = s.Email, ["name"] = s.Name, ["idToken"] = s.IdToken, ["refreshToken"] = s.RefreshToken, ["expiresAtUtc"] = s.ExpiresAtUtc, ["ownerUid"] = s.OwnerUid, ["ownerRoomKey"] = s.OwnerRoomKey, ["isOwner"] = s.IsOwner, ["isSubUser"] = s.IsSubUser, ["roleLabel"] = s.RoleLabel, ["permissions"] = perms };
+            return new JObject { ["uid"] = s.Uid, ["email"] = s.Email, ["name"] = s.Name, ["idToken"] = s.IdToken, ["refreshToken"] = s.RefreshToken, ["expiresAtUtc"] = s.ExpiresAtUtc, ["lastOnlineValidatedUtc"] = s.LastOnlineValidatedUtc, ["ownerUid"] = s.OwnerUid, ["ownerRoomKey"] = s.OwnerRoomKey, ["isOwner"] = s.IsOwner, ["isSubUser"] = s.IsSubUser, ["roleLabel"] = s.RoleLabel, ["permissions"] = perms };
         }
         private static bool ToBoolSafe(JToken token, bool fallback = false)
         {
@@ -957,7 +1045,7 @@ namespace Rashidi.Accountant.Windows.Services
         }
         private static FirebaseSession DeserializeSession(JObject o)
         {
-            return new FirebaseSession { Uid = o["uid"]?.ToString(), Email = o["email"]?.ToString(), Name = o["name"]?.ToString(), IdToken = o["idToken"]?.ToString(), RefreshToken = o["refreshToken"]?.ToString(), ExpiresAtUtc = ToDateTimeSafe(o["expiresAtUtc"], DateTime.MinValue), OwnerUid = o["ownerUid"]?.ToString(), OwnerRoomKey = o["ownerRoomKey"]?.ToString(), IsOwner = ToBoolSafe(o["isOwner"], false), IsSubUser = ToBoolSafe(o["isSubUser"], false), RoleLabel = o["roleLabel"]?.ToString(), Permissions = ReadPermissions(o["permissions"] as JObject) };
+            return new FirebaseSession { Uid = o["uid"]?.ToString(), Email = o["email"]?.ToString(), Name = o["name"]?.ToString(), IdToken = o["idToken"]?.ToString(), RefreshToken = o["refreshToken"]?.ToString(), ExpiresAtUtc = ToDateTimeSafe(o["expiresAtUtc"], DateTime.MinValue), LastOnlineValidatedUtc = ToDateTimeSafe(o["lastOnlineValidatedUtc"], DateTime.MinValue), IsOfflineSession = false, OwnerUid = o["ownerUid"]?.ToString(), OwnerRoomKey = o["ownerRoomKey"]?.ToString(), IsOwner = ToBoolSafe(o["isOwner"], false), IsSubUser = ToBoolSafe(o["isSubUser"], false), RoleLabel = o["roleLabel"]?.ToString(), Permissions = ReadPermissions(o["permissions"] as JObject) };
         }
         private static Dictionary<string, bool> ReadPermissions(JObject o)
         {

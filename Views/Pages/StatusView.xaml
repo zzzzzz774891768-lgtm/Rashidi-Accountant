@@ -49,7 +49,11 @@
       <Button Content="تعيين / تغيير PIN" Click="Pin_Click"/>
       <Button Content="قفل التطبيق الآن" Click="Lock_Click"/>
       <Button Content="سجل الأخطاء" Click="OpenErrorLog_Click" Background="{StaticResource AppAccentSoftBrush}" Foreground="{StaticResource AppAccentDeepBrush}" BorderBrush="{StaticResource AppAccentLineBrush}" ToolTip="فتح مجلد السجلات لمراجعة آخر الأخطاء التقنية"/>
-      <Button x:Name="btnAnnualClose" Content="معاينة / تنفيذ الإغلاق السنوي" Click="AnnualClose_Click" Visibility="Collapsed" Background="#FBF0D6" Foreground="#9C6F06"/>
+      <Button x:Name="btnAnnualClose" Content="▣  الإغلاق السنوي • معاينة وترحيل الأرصدة" Click="AnnualClose_Click"
+              Visibility="Collapsed" MinHeight="42" Padding="18,9" Margin="6,3"
+              FontSize="13.5" FontWeight="Bold" Background="#E8B83D" Foreground="#211805"
+              BorderBrush="#B88917" BorderThickness="1"
+              ToolTip="مراجعة السنة المالية ثم تنفيذ الإغلاق وترحيل الأرصدة وحفظ الأرشيف"/>
     </WrapPanel>
     <Border Background="{StaticResource AppSurfaceSunkenBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7" Margin="0,9,0,0">
       <StackPanel>

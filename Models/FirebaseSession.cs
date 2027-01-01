@@ -13,6 +13,8 @@ namespace Rashidi.Accountant.Windows.Models
         private string _idToken;
         private string _refreshToken;
         private DateTime _expiresAtUtc;
+        private DateTime _lastOnlineValidatedUtc;
+        private bool _isOfflineSession;
         private string _ownerUid;
         private string _ownerRoomKey;
         private bool _isOwner;
@@ -27,6 +29,10 @@ namespace Rashidi.Accountant.Windows.Models
         public string IdToken { get { lock (_stateSync) return _idToken; } set { lock (_stateSync) _idToken = value; } }
         public string RefreshToken { get { lock (_stateSync) return _refreshToken; } set { lock (_stateSync) _refreshToken = value; } }
         public DateTime ExpiresAtUtc { get { lock (_stateSync) return _expiresAtUtc; } set { lock (_stateSync) _expiresAtUtc = value; } }
+        /// <summary>UTC time of the last successful remote account/device authorization check.</summary>
+        public DateTime LastOnlineValidatedUtc { get { lock (_stateSync) return _lastOnlineValidatedUtc; } set { lock (_stateSync) _lastOnlineValidatedUtc = value; } }
+        /// <summary>True only when startup restored a previously verified session without network access.</summary>
+        public bool IsOfflineSession { get { lock (_stateSync) return _isOfflineSession; } set { lock (_stateSync) _isOfflineSession = value; } }
         public string OwnerUid { get { lock (_stateSync) return _ownerUid; } set { lock (_stateSync) _ownerUid = value; } }
         public string OwnerRoomKey { get { lock (_stateSync) return _ownerRoomKey; } set { lock (_stateSync) _ownerRoomKey = value; } }
         public bool IsOwner { get { lock (_stateSync) return _isOwner; } set { lock (_stateSync) _isOwner = value; } }

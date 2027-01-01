@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Stage 20 regression checks for Android-parity account statements and readable PDFs."""
 from pathlib import Path
 import re
@@ -109,12 +109,13 @@ check("Every preview page uses the exporter's logo resolver rather than data-URL
 check("Bundled Rashidi logo is included as a WPF resource",
       "Assets\\rashidi_logo.png" in project and (ROOT / "Assets/rashidi_logo.png").is_file())
 check("Shared PDF renderer uses larger body/header type for all report families",
-      "count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0" in pdf
-      and "count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5" in pdf)
+      "count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0" in pdf
+      and "count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5" in pdf)
 check("Preview typography matches the shared renderer and does not exceed fixed table row height",
-      "count >= 13 ? 10.2 : count >= 9 ? 11.1 : 12.0" in preview
-      and "count >= 13 ? 10.6 : count >= 9 ? 11.4 : 12.5" in preview
-      and "var textHeight = header ? 27.0 : 26.2" in preview
+      "count >= 13 ? 10.5 : count >= 9 ? 11.6 : 13.0" in preview
+      and "count >= 13 ? 10.8 : count >= 9 ? 11.8 : 13.5" in preview
+      and "var textHeight = header ? 28.3 : 27.2" in preview
+      and "LineHeight = fontSize + 0.5" in preview
       and "Height = textHeight" in preview and "MaxHeight = textHeight" in preview)
 
 # CI must run this check before NuGet restore and compilation.
