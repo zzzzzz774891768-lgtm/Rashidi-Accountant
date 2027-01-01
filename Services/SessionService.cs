@@ -426,12 +426,21 @@ namespace Rashidi.Accountant.Windows.Services
             // surface the transport exception several levels below the outer operation error.
             for (var current = exception; current != null; current = current.InnerException)
             {
-                if (current is System.Net.Http.HttpRequestException ||
+                if (current is FirebaseNetworkException ||
+                    current is System.Net.Http.HttpRequestException ||
                     current is TaskCanceledException ||
                     current is TimeoutException ||
                     current is System.Net.Sockets.SocketException ||
                     current is System.Net.WebException)
                     return true;
+                var agg = current as AggregateException;
+                if (agg != null)
+                {
+                    foreach (var inner in agg.InnerExceptions)
+                    {
+                        if (IsTransientNetworkFailure(inner)) return true;
+                    }
+                }
             }
             return false;
         }

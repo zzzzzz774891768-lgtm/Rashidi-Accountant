@@ -19,6 +19,11 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         }
     }
 
+    public sealed class FirebaseNetworkException : InvalidOperationException
+    {
+        public FirebaseNetworkException(string message) : base(message) { }
+    }
+
     public sealed class FirebaseRestClient
     {
         private readonly FirebaseConfig _config;
@@ -69,15 +74,41 @@ namespace Rashidi.Accountant.Windows.Infrastructure
             return System.Text.RegularExpressions.Regex.Replace(value ?? String.Empty, @"([?&](?:auth|id_token|refresh_token|access_token|key)=)[^&\s]+", "$1[REDACTED]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
+        private static bool IsTransportFailure(Exception ex)
+        {
+            for (var current = ex; current != null; current = current.InnerException)
+            {
+                if (current is FirebaseNetworkException ||
+                    current is HttpRequestException ||
+                    current is TaskCanceledException ||
+                    current is TimeoutException ||
+                    current is System.Net.Sockets.SocketException ||
+                    current is WebException)
+                    return true;
+                var agg = current as AggregateException;
+                if (agg != null)
+                {
+                    foreach (var inner in agg.InnerExceptions)
+                    {
+                        if (IsTransportFailure(inner)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         private static InvalidOperationException SafeRequestError(string operation, Exception ex)
         {
             var httpEx = ex as FirebaseHttpException;
             if (httpEx != null)
                 return new FirebaseHttpException(httpEx.StatusCode, Sanitize(httpEx.Message));
             var message = ex == null ? String.Empty : Sanitize(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
+            var safeMessage = operation + (String.IsNullOrWhiteSpace(message) ? "تعذر الاتصال بخدمة Firebase." : message);
             // Do not retain the original transport exception: HttpRequestException.ToString()
             // can include the full request URI and its ?auth= credential.
-            return new InvalidOperationException(operation + (String.IsNullOrWhiteSpace(message) ? "تعذر الاتصال بخدمة Firebase." : message));
+            if (IsTransportFailure(ex))
+                return new FirebaseNetworkException(safeMessage);
+            return new InvalidOperationException(safeMessage);
         }
         private static HttpClient CreateClient()
         {
