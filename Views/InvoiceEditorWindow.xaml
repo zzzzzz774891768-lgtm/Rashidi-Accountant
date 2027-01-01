@@ -27,9 +27,9 @@
                 <StackPanel Grid.Column="1"><TextBlock Text="العميل / المورد"/><ComboBox x:Name="cmbParty" Height="32" DisplayMemberPath="Name"/></StackPanel>
                 <StackPanel Grid.Column="2"><TextBlock Text="طريقة الدفع"/><ComboBox x:Name="cmbPayment" Height="32" SelectionChanged="Payment_SelectionChanged"><ComboBoxItem Content="نقدي" Tag="cash"/><ComboBoxItem Content="آجل" Tag="credit"/><ComboBoxItem Content="جزئي" Tag="mixed"/></ComboBox></StackPanel>
                 <StackPanel Grid.Column="3"><TextBlock Text="الصندوق / البنك"/><ComboBox x:Name="cmbCash" Height="32" DisplayMemberPath="Name"/></StackPanel>
-                <StackPanel Grid.Column="4"><TextBlock Text="المخزن"/><ComboBox x:Name="cmbWarehouse" Height="32" DisplayMemberPath="Name"/></StackPanel>
+                <StackPanel Grid.Column="4"><TextBlock Text="المخزن"/><ComboBox x:Name="cmbWarehouse" Height="32" DisplayMemberPath="Name" SelectionChanged="Warehouse_SelectionChanged"/></StackPanel>
                 <StackPanel Grid.Column="5"><TextBlock Text="التاريخ"/><DatePicker x:Name="dpDate" Height="32" FlowDirection="RightToLeft" ToolTip="اختر تاريخ الفاتورة من التقويم"/></StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,4,0"><TextBlock Text="رقم الفاتورة (اختياري)"/><TextBox x:Name="txtNumber" Height="32"/></StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,4,0"><TextBlock Text="رقم الفاتورة (مقترح تلقائياً)"/><TextBox x:Name="txtNumber" Height="32" TextChanged="InvoiceNumber_TextChanged" ToolTip="يُقترح الرقم التالي تلقائياً، ويمكن تعديله يدوياً."/></StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="4,8,0,0"><TextBlock Text="ملاحظات"/><TextBox x:Name="txtNotes" Height="32"/></StackPanel>
                 <CheckBox x:Name="chkWholesale" Grid.Row="1" Grid.Column="5" Content="فاتورة جملة" VerticalAlignment="Center" Margin="8,12,0,0" Foreground="#92400E" FontWeight="SemiBold" Click="WholesaleMode_Click"/>
             </Grid>
@@ -39,7 +39,10 @@
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,0,8">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="2.2*"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0"><TextBlock Text="الصنف / الباركود"/><ComboBox x:Name="cmbProduct" Height="34" IsEditable="True" IsTextSearchEnabled="True" DisplayMemberPath="Display" KeyDown="Product_KeyDown" SelectionChanged="Product_SelectionChanged"/></StackPanel>
+                    <StackPanel Grid.Column="0"><TextBlock Text="الصنف / الباركود (اكتب لعرض النتائج والكمية)"/><ComboBox x:Name="cmbProduct" Height="34" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True" MaxDropDownHeight="465" DisplayMemberPath="Display" KeyDown="Product_KeyDown" SelectionChanged="Product_SelectionChanged" ToolTip="تظهر جميع الأصناف المطابقة؛ يمكن تمرير القائمة واختيار الصنف مباشرة.">
+                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel IsVirtualizing="True" VirtualizationMode="Recycling"/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                        <ComboBox.ItemContainerStyle><Style TargetType="{x:Type ComboBoxItem}"><Setter Property="MinHeight" Value="31"/><Setter Property="Padding" Value="8,5"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ComboBox.ItemContainerStyle>
+                    </ComboBox></StackPanel>
                     <StackPanel Grid.Column="1" Margin="5,0"><TextBlock Text="الكمية"/><TextBox x:Name="txtQty" Height="34" Text="1" TextChanged="LineEntry_TextChanged"/></StackPanel>
                     <StackPanel Grid.Column="2" Margin="5,0"><TextBlock Text="سعر الوحدة"/><TextBox x:Name="txtPrice" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>
                     <StackPanel Grid.Column="3" Margin="5,0"><TextBlock Text="خصم البند"/><TextBox x:Name="txtLineDiscount" Height="34" Text="0" TextChanged="LineEntry_TextChanged"/></StackPanel>

@@ -125,6 +125,7 @@
     <Compile Include="Views\GlobalSearchWindow.cs" />
     <Compile Include="Views\MainWindow.xaml.cs"><DependentUpon>MainWindow.xaml</DependentUpon></Compile>
     <Compile Include="Views\AnnualClosingConfirmWindow.cs" />
+    <Compile Include="Views\AnnualClosingCenterView.cs" />
     <Compile Include="Views\DailyCashClosingWindow.cs" />
     <Compile Include="Views\QuickSaleWindow.cs" />
     <Compile Include="Views\ProductBarcodePickerWindow.cs" />

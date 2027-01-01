@@ -21,7 +21,10 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,0,0,10">
                 <WrapPanel VerticalAlignment="Center">
-                    <ComboBox x:Name="cmbProduct" Width="300" IsEditable="True" DisplayMemberPath="Display" SelectionChanged="Product_SelectionChanged" KeyDown="Product_KeyDown" Margin="3"/>
+                    <ComboBox x:Name="cmbProduct" Width="420" Height="34" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True" MaxDropDownHeight="465" DisplayMemberPath="Display" SelectionChanged="Product_SelectionChanged" KeyDown="Product_KeyDown" Margin="3" ToolTip="اكتب جزءاً من الاسم أو الباركود أو الكود؛ اختر الصنف مباشرة من النتائج مع ظهور المتوفر.">
+                        <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel IsVirtualizing="True" VirtualizationMode="Recycling"/></ItemsPanelTemplate></ComboBox.ItemsPanel>
+                        <ComboBox.ItemContainerStyle><Style TargetType="{x:Type ComboBoxItem}"><Setter Property="MinHeight" Value="31"/><Setter Property="Padding" Value="8,5"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ComboBox.ItemContainerStyle>
+                    </ComboBox>
                     <TextBox x:Name="txtQty" Width="90" Text="1" Margin="3" ToolTip="الكمية"/>
                     <TextBox x:Name="txtPrice" Width="110" Text="0" Margin="3" ToolTip="سعر الوحدة"/>
                     <TextBox x:Name="txtDiscount" Width="100" Text="0" Margin="3" ToolTip="خصم البند"/>

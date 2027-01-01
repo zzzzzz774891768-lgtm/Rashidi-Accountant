@@ -1038,7 +1038,7 @@ namespace Rashidi.Accountant.Windows.Views
             var key = "dashboard";
             if (section == "accounts" || section == "warehouses") key = "accounts";
             else if (section == "sales" || section == "wholesale" || section == "purchases" || section == "returns" || section == "returnable" || section == "quotations" || section == "invoices") key = "invoices";
-            else if (section == "statistics" || section == "reports" || section == "annualClosings") key = "statistics";
+            else if (section == "statistics" || section == "reports" || section == "annualClosings" || section == "annualArchive") key = "statistics";
             else if (section == "transactions" || section == "dailyTransactions" || section == "dailyJournalEntries" || section == "dailyClosings" || section == "stockAdjustment" || section == "products" || section == "dailyClosingsAll") key = "operations";
             else if (section == "serviceOrders") key = "programming";
             else if (section == "printingCopyRecordsV31") key = "printing";
@@ -1106,10 +1106,10 @@ namespace Rashidi.Accountant.Windows.Views
             await TrySyncAsync(true);
         }
 
-        /// <summary>Direct, always-visible entry point for authorized annual closing.</summary>
-        private async void AnnualClosingQuick_Click(object sender, RoutedEventArgs e)
+        /// <summary>Opens the annual-close workspace. It never executes a close directly.</summary>
+        private void AnnualClosingQuick_Click(object sender, RoutedEventArgs e)
         {
-            await PerformAnnualClosingAsync();
+            Navigate("annualClosings");
         }
 
         private void ThemeToggle_Click(object sender, RoutedEventArgs e)
@@ -1251,7 +1251,8 @@ namespace Rashidi.Accountant.Windows.Views
                 case "dailyTransactions": return HasAnyPermission("view_transactions", "view_reports", "view_sales", "view_purchases", "view_accounts", "view_customers", "manage_customers", "view_suppliers", "manage_suppliers", "view_statements", "add_payments", "manage_expenses", "manage_cashboxes", "manage_daily_journal", "view_daily_journal", "manage_daily_closing", "view_daily_closing", "manage_service_orders", "stock_adjustment", "view_capital_report");
                 case "dailyJournalEntries": return HasAnyPermission("view_daily_journal", "manage_daily_journal");
                 case "dailyClosings": return HasAnyPermission("view_daily_closing", "manage_daily_closing");
-                case "annualClosings": return HasAnyPermission("view_annual_archive", "view_annual_closing", "perform_annual_closing");
+                case "annualClosings": return HasAnyPermission("view_annual_closing", "perform_annual_closing");
+                case "annualArchive": return HasPermission("view_annual_archive");
                 case "serviceOrders": case "printingCopyRecordsV31": return HasPermission("manage_service_orders");
                 case "reports": return HasAnyPermission("view_reports", "view_capital_report", "view_report_profit", "view_statistics");
                 case "statistics": return HasAnyPermission("view_statistics", "view_reports", "view_capital_report");
@@ -1520,8 +1521,10 @@ namespace Rashidi.Accountant.Windows.Views
             { MessageBox.Show("لا تملك صلاحية عرض القيود والمعاملات.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
             if (_section == "dailyClosings" && !HasAnyPermission("view_daily_closing", "manage_daily_closing"))
             { MessageBox.Show("لا تملك صلاحية عرض سجلات الإغلاق اليومي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
-            if (_section == "annualClosings" && !HasAnyPermission("view_annual_archive", "view_annual_closing", "perform_annual_closing"))
-            { MessageBox.Show("لا تملك صلاحية عرض الأرشيف السنوي أو الإغلاق السنوي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
+            if (_section == "annualClosings" && !HasAnyPermission("view_annual_closing", "perform_annual_closing"))
+            { MessageBox.Show("لا تملك صلاحية عرض أو تنفيذ الإغلاق السنوي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
+            if (_section == "annualArchive" && !HasPermission("view_annual_archive"))
+            { MessageBox.Show("لا تملك صلاحية عرض الأرشيف السنوي.", "الصلاحيات", MessageBoxButton.OK, MessageBoxImage.Warning); _section = "dashboard"; }
             txtSearch.Text = "";
             if (_searchDebounceTimer != null) _searchDebounceTimer.Stop();
             SetWorkspaceDateRange("", "");
@@ -1538,7 +1541,7 @@ namespace Rashidi.Accountant.Windows.Views
             DashboardPanel.Visibility = Visibility.Collapsed;
             StatisticsPanel.Visibility = Visibility.Collapsed;
             DataPanel.Visibility = Visibility.Visible;
-            var specializedPage = _section == "dashboard" || _section == "statistics" || _section == "aiAssistant" || _section == "teamChat" || _section == "archiveManager" || _section == "systemStatus" || _section == "settings" || _section == "reports" || _section == "serviceOrders" || _section == "printingCopyRecordsV31" || _section == "products";
+            var specializedPage = _section == "dashboard" || _section == "statistics" || _section == "aiAssistant" || _section == "teamChat" || _section == "archiveManager" || _section == "systemStatus" || _section == "settings" || _section == "reports" || _section == "serviceOrders" || _section == "printingCopyRecordsV31" || _section == "products" || _section == "annualClosings" || _section == "annualArchive";
             WorkspaceToolbar.Visibility = specializedPage ? Visibility.Collapsed : Visibility.Visible;
             WorkspaceFilters.Visibility = specializedPage ? Visibility.Collapsed : Visibility.Visible;
             if (_section == "accounts")
@@ -1577,7 +1580,8 @@ namespace Rashidi.Accountant.Windows.Views
                 case "users": _collection = "users"; _sectionTitle("المستخدمون والصلاحيات", "مستخدمو الغرفة السحابية"); break;
                 case "devices": _collection = (_session != null && _session.IsSubUser) ? "user_devices" : "devices"; _sectionTitle("الأجهزة المتصلة", "الأجهزة المسجلة في الغرفة السحابية"); break;
                 case "auditLogs": _collection = "auditLogs"; _sectionTitle("سجل التدقيق", "العمليات الإدارية المسجلة"); break;
-                case "annualClosings": _collection = "annualClosings"; _sectionTitle("الأرشيف السنوي", "سجلات الإقفال السنوي"); break;
+                case "annualClosings": _collection = ""; _sectionTitle("الإغلاق السنوي", "مراجعة الجاهزية، معاينة الترحيل، ثم تأكيد إقفال السنة"); break;
+                case "annualArchive": _collection = ""; _sectionTitle("الأرشيف السنوي", "سجلات السنوات المغلقة والفواتير والحسابات والحركات المرحلة"); break;
                 case "settings": _collection = "store"; _sectionTitle("الإعدادات", "إعدادات المحل والحساب المحلي"); break;
                 case "reports": _collection = "transactions"; _sectionTitle("التقارير", "18 نوع تقرير محلي؛ دقة كل مؤشر تعتمد على اكتمال سجلات المصدر المستوردة"); break;
                 case "aiAssistant": _collection = ""; _sectionTitle("المساعد الذكي", "تحليل محاسبي محلي أو عبر مزود خارجي تختاره من الإعدادات"); break;
@@ -1617,6 +1621,8 @@ namespace Rashidi.Accountant.Windows.Views
                 if (!(page is AccountsView)) pageWithGrid.RecordsGrid.MouseDoubleClick += DataGrid_DoubleClick;
             }
             WirePageEvents(page);
+            var annualCenterPage = page as AnnualClosingCenterView;
+            if (annualCenterPage != null) SafeFireAndForget(LoadAnnualClosingCenterAsync(annualCenterPage), "تحميل الإغلاق والأرشيف السنوي");
             var accountsPage = page as AccountsView;
             if (accountsPage != null)
             {
@@ -1740,7 +1746,9 @@ namespace Rashidi.Accountant.Windows.Views
                     _pendingChatConvType = _pendingChatConvId = _pendingChatPeerId = String.Empty;
                     return chatView;
                 case "archiveManager": return new ArchiveManagerView();
-                case "systemStatus": case "users": case "devices": case "auditLogs": case "annualClosings": return new StatusView();
+                case "annualClosings": return new AnnualClosingCenterView(false);
+                case "annualArchive": return new AnnualClosingCenterView(true);
+                case "systemStatus": case "users": case "devices": case "auditLogs": return new StatusView();
                 default: return new StatusView();
             }
         }
@@ -2087,6 +2095,14 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void WirePageEvents(UserControl page)
         {
+            var annualCenter = page as AnnualClosingCenterView;
+            if (annualCenter != null)
+            {
+                annualCenter.CloseAnnualRequested += async (sender, args) => await PerformAnnualClosingAsync();
+                annualCenter.ArchiveRequested += (sender, args) => Navigate("annualArchive");
+                annualCenter.ClosingRequested += (sender, args) => Navigate("annualClosings");
+                annualCenter.RefreshRequested += async (sender, args) => await LoadAnnualClosingCenterAsync(annualCenter);
+            }
             var hub = page as AIHubView;
             if (hub != null)
             {
@@ -2455,8 +2471,10 @@ namespace Rashidi.Accountant.Windows.Views
                 status.SyncRequested += async (s, e) => await TrySyncAsync(true);
                 status.PinRequested += (s, e) => ChangePin_Click();
                 status.LockRequested += (s, e) => LockApp_Click(this, new RoutedEventArgs());
-                status.ShowAnnualClose((_session != null && _session.IsOwner && !_session.IsSubUser) || HasPermission("perform_annual_closing"));
-                status.AnnualCloseRequested += async (s, e) => await PerformAnnualClosingAsync();
+                status.ShowAnnualClose((_session != null && _session.IsOwner && !_session.IsSubUser) || HasAnyPermission("view_annual_closing", "perform_annual_closing"));
+                // Every entry point opens the annual-close center first. The final close is only
+                // available from its readiness/preview workflow, never directly from Status.
+                status.AnnualCloseRequested += (s, e) => Navigate("annualClosings");
             }
             var dashboard = page as DashboardView;
             if (dashboard != null)
@@ -2468,6 +2486,35 @@ namespace Rashidi.Accountant.Windows.Views
                     HasAnyPermission("view_daily_journal", "manage_daily_journal"),
                     HasAnyPermission("view_transactions", "view_reports", "view_sales", "view_purchases", "view_accounts", "view_statements", "add_payments", "manage_expenses", "manage_cashboxes", "manage_daily_journal", "view_daily_journal", "manage_daily_closing", "view_daily_closing", "manage_service_orders", "stock_adjustment", "view_capital_report"),
                     HasAnyPermission("view_daily_closing", "manage_daily_closing"));
+            }
+        }
+
+        private async Task LoadAnnualClosingCenterAsync(AnnualClosingCenterView view)
+        {
+            if (_closing || view == null || _workspace == null) return;
+            try
+            {
+                var snapshot = await Task.Run(() => _workspace.ReadWorkspaceSnapshot(
+                    "accounts", "products", "invoices", "transactions", "dailyClosings", "stockMovements", "stockAdjustments"));
+                if (_closing || PageHost == null || !ReferenceEquals(PageHost.Content, view)) return;
+                var localOwner = _session != null && _session.IsLocal;
+                var cloudOwner = _session != null && _session.IsOwner && !_session.IsSubUser;
+                var canPerform = localOwner || cloudOwner || HasPermission("perform_annual_closing");
+                var canViewClosing = localOwner || cloudOwner || HasPermission("view_annual_closing") || canPerform;
+                var canViewArchive = localOwner || cloudOwner || HasPermission("view_annual_archive");
+                var canExport = _session != null && _session.Can("export_share_pdf");
+                view.SetData(snapshot.Store,
+                    snapshot.Collections["accounts"], snapshot.Collections["invoices"],
+                    snapshot.Collections["transactions"], snapshot.Collections["dailyClosings"],
+                    snapshot.Collections["products"], snapshot.Collections["stockMovements"],
+                    snapshot.Collections["stockAdjustments"], canPerform, canViewClosing,
+                    canViewArchive, canExport);
+            }
+            catch (Exception ex)
+            {
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational(
+                    "تعذر تحميل الإغلاق والأرشيف السنوي", ex,
+                    "تعذر قراءة بيانات الإغلاق السنوي من قاعدة البيانات المحلية. لم يتم تعديل أي سجل.");
             }
         }
 
@@ -2513,6 +2560,8 @@ namespace Rashidi.Accountant.Windows.Views
                 var record = await _workspace.PerformAnnualClosingAsync(year, confirmation.TypedYear, _session.Name, _session.IsOwner && !_session.IsSubUser);
                 LoadRows();
                 MessageBox.Show("تم إغلاق السنة " + year.ToString(CultureInfo.InvariantCulture) + " وحفظ سجل الإقفال وترحيل الأرصدة وقفل حركات الفترة محلياً.", "تم الإغلاق السنوي", MessageBoxButton.OK, MessageBoxImage.Information);
+                var annualCenter = PageHost == null ? null : PageHost.Content as AnnualClosingCenterView;
+                if (annualCenter != null) await LoadAnnualClosingCenterAsync(annualCenter);
                 await TrySyncAsync(false);
             }
             catch (Exception ex)

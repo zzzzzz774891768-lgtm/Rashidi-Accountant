@@ -308,7 +308,8 @@
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المساعد الذكي" Tag="aiAssistant" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="محادثات الفريق" Tag="teamChat" Click="Navigate_Click" ToolTip="محادثات الفريق السحابية المتوافقة مع أندرويد" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="التسوية الجردية" Tag="stockAdjustment" Click="Navigate_Click" ToolTip="سجل التسويات الجردية السابقة وسند جرد وتسوية عدة أصناف" />
-                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإغلاق السنوي والأرشيف" Tag="annualClosings" Click="Navigate_Click" ToolTip="بدء الإغلاق السنوي ومراجعة الإغلاقات السابقة وترحيل الأرصدة" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإغلاق السنوي" Tag="annualClosings" Click="Navigate_Click" ToolTip="فحص الجاهزية ومعاينة ترحيل الأرصدة ثم تأكيد إقفال السنة بثلاث مراحل" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الأرشيف السنوي" Tag="annualArchive" Click="Navigate_Click" ToolTip="عرض فواتير وحسابات وحركات السنوات المغلقة مع الفلاتر والتقارير" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="مدير الأرشيف" Tag="archiveManager" Click="Navigate_Click" ToolTip="إدارة واستعادة السجلات المؤرشفة بأمان" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المزامنة" Tag="syncNow" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإعدادات" Tag="settings" Click="Navigate_Click" />

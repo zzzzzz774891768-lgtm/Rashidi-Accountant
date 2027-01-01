@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -57,20 +57,20 @@ namespace Rashidi.Accountant.Windows.Views
                         _customDefinitions.Add((JObject)item.DeepClone());
 
             Title = existing == null ? "إغلاق اليومية وجرد الصندوق" : "تعديل الإغلاق اليومي";
-            Width = 900; Height = 860; MinWidth = 700; MinHeight = 620;
+            Width = 760; Height = 600; MinWidth = 640; MinHeight = 500;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FlowDirection = FlowDirection.RightToLeft; FontFamily = new FontFamily("Segoe UI");
             Background = new SolidColorBrush(Color.FromRgb(255, 246, 214));
             ResizeMode = ResizeMode.CanResize;
 
-            var root = new DockPanel { Margin = new Thickness(18), LastChildFill = true };
-            var heading = new TextBlock { Text = (existing == null ? "إغلاق يوم " : "تعديل إغلاق يوم ") + S(preview, "date"), FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Margin = new Thickness(0, 0, 0, 14) };
+            var root = new DockPanel { Margin = new Thickness(9), LastChildFill = true };
+            var heading = new TextBlock { Text = (existing == null ? "إغلاق يوم " : "تعديل إغلاق يوم ") + S(preview, "date"), FontSize = 17, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Margin = new Thickness(0, 0, 0, 5) };
             DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
 
-            var footer = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-            _difference = new TextBlock { FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 7, 0, 7), TextWrapping = TextWrapping.Wrap };
+            var footer = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            _difference = new TextBlock { FontSize = 12, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 2), TextWrapping = TextWrapping.Wrap };
             footer.Children.Add(_difference);
-            _formulaSummary = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 8), TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)) };
+            _formulaSummary = new TextBlock { FontSize = 10, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 1, 0, 3), TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(30, 64, 175)) };
             footer.Children.Add(_formulaSummary);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             var save = new Button { Content = existing == null ? "اعتماد الإغلاق" : "حفظ التعديل", Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(3), Background = new SolidColorBrush(Color.FromRgb(30, 64, 175)), Foreground = Brushes.White, FontWeight = FontWeights.Bold, IsDefault = true };
@@ -79,57 +79,68 @@ namespace Rashidi.Accountant.Windows.Views
             buttons.Children.Add(save); buttons.Children.Add(cancel); footer.Children.Add(buttons);
             DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
 
-            var body = new StackPanel();
-            body.Children.Add(Field("الحساب النقدي المختار", S(preview, "cashboxName")));
-            body.Children.Add(Field("الرصيد الافتتاحي", F(MoneyMath.D(preview, "openingCashBalance"))));
-            body.Children.Add(Field("عدد الحركات المالية في اليوم", MoneyMath.D(preview, "dayTransactionCount").ToString("N0", CultureInfo.InvariantCulture)));
-            body.Children.Add(Section("ملخص الحركات المحسوبة تلقائياً من دفتر الأستاذ"));
-            body.Children.Add(Field("إجمالي المقبوضات المسجلة على الحساب النقدي", F(MoneyMath.D(preview, "totalReceipts"))));
-            body.Children.Add(Field("إجمالي المدفوعات المسجلة على الحساب النقدي", F(MoneyMath.D(preview, "totalPayments"))));
-            body.Children.Add(Field("صافي حركة النقد المتوقع لليوم (ليس رصيداً ختامياً)", F(MoneyMath.D(preview, "expectedCashInDrawer"))));
-            body.Children.Add(Field("المبيعات الآجلة", F(MoneyMath.D(preview, "creditSalesTotal"))));
-            body.Children.Add(Field("المديونيات الآجلة غير النقدية", F(MoneyMath.D(preview, "nonCashCreditDebtsToday"))));
-            body.Children.Add(Field("مرتجعات المشتريات النقدية الداخلة", F(MoneyMath.D(preview, "purchaseReturnsCashIn"))));
-            body.Children.Add(Field("إيرادات خدمات اليوم", F(MoneyMath.D(preview, "servicesDailyTotal"))));
+            var body = new StackPanel { Margin = new Thickness(1, 0, 1, 2) };
+            var quickInfo = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+            quickInfo.Children.Add(Field("الحساب النقدي", S(preview, "cashboxName")));
+            quickInfo.Children.Add(Field("الرصيد الافتتاحي", F(MoneyMath.D(preview, "openingCashBalance"))));
+            quickInfo.Children.Add(Field("الحركات المالية", MoneyMath.D(preview, "dayTransactionCount").ToString("N0", CultureInfo.InvariantCulture)));
+            body.Children.Add(quickInfo);
+
+            var autoPanel = new StackPanel();
+            autoPanel.Children.Add(Field("إجمالي المقبوضات المسجلة", F(MoneyMath.D(preview, "totalReceipts"))));
+            autoPanel.Children.Add(Field("إجمالي المدفوعات المسجلة", F(MoneyMath.D(preview, "totalPayments"))));
+            autoPanel.Children.Add(Field("صافي حركة النقد المتوقع (ليس رصيداً ختامياً)", F(MoneyMath.D(preview, "expectedCashInDrawer"))));
+            autoPanel.Children.Add(Field("المبيعات الآجلة", F(MoneyMath.D(preview, "creditSalesTotal"))));
+            autoPanel.Children.Add(Field("المديونيات الآجلة غير النقدية", F(MoneyMath.D(preview, "nonCashCreditDebtsToday"))));
+            autoPanel.Children.Add(Field("مرتجعات المشتريات النقدية الداخلة", F(MoneyMath.D(preview, "purchaseReturnsCashIn"))));
+            autoPanel.Children.Add(Field("إيرادات خدمات اليوم", F(MoneyMath.D(preview, "servicesDailyTotal"))));
             var visibleMovements = (cashMovements ?? Enumerable.Empty<Tuple<string, string>>()).Where(x => x != null).ToList();
             if (MoneyMath.B(store, "dailyClosingShowBankWalletMovements") && visibleMovements.Count > 0)
             {
-                body.Children.Add(Section("حركات البنوك والمحافظ المسجلة على الحساب المحدد (للعرض فقط)"));
-                foreach (var movement in visibleMovements)
-                {
-                    body.Children.Add(Field(movement.Item1, movement.Item2));
-                }
+                autoPanel.Children.Add(Section("حركات البنوك والمحافظ المسجلة على الحساب المحدد (للعرض فقط)"));
+                foreach (var movement in visibleMovements) autoPanel.Children.Add(Field(movement.Item1, movement.Item2));
             }
-            body.Children.Add(Section("تفاصيل الإغلاق المعتمدة وفق الصيغة المحاسبية"));
-            AddFormulaInput(body, "sales", "1. المبيعات النقدية (+)", initial("sales", "cashSalesTotal"));
-            AddFormulaInput(body, "generalExpenses", "2. المصروفات التشغيلية (-)", initial("generalExpenses", "operationalExpensesTotal"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyGeneralExpenses", initial("generalExpenses", "operationalExpensesTotal")));
-            AddFormulaInput(body, "dailyExpenses", "3. المصروفات اليومية (-)", initial("dailyExpenses", "dailyExpensesTotal"));
-            AddFormulaInput(body, "cashPurchases", "4. المشتريات النقدية (-)", initial("cashPurchases", "cashPurchases"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCashPurchases", initial("cashPurchases", "cashPurchases")));
-            AddFormulaInput(body, "debts", "5. الديون المدفوعة نقداً (-)", initial("debts", "cashDebtsOut"));
-            AddFormulaInput(body, "customerPaymentsIn", "6. تسديدات العملاء (+)", initial("customerPaymentsIn", "customerPaymentsIn"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCustomerPayments", initial("customerPaymentsIn", "customerPaymentsIn")));
-            AddFormulaInput(body, "cashReturnsTotal", "7. مرتجعات المبيعات النقدية (-)", initial("cashReturnsTotal", "cashReturnsTotal"),
-                ShouldShowOptional(store, "dailyClosingShowEmptyCashReturns", initial("cashReturnsTotal", "cashReturnsTotal")));
-            AddFormulaInput(body, "supplierPaymentsTotal", "8. مدفوعات الموردين (-)", initial("supplierPaymentsTotal", "supplierPaymentsTotal"));
-            if (_transfersIn > 0.005d) body.Children.Add(Field("تحويلات واردة من البنوك والمحافظ (+)", F(_transfersIn)));
-            if (_transfersOut > 0.005d) body.Children.Add(Field("تحويلات صادرة إلى البنوك والمحافظ (-)", F(_transfersOut)));
+            body.Children.Add(CreateExpander("تفاصيل تلقائية من دفتر الأستاذ • اضغط للعرض", autoPanel, false));
 
-            body.Children.Add(Section("الرصيد الإضافي"));
-            _extraBalance = new TextBox { Text = F(MoneyMath.D(preview, "extraBalance")), FontSize = 15, Padding = new Thickness(9), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), IsReadOnly = !_canManageAdditionalBalance };
+            body.Children.Add(Section("تسوية الإغلاق اليومي"));
+            body.Children.Add(new TextBlock { Text = "أدخل البنود غير المسجلة فقط؛ القيم التلقائية محفوظة من دفتر الأستاذ.", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 0, 2, 3) });
+            var formulaPanel = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3) };
+            AddFormulaInput(formulaPanel, "sales", "المبيعات النقدية (+)", initial("sales", "cashSalesTotal"));
+            AddFormulaInput(formulaPanel, "generalExpenses", "المصروفات التشغيلية (-)", initial("generalExpenses", "operationalExpensesTotal"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyGeneralExpenses", initial("generalExpenses", "operationalExpensesTotal")));
+            AddFormulaInput(formulaPanel, "dailyExpenses", "المصروفات اليومية (-)", initial("dailyExpenses", "dailyExpensesTotal"));
+            AddFormulaInput(formulaPanel, "cashPurchases", "المشتريات النقدية (-)", initial("cashPurchases", "cashPurchases"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCashPurchases", initial("cashPurchases", "cashPurchases")));
+            AddFormulaInput(formulaPanel, "debts", "الديون المدفوعة نقداً (-)", initial("debts", "cashDebtsOut"));
+            AddFormulaInput(formulaPanel, "customerPaymentsIn", "تسديدات العملاء (+)", initial("customerPaymentsIn", "customerPaymentsIn"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCustomerPayments", initial("customerPaymentsIn", "customerPaymentsIn")));
+            AddFormulaInput(formulaPanel, "cashReturnsTotal", "مرتجعات المبيعات النقدية (-)", initial("cashReturnsTotal", "cashReturnsTotal"),
+                ShouldShowOptional(store, "dailyClosingShowEmptyCashReturns", initial("cashReturnsTotal", "cashReturnsTotal")));
+            AddFormulaInput(formulaPanel, "supplierPaymentsTotal", "مدفوعات الموردين (-)", initial("supplierPaymentsTotal", "supplierPaymentsTotal"));
+            body.Children.Add(formulaPanel);
+            if (_transfersIn > 0.005d || _transfersOut > 0.005d)
+            {
+                var transfersPanel = new WrapPanel();
+                if (_transfersIn > 0.005d) transfersPanel.Children.Add(Field("تحويلات واردة من البنوك والمحافظ (+)", F(_transfersIn)));
+                if (_transfersOut > 0.005d) transfersPanel.Children.Add(Field("تحويلات صادرة إلى البنوك والمحافظ (-)", F(_transfersOut)));
+                body.Children.Add(transfersPanel);
+            }
+
+            var additionalPanel = new StackPanel();
+            additionalPanel.Children.Add(Section("الرصيد الإضافي"));
+            _extraBalance = new TextBox { Text = F(MoneyMath.D(preview, "extraBalance")), FontSize = 14, Padding = new Thickness(7), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), IsReadOnly = !_canManageAdditionalBalance };
             _extraBalance.TextChanged += FormulaInputChanged;
             if (!_canManageAdditionalBalance) _extraBalance.Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-            body.Children.Add(_extraBalance);
-            body.Children.Add(new TextBlock { Text = _canManageAdditionalBalance
+            additionalPanel.Children.Add(_extraBalance);
+            additionalPanel.Children.Add(new TextBlock { Text = _canManageAdditionalBalance
                 ? "يضاف إلى صافي الإغلاق وفق صلاحيتك، ولا يغيّر حركات دفتر الأستاذ السابقة."
                 : "للعرض فقط. يلزم منح صلاحية إدارة الرصيد الإضافي لتعديله.",
                 TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 3, 2, 7) });
-
             if (_customDefinitions.Count > 0)
             {
-                body.Children.Add(Section("الحقول المخصصة للإغلاق اليومي"));
+                additionalPanel.Children.Add(Section("الحقول المخصصة للإغلاق اليومي"));
                 var autoValues = preview["customFieldsAutoValues"] as JArray ?? new JArray();
+                var customPanel = new WrapPanel();
                 foreach (var def in _customDefinitions)
                 {
                     var id = S(def, "id");
@@ -137,28 +148,34 @@ namespace Rashidi.Accountant.Windows.Views
                     var initialValue = auto == null ? MoneyMath.D(def, "defaultAmount") : MoneyMath.D(auto, "amount");
                     var saved = existing == null ? null : (existing["customFieldsValues"] as JArray)?.OfType<JObject>().FirstOrDefault(x => S(x, "id") == id);
                     if (saved != null) initialValue = MoneyMath.D(saved, "amount");
-                    AddCustomInput(body, id, S(def, "name"), initialValue);
+                    AddCustomInput(customPanel, id, S(def, "name"), initialValue);
                 }
+                additionalPanel.Children.Add(customPanel);
             }
+            body.Children.Add(CreateExpander("الرصيد الإضافي والحقول المخصصة • خيارات متقدمة", additionalPanel, false));
 
-            body.Children.Add(Section("ترحيل مبلغ الإغلاق إلى حساب آخر (اختياري)"));
-            _transferTarget = new ComboBox { Height = 34, Padding = new Thickness(5), Margin = new Thickness(2, 3, 2, 6), Background = Brushes.White, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
+            var transferPanel = new StackPanel();
+            transferPanel.Children.Add(Section("ترحيل مبلغ الإغلاق إلى حساب آخر (اختياري)"));
+            _transferTarget = new ComboBox { Height = 32, Padding = new Thickness(5), Margin = new Thickness(2, 3, 2, 5), Background = Brushes.White, DisplayMemberPath = "Name", SelectedValuePath = "Id" };
             _transferTarget.Items.Add(new AccountChoice { Id = "", Name = "بدون تحويل" });
             foreach (var account in validAccounts.Where(x => S(x, "id") != S(preview, "cashboxId")).OrderBy(x => S(x, "name"), StringComparer.CurrentCulture))
                 _transferTarget.Items.Add(new AccountChoice { Id = S(account, "id"), Name = S(account, "name") + " • " + CategoryLabel(S(account, "category")) });
             _transferTarget.SelectedIndex = 0;
-            body.Children.Add(_transferTarget);
-            _transferAmount = new TextBox { Text = "0", FontSize = 15, Padding = new Thickness(9), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1) };
-            body.Children.Add(Label("مبلغ التحويل")); body.Children.Add(_transferAmount);
+            transferPanel.Children.Add(_transferTarget);
+            _transferAmount = new TextBox { Text = "0", FontSize = 14, Padding = new Thickness(7), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1) };
+            transferPanel.Children.Add(Label("مبلغ التحويل")); transferPanel.Children.Add(_transferAmount);
+            body.Children.Add(CreateExpander("تحويل صافي الإغلاق إلى حساب آخر • اختياري", transferPanel, false));
 
-            body.Children.Add(Section("الجرد الفعلي والملاحظات"));
-            body.Children.Add(Label("الجرد الفعلي للنقد في الصندوق (للتوثيق والمقارنة فقط)"));
-            _actual = new TextBox { Text = F(_book), FontSize = 17, Padding = new Thickness(10), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1) };
-            _actual.TextChanged += (s, e) => UpdateDifference(); body.Children.Add(_actual);
-            body.Children.Add(new TextBlock { Text = "الجرد الفعلي يُحفظ في المحضر ولا يُرحّل مرة ثانية. قيد التسوية يحسب من صافي الإغلاق بعد خصم الحركات التي سبق تسجيلها على الحساب النقدي، لمنع تكرار المبيعات والمصروفات.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 5, 2, 8) });
-            body.Children.Add(Label("ملاحظات الإغلاق (اختياري)"));
-            _notes = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, Padding = new Thickness(8), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            body.Children.Add(_notes);
+            var auditPanel = new StackPanel();
+            auditPanel.Children.Add(Section("الجرد الفعلي والملاحظات"));
+            auditPanel.Children.Add(Label("الجرد الفعلي للنقد في الصندوق (للتوثيق والمقارنة فقط)"));
+            _actual = new TextBox { Text = F(_book), FontSize = 15, Padding = new Thickness(8), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1) };
+            _actual.TextChanged += (s, e) => UpdateDifference(); auditPanel.Children.Add(_actual);
+            auditPanel.Children.Add(new TextBlock { Text = "الجرد الفعلي يُحفظ في المحضر ولا يُرحّل مرة ثانية. قيد التسوية يحسب من صافي الإغلاق بعد خصم الحركات التي سبق تسجيلها على الحساب النقدي، لمنع تكرار المبيعات والمصروفات.", TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(71, 85, 105)), Margin = new Thickness(2, 5, 2, 8) });
+            auditPanel.Children.Add(Label("ملاحظات الإغلاق (اختياري)"));
+            _notes = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 55, Padding = new Thickness(7), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            auditPanel.Children.Add(_notes);
+            body.Children.Add(CreateExpander("الجرد الفعلي والملاحظات • تفاصيل المحضر", auditPanel, false));
 
             if (existing != null)
             {
@@ -180,13 +197,16 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void AddFormulaInput(Panel panel, string key, string title, double value, bool visible = true)
         {
-            var label = Label(title);
-            if (!visible) label.Visibility = Visibility.Collapsed;
-            panel.Children.Add(label);
-            var input = new TextBox { Text = F(value), FontSize = 15, Padding = new Thickness(9), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), Margin = new Thickness(2, 2, 2, 7), Visibility = visible ? Visibility.Visible : Visibility.Collapsed };
+            var label = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 11, Margin = new Thickness(2, 1, 2, 3), Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)) };
+            var input = new TextBox { Text = F(value), FontSize = 14, Padding = new Thickness(7), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), Margin = new Thickness(2), Visibility = visible ? Visibility.Visible : Visibility.Collapsed };
             input.TextChanged += FormulaInputChanged;
             _formulaInputs[key] = input;
-            panel.Children.Add(input);
+            var field = new StackPanel { Margin = new Thickness(1), Width = 220 };
+            field.Children.Add(label);
+            field.Children.Add(input);
+            var card = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(220, 227, 236)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(2), Child = field };
+            if (!visible) card.Visibility = Visibility.Collapsed;
+            panel.Children.Add(card);
         }
 
         private static bool ShouldShowOptional(JObject store, string settingKey, double value)
@@ -196,11 +216,24 @@ namespace Rashidi.Accountant.Windows.Views
 
         private void AddCustomInput(Panel panel, string id, string name, double value)
         {
-            panel.Children.Add(Label(name + (IsSubtractDefinition(id) ? " (-)" : " (+/-)")));
-            var input = new TextBox { Text = F(value), FontSize = 15, Padding = new Thickness(9), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), Margin = new Thickness(2, 2, 2, 7) };
+            var label = new TextBlock { Text = name + (IsSubtractDefinition(id) ? " (-)" : " (+/-)"), FontWeight = FontWeights.SemiBold, FontSize = 11, Margin = new Thickness(2, 1, 2, 3) };
+            var input = new TextBox { Text = F(value), FontSize = 14, Padding = new Thickness(7), Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184)), BorderThickness = new Thickness(1), Margin = new Thickness(2) };
             input.TextChanged += FormulaInputChanged;
             _customInputs[id] = input;
-            panel.Children.Add(input);
+            var card = new StackPanel { Width = 220, Margin = new Thickness(2, 2, 2, 3) };
+            card.Children.Add(label); card.Children.Add(input); panel.Children.Add(card);
+        }
+
+        private static Expander CreateExpander(string header, UIElement content, bool expanded)
+        {
+            return new Expander
+            {
+                Header = header, Content = content, IsExpanded = expanded,
+                Margin = new Thickness(0, 5, 0, 5), Padding = new Thickness(8),
+                Background = new SolidColorBrush(Color.FromRgb(247, 249, 252)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(220, 227, 236)),
+                BorderThickness = new Thickness(1)
+            };
         }
 
         private bool IsSubtractDefinition(string id)
@@ -333,7 +366,7 @@ namespace Rashidi.Accountant.Windows.Views
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock { Text = label, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)), FontSize = 12 });
             stack.Children.Add(new TextBlock { Text = value, Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)), FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 2, 0, 0) });
-            return new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(10), Margin = new Thickness(0, 3, 0, 3), Child = stack };
+            return new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7), Padding = new Thickness(7), Margin = new Thickness(2), Child = stack, MinWidth = 205 };
         }
         private static void Warn(string message) { MessageBox.Show(message, "بيانات الإغلاق غير صحيحة", MessageBoxButton.OK, MessageBoxImage.Warning); }
         private static string S(JObject o, string key) { return o == null || o[key] == null || o[key].Type == JTokenType.Null ? String.Empty : o[key].ToString(); }

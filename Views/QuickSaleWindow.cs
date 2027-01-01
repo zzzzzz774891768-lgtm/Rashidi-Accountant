@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -29,6 +29,8 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly bool _canViewProductCost;
         private readonly ObservableCollection<QuickSaleLine> _lines = new ObservableCollection<QuickSaleLine>();
         private readonly System.Collections.Generic.List<JObject> _products = new System.Collections.Generic.List<JObject>();
+        private System.Collections.Generic.List<QuickSaleProductPick> _productPickCache = new System.Collections.Generic.List<QuickSaleProductPick>();
+        private string _productPickWarehouseId = String.Empty;
         private System.Threading.CancellationTokenSource _lookupCancellation;
         private System.Windows.Threading.DispatcherTimer _searchDebounceTimer;
         private bool _lookupLoaded;
@@ -74,19 +76,30 @@ namespace Rashidi.Accountant.Windows.Views
 
             var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             heading.Children.Add(new TextBlock { Text = "البيع السريع", FontSize = 19, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(30, 42, 56)) });
-            heading.Children.Add(new TextBlock { Text = "امسح باركود USB أو اكتب اسم الصنف ثم اضغط Enter. تُرحّل الفاتورة عبر محرك المحاسبة والمخزون نفسه.", TextWrapping = TextWrapping.Wrap, FontSize = 10.5, Foreground = Brushes.DimGray, Margin = new Thickness(0, 3, 0, 0) });
+            heading.Children.Add(new TextBlock { Text = "امسح باركود USB أو اكتب جزءاً من اسم الصنف، ثم اختر النتيجة واضغط «إضافة المحدد». تُرحّل الفاتورة عبر محرك المحاسبة والمخزون نفسه.", TextWrapping = TextWrapping.Wrap, FontSize = 10.5, Foreground = Brushes.DimGray, Margin = new Thickness(0, 3, 0, 0) });
             Grid.SetRow(heading, 0); root.Children.Add(heading);
 
             var searchPanel = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
             _qty = new TextBox { Text = "1", Width = 58, Height = 34, FontSize = 15, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = "الكمية التي ستضاف" };
             DockPanel.SetDock(_qty, Dock.Left); searchPanel.Children.Add(_qty);
+            var addSelected = MakeButton("إضافة المحدد");
+            addSelected.MinWidth = 92;
+            addSelected.Height = 34;
+            addSelected.Margin = new Thickness(6, 0, 0, 0);
+            addSelected.Click += (s, e) => AddSelectedProduct();
+            DockPanel.SetDock(addSelected, Dock.Left);
+            searchPanel.Children.Add(addSelected);
             _search = new TextBox { Height = 34, FontSize = 14, Padding = new Thickness(8, 3, 8, 3), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "باركود USB / كود الصنف / الاسم" };
             _search.TextChanged += Search_TextChanged;
             _search.KeyDown += Search_KeyDown;
             searchPanel.Children.Add(_search);
             Grid.SetRow(searchPanel, 1); root.Children.Add(searchPanel);
 
-            _results = new ListBox { MinHeight = 90, MaxHeight = 155, BorderBrush = new SolidColorBrush(Color.FromRgb(220, 213, 198)), Background = Brushes.White, DisplayMemberPath = "Display" };
+            _results = new ListBox { MinHeight = 120, MaxHeight = 430, BorderBrush = new SolidColorBrush(Color.FromRgb(220, 213, 198)), Background = Brushes.White, DisplayMemberPath = "Display" };
+            ScrollViewer.SetVerticalScrollBarVisibility(_results, ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(_results, ScrollBarVisibility.Disabled);
+            VirtualizingPanel.SetIsVirtualizing(_results, true);
+            VirtualizingPanel.SetVirtualizationMode(_results, VirtualizationMode.Recycling);
             _results.MouseDoubleClick += (s, e) => AddSelectedProduct();
             _results.KeyDown += (s, e) => { if (e.Key == Key.Enter) { AddSelectedProduct(); e.Handled = true; } };
             Grid.SetRow(_results, 2); root.Children.Add(_results);
@@ -143,7 +156,7 @@ namespace Rashidi.Accountant.Windows.Views
             _search.IsEnabled = false; _results.IsEnabled = false; _qty.IsEnabled = false;
             _cash.IsEnabled = false; _warehouse.IsEnabled = false; _save.IsEnabled = false;
             _search.ToolTip = "جارٍ تحميل دليل الأصناف المحلي...";
-            _searchDebounceTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+            _searchDebounceTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
             _searchDebounceTimer.Tick += (s, e) => { _searchDebounceTimer.Stop(); RefreshResults(_search.Text); };
             Loaded += async (s, e) => { await LoadLookupDataAsync(); if (_lookupLoaded) _search.Focus(); };
             Closing += (s, e) => { if (_saving) e.Cancel = true; };
@@ -203,6 +216,7 @@ namespace Rashidi.Accountant.Windows.Views
                 _taxInclusive = snapshot.Store != null && MoneyMath.B(snapshot.Store, "taxIncluded");
                 LoadSelectors(snapshot);
                 _lookupLoaded = true;
+                RefreshProductPickCache();
                 _search.IsEnabled = true; _results.IsEnabled = true; _qty.IsEnabled = true;
                 _cash.IsEnabled = true; _warehouse.IsEnabled = true; _save.IsEnabled = true;
                 _search.ToolTip = "باركود USB / كود الصنف / الاسم";
@@ -237,6 +251,8 @@ namespace Rashidi.Accountant.Windows.Views
             _warehouse.ItemsSource = warehouseRows;
             SelectPick(_warehouse, (string)store["defaultWarehouseId"] ?? "WH-MAIN");
             if (_warehouse.SelectedItem == null && _warehouse.Items.Count > 0) _warehouse.SelectedIndex = 0;
+            _warehouse.SelectionChanged -= Warehouse_SelectionChanged;
+            _warehouse.SelectionChanged += Warehouse_SelectionChanged;
         }
 
         private sealed class QuickSaleLookupSnapshot
@@ -262,14 +278,34 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
 
+        private void Warehouse_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_lookupLoaded)
+            {
+                RefreshProductPickCache();
+                RefreshResults(_search.Text);
+            }
+        }
+
+        private void RefreshProductPickCache()
+        {
+            var warehouseId = (_warehouse.SelectedItem as QuickSalePick)?.Id ?? "WH-MAIN";
+            _productPickWarehouseId = warehouseId;
+            var all = (System.Collections.Generic.IList<JObject>)_products;
+            _productPickCache = _products.Select(p => new QuickSaleProductPick(p, all, warehouseId)).ToList();
+        }
+
         private void RefreshResults(string query)
         {
             var text = (query ?? String.Empty).Trim();
-            var found = String.IsNullOrWhiteSpace(text) ? _products.Take(30) : _products.Where(p =>
-                Contains((string)p["name"], text) || Contains((string)p["barcode"], text) || Contains((string)p["code"], text)).Take(50);
-            var picks = found.Select(p => new QuickSaleProductPick(p)).ToList();
+            var warehouseId = (_warehouse.SelectedItem as QuickSalePick)?.Id ?? "WH-MAIN";
+            if (!String.Equals(warehouseId, _productPickWarehouseId, StringComparison.Ordinal)) RefreshProductPickCache();
+            var found = String.IsNullOrWhiteSpace(text) ? _productPickCache : _productPickCache.Where(p =>
+                Contains(p.Name, text) || Contains(p.Barcode, text) || Contains(p.Code, text));
+            var picks = found.ToList();
             _results.ItemsSource = picks;
-            if (_results.Items.Count > 0 && _results.SelectedItem == null) _results.SelectedIndex = 0;
+            _results.SelectedIndex = -1;
+            if (_results.Items.Count > 0 && !String.IsNullOrWhiteSpace(text)) _results.SelectedIndex = 0;
         }
 
         private static bool Contains(string source, string value)
@@ -322,7 +358,7 @@ namespace Rashidi.Accountant.Windows.Views
                 {
                     _results.Focus();
                     _results.SelectedIndex = 0;
-                    MessageBox.Show("اختر الصنف الصحيح من قائمة النتائج، أو انقر عليه مرتين لإضافته. لم تتم إضافة أي نتيجة تلقائياً.",
+                    MessageBox.Show("اختر الصنف الصحيح من قائمة النتائج ثم اضغط «إضافة المحدد»، أو انقر عليه مرتين لإضافته. لم تتم إضافة أي نتيجة تلقائياً.",
                         "البيع السريع", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else if (_canManageProducts && _canViewProductCost)
@@ -385,6 +421,7 @@ namespace Rashidi.Accountant.Windows.Views
                 if (_windowClosed || !IsLoaded) return;
                 if (saved == null) throw new InvalidOperationException("تم حفظ بيانات الصنف لكن تعذر قراءته من المخزن المحلي. لم تتم إضافته إلى سلة البيع.");
                 _products.Add((JObject)saved.DeepClone());
+                RefreshProductPickCache();
                 AddProduct(saved);
             }
             catch (Exception ex)
@@ -563,13 +600,23 @@ namespace Rashidi.Accountant.Windows.Views
         private sealed class QuickSaleProductPick
         {
             public string Id { get; private set; }
+            public string Name { get; private set; }
+            public string Barcode { get; private set; }
+            public string Code { get; private set; }
             public string Display { get; private set; }
-            public QuickSaleProductPick(JObject product)
+            public double AvailableQty { get; private set; }
+            public QuickSaleProductPick(JObject product, System.Collections.Generic.IList<JObject> allProducts, string warehouseId)
             {
                 Id = (string)product["id"] ?? String.Empty;
+                var name = (string)product["name"] ?? String.Empty;
                 var barcode = (string)product["barcode"] ?? String.Empty;
+                Name = name;
+                Barcode = barcode;
+                Code = (string)product["code"] ?? String.Empty;
                 var price = MoneyMath.D(product, "salePrice").ToString("N2", CultureInfo.InvariantCulture);
-                Display = (string)product["name"] + (barcode.Length == 0 ? String.Empty : "  •  " + barcode) + "  •  " + price;
+                AvailableQty = CompositeProductEngine.AvailableQuantity(product, allProducts, warehouseId);
+                var unit = (string)product["unit"] ?? "حبة";
+                Display = name + (barcode.Length == 0 ? String.Empty : "  •  " + barcode) + "  •  " + price + "  |  المتوفر: " + AvailableQty.ToString("0.###", CultureInfo.InvariantCulture) + " " + unit;
             }
         }
 

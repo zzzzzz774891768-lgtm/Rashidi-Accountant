@@ -64,16 +64,21 @@ check("Account ledger still excludes individually tagged and already carried-for
       'transaction["annualClosingId"]' in ledger and 't, "openingBalanceAlreadyCarriedForward"' in ledger)
 check("Annual close shows prior unclosed years, unclosed activity days and negative stock warnings",
       "priorUnclosedYears" in annual and "missingDays" in annual and "negativeProducts" in annual)
-check("Annual-close button remains available inside the status center with owner/permission gating",
-      'x:Name="btnAnnualClose"' in status and "الإغلاق السنوي" in status and "status.ShowAnnualClose" in main)
+check("Status-page annual-close button opens the annual center and respects view/execute permission",
+      'x:Name="btnAnnualClose"' in status and "الإغلاق السنوي" in status and
+      'status.ShowAnnualClose' in main and 'status.AnnualCloseRequested += (s, e) => Navigate("annualClosings")' in main)
 check("Authorized users have a global top-bar annual-close shortcut wired to the real close workflow",
       'x:Name="btnAnnualClosingQuick"' in main_xaml and 'Click="AnnualClosingQuick_Click"' in main_xaml and
       'await PerformAnnualClosingAsync();' in main and 'btnAnnualClosingQuick.Visibility' in main and
       'HasPermission("perform_annual_closing")' in main)
-check("Drawer contains a direct annual-closing/archive route instead of leaving the button on an unreachable page",
-      'Content="الإغلاق السنوي والأرشيف" Tag="annualClosings"' in main_xaml and
-      'case "annualClosings": return HasAnyPermission("view_annual_archive", "view_annual_closing", "perform_annual_closing")' in main and
-      'case "annualClosings": _collection = "annualClosings"' in main)
+check("Drawer exposes separate direct routes for annual closing and annual archive",
+      'Content="الإغلاق السنوي" Tag="annualClosings"' in main_xaml and
+      'Content="الأرشيف السنوي" Tag="annualArchive"' in main_xaml and
+      'case "annualClosings": return HasAnyPermission("view_annual_closing", "perform_annual_closing")' in main and
+      'case "annualArchive": return HasPermission("view_annual_archive")' in main and
+      'case "annualClosings": return new AnnualClosingCenterView(false)' in main and
+      'case "annualArchive": return new AnnualClosingCenterView(true)' in main and
+      'LoadAnnualClosingCenterAsync(annualCenterPage)' in main)
 check("PDF preview body typography fits fixed row bounds after enlargement",
       "var textHeight = header ? 28.3 : 27.2" in preview and "LineHeight = fontSize + 0.5" in preview and "MaxHeight = textHeight" in preview)
 

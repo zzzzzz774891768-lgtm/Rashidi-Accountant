@@ -1,0 +1,268 @@
+===== Scripts/verify-invoice-search-numbering-repair.py =====
+PASS: Views/InvoiceEditorWindow.xaml parses as XML/XAML
+PASS: Views/QuotationEditorWindow.xaml parses as XML/XAML
+PASS: Invoice product ComboBox uses live filtering instead of basic prefix search
+PASS: Invoice dropdown viewport is sized for approximately 15 visible rows
+PASS: Invoice suggestion list is virtualized and scrollable for large catalogs
+PASS: Typing directly in the invoice field triggers autocomplete without opening the arrow
+PASS: Invoice suggestions match partial item name, item code and barcode
+PASS: Invoice result rows display warehouse-specific or composite available quantity
+PASS: Invoice result list opens automatically and closes when there are no matches
+PASS: Invoice Enter key does not arbitrarily add the first item when several names match
+PASS: Purchase suggestions exclude composite products as expected by inventory rules
+PASS: Changing warehouse refreshes available quantity without losing the product selection
+PASS: Quotation product dropdown has the same direct, scrollable selection behavior
+PASS: Quotation typing triggers live autocomplete
+PASS: Quotation search matches partial name, code and barcode
+PASS: Quotation result rows include available stock quantity
+PASS: Quotation ambiguous name search opens choices instead of silently adding the first match
+PASS: Quotation exact USB barcode lookup works even after the user has filtered the results
+PASS: Quotation stock quantity also displays its unit
+PASS: Quick-sale result list is scrollable and sized for about 15 rows
+PASS: Quick sale has an explicit Add Selected action after a single-click selection
+PASS: Quick sale displays quantity calculated for the selected warehouse, including composite availability
+PASS: Quick sale result rows expose stock and can be added from the selected row
+PASS: Quick-sale product search no longer truncates matching results at 50 items
+PASS: New invoice editor can display a suggested next number based on current invoice records
+PASS: Invoice counter recognizes only standard sequential invoice prefixes
+PASS: Deleted and daily service documents are excluded from the sequential invoice counter
+PASS: A stale auto-generated invoice number collision advances to the next unique number
+PASS: A duplicate manually-entered/custom invoice number remains protected from silent rewriting
+PASS: Editing an existing invoice does not consume another sequential number
+PASS: Stored counter is reconciled with the highest existing sequential invoice number
+PASS: Windows numbering policy matches the uploaded Android reference implementation
+PASS: Android reference product suggestions show availability alongside each result
+PASS: Numbering vector: highest standard invoice wins; dated service, deleted and daily invoices are ignored
+PASS: Numbering vector: a newly-synced invoice collision advances the next automatic number
+PASS: Numbering vector: custom supplier paper references do not consume the sequential counter
+RESULT: 36 passed, 0 failed
+LIMITATION: source/XML and deterministic policy vectors only; no C# compiler, MSBuild, WPF runtime, SQLite concurrency, Firebase round-trip, or Windows x86 UI session was available.
+===== Scripts/verify-invoices-stage2.py =====
+PASS: XAML XML parse Views/InvoiceEditorWindow.xaml
+PASS: XAML XML parse Views/InvoiceReturnWindow.xaml
+PASS: XAML XML parse Views/QuotationEditorWindow.xaml
+PASS: XAML XML parse Views/Pages/InvoicesView.xaml
+PASS: XAML XML parse Views/MainWindow.xaml
+PASS: Invoice editor payment mode reacts immediately
+PASS: Invoice line quantity binding targets the Quantity alias
+PASS: Invoice line price and discount update the model immediately
+PASS: Invoice total refreshes when rows or line properties change
+PASS: Repeated barcode/product scans merge into existing line quantity
+PASS: Wholesale price selection is connected
+PASS: Below-cost sale warning exists at add/save
+PASS: Purchase flow allows completing a new product
+PASS: Engine accepts only Android-supported invoice kinds
+PASS: Engine accepts Android payment methods
+PASS: General discount is validated against subtotal
+PASS: Tax uses current store settings and inclusive/exclusive formulas
+PASS: Tax-inclusive invoice total does not add tax twice
+PASS: Cash customer cannot hold unpaid/partial sale balance
+PASS: Stock negative guard and weighted-average recalculation exist
+PASS: Sale/purchase journals are balanced before commit
+PASS: Invoice model includes Android-compatible core fields
+PASS: Invoice delete is idempotent and refuses double reversal
+PASS: Invoice delete protects daily service invoice and invoices with returns
+PASS: Invoice delete writes soft-delete tombstones for invoice, transaction and stock movement
+PASS: Return engine accepts original sale or purchase only
+PASS: Return engine checks remaining returnable quantities
+PASS: Return engine updates returnedQuantities and return state
+PASS: Return engine validates stock, journal balance and daily-service protection
+PASS: Return posting uses device local date while updatedAt remains UTC
+PASS: Service re-reads the live invoice in a coherent snapshot before processing a return
+PASS: Invoice edit rejects a missing/deleted original invoice
+PASS: Invoice edit rejects already-returned invoices and later inventory activity
+PASS: Quotation editor supports barcode scan and rejects blank scanner input
+PASS: Quotation total responds to line edits
+PASS: Quotation save validates date, expiry, active customer and product ids
+PASS: Quotation save rejects non-finite quantities, prices and discounts
+PASS: Quotation totals are recalculated and normalized by the service
+PASS: Converted quotations retain their audit link and cannot be deleted
+PASS: Quotation numbers have a separate QUO counter
+PASS: Quotation conversion is idempotent and atomic with invoice posting
+PASS: Quotation conversion preserves item array and wholesale flag
+PASS: Invoice list has all, retail, wholesale, purchase, returns and quotation tabs
+PASS: Invoice list has date, payment and unpaid/paid filters
+PASS: Invoice list has all required financial columns
+PASS: Invoice list footer summary is bound
+PASS: Quotation mode hides payment-specific filters and columns
+PASS: Background invoice filtering still searches item names in stored JSON and applies unpaid status
+PASS: Edit/delete permissions derive from selected invoice kind and protection flags
+PASS: Daily service invoice is protected in UI and engine
+PASS: Android Invoice schema includes isWholesaleSaleV31
+PASS: Android Invoice schema includes isProgrammingAndPrintingDailyInvoiceV31
+PASS: Android Invoice schema includes partyId
+PASS: Android Invoice schema includes paymentMethod
+PASS: Android Invoice schema includes receiveAccountId
+PASS: Android Invoice schema includes warehouseId
+PASS: Android Invoice schema includes subtotal
+PASS: Android Invoice schema includes discount
+PASS: Android Invoice schema includes taxIncluded
+PASS: Android Invoice schema includes paidAmount
+PASS: Android Invoice schema includes remainingAmount
+PASS: Android Invoice schema includes totalCost
+PASS: Android Invoice schema includes grossProfit
+PASS: Android Invoice schema includes returnedQuantities
+PASS: Android reference saveInvoice still exposes supported invoice kinds and payment types
+PASS: All MoneyMath.D/B calls use the declared two-argument signatures (D=514, B=787)
+PASS: Arithmetic vector: exclusive tax gives subtotal 90, tax 13.50, total 103.50
+PASS: Arithmetic vector: inclusive tax extracts 15 from gross 115
+PASS: Arithmetic vector: mixed payment 50 leaves 53.50
+PASS: Arithmetic vector: partial returns 3 then 2 leave 5 returnable
+RESULT: INVOICE STAGE 02 STATIC ACCEPTANCE CHECKS PASSED
+LIMITATION: checks are source/XML and arithmetic-vector checks only; no C# compiler, MSBuild, WPF runtime, SQLite integration, Firebase sync, printer or Windows 7 execution occurred.
+===== Scripts/verify-stage11-invoice-products-preview.py =====
+PASS: Views/Pages/InvoicesView.xaml parses as XAML/XML
+PASS: Views/Pages/ProductsView.xaml parses as XAML/XML
+PASS: Views/ProductMovementWindow.xaml parses as XAML/XML
+PASS: Views/InvoiceEditorWindow.xaml parses as XAML/XML
+PASS: Views/QuotationEditorWindow.xaml parses as XAML/XML
+PASS: Views/MainWindow.xaml parses as XAML/XML
+PASS: Invoice list can expand into focused/full-screen workspace mode
+PASS: Product list can expand into focused/full-screen workspace mode
+PASS: Leaving a focused list restores the toolbar and resets the fullscreen toggle state
+PASS: Invoice list is scrollable on both axes and virtualized for large lists
+PASS: Product catalogue is scrollable, virtualized and fully ruled
+PASS: Invoice grid uses compact row height and Android-style full cell underlining
+PASS: Product movement ledger is scrollable, virtualized and fully ruled
+PASS: Product catalogue exposes an active PDF preview/export action
+PASS: Product export snapshots current filtered and sorted rows, not the raw collection
+PASS: Product export follows current user export permission
+PASS: Product PDF omits average cost when the user lacks view_product_cost
+PASS: MainWindow wires visible product catalogue to preview-first PDF export
+PASS: Invoice editor previews the current unsaved line snapshot before print or PDF save
+PASS: Invoice editor preview respects PDF export permission while retaining print preview
+PASS: Quotation editor previews current draft before printing/export
+PASS: Invoice draft line grid has full rules, both-axis scrolling and virtualization
+PASS: Quotation draft line grid has full rules, both-axis scrolling and virtualization
+PASS: Quotation preview respects PDF export permission
+PASS: Invoice detail preview supports read-only invoice PDF/print with permission-aware export
+PASS: Product movement history previews filtered rows before PDF export or print
+PASS: ExportActiveReportPdf previews before opening the save dialog
+PASS: ExportDailyClosingPdf previews before opening the save dialog
+PASS: ExportAnnualClosingPdf previews before opening the save dialog
+PASS: ExportGenericSectionPdf previews before opening the save dialog
+PASS: ExportAccountsPdf previews before opening the save dialog
+PASS: ExportProductsPdf previews before opening the save dialog
+PASS: Account statement export and print buttons share preview-before-output flow
+PASS: Generic record print opens a preview before native print dialog
+PASS: Only the shared preview component invokes SaveFileDialog and PrintDialog after review
+PASS: Preview component uses a scrollable RTL A4 document reader with explicit page breaks
+PASS: Preview component uses a WPF-valid TableRowGroup header, bordered rows and an empty-state row
+PASS: Shared preview implementation is registered in the explicit legacy project
+PASS: Stage 11 invoice/product/preview verifier runs in the Windows build workflow
+PASS: JSON remains isolated to backup/restore, not user-facing report export
+PASS: Generic section export has no direct save dialog before preview
+PASS: MainWindow no longer dispatches direct printing outside the shared preview
+RESULT: 42 passed, 0 failed
+LIMITATION: static XML/source checks only; no C# compiler, MSBuild, WPF runtime, Windows printer or real PDF raster inspection.
+===== Scripts/verify-part4-android-functional-parity.py =====
+PASS: Account balance computation accepts invoice/store/annual-close context
+PASS: Single-pass balances exclude transactions linked to deleted or archived invoices
+PASS: Account statement snapshot filters the same deleted/annual/opening carry-forward records
+PASS: Statistics and notification balances pass invoice/store/annual-close context
+PASS: Annual close carries active balance-sheet and configured custom categories
+PASS: Sales return revenue uses debit from contra-revenue lines and falls back to transaction amount
+PASS: Sales return COGS uses COGS credit and falls back to inventory debit
+PASS: Purchase returns use inventory credit and fall back to transaction amount
+PASS: Return transactions take date-range priority and legacy returnedQuantities fallback is used only without linked returns
+PASS: Deleted/archived invoices and transactions are excluded from KPI inputs
+PASS: Customer and supplier KPIs accept singular and plural legacy category labels
+PASS: Regular bank/wallet vouchers allow any other active counter-account and forbid self-posting
+PASS: Bank/wallet lahu/alayh inversion is applied to voucher mode
+PASS: Purchase return is capped by weighted-average stock cost value
+PASS: Invoice edits consider later stock adjustments and historical product snapshots
+PASS: Invoice save uses a single consistent SQLite workspace snapshot including store and stock adjustments
+PASS: Low-stock report includes composite virtual availability across all warehouses
+PASS: Shared barcode collisions are disambiguated with a product picker in invoice editor and quick sale
+PASS: Composite product cost is recomputed from component costs on component save
+PASS: Daily service invoice records use printing record amount once, not per-page multiplication
+PASS: Service order delivered transition stamps deliveredDate with the current date
+PASS: Daily close preview uses active cashbox and invoice-aware balance context
+PASS: Optional zero-value close fields obey the corresponding store settings
+PASS: Additional balance is read-only and service-side guarded without the grant
+PASS: Bank/wallet movement setting gates display in read detail, PDF and create/edit window
+PASS: Bank/wallet movement display derives signed impact from the selected account nature
+PASS: Daily bank/wallet movement rows are display-only and do not feed the closing formula
+PASS: Annual closing screen and service authorize owner or perform_annual_closing permission
+PASS: Notification activation carries direct/group conversation destination to TeamChatView
+PASS: Team chat enforces Android-compatible 4000-character message limit
+PASS: Gemini model listing paginates with pageToken and strips models prefix from requested model names
+PASS: Groq provider filters non-chat models and does not retry over quota HTTP 429
+PASS: OpenRouter sends HTTP-Referer and X-Title headers
+PASS: PDF page content is vector/searchable; fallback rasterization is limited to optional logo
+PASS: PDF export entry points enforce export_share_pdf permission
+RESULT: 35/35 passed, 0 failed
+LIMITATION: static parity checks only; no C# compilation, WPF runtime, Firebase or actual Windows 7 x86 test was executed.
+===== Scripts/verify-phase21-android-1380-delta.py =====
+PASS: QuickSaleWindow is explicitly compiled by the legacy project
+PASS: Floating quick-sale is exposed through account menu and Ctrl+Shift+Q
+PASS: Quick-sale barcode input is USB/HID keyboard based and matches exact barcode/code on Enter
+PASS: Unknown USB scans never auto-add the first visible search result
+PASS: Unknown product barcode/name can open the product editor only with product and cost permissions
+PASS: New quick-sale product requires a valid purchase cost and defaults sale price to purchase cost
+PASS: New quick-sale product receives the exact intended opening quantity before being added to sale basket
+PASS: Quick-sale product editor locks opening quantity and suppresses independent opening journal
+PASS: Quick-sale does not introduce a camera scanner dependency
+PASS: Quick-sale appends to Android-compatible dedicated daily invoice marker
+PASS: Quick-sale is blocked after daily closing and annual close boundaries using normalized dates
+PASS: Quick-sale is blocked for closed/returned reserved invoice
+PASS: Repeated equal-price undiscounted lines merge while discounted lines remain separate
+PASS: Existing invoice-level discount is preserved but clamped to the new subtotal
+PASS: Quick-sale uses per-line discount and validates it against gross line amount
+PASS: Quick-sale reuses active cashbox/warehouse or keeps the reserved invoice selections
+PASS: Quick-sale commits invoice, ledger and inventory together through one batch
+PASS: Incremental append path is tightly gated by dedicated invoice marker
+PASS: Incremental append preserves historical costs and composite snapshots
+PASS: Incremental append posts only quantity differences, without reversing prior stock
+PASS: Incremental append leaves prior movements intact and creates unique new movements
+PASS: Saved-account picker is connected to session restore and opens a separate scoped window
+PASS: Windows notification area remains active while the cloud window is hidden
+PASS: Tray exposes an explicit final-exit command and disposes its icon
+PASS: Final tray exit warns that queued mutations remain local until the next launch
+PASS: PDF pages remain vector-rendered/searchable; rasterization is restricted to the optional fallback logo
+PASS: PDF table uses Android-scaled full black grid and 24-row pagination
+PASS: PDF cell overflow is visibly ellipsized rather than silently clipped
+PASS: Windows Forms/Drawing references are present for Windows 7 notification-area support
+PASS: Rashidi.Accountant.Windows.csproj parses as XML
+RESULT: 30 passed, 0 failed
+LIMITATION: source-structure checks only; not a C# compiler, live Firebase integration test, accounting simulation or Windows UI test.
+===== Scripts/verify-phase25-parity-fixes.py =====
+PASS: FirebaseConfig wraps JSON parse error cleanly
+PASS: csproj conditionally copies firebase.local.json
+PASS: CI validates bundled Firebase project key and project/database parity
+PASS: AiProviderService safely extracts string/object/raw error
+PASS: ErrorReporter.Sanitize redacts secrets and is used in App.xaml.cs
+PASS: LocalStore has outbox retry_count/last_error & PatchLocalOnly
+PASS: FirebasePaths uses RoomUserDevicesForUser and auditLogs->view_reports
+PASS: SessionService exposes WipeCollections, LocalWipeCollections, RemoveSavedAccount
+PASS: CloudSyncService exposes IsOwnerSession/HasPermission and unifies validation
+PASS: CloudSyncService has retry cap 5 & direct notifications_outbox delete
+PASS: CloudSyncService checks revocation fail-closed
+PASS: AnnualClosingEngine uses NonDeleted accounts and fallback rows
+PASS: InvoiceReturnEngine resolves product unit cost with store
+PASS: InvoicePostingEngine accepts canManageProducts & isOwner
+PASS: ReportsEngine pre-groups debt_aging & balance_sheet (O(A+T))
+PASS: ReportsEngine DailyClosingSurplus guards unsigned deficit
+PASS: ReportsEngine OtherRevenueTotal uses OrdinalIgnoreCase
+PASS: AccountingWorkspaceService wraps sync writes with WithWriteLock -> *Core
+PASS: AccountingWorkspaceService logs parse errors instead of silent catch
+PASS: AccountingWorkspaceService signed differenceAmount & annual closing omits storeUpdatedAt
+PASS: AccountingWorkspaceService sub-user store patches are local-only
+PASS: AccountingWorkspaceService SaveCompositeProduct clones input
+PASS: InvoiceEditorWindow enforces granular permissions & Closing guard
+PASS: QuickSaleWindow guards close while saving & passes warehouse
+PASS: ProductEditorWindow SetQuickSaleDefaults accepts preferredWarehouseId
+PASS: QuotationEditorWindow fills price, commits edits & guards after await
+PASS: MainWindow switches saved accounts with bound session store
+PASS: MainWindow stops all 4 timers in KickDevice & DeleteOwner_Click & ShowMandatoryPinLock
+PASS: MainWindow disables delete on converted quotations
+PASS: SettingsView hides btnManageArchive when section blocked
+PASS: AccountDetailWindow cancels statement load in Close_Click
+PASS: PdfDocumentPreviewWindow fixes double-subtracted summary width
+PASS: PdfExportService caches frozen pens & unifies maxLines=18
+PASS: WarehouseManagerWindow.Transfer guards re-entrancy & IsLoaded
+PASS: StockAdjustmentWindow disables btnSaveAdjustment during load
+Summary: 35/35 passed
+===== Scripts/verify-source.py =====
+PASS: 93 C# files, 37 XAML files, explicit csproj coverage, event handlers, C# delimiter sanity, Firebase config/paths and workflow structure.
+NOTE: structural verification only; not a C# compiler, MSBuild, Inno Setup, Firebase Rules, UI, accounting-equivalence or device-memory test.

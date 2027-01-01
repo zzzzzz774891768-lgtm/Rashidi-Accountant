@@ -354,19 +354,55 @@ namespace Rashidi.Accountant.Windows.Domain
             var invoiceId = String.IsNullOrWhiteSpace(editInvoiceId)
                 ? ("INV-" + now.ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 8))
                 : editInvoiceId.Trim();
-            var number = S(draft, "number", "");
-            if (number.Length == 0) number = S(oldInvoice, "number", "");
-            var nextNum = (int)N(store, "nextInvoiceNum", 1001);
-            if (number.Length == 0) number = (kind == "sale" ? S(store, "invoicePrefix", "INV-") : kind == "sale_return" ? "RET-" : "PUR-") + nextNum;
-            if (invoices.Any(i => S(i, "number", "").Equals(number, StringComparison.OrdinalIgnoreCase) && S(i, "id", "") != invoiceId && !MoneyMath.B(i, "isDeleted")))
-                throw new InvalidOperationException("رقم الفاتورة مستخدم بالفعل: " + number);
-            var savedNumberValue = InvoiceNumberValue(number);
-            var highestExistingNumberValue = invoices.Where(i => !MoneyMath.B(i, "isDeleted"))
-                .Select(i => InvoiceNumberValue(S(i, "number", ""))).Where(v => v.HasValue)
-                .Select(v => v.Value).DefaultIfEmpty(0).Max();
-            var nextAfterSave = isFloatingQuickSaleAppend && oldInvoice != null
-                ? nextNum
-                : Math.Max(Math.Max(nextNum == Int32.MaxValue ? Int32.MaxValue : nextNum + 1, NextInvoiceValue(savedNumberValue)), NextInvoiceValue(highestExistingNumberValue));
+            var invoicePrefix = InvoicePrefix(store, kind);
+            var nextNum = GetNextAvailableInvoiceNumber(invoices, store);
+            var requestedNumber = S(draft, "number", "").Trim();
+            var number = requestedNumber.Length == 0 ? S(oldInvoice, "number", "") : requestedNumber;
+            if (number.Length == 0) number = invoicePrefix + nextNum.ToString(CultureInfo.InvariantCulture);
+
+            var duplicateNumber = invoices.Any(i => S(i, "number", "").Trim().Equals(number, StringComparison.OrdinalIgnoreCase) &&
+                S(i, "id", "") != invoiceId && !MoneyMath.B(i, "isDeleted"));
+            // A stale local/cloud counter used to stop a new sale with "invoice number already used".
+            // Mirror Android: advance an automatically-shaped number to the next free slot, but keep
+            // rejecting a duplicate custom paper number so we never silently rewrite user-entered IDs.
+            if (duplicateNumber && oldInvoice == null && IsAutomaticInvoiceNumber(number, invoicePrefix))
+            {
+                number = ResolveUniqueInvoiceNumber(invoices, invoicePrefix, nextNum, invoiceId);
+                duplicateNumber = invoices.Any(i => S(i, "number", "").Trim().Equals(number, StringComparison.OrdinalIgnoreCase) &&
+                    S(i, "id", "") != invoiceId && !MoneyMath.B(i, "isDeleted"));
+            }
+            if (duplicateNumber)
+                throw new InvalidOperationException("رقم الفاتورة مستخدم بالفعل: " + number + ". أدخل رقماً آخر أو أعد المزامنة ثم حاول مجدداً.");
+
+            var savedNumberValue = IsAutomaticInvoiceNumber(number, invoicePrefix) ? InvoiceNumberValue(number) : (int?)null;
+            var highestExistingNumberValue = HighestSequentialInvoiceNumber(invoices);
+            var safeStoredNext = SanitizeInvoiceNumber(N(store, "nextInvoiceNum", 1001d));
+            var nextFromExisting = highestExistingNumberValue.HasValue ? NextInvoiceValue(highestExistingNumberValue) : 1;
+            int nextAfterSave;
+            if (isFloatingQuickSaleAppend && oldInvoice != null)
+            {
+                nextAfterSave = Math.Max(safeStoredNext, nextFromExisting);
+            }
+            else if (oldInvoice != null)
+            {
+                // Editing an existing invoice never consumes a new number.
+                nextAfterSave = Math.Max(safeStoredNext, nextFromExisting);
+            }
+            else if (savedNumberValue.HasValue)
+            {
+                if (savedNumberValue.Value == nextNum)
+                    nextAfterSave = NextInvoiceValue(nextNum);
+                else if ((long)savedNumberValue.Value <= (long)nextNum + 100L)
+                    nextAfterSave = Math.Max(NextInvoiceValue(nextNum), NextInvoiceValue(savedNumberValue));
+                else
+                    nextAfterSave = safeStoredNext;
+            }
+            else
+            {
+                // Manual supplier/customer paper numbers do not consume the automatic counter.
+                nextAfterSave = Math.Max(safeStoredNext, nextFromExisting);
+            }
+            nextAfterSave = Math.Max(1, Math.Min(MaxSafeInvoiceNumber, nextAfterSave));
 
             var invoiceTxId = (kind == "sale_return" ? "TX-RET-" : "TX-INV-") + invoiceId;
             var invoice = new JObject {
@@ -686,18 +722,86 @@ namespace Rashidi.Accountant.Windows.Domain
                 throw new InvalidOperationException("لا يمكن تعديل أو حذف فاتورة قديمة بعد تسوية جرد لاحقة على أحد أصنافها.");
         }
 
+        private const int MaxSafeInvoiceNumber = 999999999;
+
+        public static string SuggestNextInvoiceNumber(IEnumerable<JObject> invoiceRows, JObject store, string kind)
+        {
+            var prefix = InvoicePrefix(store, kind);
+            return prefix + GetNextAvailableInvoiceNumber(invoiceRows, store).ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string InvoicePrefix(JObject store, string kind)
+        {
+            if (String.Equals(kind, "purchase", StringComparison.OrdinalIgnoreCase)) return "PUR-";
+            if (String.Equals(kind, "sale_return", StringComparison.OrdinalIgnoreCase)) return "RET-";
+            var configured = S(store, "invoicePrefix", "INV-").Trim();
+            return String.IsNullOrWhiteSpace(configured) ? "INV-" : configured;
+        }
+
+        private static bool IsAutomaticInvoiceNumber(string number, string prefix)
+        {
+            if (String.IsNullOrWhiteSpace(number) || String.IsNullOrWhiteSpace(prefix)) return false;
+            return System.Text.RegularExpressions.Regex.IsMatch(number.Trim(), "^" + System.Text.RegularExpressions.Regex.Escape(prefix.Trim()) + "(\\d+)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
+
+        private static int SanitizeInvoiceNumber(double value)
+        {
+            if (Double.IsNaN(value) || Double.IsInfinity(value) || value < 1d || value > MaxSafeInvoiceNumber) return 1;
+            return (int)Math.Truncate(value);
+        }
+
+        private static int NextInvoiceValue(int? value)
+        {
+            if (!value.HasValue || value.Value < 1 || value.Value > MaxSafeInvoiceNumber) return 1;
+            return value.Value >= MaxSafeInvoiceNumber ? 1 : value.Value + 1;
+        }
+
+        private static int GetNextAvailableInvoiceNumber(IEnumerable<JObject> invoiceRows, JObject store)
+        {
+            var storedNext = SanitizeInvoiceNumber(N(store, "nextInvoiceNum", 1001d));
+            var highest = HighestSequentialInvoiceNumber(invoiceRows);
+            var nextFromExisting = highest.HasValue ? NextInvoiceValue(highest) : 1;
+            return Math.Max(storedNext, nextFromExisting);
+        }
+
+        private static int? HighestSequentialInvoiceNumber(IEnumerable<JObject> invoiceRows)
+        {
+            var regex = new System.Text.RegularExpressions.Regex("^(?:INV|PUR|RET|POS|SALE)-(\\d+)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            var values = (invoiceRows ?? Enumerable.Empty<JObject>())
+                .Where(i => i != null && !MoneyMath.B(i, "isDeleted") && !MoneyMath.B(i, "isProgrammingAndPrintingDailyInvoiceV31") &&
+                    !S(i, "id", "").StartsWith("INV-PRG-DAILY-", StringComparison.OrdinalIgnoreCase))
+                .Select(i => regex.Match(S(i, "number", "").Trim()))
+                .Where(m => m.Success)
+                .Select(m => { int parsed; return Int32.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) && parsed >= 1 && parsed <= MaxSafeInvoiceNumber ? (int?)parsed : null; })
+                .Where(v => v.HasValue).Select(v => v.Value).ToList();
+            return values.Count == 0 ? (int?)null : values.Max();
+        }
+
+        private static string ResolveUniqueInvoiceNumber(IEnumerable<JObject> invoiceRows, string prefix, int startingNumber, string excludeInvoiceId)
+        {
+            var used = new HashSet<string>((invoiceRows ?? Enumerable.Empty<JObject>())
+                .Where(i => i != null && !MoneyMath.B(i, "isDeleted") && S(i, "id", "") != excludeInvoiceId)
+                .Select(i => S(i, "number", "").Trim()), StringComparer.OrdinalIgnoreCase);
+            var candidateNumber = SanitizeInvoiceNumber(startingNumber);
+            for (var attempt = 0; attempt < 10000; attempt++)
+            {
+                var candidate = prefix + candidateNumber.ToString(CultureInfo.InvariantCulture);
+                if (!used.Contains(candidate)) return candidate;
+                candidateNumber = NextInvoiceValue(candidateNumber);
+            }
+            var fallback = prefix + (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 1000000L).ToString(CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 4).ToUpperInvariant();
+            while (used.Contains(fallback)) fallback = prefix + Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+            return fallback;
+        }
+
         private static int? InvoiceNumberValue(string value)
         {
             if (String.IsNullOrWhiteSpace(value)) return null;
             var match = System.Text.RegularExpressions.Regex.Match(value.Trim(), @"(\d+)\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
             int parsed;
             return match.Success && Int32.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) ? (int?)parsed : null;
-        }
-
-        private static int NextInvoiceValue(int? value)
-        {
-            if (!value.HasValue) return 0;
-            return value.Value == Int32.MaxValue ? Int32.MaxValue : value.Value + 1;
         }
 
         private static Dictionary<string, double> PurchaseCostByProduct(JArray items, double subtotal, double discount, double tax, bool taxIncluded)

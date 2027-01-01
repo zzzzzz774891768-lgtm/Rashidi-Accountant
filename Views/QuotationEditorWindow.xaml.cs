@@ -30,6 +30,7 @@ namespace Rashidi.Accountant.Windows.Views
         }
         private readonly AccountingWorkspaceService _workspace;
         private IList<JObject> _products = new List<JObject>();
+        private List<ProductPick> _allProductPicks = new List<ProductPick>();
         private System.Threading.CancellationTokenSource _lookupCancellation;
         private bool _lookupsLoaded;
         private bool _windowClosed;
@@ -37,6 +38,10 @@ namespace Rashidi.Accountant.Windows.Views
         private readonly string _userName;
         private readonly bool _canExportPdf;
         private readonly ObservableCollection<QuotationLineRow> _lines = new ObservableCollection<QuotationLineRow>();
+        private TextBox _productSearchEditor;
+        private System.Windows.Threading.DispatcherTimer _productSearchDebounceTimer;
+        private string _pendingProductSearchText = String.Empty;
+        private bool _updatingProductSuggestions;
         private bool _updatingTotal;
         public ObservableCollection<QuotationLineRow> Lines { get { return _lines; } }
 
@@ -47,6 +52,12 @@ namespace Rashidi.Accountant.Windows.Views
             _userName = userName ?? "";
             _canExportPdf = canExportPdf;
             InitializeComponent(); DataContext = this;
+            _productSearchDebounceTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+            _productSearchDebounceTimer.Tick += (s, e) =>
+            {
+                _productSearchDebounceTimer.Stop();
+                ApplyProductSuggestions(_pendingProductSearchText);
+            };
             cmbProduct.IsEnabled = false; cmbProduct.ToolTip = "جارٍ تحميل دليل الأصناف المحلي...";
             _lines.CollectionChanged += Lines_CollectionChanged;
             cmbParty.ItemsSource = new List<PartyPick>();
@@ -55,8 +66,13 @@ namespace Rashidi.Accountant.Windows.Views
             txtValidUntil.Text = DateTime.Today.AddDays(14).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (_existing != null) LoadExisting();
             else txtNumber.Text = String.Empty;
-            Closed += (s, e) => { _windowClosed = true; if (_lookupCancellation != null) { try { _lookupCancellation.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); } } };
-            Loaded += async (s, e) => await LoadLookupDataAsync();
+            Closed += (s, e) => { _windowClosed = true; if (_productSearchDebounceTimer != null) _productSearchDebounceTimer.Stop(); if (_lookupCancellation != null) { try { _lookupCancellation.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); } } };
+            Loaded += async (s, e) =>
+            {
+                AttachProductSearchEditor();
+                await LoadLookupDataAsync();
+                AttachProductSearchEditor();
+            };
             UpdateTotal();
         }
 
@@ -79,15 +95,17 @@ namespace Rashidi.Accountant.Windows.Views
                 }, cancellation.Token);
                 if (_windowClosed || cancellation.IsCancellationRequested || !IsLoaded) return;
                 _products = snapshot.Products;
+                _allProductPicks = _products.Select(p => new ProductPick(p, _products)).ToList();
                 cmbParty.ItemsSource = snapshot.Accounts;
                 if (_existing != null)
                 {
                     var existingPartyId = (string)_existing["partyId"];
                     cmbParty.SelectedItem = snapshot.Accounts.FirstOrDefault(x => String.Equals(x.Id, existingPartyId, StringComparison.Ordinal));
                 }
-                cmbProduct.ItemsSource = _products.Select(p => new ProductPick(p)).ToList();
-                cmbProduct.IsEnabled = true; cmbProduct.ToolTip = "ابحث باسم الصنف أو امسح باركود USB";
+                cmbProduct.ItemsSource = _allProductPicks;
+                cmbProduct.IsEnabled = true; cmbProduct.ToolTip = "اكتب جزءاً من الاسم أو الباركود أو الكود؛ تظهر النتائج والكمية المتوفرة، اختر الصنف مباشرة.";
                 _lookupsLoaded = true;
+                AttachProductSearchEditor();
             }
             catch (OperationCanceledException cancelError) { System.Diagnostics.Trace.TraceInformation("Quotation lookup load cancelled: " + cancelError.Message); }
             catch (Exception ex)
@@ -118,9 +136,102 @@ namespace Rashidi.Accountant.Windows.Views
                 _lines.Add(new QuotationLineRow { ProductId = (string)item["productId"] ?? "", Name = (string)item["name"] ?? "", Qty = N(item, "qty"), Price = N(item, "price"), Discount = N(item, "discount") });
         }
 
+        private void AttachProductSearchEditor()
+        {
+            if (cmbProduct == null) return;
+            cmbProduct.ApplyTemplate();
+            var editor = cmbProduct.Template.FindName("PART_EditableTextBox", cmbProduct) as TextBox;
+            if (editor == null || Object.ReferenceEquals(editor, _productSearchEditor)) return;
+            if (_productSearchEditor != null) _productSearchEditor.TextChanged -= ProductSearchEditor_TextChanged;
+            _productSearchEditor = editor;
+            _productSearchEditor.TextChanged += ProductSearchEditor_TextChanged;
+        }
+
+        private static string NormalizeProductSearch(string value)
+        {
+            var text = (value ?? String.Empty).Normalize(System.Text.NormalizationForm.FormKC).Trim();
+            var result = new System.Text.StringBuilder(text.Length);
+            foreach (var ch in text)
+            {
+                if (ch >= '\u0660' && ch <= '\u0669') result.Append((char)('0' + ch - '\u0660));
+                else if (ch >= '\u06F0' && ch <= '\u06F9') result.Append((char)('0' + ch - '\u06F0));
+                else if (ch == '\u0640' || ch == '\u200B' || ch == '\u200C' || ch == '\u200D' || ch == '\u2060' || ch == '\uFEFF') continue;
+                else result.Append(Char.ToLowerInvariant(ch));
+            }
+            return result.ToString();
+        }
+
+        private void ProductSearchEditor_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_updatingProductSuggestions || !_lookupsLoaded) return;
+            var editor = sender as TextBox;
+            var typed = editor == null ? cmbProduct.Text : editor.Text;
+            var selected = cmbProduct.SelectedItem as ProductPick;
+            if (selected != null && (String.Equals(typed, selected.Display, StringComparison.Ordinal) || String.Equals(typed, selected.Name, StringComparison.Ordinal)))
+            {
+                if (_productSearchDebounceTimer != null) _productSearchDebounceTimer.Stop();
+                cmbProduct.IsDropDownOpen = false;
+                return;
+            }
+            _pendingProductSearchText = typed ?? String.Empty;
+            if (_productSearchDebounceTimer != null)
+            {
+                _productSearchDebounceTimer.Stop();
+                _productSearchDebounceTimer.Start();
+            }
+            else ApplyProductSuggestions(_pendingProductSearchText);
+        }
+
+        private void ApplyProductSuggestions(string text)
+        {
+            if (!_lookupsLoaded || cmbProduct == null) return;
+            var query = NormalizeProductSearch(text);
+            if (query.Length == 0)
+            {
+                _updatingProductSuggestions = true;
+                try { cmbProduct.ItemsSource = _allProductPicks; cmbProduct.IsDropDownOpen = false; }
+                finally { _updatingProductSuggestions = false; }
+                return;
+            }
+            var suggestions = _allProductPicks
+                .Select(p => new
+                {
+                    Pick = p,
+                    Name = NormalizeProductSearch(p.Name),
+                    Code = NormalizeProductSearch(p.Code),
+                    Barcode = NormalizeProductSearch(p.Barcode)
+                })
+                .Where(x => x.Name.Contains(query) || x.Code.Contains(query) || x.Barcode.Contains(query))
+                .OrderBy(x => String.Equals(x.Code, query, StringComparison.Ordinal) || String.Equals(x.Barcode, query, StringComparison.Ordinal) ? 0 :
+                    x.Name.StartsWith(query, StringComparison.Ordinal) ? 1 : 2)
+                .ThenBy(x => x.Name, StringComparer.Ordinal)
+                .Select(x => x.Pick).ToList();
+            var editor = _productSearchEditor;
+            var typedText = text ?? String.Empty;
+            var caret = editor == null ? typedText.Length : editor.CaretIndex;
+            _updatingProductSuggestions = true;
+            try
+            {
+                cmbProduct.ItemsSource = suggestions;
+                cmbProduct.SelectedIndex = -1;
+                if (editor != null) { editor.Text = typedText; editor.CaretIndex = Math.Min(caret, editor.Text.Length); }
+                else cmbProduct.Text = typedText;
+                cmbProduct.IsDropDownOpen = suggestions.Count > 0;
+                cmbProduct.ToolTip = suggestions.Count == 0 ? "لا توجد أصناف مطابقة." : "نتائج البحث: " + suggestions.Count.ToString(CultureInfo.InvariantCulture) + " صنف. اختر الصنف مباشرة أو مرّر القائمة.";
+            }
+            finally { _updatingProductSuggestions = false; }
+        }
+
         private void Product_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter) return;
+            var selectedPick = cmbProduct.SelectedItem as ProductPick;
+            if (selectedPick != null)
+            {
+                AddLine_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+                return;
+            }
             var code = NormalizeScannedCode(cmbProduct.Text);
             if (code.Length == 0) { e.Handled = true; return; }
             var barcodeMatches = _products.Where(p => String.Equals(NormalizeScannedCode((string)p["barcode"]), code, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -134,10 +245,28 @@ namespace Rashidi.Accountant.Windows.Views
             }
             var looksLikeCode = code.Length >= 4 && code.Any(Char.IsDigit) && code.All(c => Char.IsLetterOrDigit(c) || c == '-' || c == '_' || c == '/');
             if (product == null && matches.Count == 0 && !looksLikeCode)
-                product = _products.FirstOrDefault(p => !String.IsNullOrWhiteSpace((string)p["name"]) && ((string)p["name"]).IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0);
+            {
+                var search = NormalizeProductSearch(code);
+                var nameMatches = _products.Where(p => NormalizeProductSearch((string)p["name"]).Contains(search)).ToList();
+                if (nameMatches.Count == 1) product = nameMatches[0];
+                else if (nameMatches.Count > 1)
+                {
+                    if (_productSearchDebounceTimer != null) _productSearchDebounceTimer.Stop();
+                    ApplyProductSuggestions(cmbProduct.Text);
+                    cmbProduct.IsDropDownOpen = true;
+                    e.Handled = true;
+                    return;
+                }
+            }
             if (product != null)
             {
-                cmbProduct.SelectedItem = cmbProduct.Items.OfType<ProductPick>().FirstOrDefault(p => p.Id == (string)product["id"]);
+                var selectedProduct = _allProductPicks.FirstOrDefault(p => p.Id == (string)product["id"]);
+                if (selectedProduct != null)
+                {
+                    _updatingProductSuggestions = true;
+                    try { cmbProduct.ItemsSource = _allProductPicks; cmbProduct.SelectedItem = selectedProduct; cmbProduct.IsDropDownOpen = false; }
+                    finally { _updatingProductSuggestions = false; }
+                }
                 txtPrice.Text = N(product, "salePrice").ToString(CultureInfo.InvariantCulture);
                 try { Console.Beep(2600, 90); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
                 AddLine_Click(this, new RoutedEventArgs());
@@ -156,6 +285,8 @@ namespace Rashidi.Accountant.Windows.Views
             var existingLine = _lines.FirstOrDefault(x => x.ProductId == product.Id && Math.Abs(x.Price - price) <= 0.000001d && discount <= 0.000001d && Math.Abs(x.Discount) <= 0.000001d);
             if (existingLine != null) existingLine.Qty += qty;
             else _lines.Add(new QuotationLineRow { ProductId = product.Id, Name = product.Name, Qty = qty, Price = price, Discount = discount });
+            if (_productSearchDebounceTimer != null) _productSearchDebounceTimer.Stop();
+            _pendingProductSearchText = String.Empty;
             txtQty.Text = "1"; txtPrice.Text = "0"; txtDiscount.Text = "0"; cmbProduct.SelectedItem = null; cmbProduct.Text = ""; UpdateTotal();
         }
 
@@ -291,14 +422,39 @@ namespace Rashidi.Accountant.Windows.Views
         {
             var pick = cmbProduct.SelectedItem as ProductPick;
             if (pick != null)
+            {
+                if (_productSearchDebounceTimer != null) _productSearchDebounceTimer.Stop();
+                _pendingProductSearchText = String.Empty;
+                cmbProduct.IsDropDownOpen = false;
                 txtPrice.Text = pick.SalePrice.ToString("0.######", CultureInfo.InvariantCulture);
+            }
         }
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { if (!_saving) { if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; else Close(); } e.Handled = true; } else if (e.Key == Key.Enter && (txtQty.IsKeyboardFocusWithin || txtPrice.IsKeyboardFocusWithin || txtDiscount.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; } }
         private static double Parse(string s, double fallback) { double x; return MoneyMath.TryParseDoubleInput(s, out x) && !Double.IsNaN(x) && !Double.IsInfinity(x) ? x : fallback; }
         private static double N(JObject o, string k) { return o == null || o[k] == null ? 0 : MoneyMath.Safe(o[k]); }
 
         public sealed class PartyPick { public string Id { get; private set; } public string Name { get; private set; } public PartyPick(string id, string name) { Id = id; Name = name; } }
-        public sealed class ProductPick { public string Id { get; private set; } public string Name { get; private set; } public double SalePrice { get; private set; } public string Display { get { return Name; } } public ProductPick(JObject p) { Id = (string)p["id"] ?? ""; Name = (string)p["name"] ?? ""; SalePrice = MoneyMath.D(p, "salePrice"); } }
+        public sealed class ProductPick
+        {
+            public string Id { get; private set; }
+            public string Name { get; private set; }
+            public string Barcode { get; private set; }
+            public string Code { get; private set; }
+            public string Unit { get; private set; }
+            public double SalePrice { get; private set; }
+            public double AvailableQty { get; private set; }
+            public string Display { get { return Name + (String.IsNullOrWhiteSpace(Barcode) ? String.Empty : " • " + Barcode) + "   |   المتوفر: " + AvailableQty.ToString("0.###", CultureInfo.InvariantCulture) + " " + Unit; } }
+            public ProductPick(JObject product, IList<JObject> allProducts)
+            {
+                Id = (string)product["id"] ?? String.Empty;
+                Name = (string)product["name"] ?? String.Empty;
+                Barcode = (string)product["barcode"] ?? String.Empty;
+                Code = (string)product["code"] ?? String.Empty;
+                Unit = (string)product["unit"] ?? "حبة";
+                SalePrice = MoneyMath.D(product, "salePrice");
+                AvailableQty = CompositeProductEngine.AvailableQuantity(product, allProducts, "ALL");
+            }
+        }
     }
 
     public sealed class QuotationLineRow : INotifyPropertyChanged
