@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Static regression checks for Windows 1.3.82 offline, sync and annual-closing repairs."""
 from pathlib import Path
 import re
@@ -21,6 +21,7 @@ sync = read("Services/CloudSyncService.cs")
 ledger = read("Views/AccountDetailWindow.xaml.cs")
 annual = read("Domain/AnnualClosingEngine.cs")
 status = read("Views/Pages/StatusView.xaml")
+main_xaml = read("Views/MainWindow.xaml")
 preview = read("Views/PdfDocumentPreviewWindow.cs")
 workflow = read(".github/workflows/build-windows.yml")
 
@@ -63,8 +64,16 @@ check("Account ledger still excludes individually tagged and already carried-for
       'transaction["annualClosingId"]' in ledger and 't, "openingBalanceAlreadyCarriedForward"' in ledger)
 check("Annual close shows prior unclosed years, unclosed activity days and negative stock warnings",
       "priorUnclosedYears" in annual and "missingDays" in annual and "negativeProducts" in annual)
-check("Annual-close button is visible in the status center and retains owner/permission gating",
+check("Annual-close button remains available inside the status center with owner/permission gating",
       'x:Name="btnAnnualClose"' in status and "الإغلاق السنوي" in status and "status.ShowAnnualClose" in main)
+check("Authorized users have a global top-bar annual-close shortcut wired to the real close workflow",
+      'x:Name="btnAnnualClosingQuick"' in main_xaml and 'Click="AnnualClosingQuick_Click"' in main_xaml and
+      'await PerformAnnualClosingAsync();' in main and 'btnAnnualClosingQuick.Visibility' in main and
+      'HasPermission("perform_annual_closing")' in main)
+check("Drawer contains a direct annual-closing/archive route instead of leaving the button on an unreachable page",
+      'Content="الإغلاق السنوي والأرشيف" Tag="annualClosings"' in main_xaml and
+      'case "annualClosings": return HasAnyPermission("view_annual_archive", "view_annual_closing", "perform_annual_closing")' in main and
+      'case "annualClosings": _collection = "annualClosings"' in main)
 check("PDF preview body typography fits fixed row bounds after enlargement",
       "var textHeight = header ? 28.3 : 27.2" in preview and "LineHeight = fontSize + 0.5" in preview and "MaxHeight = textHeight" in preview)
 

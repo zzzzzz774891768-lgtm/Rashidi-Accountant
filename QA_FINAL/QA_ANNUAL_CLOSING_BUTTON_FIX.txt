@@ -1,0 +1,22 @@
+WINDOWS 1.3.82 — ANNUAL CLOSING ENTRYPOINT FIX
+
+PASS: 23/23 — offline/session/sync/annual closing verifier, including top-bar action and drawer route.
+PASS: 40/40 — Stage 14 sidebar/settings/navigation verifier after adding annualClosings route.
+PASS: 135/135 — Stage 12 visual design and 37 XAML XML checks.
+PASS: 33/33 — Stage 10 PDF/daily/annual closing verifier.
+PASS: 42/42 — Stage 11 invoice/product/preview verifier.
+PASS: Stage 6 UI/accounts/product lifecycle verifier.
+PASS: verify-source.py structural check: 93 C# files, 37 XAML files, explicit project coverage and delimiter sanity.
+PASS: MainWindow.xaml, StatusView.xaml, App.xaml and csproj XML parse.
+
+ROOT CAUSE:
+The annual action button existed only inside StatusView and started Collapsed. No drawer navigation entry opened the annualClosings section. The visible infoCenter route opened AIHubView in info mode, not StatusView. The annual button was therefore effectively unreachable from normal navigation.
+
+FIX:
+- Added top-bar annual-close action, permission-gated to owner or perform_annual_closing.
+- Wired it to existing PerformAnnualClosingAsync workflow.
+- Added a drawer route to annualClosings archive and its existing close action.
+- Updated regression checks and sidebar expected destination set.
+
+LIMITATION:
+No MSBuild, C# compiler, or WPF runtime was available here. Source/XML tests are not a successful Release x86 build or live Windows runtime test.

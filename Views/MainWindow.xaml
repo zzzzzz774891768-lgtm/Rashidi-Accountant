@@ -106,6 +106,10 @@
                             Background="#24314F" Foreground="{StaticResource AppAccentBrush}" BorderBrush="#425171" Visibility="Collapsed" />
                     <Button x:Name="btnSyncNow" Style="{StaticResource CompactButtonStyle}" Content="مزامنة" Click="Refresh_Click" ToolTip="مزامنة الآن مع السحابة"
                             Background="#24314F" Foreground="White" BorderBrush="#425171" />
+                    <Button x:Name="btnAnnualClosingQuick" Style="{StaticResource CompactButtonStyle}" Content="▣ الإغلاق السنوي"
+                            Click="AnnualClosingQuick_Click" ToolTip="فتح معاينة الإغلاق السنوي وترحيل الأرصدة — للمالك أو للمصرّح له فقط"
+                            Background="#E8B83D" Foreground="#211805" BorderBrush="#B88917" FontWeight="Bold"
+                            Visibility="Collapsed" />
                     <Button Style="{StaticResource CompactButtonStyle}" Content="الحساب" Click="OpenAccountMenu_Click" ToolTip="الحساب وتسجيل الدخول أو الخروج"
                             Background="{StaticResource AppAccentBrush}" Foreground="#1C1408" BorderBrush="{StaticResource AppAccentDeepBrush}" FontWeight="Bold" />
                 </StackPanel>
@@ -304,6 +308,7 @@
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المساعد الذكي" Tag="aiAssistant" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="محادثات الفريق" Tag="teamChat" Click="Navigate_Click" ToolTip="محادثات الفريق السحابية المتوافقة مع أندرويد" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="التسوية الجردية" Tag="stockAdjustment" Click="Navigate_Click" ToolTip="سجل التسويات الجردية السابقة وسند جرد وتسوية عدة أصناف" />
+                            <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإغلاق السنوي والأرشيف" Tag="annualClosings" Click="Navigate_Click" ToolTip="بدء الإغلاق السنوي ومراجعة الإغلاقات السابقة وترحيل الأرصدة" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="مدير الأرشيف" Tag="archiveManager" Click="Navigate_Click" ToolTip="إدارة واستعادة السجلات المؤرشفة بأمان" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="المزامنة" Tag="syncNow" Click="Navigate_Click" />
                             <Button Style="{StaticResource DrawerNavigationButtonStyle}" Content="الإعدادات" Tag="settings" Click="Navigate_Click" />

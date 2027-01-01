@@ -1050,6 +1050,10 @@ namespace Rashidi.Accountant.Windows.Views
             btnTabOperations.Visibility = isOwner || HasAnyPermission("view_transactions", "view_reports", "view_sales", "view_purchases", "view_accounts", "view_customers", "manage_customers", "view_suppliers", "manage_suppliers", "view_statements", "add_payments", "manage_expenses", "manage_cashboxes", "manage_daily_journal", "view_daily_journal", "manage_daily_closing", "view_daily_closing", "manage_service_orders", "stock_adjustment", "view_capital_report", "view_products", "manage_products") ? Visibility.Visible : Visibility.Collapsed;
             btnTabProgramming.Visibility = isOwner || HasPermission("manage_service_orders") ? Visibility.Visible : Visibility.Collapsed;
             btnTabPrinting.Visibility = isOwner || HasPermission("manage_service_orders") ? Visibility.Visible : Visibility.Collapsed;
+            // The annual-close action is a global top-bar shortcut, not buried in an unreachable status page.
+            if (btnAnnualClosingQuick != null)
+                btnAnnualClosingQuick.Visibility = (_session != null && _session.IsOwner && !_session.IsSubUser) || HasPermission("perform_annual_closing")
+                    ? Visibility.Visible : Visibility.Collapsed;
             SetTabButton(btnTabDashboard, key == "dashboard");
             SetTabButton(btnTabAccounts, key == "accounts");
             SetTabButton(btnTabInvoices, key == "invoices");
@@ -1100,6 +1104,12 @@ namespace Rashidi.Accountant.Windows.Views
         private async void SyncRetry_Click(object sender, RoutedEventArgs e)
         {
             await TrySyncAsync(true);
+        }
+
+        /// <summary>Direct, always-visible entry point for authorized annual closing.</summary>
+        private async void AnnualClosingQuick_Click(object sender, RoutedEventArgs e)
+        {
+            await PerformAnnualClosingAsync();
         }
 
         private void ThemeToggle_Click(object sender, RoutedEventArgs e)
