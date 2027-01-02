@@ -21,6 +21,7 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         private static readonly string[] GeminiFallbackModels = {
+            "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
             "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-pro",
             "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"
         };
@@ -30,8 +31,8 @@ namespace Rashidi.Accountant.Windows.Services
             "google/gemini-2.0-flash-exp:free"
         };
         private static readonly string[] GroqFallbackModels = {
-            "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3-32b", "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant", "gemma2-9b-it", "meta-llama/llama-4-scout-17b-16e-instruct"
+            "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "qwen/qwen3-32b",
+            "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it", "meta-llama/llama-4-scout-17b-16e-instruct"
         };
 
         /// <summary>Returns models currently exposed by the selected provider; API keys are never returned.</summary>

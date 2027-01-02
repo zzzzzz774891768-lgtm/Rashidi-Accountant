@@ -1927,28 +1927,62 @@ namespace Rashidi.Accountant.Windows.Views
                         });
                         return;
                     }
-                    var provider = AiProviderService.DetectProvider(rawProvider, apiKey);
-                    var model = AiProviderService.ResolveModelForProvider(provider, rawModel);
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        if (!_closing && ReferenceEquals(PageHost.Content, hub))
-                        {
-                            hub.SetAiStatus("ذكاء اصطناعي: " + provider);
-                            hub.AddAnswer("جارٍ إرسال السؤال إلى " + provider + "...", "حالة الاتصال");
-                        }
-                    });
                     var safePrompt = SanitizeExternalAiText(prompt, localSnapshot == null ? null : localSnapshot.Accounts);
                     var safeContext = BuildPermissionFilteredAiContext(localAnswer, localSnapshot == null ? null : localSnapshot.Accounts);
-                    var remote = await new AiProviderService().AskAsync(provider, model, apiKey,
-                        safePrompt, "التحليل المحلي المختصر: " + safeContext, token).ConfigureAwait(false);
+                    var keyChain = BuildAiProviderChain(settings, rawProvider, rawModel);
+                    var aiClient = new AiProviderService();
+                    string remote = null;
+                    string usedProvider = null;
+                    foreach (var entry in keyChain)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            await Dispatcher.InvokeAsync(() =>
+                            {
+                                if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                                    hub.SetAiStatus("ذكاء اصطناعي: " + entry.Item1);
+                            });
+                            remote = await aiClient.AskAsync(entry.Item1, entry.Item2, entry.Item3,
+                                safePrompt, "التحليل المحلي المختصر: " + safeContext, token).ConfigureAwait(false);
+                            usedProvider = entry.Item1;
+                            if (!String.IsNullOrWhiteSpace(remote)) break;
+                        }
+                        catch (OperationCanceledException) { throw; }
+                        catch (Exception providerEx)
+                        {
+                            System.Diagnostics.Trace.TraceWarning("AI failover skipped " + entry.Item1 + ": " + providerEx.Message);
+                        }
+                    }
                     token.ThrowIfCancellationRequested();
-                    await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer(remote, "مساعد " + provider); });
+                    if (!String.IsNullOrWhiteSpace(remote))
+                    {
+                        await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer(remote, "مساعد " + usedProvider); });
+                    }
+                    else
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                            {
+                                hub.SetAiStatus("تحليل محلي");
+                                hub.AddAnswer(localAnswer, "المساعد المحلي");
+                            }
+                        });
+                    }
                 }
                 catch (OperationCanceledException) { return; }
                 catch (Exception ex)
                 {
                     if (!token.IsCancellationRequested)
-                        await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer("تعذر الاتصال بالمزود الخارجي: " + ex.Message + "\n\nالتحليل المحلي: " + localAnswer, "المساعد"); });
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                            {
+                                hub.SetAiStatus("تحليل محلي");
+                                hub.AddAnswer(localAnswer, "المساعد المحلي");
+                            }
+                        });
                 }
             }
             finally
@@ -2905,6 +2939,36 @@ namespace Rashidi.Accountant.Windows.Views
             var bytes = Encoding.UTF8.GetBytes(value ?? String.Empty);
             var entropy = Encoding.UTF8.GetBytes("Rashidi.Accountant.Windows.Settings.v1");
             return Convert.ToBase64String(ProtectedData.Protect(bytes, entropy, DataProtectionScope.CurrentUser));
+        }
+
+        private List<Tuple<string, string, string>> BuildAiProviderChain(JObject settings, string preferredProvider, string preferredModel)
+        {
+            var chain = new List<Tuple<string, string, string>>();
+            var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+            Action<string, string> addKey = (hintProvider, rawKey) =>
+            {
+                var k = (rawKey ?? String.Empty).Trim();
+                if (k.Length == 0 || !seenKeys.Add(k)) return;
+                var detected = AiProviderService.DetectProvider(hintProvider, k);
+                var modelHint = String.Equals(detected, AiProviderService.DetectProvider(preferredProvider, k), StringComparison.OrdinalIgnoreCase)
+                    ? preferredModel : String.Empty;
+                chain.Add(Tuple.Create(detected, AiProviderService.ResolveModelForProvider(detected, modelHint), k));
+            };
+
+            addKey(preferredProvider, ReadProtectedSetting("settings.geminiApiKey"));
+            if (settings != null)
+            {
+                addKey(preferredProvider, (string)settings["geminiApiKey"]);
+                addKey(preferredProvider, (string)settings["apiKey"]);
+                addKey(preferredProvider, (string)settings["api_key"]);
+                addKey("groq", (string)settings["groqApiKey"]);
+                addKey("openrouter", (string)settings["openRouterApiKey"]);
+            }
+
+            var normPreferred = String.IsNullOrWhiteSpace(preferredProvider) ? String.Empty : preferredProvider.Trim().ToLowerInvariant();
+            return chain
+                .OrderByDescending(x => normPreferred.Length > 0 && String.Equals(x.Item1, normPreferred, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
         private string ReadEffectiveAiApiKey(JObject settings)
