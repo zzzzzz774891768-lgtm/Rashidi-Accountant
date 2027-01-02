@@ -46,7 +46,7 @@ namespace Rashidi.Accountant.Windows.Infrastructure
                 try
                 {
                     var baseDir = AppDomain.CurrentDomain.BaseDirectory ?? String.Empty;
-                    var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:";
+                    var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\\";
                     var appRoot = String.IsNullOrWhiteSpace(baseDir) ? systemRoot : Path.GetPathRoot(baseDir);
                     if (!String.IsNullOrWhiteSpace(appRoot) &&
                         !String.Equals(appRoot.TrimEnd('\\'), systemRoot.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))

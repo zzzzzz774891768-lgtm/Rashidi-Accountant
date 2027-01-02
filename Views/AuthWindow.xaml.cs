@@ -126,7 +126,20 @@ namespace Rashidi.Accountant.Windows.Views
                     : await _sessions.SignInAsync(txtEmail.Text, txtPassword.Password);
                 OpenMain(session);
             }
-            catch (Exception ex) { SetStatusMessage("تعذّر إكمال العملية. راجع البيانات المدخلة وحاول مرة أخرى."); Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تسجيل الدخول", ex, txtError.Text); }
+            catch (Exception ex)
+            {
+                var detail = ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message;
+                var isNet = ex is FirebaseNetworkException ||
+                            ex is System.Net.Http.HttpRequestException ||
+                            ex is System.Net.Sockets.SocketException ||
+                            ex is System.Net.WebException ||
+                            ex is TimeoutException ||
+                            (detail != null && (detail.IndexOf("could not be resolved", StringComparison.OrdinalIgnoreCase) >= 0 || detail.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0));
+                SetStatusMessage(isNet
+                    ? "لا يوجد اتصال بالإنترنت حالياً. تحقق من الشبكة ثم حاول مرة أخرى."
+                    : (String.IsNullOrWhiteSpace(detail) ? "تعذّر إكمال العملية. راجع البيانات المدخلة وحاول مرة أخرى." : detail));
+                Rashidi.Accountant.Windows.Services.ErrorReporter.ReportOperational("تسجيل الدخول", ex, txtError.Text);
+            }
             finally { SetBusy(false); }
         }
         private async void Forgot_Click(object sender, RoutedEventArgs e)

@@ -1,4 +1,4 @@
-#define AppName "محاسب الراشدي"
+﻿#define AppName "محاسب الراشدي"
 #define AppVersion "1.3.82"
 #define AppPublisher "Rashidi Accountant"
 #define AppExeName "Rashidi.Accountant.Windows.exe"
@@ -11,7 +11,7 @@ AppPublisher={#AppPublisher}
 DefaultDirName={localappdata}\Programs\Rashidi Accountant
 DefaultGroupName={#AppName}
 DisableDirPage=no
-UsePreviousAppDir=no
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 OutputDir=..\artifacts
 OutputBaseFilename=Rashidi-Accountant-Setup-x86
