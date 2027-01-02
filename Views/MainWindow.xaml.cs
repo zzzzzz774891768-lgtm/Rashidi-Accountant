@@ -1889,21 +1889,54 @@ namespace Rashidi.Accountant.Windows.Views
                 try
                 {
                     var settings = localSnapshot == null || localSnapshot.Store == null ? new JObject() : localSnapshot.Store;
-                    var enabled = settings["aiEnabled"] != null && (settings["aiEnabled"].Type == JTokenType.Boolean ? settings["aiEnabled"].Value<bool>() : String.Equals(settings["aiEnabled"].ToString(), "1", StringComparison.OrdinalIgnoreCase) || String.Equals(settings["aiEnabled"].ToString(), "true", StringComparison.OrdinalIgnoreCase));
-                    var provider = (string)settings["aiProvider"] ?? "gemini";
-                    var model = (string)settings["aiModel"] ?? String.Empty;
-                    var apiKey = ReadProtectedSetting("settings.geminiApiKey");
-                    if (!enabled || String.Equals(provider, "local", StringComparison.OrdinalIgnoreCase))
+                    var rawProvider = ((string)settings["aiProviderMode"] ?? (string)settings["aiProvider"] ?? String.Empty).Trim();
+                    var rawModel = ((string)settings["aiSelectedModel"] ?? (string)settings["aiModel"] ?? String.Empty).Trim();
+                    var apiKey = ReadEffectiveAiApiKey(settings);
+                    var hasApiKey = !String.IsNullOrWhiteSpace(apiKey);
+                    var explicitLocal = String.Equals(rawProvider, "local", StringComparison.OrdinalIgnoreCase);
+                    var enabled = hasApiKey && !explicitLocal;
+                    if (!enabled && settings["aiEnabled"] != null)
                     {
-                        await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer(localAnswer, "المساعد المحلي"); });
+                        var explicitEnabled = settings["aiEnabled"].Type == JTokenType.Boolean
+                            ? settings["aiEnabled"].Value<bool>()
+                            : String.Equals(settings["aiEnabled"].ToString(), "1", StringComparison.OrdinalIgnoreCase) ||
+                              String.Equals(settings["aiEnabled"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+                        enabled = explicitEnabled && !explicitLocal;
+                    }
+                    if (!enabled)
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                            {
+                                hub.SetAiStatus("تحليل محلي");
+                                hub.AddAnswer(localAnswer, "المساعد المحلي");
+                            }
+                        });
                         return;
                     }
-                    if (String.IsNullOrWhiteSpace(apiKey))
+                    if (!hasApiKey)
                     {
-                        await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer(localAnswer + "\n\nالمساعد الخارجي غير متصل: أضف مفتاح API للمزود المحدد في إعدادات المساعد.", "تحليل محلي - المفتاح غير مضبوط"); });
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                            {
+                                hub.SetAiStatus("تحليل محلي");
+                                hub.AddAnswer(localAnswer + "\n\nالمساعد الخارجي غير متصل: أضف مفتاح API للمزود المحدد في إعدادات المساعد.", "تحليل محلي - المفتاح غير مضبوط");
+                            }
+                        });
                         return;
                     }
-                    await Dispatcher.InvokeAsync(() => { if (!_closing && ReferenceEquals(PageHost.Content, hub)) hub.AddAnswer("جارٍ إرسال السؤال إلى " + provider + "...", "حالة الاتصال"); });
+                    var provider = AiProviderService.DetectProvider(rawProvider, apiKey);
+                    var model = AiProviderService.ResolveModelForProvider(provider, rawModel);
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        if (!_closing && ReferenceEquals(PageHost.Content, hub))
+                        {
+                            hub.SetAiStatus("ذكاء اصطناعي: " + provider);
+                            hub.AddAnswer("جارٍ إرسال السؤال إلى " + provider + "...", "حالة الاتصال");
+                        }
+                    });
                     var safePrompt = SanitizeExternalAiText(prompt, localSnapshot == null ? null : localSnapshot.Accounts);
                     var safeContext = BuildPermissionFilteredAiContext(localAnswer, localSnapshot == null ? null : localSnapshot.Accounts);
                     var remote = await new AiProviderService().AskAsync(provider, model, apiKey,
@@ -2446,7 +2479,8 @@ namespace Rashidi.Accountant.Windows.Views
                 settings.SetLocalValue("accountName", _session == null ? "غير متاح" : (_session.Name ?? ""));
                 settings.SetLocalValue("accountEmail", _session == null ? "غير متاح" : (_session.Email ?? "حساب محلي"));
                 settings.SetLocalValue("accountRoom", _session == null || _session.IsLocal ? "حساب محلي دون غرفة سحابية" : (_session.OwnerRoomKey ?? "غير محدد"));
-                settings.SetLocalValue("geminiApiKey", ReadProtectedSetting("settings.geminiApiKey"));
+                var effectiveAiKey = ReadEffectiveAiApiKey(_workspace == null ? null : _workspace.ReadStore());
+            settings.SetLocalValue("geminiApiKey", effectiveAiKey);
                 settings.SetLocalValue("pinEnabled", PinLockWindow.IsPinEnabled(_local) ? "مفعل" : "غير مفعل");
                 settings.SetLocalValue("autoLockOnStart", _local.GetMeta("settings.autoLockOnStart") ?? "0");
                 settings.SetLocalValue("autoLockMinutes", _local.GetMeta("settings.autoLockMinutes") ?? "0");
@@ -2871,6 +2905,21 @@ namespace Rashidi.Accountant.Windows.Views
             var bytes = Encoding.UTF8.GetBytes(value ?? String.Empty);
             var entropy = Encoding.UTF8.GetBytes("Rashidi.Accountant.Windows.Settings.v1");
             return Convert.ToBase64String(ProtectedData.Protect(bytes, entropy, DataProtectionScope.CurrentUser));
+        }
+
+        private string ReadEffectiveAiApiKey(JObject settings)
+        {
+            var localKey = (ReadProtectedSetting("settings.geminiApiKey") ?? String.Empty).Trim();
+            if (localKey.Length > 0) return localKey;
+            if (settings == null) return String.Empty;
+            string[] candidates = { "geminiApiKey", "apiKey", "api_key", "openRouterApiKey", "groqApiKey" };
+            foreach (var name in candidates)
+            {
+                var token = settings[name];
+                var value = token == null || token.Type == JTokenType.Null ? String.Empty : token.ToString().Trim();
+                if (value.Length > 0) return value;
+            }
+            return String.Empty;
         }
 
         private string ReadProtectedSetting(string key)

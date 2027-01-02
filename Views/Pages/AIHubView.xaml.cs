@@ -81,6 +81,11 @@ namespace Rashidi.Accountant.Windows.Views.Pages
 
         private bool _isSending;
         public void SetBusy(bool busy) { _isSending = busy; if (btnSend != null) btnSend.IsEnabled = !busy; }
+        public void SetAiStatus(string badgeText)
+        {
+            if (txtHubBadge != null && !String.IsNullOrWhiteSpace(badgeText))
+                txtHubBadge.Text = badgeText;
+        }
 
         private void Send_Click(object sender, RoutedEventArgs e)
         {

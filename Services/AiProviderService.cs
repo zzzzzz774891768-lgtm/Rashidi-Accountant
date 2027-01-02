@@ -21,7 +21,8 @@ namespace Rashidi.Accountant.Windows.Services
         }
 
         private static readonly string[] GeminiFallbackModels = {
-            "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"
+            "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-pro",
+            "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash"
         };
         private static readonly string[] OpenRouterFallbackModels = {
             "openrouter/free", "meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen-2.5-72b-instruct:free",
@@ -37,8 +38,8 @@ namespace Rashidi.Accountant.Windows.Services
         public async Task<IList<string>> DiscoverModelsAsync(string provider, string apiKey, CancellationToken cancellationToken = default(CancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            provider = NormalizeProvider(provider);
             apiKey = (apiKey ?? String.Empty).Trim();
+            provider = DetectProvider(provider, apiKey);
             if (String.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException("أدخل مفتاح API لاكتشاف النماذج.");
             try
             {
@@ -88,9 +89,10 @@ namespace Rashidi.Accountant.Windows.Services
         public async Task<string> AskAsync(string provider, string model, string apiKey, string question, string localContext, CancellationToken cancellationToken = default(CancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            provider = NormalizeProvider(provider);
-            model = NormalizeModel(provider, model);
             apiKey = (apiKey ?? String.Empty).Trim();
+            provider = DetectProvider(provider, apiKey);
+            model = ResolveModelForProvider(provider, model);
+            if (String.Equals(model, "auto_discover", StringComparison.OrdinalIgnoreCase)) model = String.Empty;
             question = (question ?? String.Empty).Trim();
             if (String.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException("أدخل مفتاح API من إعدادات المساعد الذكي.");
             if (String.IsNullOrWhiteSpace(question)) throw new InvalidOperationException("اكتب السؤال أولاً.");
@@ -105,7 +107,7 @@ namespace Rashidi.Accountant.Windows.Services
             if (!String.IsNullOrWhiteSpace(model)) candidates.Add(model);
             candidates.AddRange(discovered ?? new List<string>());
             if ((discovered == null || discovered.Count == 0)) candidates.AddRange(FallbackModels(provider));
-            candidates = candidates.Where(x => !String.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal).Take(4).ToList();
+            candidates = candidates.Where(x => !String.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal).Take(6).ToList();
             if (candidates.Count == 0)
                 throw new InvalidOperationException("تعذر اكتشاف نموذج صالح للمزود. " + discoveryError);
 
@@ -155,7 +157,13 @@ namespace Rashidi.Accountant.Windows.Services
                 var text = candidates == null ? "" : String.Join("\n", candidates.OfType<JObject>()
                     .SelectMany(c => (c["content"]?["parts"] as JArray ?? new JArray()).OfType<JObject>())
                     .Select(p => (string)p["text"]).Where(x => !String.IsNullOrWhiteSpace(x)));
-                if (String.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("أعاد Gemini استجابة بلا نص.");
+                if (String.IsNullOrWhiteSpace(text))
+                {
+                    var blockReason = (string)(json["promptFeedback"]?["blockReason"]);
+                    if (!String.IsNullOrWhiteSpace(blockReason))
+                        throw new InvalidOperationException("تم حظر الطلب من Gemini (" + blockReason + ").");
+                    throw new InvalidOperationException("أعاد Gemini استجابة بلا نص.");
+                }
                 return text.Trim();
             }
 
@@ -296,6 +304,53 @@ namespace Rashidi.Accountant.Windows.Services
                 return trimmed.Length > 240 ? trimmed.Substring(0, 240) : trimmed;
             }
             return fallback;
+        }
+
+        /// <summary>تحديد مزود الذكاء الاصطناعي تلقائياً من بادئة المفتاح كما في تطبيق الجوال.</summary>
+        public static string DetectProvider(string provider, string apiKey)
+        {
+            var key = (apiKey ?? String.Empty).Trim();
+            if (key.StartsWith("sk-or-", StringComparison.Ordinal)) return "openrouter";
+            if (key.StartsWith("gsk_", StringComparison.Ordinal)) return "groq";
+            if (key.StartsWith("AIza", StringComparison.Ordinal) || key.StartsWith("AQ.", StringComparison.Ordinal)) return "gemini";
+            var explicitProvider = (provider ?? String.Empty).Trim().ToLowerInvariant();
+            if (explicitProvider == "gemini" || explicitProvider == "openrouter" || explicitProvider == "groq")
+                return explicitProvider;
+            return "gemini";
+        }
+
+        private static bool IsSupportedGroqModel(string model)
+        {
+            var m = (model ?? String.Empty).Trim().ToLowerInvariant();
+            if (m.Length == 0 || m.StartsWith("gemini-", StringComparison.Ordinal) || m == "auto_discover" || m.EndsWith(":free", StringComparison.Ordinal))
+                return false;
+            return m.StartsWith("llama-", StringComparison.Ordinal) ||
+                   m.StartsWith("meta-llama/", StringComparison.Ordinal) ||
+                   m.StartsWith("mixtral-", StringComparison.Ordinal) ||
+                   m.StartsWith("qwen", StringComparison.Ordinal) ||
+                   m.StartsWith("deepseek-", StringComparison.Ordinal) ||
+                   m.StartsWith("gemma2-", StringComparison.Ordinal) ||
+                   m.StartsWith("openai/gpt-oss-", StringComparison.Ordinal) ||
+                   m.StartsWith("moonshotai/", StringComparison.Ordinal);
+        }
+
+        /// <summary>مواءمة اسم النموذج مع المزود الفعلي كما في تطبيق الجوال.</summary>
+        public static string ResolveModelForProvider(string provider, string rawModel)
+        {
+            var raw = NormalizeModel(provider, rawModel);
+            if (String.Equals(raw, "auto_discover", StringComparison.OrdinalIgnoreCase)) return "auto_discover";
+            if (String.Equals(provider, "openrouter", StringComparison.OrdinalIgnoreCase))
+            {
+                if (raw.Length > 0 && raw.Contains("/") && !raw.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase)) return raw;
+                return "openrouter/free";
+            }
+            if (String.Equals(provider, "groq", StringComparison.OrdinalIgnoreCase))
+            {
+                return IsSupportedGroqModel(raw) ? raw : "llama-3.3-70b-versatile";
+            }
+            if (raw.Length == 0 || raw.StartsWith("llama-", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("google/gemma", StringComparison.OrdinalIgnoreCase) || raw.Contains("/"))
+                return "gemini-2.5-flash";
+            return raw;
         }
 
         private static string NormalizeProvider(string provider)

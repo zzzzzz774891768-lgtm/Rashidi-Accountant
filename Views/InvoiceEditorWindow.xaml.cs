@@ -833,11 +833,53 @@ namespace Rashidi.Accountant.Windows.Views
             }
         }
         private void Cancel_Click(object sender, RoutedEventArgs e) { if (!_saveInProgress) { if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; else Close(); } }
+        private bool TryAdvanceLineFieldWithSpace()
+        {
+            if (cmbProduct == null || txtQty == null || txtPrice == null || txtLineDiscount == null || txtLineTotal == null)
+                return false;
+
+            if (cmbProduct.IsKeyboardFocusWithin)
+            {
+                // لا نعترض المسافة أثناء كتابة اسم الصنف للبحث قبل اختيار صنف فعلي.
+                if (cmbProduct.SelectedItem == null) return false;
+                cmbProduct.IsDropDownOpen = false;
+                txtQty.Focus();
+                txtQty.SelectAll();
+                return true;
+            }
+            if (txtQty.IsKeyboardFocusWithin)
+            {
+                txtPrice.Focus();
+                txtPrice.SelectAll();
+                return true;
+            }
+            if (txtPrice.IsKeyboardFocusWithin)
+            {
+                txtLineDiscount.Focus();
+                txtLineDiscount.SelectAll();
+                return true;
+            }
+            if (txtLineDiscount.IsKeyboardFocusWithin)
+            {
+                txtLineTotal.Focus();
+                txtLineTotal.SelectAll();
+                return true;
+            }
+            if (txtLineTotal.IsKeyboardFocusWithin)
+            {
+                txtQty.Focus();
+                txtQty.SelectAll();
+                return true;
+            }
+            return false;
+        }
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape) { if (!_saveInProgress) { if (System.Windows.Interop.ComponentDispatcher.IsThreadModal) DialogResult = false; else Close(); } e.Handled = true; }
             else if (e.Key == Key.F1 && cmbKind != null) { cmbKind.Focus(); e.Handled = true; }
             else if (e.Key == Key.Enter && (txtQty.IsKeyboardFocusWithin || txtPrice.IsKeyboardFocusWithin || txtLineDiscount.IsKeyboardFocusWithin || txtLineTotal.IsKeyboardFocusWithin)) { AddLine_Click(this, new RoutedEventArgs()); e.Handled = true; }
+            else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && TryAdvanceLineFieldWithSpace()) { e.Handled = true; }
         }
         private static string NormalizeScannedCode(string value)
         {
