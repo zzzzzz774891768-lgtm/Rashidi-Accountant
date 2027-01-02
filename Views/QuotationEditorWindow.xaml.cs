@@ -214,9 +214,25 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 cmbProduct.ItemsSource = suggestions;
                 cmbProduct.SelectedIndex = -1;
-                if (editor != null) { editor.Text = typedText; editor.CaretIndex = Math.Min(caret, editor.Text.Length); }
-                else cmbProduct.Text = typedText;
                 cmbProduct.IsDropDownOpen = suggestions.Count > 0;
+                if (editor != null)
+                {
+                    editor.Text = typedText;
+                    var safeCaret = Math.Min(caret, editor.Text.Length);
+                    editor.Select(safeCaret, 0);
+                    editor.CaretIndex = safeCaret;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_productSearchEditor == editor && editor.IsKeyboardFocusWithin &&
+                            String.Equals(editor.Text, typedText, StringComparison.Ordinal))
+                        {
+                            var finalCaret = Math.Min(safeCaret, editor.Text.Length);
+                            editor.Select(finalCaret, 0);
+                            editor.CaretIndex = finalCaret;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Input);
+                }
+                else cmbProduct.Text = typedText;
                 cmbProduct.ToolTip = suggestions.Count == 0 ? "لا توجد أصناف مطابقة." : "نتائج البحث: " + suggestions.Count.ToString(CultureInfo.InvariantCulture) + " صنف. اختر الصنف مباشرة أو مرّر القائمة.";
             }
             finally { _updatingProductSuggestions = false; }

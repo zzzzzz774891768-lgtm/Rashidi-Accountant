@@ -470,10 +470,10 @@ namespace Rashidi.Accountant.Windows.Services
 
             var lastValidated = GetLastOnlineValidation(session);
             if (lastValidated == DateTime.MinValue) return "missing_last_validated";
-            // Windows 7 / older PCs frequently drift or shift timezone slightly after reboot.
-            // Allow up to 24 hours of backward clock skew without disabling the 7-day lease.
-            if (lastValidated > nowUtc.AddHours(24d)) return "clock_skew_future_" + lastValidated.ToString("o") + "_now_" + nowUtc.ToString("o");
-            if (nowUtc - lastValidated > OfflineSessionMaximumAge) return "lease_expired_" + lastValidated.ToString("o") + "_now_" + nowUtc.ToString("o");
+            // If the PC clock jumped backwards (e.g. dead CMOS battery resetting to 2007),
+            // allow the previously verified offline session and revalidate when internet returns.
+            if (lastValidated <= nowUtc && nowUtc - lastValidated > OfflineSessionMaximumAge)
+                return "lease_expired_" + lastValidated.ToString("o") + "_now_" + nowUtc.ToString("o");
             return null;
         }
 
@@ -485,7 +485,12 @@ namespace Rashidi.Accountant.Windows.Services
                 String.IsNullOrWhiteSpace(session.IdToken)) return false;
 
             var lastValidated = GetLastOnlineValidation(session);
-            if (lastValidated == DateTime.MinValue || lastValidated > nowUtc.AddHours(24d)) return false;
+            if (lastValidated == DateTime.MinValue) return false;
+            if (lastValidated > nowUtc)
+            {
+                System.Diagnostics.Trace.TraceWarning("Device clock is earlier than last online validation (likely CMOS reset); allowing saved offline session until reconnect.");
+                return true;
+            }
             return nowUtc - lastValidated <= OfflineSessionMaximumAge;
         }
 

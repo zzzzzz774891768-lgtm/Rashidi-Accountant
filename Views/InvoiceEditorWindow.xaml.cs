@@ -455,13 +455,27 @@ namespace Rashidi.Accountant.Windows.Views
             {
                 cmbProduct.ItemsSource = suggestions;
                 cmbProduct.SelectedIndex = -1;
+                cmbProduct.IsDropDownOpen = suggestions.Count > 0;
                 if (editor != null)
                 {
                     editor.Text = typedText;
-                    editor.CaretIndex = Math.Min(caret, editor.Text.Length);
+                    var safeCaret = Math.Min(caret, editor.Text.Length);
+                    editor.Select(safeCaret, 0);
+                    editor.CaretIndex = safeCaret;
+                    // Opening an editable ComboBox dropdown can trigger WPF's internal SelectAll()
+                    // after this method returns; clear selection on the next Input pass so typing continues cleanly.
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_productSearchEditor == editor && editor.IsKeyboardFocusWithin &&
+                            String.Equals(editor.Text, typedText, StringComparison.Ordinal))
+                        {
+                            var finalCaret = Math.Min(safeCaret, editor.Text.Length);
+                            editor.Select(finalCaret, 0);
+                            editor.CaretIndex = finalCaret;
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Input);
                 }
                 else cmbProduct.Text = typedText;
-                cmbProduct.IsDropDownOpen = suggestions.Count > 0;
                 if (txtStatus != null)
                     txtStatus.Text = suggestions.Count == 0 ? "لا توجد أصناف مطابقة للاسم أو الكود أو الباركود." : "نتائج البحث: " + suggestions.Count.ToString(CultureInfo.InvariantCulture) + " صنف. اختر الصنف من القائمة؛ ويمكن تمرير النتائج.";
             }
