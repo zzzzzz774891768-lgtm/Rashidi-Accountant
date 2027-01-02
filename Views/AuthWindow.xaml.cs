@@ -51,6 +51,8 @@ namespace Rashidi.Accountant.Windows.Views
             SetBusy(true);
             try
             {
+                var fast = _sessions.TryLoadFastOfflineSession();
+                if (fast != null) { OpenMain(fast); return; }
                 var restored = await _sessions.RestoreSessionAsync();
                 if (restored != null) OpenMain(restored);
             }

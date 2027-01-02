@@ -678,24 +678,32 @@ namespace Rashidi.Accountant.Windows.Views
             }
             catch (Exception ex)
             {
+                var isOfflineTransport = IsLikelyOfflineError(ex);
                 if (_session.IsOfflineSession)
                 {
                     // The local trust lease keeps the existing workspace available. Cloud writes
                     // remain queued and must wait until token refresh + remote authorization succeed.
-                    txtCloudStatus.Text = "● جلسة محفوظة محلياً";
+                    txtCloudStatus.Text = "● بانتظار المزامنة";
                     txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
-                    txtPending.Text = "دون اتصال • محفوظ محلياً • معلق: " + _sync.PendingCount +
+                    txtPending.Text = "جلسة محفوظة محلياً • معلق: " + _sync.PendingCount +
                         " • ستُراجع الصلاحيات عند عودة الإنترنت.";
                     txtSyncError.Text = "أنت داخل الجلسة المحفوظة محلياً. لم تُرسل أي تغييرات إلى السحابة أثناء انقطاع الاتصال.";
-                    syncErrorBanner.Visibility = Visibility.Visible;
+                    syncErrorBanner.Visibility = Visibility.Collapsed;
+                }
+                else if (isOfflineTransport)
+                {
+                    txtCloudStatus.Text = "● بانتظار المزامنة";
+                    txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
+                    txtPending.Text = _sync.PendingCount > 0 ? "بانتظار الإنترنت • معلق: " + _sync.PendingCount : "بانتظار الإنترنت";
+                    syncErrorBanner.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
                     txtCloudStatus.Text = "● غير متصل"; txtCloudStatus.Foreground = BrushFromColor(Color.FromRgb(225, 29, 72));
                     txtPending.Text = "محلي • معلّق " + _sync.PendingCount;
                     ShowSyncError(ex.GetBaseException() == null ? ex.Message : ex.GetBaseException().Message);
+                    if (showErrors) txtSectionSubtitle.Text = "تعذر الاتصال بالسحابة: " + ex.Message;
                 }
-                if (showErrors) txtSectionSubtitle.Text = "تعذر الاتصال بالسحابة: " + ex.Message;
             }
             finally { _syncing = false; }
         }
@@ -759,8 +767,47 @@ namespace Rashidi.Accountant.Windows.Views
             }, TaskScheduler.Default);
         }
 
+        private static bool IsLikelyOfflineError(Exception ex)
+        {
+            for (var current = ex; current != null; current = current.InnerException)
+            {
+                if (current is FirebaseNetworkException ||
+                    current is System.Net.Http.HttpRequestException ||
+                    current is System.Net.Sockets.SocketException ||
+                    current is System.Net.WebException ||
+                    current is TimeoutException ||
+                    current is System.Threading.Tasks.TaskCanceledException)
+                    return true;
+                var msg = current.Message ?? String.Empty;
+                if (msg.IndexOf("could not be resolved", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    msg.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    msg.IndexOf("No connection", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsLikelyOfflineMessage(string message)
+        {
+            var msg = message ?? String.Empty;
+            return msg.IndexOf("could not be resolved", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   msg.IndexOf("Unable to connect", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   msg.IndexOf("No connection", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   msg.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   msg.IndexOf("تعذر الاتصال بخدمة Firebase", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   msg.IndexOf("بانتظار المزامنة", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private void ShowSyncError(string message)
         {
+            if (IsLikelyOfflineMessage(message))
+            {
+                txtCloudStatus.Text = "● بانتظار المزامنة";
+                txtCloudStatus.Foreground = Brushes.DarkGoldenrod;
+                syncErrorBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
             txtCloudStatus.Text = "● خطأ مزامنة";
             txtCloudStatus.Foreground = Brushes.Crimson;
             txtSyncError.Text = String.IsNullOrWhiteSpace(message) ? "سبب الخطأ غير محدد." : message;

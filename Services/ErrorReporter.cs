@@ -37,7 +37,7 @@ namespace Rashidi.Accountant.Windows.Services
         {
             get
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant", "logs");
+                var dir = Path.Combine(Rashidi.Accountant.Windows.Infrastructure.LocalStore.ResolveDataFolder(), "logs");
                 return Path.Combine(dir, "errors-" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + ".log");
             }
         }

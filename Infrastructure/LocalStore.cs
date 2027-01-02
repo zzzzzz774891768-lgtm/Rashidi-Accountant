@@ -28,9 +28,72 @@ namespace Rashidi.Accountant.Windows.Infrastructure
         private readonly string _connectionString;
         private readonly object _databaseLock;
 
+        private static readonly object DataFolderLock = new object();
+        private static string _resolvedDataFolder;
+
+        /// <summary>
+        /// Uses &lt;AppFolder&gt;\Data when the app is installed outside the system drive (e.g. D:\)
+        /// and that directory is writable, so sessions and SQLite data survive Deep Freeze on C:\.
+        /// Falls back safely to %LOCALAPPDATA%\RashidiAccountant otherwise.
+        /// </summary>
+        public static string ResolveDataFolder()
+        {
+            if (!String.IsNullOrEmpty(_resolvedDataFolder)) return _resolvedDataFolder;
+            lock (DataFolderLock)
+            {
+                if (!String.IsNullOrEmpty(_resolvedDataFolder)) return _resolvedDataFolder;
+                var localFallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant");
+                try
+                {
+                    var baseDir = AppDomain.CurrentDomain.BaseDirectory ?? String.Empty;
+                    var systemRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:";
+                    var appRoot = String.IsNullOrWhiteSpace(baseDir) ? systemRoot : Path.GetPathRoot(baseDir);
+                    if (!String.IsNullOrWhiteSpace(appRoot) &&
+                        !String.Equals(appRoot.TrimEnd('\\'), systemRoot.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                    {
+                        var portableFolder = Path.Combine(baseDir, "Data");
+                        Directory.CreateDirectory(portableFolder);
+                        var probe = Path.Combine(portableFolder, ".write_probe_" + Guid.NewGuid().ToString("N") + ".tmp");
+                        File.WriteAllText(probe, "ok");
+                        try { File.Delete(probe); } catch { }
+                        MigrateLegacyDataOnce(localFallback, portableFolder);
+                        _resolvedDataFolder = portableFolder;
+                        return _resolvedDataFolder;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Falling back to LocalApplicationData storage: " + ex.Message);
+                }
+                Directory.CreateDirectory(localFallback);
+                _resolvedDataFolder = localFallback;
+                return _resolvedDataFolder;
+            }
+        }
+
+        private static void MigrateLegacyDataOnce(string legacyFolder, string targetFolder)
+        {
+            try
+            {
+                if (!Directory.Exists(legacyFolder) || String.Equals(legacyFolder, targetFolder, StringComparison.OrdinalIgnoreCase)) return;
+                foreach (var pattern in new[] { "*.dpapi", "*.db" })
+                {
+                    foreach (var srcFile in Directory.GetFiles(legacyFolder, pattern))
+                    {
+                        var destFile = Path.Combine(targetFolder, Path.GetFileName(srcFile));
+                        if (!File.Exists(destFile))
+                        {
+                            try { File.Copy(srcFile, destFile, false); } catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
         public LocalStore(string storageScope = null)
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RashidiAccountant");
+            var folder = ResolveDataFolder();
             Directory.CreateDirectory(folder);
             var safeScope = String.IsNullOrWhiteSpace(storageScope)
                 ? "auth"

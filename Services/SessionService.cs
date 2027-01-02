@@ -458,6 +458,25 @@ namespace Rashidi.Accountant.Windows.Services
             return DateTime.MinValue;
         }
 
+        private static string GetOfflineSessionRejectReason(FirebaseSession session, DateTime nowUtc)
+        {
+            if (session == null) return "session_null";
+            if (String.IsNullOrWhiteSpace(session.Uid)) return "missing_uid";
+            if (String.IsNullOrWhiteSpace(session.RefreshToken)) return "missing_refresh_token";
+            if (String.IsNullOrWhiteSpace(session.OwnerRoomKey)) return "missing_owner_room_key";
+            if (String.IsNullOrWhiteSpace(session.OwnerUid)) return "missing_owner_uid";
+            if (!session.IsOwner && !session.IsSubUser) return "missing_role";
+            if (String.IsNullOrWhiteSpace(session.IdToken)) return "missing_id_token";
+
+            var lastValidated = GetLastOnlineValidation(session);
+            if (lastValidated == DateTime.MinValue) return "missing_last_validated";
+            // Windows 7 / older PCs frequently drift or shift timezone slightly after reboot.
+            // Allow up to 24 hours of backward clock skew without disabling the 7-day lease.
+            if (lastValidated > nowUtc.AddHours(24d)) return "clock_skew_future_" + lastValidated.ToString("o") + "_now_" + nowUtc.ToString("o");
+            if (nowUtc - lastValidated > OfflineSessionMaximumAge) return "lease_expired_" + lastValidated.ToString("o") + "_now_" + nowUtc.ToString("o");
+            return null;
+        }
+
         private static bool CanUseOfflineSession(FirebaseSession session, DateTime nowUtc)
         {
             if (session == null || String.IsNullOrWhiteSpace(session.Uid) ||
@@ -466,8 +485,25 @@ namespace Rashidi.Accountant.Windows.Services
                 String.IsNullOrWhiteSpace(session.IdToken)) return false;
 
             var lastValidated = GetLastOnlineValidation(session);
-            if (lastValidated == DateTime.MinValue || lastValidated > nowUtc.AddMinutes(5d)) return false;
+            if (lastValidated == DateTime.MinValue || lastValidated > nowUtc.AddHours(24d)) return false;
             return nowUtc - lastValidated <= OfflineSessionMaximumAge;
+        }
+
+        /// <summary>
+        /// Instant local-first startup like the Android app: returns a valid previously verified
+        /// session immediately without blocking on Firebase HTTP calls. Online validation and sync
+        /// run silently in the background once MainWindow opens.
+        /// </summary>
+        public FirebaseSession TryLoadFastOfflineSession()
+        {
+            var raw = _local.LoadProtectedSession();
+            if (raw == null) return null;
+            var session = DeserializeSession(raw);
+            if (session == null || String.IsNullOrWhiteSpace(session.RefreshToken)) return null;
+            if (!CanUseOfflineSession(session, DateTime.UtcNow)) return null;
+            session.LastOnlineValidatedUtc = GetLastOnlineValidation(session);
+            session.IsOfflineSession = true;
+            return session;
         }
 
         public async Task<FirebaseSession> RestoreSessionAsync()
@@ -493,7 +529,15 @@ namespace Rashidi.Accountant.Windows.Services
                 // Only a transport outage may use the local trust lease. Invalid refresh tokens,
                 // disabled accounts, permission denial and remote revocation remain hard failures.
                 if (!IsTransientNetworkFailure(ex) || !CanUseOfflineSession(session, DateTime.UtcNow))
+                {
+                    if (IsTransientNetworkFailure(ex))
+                    {
+                        var reason = GetOfflineSessionRejectReason(session, DateTime.UtcNow) ?? "unknown";
+                        System.Diagnostics.Trace.TraceWarning("Offline session rejected: " + reason);
+                        throw new InvalidOperationException(ex.Message + " [offline_reject=" + reason + "]");
+                    }
                     throw;
+                }
 
                 session.LastOnlineValidatedUtc = GetLastOnlineValidation(session);
                 session.IsOfflineSession = true;
@@ -880,7 +924,15 @@ namespace Rashidi.Accountant.Windows.Services
             catch (Exception ex)
             {
                 if (!IsTransientNetworkFailure(ex) || !CanUseOfflineSession(session, DateTime.UtcNow))
+                {
+                    if (IsTransientNetworkFailure(ex))
+                    {
+                        var reason = GetOfflineSessionRejectReason(session, DateTime.UtcNow) ?? "unknown";
+                        System.Diagnostics.Trace.TraceWarning("Offline session rejected: " + reason);
+                        throw new InvalidOperationException(ex.Message + " [offline_reject=" + reason + "]");
+                    }
                     throw;
+                }
                 session.LastOnlineValidatedUtc = GetLastOnlineValidation(session);
                 session.IsOfflineSession = true;
                 System.Diagnostics.Trace.TraceWarning("Restored a previously verified saved account in offline mode; remote revocation will be checked after reconnect.");
