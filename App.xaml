@@ -51,7 +51,6 @@
             <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-            <Setter Property="WindowStartupLocation" Value="CenterOwner" />
         </Style>
         <Style TargetType="Window" BasedOn="{StaticResource AppWindowStyle}" />
 
